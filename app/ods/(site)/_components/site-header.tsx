@@ -29,6 +29,41 @@ const PROMO: MegaMenuPromo = {
 
 const TOP = ['/how-it-works', '/services/pools', '/shipping', '/help'];
 
+function SiteHeaderChrome({
+  user,
+  report = false,
+  sticky = true,
+  currentHref,
+}: {
+  user?: SiteUser;
+  report?: boolean;
+  sticky?: boolean;
+  currentHref?: string;
+}) {
+  return (
+    <>
+      <PublicHeader
+        services={{ columns: COLUMNS, promo: PROMO }}
+        user={user ?? undefined}
+        signInHref="/login?next=/shop"
+        googleHref="/login?next=/shop"
+        currentHref={currentHref}
+        sticky={sticky}
+        megaMenuTestIds={{ trigger: 'services-menu-trigger', panel: 'services-menu' }}
+      />
+      {report ? <ReportSiteUser user={user ?? null} /> : null}
+    </>
+  );
+}
+
+/**
+ * Fallback header for the root Suspense boundary in app/ods/(site)/layout.tsx: does NOT call usePathname()
+ * so Cache Components dynamic routes (/p/[slug], /c/[...slug], /pool/[code], …) can prerender cleanly.
+ */
+export function SiteHeaderFallback() {
+  return <SiteHeaderChrome />;
+}
+
 /**
  * Introduction-site header: PublicHeader with the services menu. `report` = the session has been resolved (rendered
  * inside <Suspense>); the fallback (signed-out look) doesn't report, so it never overrides a known session.
@@ -37,18 +72,5 @@ export function SiteHeader({ user, report = false, sticky = true }: { user?: Sit
   const raw = usePathname() ?? '/';
   // the proxy rewrites public URLs to /ods/…; the browser shows the public one
   const path = raw.replace(/^\/ods(?=\/|$)/, '') || '/';
-  return (
-    <>
-      <PublicHeader
-        services={{ columns: COLUMNS, promo: PROMO }}
-        user={user ?? undefined}
-        signInHref="/login?next=/shop"
-        googleHref="/login?next=/shop"
-        currentHref={TOP.includes(path) ? path : undefined}
-        sticky={sticky}
-        megaMenuTestIds={{ trigger: 'services-menu-trigger', panel: 'services-menu' }}
-      />
-      {report ? <ReportSiteUser user={user ?? null} /> : null}
-    </>
-  );
+  return <SiteHeaderChrome user={user} report={report} sticky={sticky} currentHref={TOP.includes(path) ? path : undefined} />;
 }

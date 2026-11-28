@@ -121,7 +121,7 @@ test.describe('replaces dropship-u1.spec.ts:258 (flag off → no merchant shell;
       await expect(page.locator('[data-testid="account-sidebar"]:visible')).toHaveCount(1);
       // The `ods-dropship-area` wrapper is only the restyle root and is always present; "no merchant app" in ODS = no
       // Dropshipping sub-items (today's rule: the merchant menu only with dropship_v2_ui ON).
-      await expect(page.getByTestId('dropship-sidebar')).toHaveCount(0);
+      await expect(page.locator('[data-testid="dropship-sidebar"]:visible').first()).toHaveCount(0);
       await expect(page.getByTestId('dropship-nav-item')).toHaveCount(0);
       await expect(page.getByTestId('locked-nav-item')).toHaveCount(0);
       await expect(page.getByTestId('dropship-coming-soon')).toBeVisible();
@@ -140,7 +140,7 @@ test.describe('replaces dropship-u1.spec.ts:277 / :289 / :291 / :292 (merchant s
     await expectOdsDropship(page);
     await expect(page.getByTestId('dropship-active-start')).toBeVisible();
     // :289 store switcher "No store connected" → 6.6 gives the Stores sub-item (→ the Stores page) + the company box
-    const group = page.getByTestId('dropship-sidebar');
+    const group = page.locator('[data-testid="dropship-sidebar"]:visible').first();
     await expect(subItem(group, 'stores')).toHaveAttribute('href', '/account/dropship/stores');
     await expect(page.getByTestId('account-company')).toBeVisible();
     // :291 back-to-octopus-account → the frame's Overview › Home link
@@ -156,10 +156,10 @@ test.describe('replaces dropship-u1.spec.ts:305 (wallet inside the merchant shel
     await page.setViewportSize({ width: 1280, height: 1000 });
     await customerLogin(page, merchant!, '/account/dropship');
     await page.goto('/account/dropship');
-    await page.getByTestId('dropship-sidebar').getByRole('link', { name: 'Dropshipping wallet' }).click();
+    await page.locator('[data-testid="dropship-sidebar"]:visible').first().getByRole('link', { name: 'Dropshipping wallet' }).click();
     await expect(page).toHaveURL(/\/account\/dropship\/wallet$/);
     await expectOdsDropship(page);
-    await expect(subItem(page.getByTestId('dropship-sidebar'), 'wallet')).toHaveAttribute('aria-current', 'page');
+    await expect(subItem(page.locator('[data-testid="dropship-sidebar"]:visible').first(), 'wallet')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('main:visible').getByTestId('wallet-balance')).toBeVisible();
   });
 });
@@ -231,7 +231,7 @@ test.describe('replaces dropship-step3.spec.ts:296 / :316 (Find screens inside t
       await page.goto(route);
       await expectOdsDropship(page);
       await expect(page.locator('main:visible h1')).toContainText(heading);
-      await expect(subItem(page.getByTestId('dropship-sidebar'), 'find')).toHaveAttribute('aria-current', 'page');
+      await expect(subItem(page.locator('[data-testid="dropship-sidebar"]:visible').first(), 'find')).toHaveAttribute('aria-current', 'page');
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(route);
       const list = await openMoreDropship(page);
@@ -248,7 +248,7 @@ test.describe('replaces dropship-step4.spec.ts:127 / :135 / :144 / :148 (locked 
     await page.goto('/account/dropship');
     await expect(page.getByTestId('dropship-activate')).toBeVisible();
     // :127 dropship-store-switcher aria-disabled → the Stores sub-item is locked
-    const stores = subItem(page.getByTestId('dropship-sidebar'), 'stores');
+    const stores = subItem(page.locator('[data-testid="dropship-sidebar"]:visible').first(), 'stores');
     await expect(stores).toHaveAttribute('aria-disabled', 'true');
     await expect(stores).toHaveAttribute('data-testid', 'locked-nav-item');
     // :135 back-to-octopus-account → Overview › Home
@@ -303,7 +303,7 @@ test.describe('replaces dropship-early-access.spec.ts:84 / :97 / :100 (no "comin
     await expect(page.getByTestId('dropship-more-page')).toBeVisible();
     await expect(main).not.toContainText(/coming soon|Import list|Order a sample|Pricing and sync/i);
     // the group itself lists only the early-access items (switched-off ones are hidden, not "coming soon")
-    const group = page.getByTestId('dropship-sidebar');
+    const group = page.locator('[data-testid="dropship-sidebar"]:visible').first();
     for (const hidden of ['import_list', 'pushed', 'orders', 'pricing', 'packing', 'stores', 'billing', 'reports']) await expect(subItem(group, hidden)).toHaveCount(0);
     await expect(subItem(group, 'requests')).toBeVisible();
   });

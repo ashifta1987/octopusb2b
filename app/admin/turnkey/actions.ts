@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
@@ -14,9 +14,12 @@ export async function importTurnkeyCatalogueAction(rows: Record<string, string>[
   if (error) return { ok: false, error: error.message.replace(/^[A-Z_]+:\s*/, '') };
   const out = (data ?? []) as TkPreviewRow[];
   if (apply) {
-    revalidateTag('turnkey', 'max');
+    updateTag('turnkey');
     revalidatePath('/admin/turnkey');
-    revalidatePath('/turnkey'); revalidatePath('/turnkey/catalogue');
+    revalidatePath('/turnkey');
+    revalidatePath('/turnkey/catalogue');
+    revalidatePath('/ods/turnkey');
+    revalidatePath('/ods/turnkey/catalogue');
     const n = out.filter((r) => r.action === 'new').length; const u = out.filter((r) => r.action === 'update').length;
     return { ok: true, rows: out, message: `Imported: ${n} new, ${u} updated.` };
   }

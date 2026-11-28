@@ -43,6 +43,20 @@ function ProofCard({ p }: { p: BrandProject }) {
       </div>
       {at >= 0 ? <Stepper label={`Progress of ${p.ref}`} current={at} steps={STEPS.map(([id, label]) => ({ id, label }))} /> : null}
       <ProjectFacts p={p} />
+      {p.logos.length ? (
+        <div className="flex flex-wrap items-center gap-2 border-t border-ods-line pt-3">
+          <span className="text-ods-small font-semibold text-ods-slate">Logo files (private):</span>
+          {p.logos.map((f) =>
+            f.url ? (
+              <Button key={f.path} variant="secondary" size="sm" href={f.url} target="_blank" data-testid="logo-link">
+                {f.name}
+              </Button>
+            ) : (
+              <span key={f.path} className="text-ods-small text-ods-slate">{f.name}</span>
+            ),
+          )}
+        </div>
+      ) : null}
       {p.status === 'proof' ? (
         <div className="flex flex-col gap-3 border-t border-ods-line pt-4">
           <p className="m-0 text-ods-body">Your account manager shares the packaging and logo proof with you. Check it, then approve it or ask for changes. Nothing is produced before you approve.</p>

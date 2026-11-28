@@ -8,12 +8,17 @@ import { Container } from '../../_components/blocks';
 import { PageHeader } from '../../_components/page-header';
 
 /**
- * /legal/{terms,privacy,cookies,refunds} — plain document layout (Part 3.1). Same data as today's legal pages:
- * terms = the published terms_versions row, the others = `pages` where is_legal. No text yet → an honest placeholder.
+ * /legal/<slug> — plain ODS document layout. Supports standard slugs (terms, privacy, cookies, refunds)
+ * and any CMS legal page (is_legal = true). Unknown non-standard slugs return 404.
  */
 const SLUGS = ['terms', 'privacy', 'cookies', 'refunds'] as const;
 type Slug = (typeof SLUGS)[number];
-const TITLES: Record<Slug, string> = { terms: 'Terms of service', privacy: 'Privacy policy', cookies: 'Cookie policy', refunds: 'Refunds and returns' };
+const TITLES: Record<Slug, string> = {
+  terms: 'Terms of service',
+  privacy: 'Privacy policy',
+  cookies: 'Cookie policy',
+  refunds: 'Refunds and returns',
+};
 
 type Params = Promise<{ slug: string }>;
 const isSlug = (s: string): s is Slug => (SLUGS as readonly string[]).includes(s);
@@ -24,8 +29,9 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
-  if (!isSlug(slug)) return { title: 'Not found', robots: { index: false } };
-  return { title: TITLES[slug], alternates: { canonical: `/legal/${slug}` } };
+  if (isSlug(slug)) return { title: TITLES[slug], alternates: { canonical: `/legal/${slug}` } };
+  const page = await getPage(slug, true);
+  return page ? { title: page.title, alternates: { canonical: `/legal/${slug}` } } : { title: 'Not found', robots: { index: false } };
 }
 
 function Prose({ text }: { text: string }) {
@@ -40,7 +46,7 @@ function Prose({ text }: { text: string }) {
   );
 }
 
-/** params are URL data: read inside <Suspense> so navigations stay instant (Cache Components). Prerendered per slug. */
+/** params are URL data: read inside <Suspense> so navigations stay instant (Cache Components). */
 export default function LegalPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<div aria-busy="true" className="min-h-screen bg-ods-canvas" />}>
@@ -51,15 +57,17 @@ export default function LegalPage({ params }: { params: Params }) {
 
 async function LegalContent({ params }: { params: Params }) {
   const { slug } = await params;
-  if (!isSlug(slug)) notFound();
-  const title = TITLES[slug];
-  const crumbs = [{ label: 'Home', href: '/' }, { label: 'Legal' }, { label: title }];
+  const standard = isSlug(slug);
   const [{ company }, terms, page] = await Promise.all([
     getSiteData(),
     slug === 'terms' ? getPublishedTerms() : Promise.resolve(null),
     slug === 'terms' ? Promise.resolve(null) : getPage(slug, true),
   ]);
 
+  if (!standard && !page) notFound();
+
+  const title = standard ? TITLES[slug] : page!.title;
+  const crumbs = [{ label: 'Home', href: '/' }, { label: 'Legal' }, { label: title }];
   const docCls = 'mx-auto max-w-[860px] rounded-ods-card border border-ods-line bg-ods-surface p-ods-pad-card shadow-ods-card ods-tablet:p-8';
 
   if (terms && terms.sections.length) {
@@ -77,7 +85,10 @@ async function LegalContent({ params }: { params: Params }) {
             <ol className="mt-3 grid gap-x-6 gap-y-1 ods-tablet:grid-cols-2">
               {terms.sections.map((s) => (
                 <li key={s.no}>
-                  <a href={`#s-${s.no}`} className="inline-flex min-h-11 items-center text-ods-table text-ods-blue underline underline-offset-4 ods-tablet:min-h-[calc(var(--ods-control-h)-12px)]">
+                  <a
+                    href={`#s-${s.no}`}
+                    className="inline-flex min-h-11 items-center text-ods-table text-ods-blue underline underline-offset-4 ods-tablet:min-h-[calc(var(--ods-control-h)-12px)]"
+                  >
                     {s.no}. {s.title}
                   </a>
                 </li>
@@ -114,7 +125,6 @@ async function LegalContent({ params }: { params: Params }) {
     );
   }
 
-  // Part 3.1: real text comes from the owner; until then, an honest placeholder
   return (
     <article>
       <PageHeader title={title} crumbs={crumbs} />

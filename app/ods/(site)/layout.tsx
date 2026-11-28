@@ -4,12 +4,12 @@ import { AuthBroadcastListener } from '@octopus/ui/components/auth-broadcast';
 import { getSession } from '@/lib/auth';
 import { currentYear, getSiteData } from '@/lib/ods-site';
 import { FOOTER_COLUMNS } from './_components/services';
-import { SiteHeader } from './_components/site-header';
+import { SiteHeader, SiteHeaderFallback } from './_components/site-header';
 
 /**
  * Introduction site (Part 3.1 / 4.1): skip link, sticky PublicHeader, <main id="main">, footer.
  * The session is request data, so the header resolves it inside <Suspense> (Cache Components) with the signed-out
- * header as the fallback; every page body stays static.
+ * static header as the fallback; every page body stays fast.
  */
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
@@ -20,7 +20,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <Suspense fallback={<SiteHeader />}>
+      <Suspense fallback={<SiteHeaderFallback />}>
         <SessionHeader />
       </Suspense>
       <main id="main" tabIndex={-1} className="flex-1 bg-ods-canvas focus:outline-none">

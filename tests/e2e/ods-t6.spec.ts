@@ -157,7 +157,7 @@ test.describe('ODS T6 · real My account (@writes: temporary staging customer)',
     await odsPreview(context, 'off');
     await customerLogin(page, c!, '/account');
     await odsPreview(context, 'on');
-    for (const p of ['/account', '/account/action', '/account/requests', '/account/orders', '/account/wallet', '/account/invoices', '/account/turnkey', '/account/warehouse', '/account/shipping', '/account/brand', '/account/settings', '/account/support']) {
+    for (const p of ['/account', '/account/action', '/account/requests', '/account/orders', '/account/wallet', '/account/invoices', '/account/turnkey', '/account/warehouse', '/account/shipping', '/account/brand', '/account/settings', '/account/support', '/account/ledger']) {
       await open(page, p);
       await expect(page.getByTestId('account-sidebar'), p).toBeVisible();
       await expect(page.locator('h1'), p).toHaveCount(1);
@@ -168,8 +168,5 @@ test.describe('ODS T6 · real My account (@writes: temporary staging customer)',
     expect(new URL(page.url()).pathname).toBe('/account/requests');
     await page.goto('/account/kyc');
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/account/settings?tab=verification');
-    // pages without an ODS version keep today's page
-    await open(page, '/account/ledger');
-    expect(await page.locator('[data-theme="ods"]').count()).toBe(0);
   });
 });

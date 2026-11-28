@@ -1,25 +1,83 @@
 import { describe, expect, it } from 'vitest';
-import { ODS_SHOP_REDIRECTS, isOdsInternalPath, odsAccountKeepsLegacy, odsDropshipRewritePath, odsOfficeRewritePath, odsStaffRewritePath, odsAccountOffFallback, odsAccountRedirect, odsAccountRewritePath, odsLegacyRedirect, odsOffFallback, odsRewritePath, odsShopRewritePath } from '@/lib/ods-routes';
+import {
+  ODS_SHOP_REDIRECTS,
+  isOdsInternalPath,
+  odsAccountKeepsLegacy,
+  odsAccountOffFallback,
+  odsAccountRedirect,
+  odsAccountRewritePath,
+  odsDropshipRewritePath,
+  odsLegacyRedirect,
+  odsOffFallback,
+  odsOfficeRewritePath,
+  odsRewritePath,
+  odsShopRewritePath,
+  odsStaffRewritePath,
+} from '@/lib/ods-routes';
 
-describe('ODS T3 routes', () => {
+describe('ODS public site routes', () => {
   it('public URLs the ODS theme serves', () => {
     expect(odsRewritePath('/')).toBe('/ods');
     expect(odsRewritePath('/login')).toBe('/ods/login');
     expect(odsRewritePath('/signup')).toBe('/ods/login');
-    for (const s of ['sourcing', 'pools', 'dropship', 'warehouse', 'brand']) expect(odsRewritePath(`/services/${s}`)).toBe(`/ods/services/${s}`);
+    expect(odsRewritePath('/forgot')).toBe('/ods/forgot');
+    expect(odsRewritePath('/reset-password')).toBe('/ods/reset-password');
+    for (const s of ['sourcing', 'pools', 'dropship', 'warehouse', 'brand']) {
+      expect(odsRewritePath(`/services/${s}`)).toBe(`/ods/services/${s}`);
+    }
     expect(odsRewritePath('/services/turnkey')).toBeNull(); // Turnkey stays at /turnkey (D4)
     expect(odsRewritePath('/turnkey')).toBe('/ods/turnkey');
-    expect(odsRewritePath('/turnkey/catalogue')).toBeNull();
-    for (const p of ['/how-it-works', '/shipping', '/help', '/welcome/setup']) expect(odsRewritePath(p)).toBe(`/ods${p}`);
+    expect(odsRewritePath('/turnkey/catalogue')).toBe('/ods/turnkey/catalogue');
+    expect(odsRewritePath('/turnkey/services')).toBe('/ods/turnkey/services');
+    expect(odsRewritePath('/turnkey/terms')).toBe('/ods/turnkey/terms');
+    expect(odsRewritePath('/turnkey/atlas')).toBeNull(); // keeps permanent redirect to /turnkey
+
+    for (const p of [
+      '/how-it-works',
+      '/shipping',
+      '/help',
+      '/welcome/setup',
+      '/products',
+      '/search',
+      '/about',
+      '/contact',
+      '/suppliers',
+      '/developers',
+      '/wallet',
+      '/assistant',
+      '/pools/terms',
+      '/pools/start',
+      '/request',
+      '/request/brand',
+      '/3pl/apply',
+    ]) {
+      expect(odsRewritePath(p), p).toBe(`/ods${p}`);
+    }
+
+    for (const t of ['sourcing', 'dropship', 'sample', 'qc', 'certification', 'factory-audit']) {
+      expect(odsRewritePath(`/request/${t}`), t).toBe(`/ods/request/${t}`);
+    }
+    expect(odsRewritePath('/request/3pl')).toBeNull(); // keeps permanent redirect to /3pl
+    expect(odsRewritePath('/request/unknown')).toBeNull();
+
+    expect(odsRewritePath('/p/steel-cable-ties')).toBe('/ods/p/steel-cable-ties');
+    expect(odsRewritePath('/c/fasteners')).toBe('/ods/c/fasteners');
+    expect(odsRewritePath('/c/fasteners/bolts')).toBe('/ods/c/fasteners/bolts');
+    expect(odsRewritePath('/pool/POOL-1001')).toBe('/ods/pool/POOL-1001');
+    expect(odsRewritePath('/pay/mock/chk_123')).toBe('/ods/pay/mock/chk_123');
+
     for (const l of ['terms', 'privacy', 'cookies', 'refunds']) expect(odsRewritePath(`/legal/${l}`)).toBe(`/ods/legal/${l}`);
-    expect(odsRewritePath('/legal/group-buy')).toBeNull();
+    expect(odsRewritePath('/legal/group-buy')).toBeNull(); // server redirects 307 -> /pools/terms
     expect(odsRewritePath('/invite/abc_123-X')).toBe('/ods/invite/abc_123-X');
     expect(odsRewritePath('/invite/a/b')).toBeNull();
     expect(odsRewritePath('/services/../admin')).toBeNull();
+    expect(odsRewritePath('/c/a/../admin')).toBeNull();
+    expect(odsRewritePath('/p/a/../admin')).toBeNull();
     expect(odsRewritePath('/account')).toBeNull();
     expect(odsRewritePath('/shop')).toBeNull();
     expect(odsRewritePath('/help/')).toBe('/ods/help');
   });
+
   it('old service URLs move only at "all" (proxy decides); the map', () => {
     expect(odsLegacyRedirect('/sourcing')).toBe('/services/sourcing');
     expect(odsLegacyRedirect('/pools')).toBe('/services/pools');
@@ -30,11 +88,13 @@ describe('ODS T3 routes', () => {
     expect(odsLegacyRedirect('/pools/terms')).toBeNull();
     expect(odsLegacyRedirect('/3pl/apply')).toBeNull();
   });
+
   it('switch off: new-only URLs fall back to today’s pages', () => {
     expect(odsOffFallback('/welcome/setup')).toBe('/onboarding');
     expect(odsOffFallback('/invite/t0k3n')).toBe('/account/dropship/join');
     expect(odsOffFallback('/services/sourcing')).toBeNull();
   });
+
   it('the internal tree is never served directly', () => {
     expect(isOdsInternalPath('/ods')).toBe(true);
     expect(isOdsInternalPath('/ods/login')).toBe(true);
@@ -56,16 +116,44 @@ describe('ODS T4 shop routes', () => {
   });
 });
 
-describe('ODS T6 account routes', () => {
-  it('rewrites only the pages that have an ODS version', () => {
-    for (const p of ['/account', '/account/action', '/account/requests', '/account/requests/RFQ-1042', '/account/orders', '/account/orders/OCT-SRC-2026-0207', '/account/wallet', '/account/invoices', '/account/turnkey', '/account/turnkey/TKP-00012', '/account/warehouse', '/account/shipping', '/account/brand', '/account/settings', '/account/support', '/account/support/0b9c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3'])
+describe('ODS T6+ account routes', () => {
+  it('rewrites all customer account pages that have ODS versions', () => {
+    for (const p of [
+      '/account',
+      '/account/action',
+      '/account/requests',
+      '/account/requests/RFQ-1042',
+      '/account/orders',
+      '/account/orders/OCT-SRC-2026-0207',
+      '/account/wallet',
+      '/account/invoices',
+      '/account/turnkey',
+      '/account/turnkey/new',
+      '/account/turnkey/TKP-00012',
+      '/account/warehouse',
+      '/account/shipping',
+      '/account/brand',
+      '/account/settings',
+      '/account/support',
+      '/account/support/0b9c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3',
+      '/account/notifications',
+      '/account/developer',
+      '/account/assistant',
+      '/account/ledger',
+      '/account/ledger/statement/print',
+      '/account/pools',
+    ])
       expect(odsAccountRewritePath(p), p).toBe(`/ods${p}`);
-    for (const p of ['/account/ledger', '/account/notifications', '/account/turnkey/new', '/account/dropship', '/account/dropship/orders', '/account/pools', '/account/developer', '/account/orders/../admin'])
+
+    // CSV route handler and dropship (handled separately) and path traversals stay null
+    for (const p of ['/account/ledger/statement', '/account/dropship', '/account/dropship/orders', '/account/orders/../admin'])
       expect(odsAccountRewritePath(p), p).toBeNull();
   });
+
   it('renames (ODS on) and fallbacks (ODS off)', () => {
     expect(odsAccountRedirect('/account/sourcing')).toBe('/account/requests');
     expect(odsAccountRedirect('/account/sourcing/RFQ-7')).toBe('/account/requests/RFQ-7');
+    expect(odsAccountRedirect('/account/rfqs/RFQ-7')).toBe('/account/requests/RFQ-7');
     expect(odsAccountRedirect('/account/kyc')).toBe('/account/settings?tab=verification');
     expect(odsAccountRedirect('/account/wallet')).toBeNull();
     expect(odsAccountOffFallback('/account/requests/RFQ-7')).toBe('/account/sourcing/RFQ-7');
@@ -114,7 +202,6 @@ describe('ODS T9 accounts routes (Invoices, Credit notes, Ledger, Payments)', ()
       expect(odsOfficeRewritePath(p), p).toBe(`/ods${p}`);
     expect(odsOfficeRewritePath('/office/accounts/ledger/')).toBe('/ods/office/accounts/ledger');
     expect(odsOfficeRewritePath('/office/accounts/../account')).toBeNull();
-    // the CSV exports they link to stay route handlers (never rewritten)
     expect(odsOfficeRewritePath('/admin/finance/export')).toBeNull();
   });
 });

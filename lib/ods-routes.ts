@@ -1,5 +1,5 @@
 /**
- * ODS T3: which public URLs the new theme serves, and the old URLs that move. Pure (proxy.ts + unit tests).
+ * ODS T3+: which public URLs the new theme serves, and the old URLs that move. Pure (proxy.ts + unit tests).
  *
  * When the ods_theme_v1 switch is on for a visitor, proxy.ts REWRITES these public URLs to the ODS route tree under
  * app/ods/* (the browser keeps the public URL). When it is off, nothing is rewritten and today's pages answer exactly as
@@ -10,24 +10,68 @@ export const ODS_INTERNAL = '/ods';
 /** /services/<name> pages (Part 3.1). Turnkey keeps /turnkey (owner decision D4) and gets the ODS service layout there. */
 export const ODS_SERVICE_PAGES = ['sourcing', 'pools', 'dropship', 'warehouse', 'brand'] as const;
 export type OdsServicePage = (typeof ODS_SERVICE_PAGES)[number] | 'turnkey';
-/** Legal pages with the ODS document layout. Other /legal/* slugs (e.g. group-buy) keep today's pages. */
+/** Standard legal pages with the ODS document layout. `/legal/group-buy` redirects to `/pools/terms` (stays null here). */
 export const ODS_LEGAL_PAGES = ['terms', 'privacy', 'cookies', 'refunds'] as const;
-const INFO_PAGES = ['/how-it-works', '/shipping', '/help'];
+/** Request Center types with ODS pages (`/request/3pl` keeps its permanent redirect to `/3pl`). */
+export const ODS_REQUEST_TYPES = ['sourcing', 'dropship', 'sample', 'qc', 'certification', 'factory-audit'] as const;
 
-/** Public URL → internal ODS path, or null when the ODS theme has no page for it. */
+const STATIC_PUBLIC_PAGES = new Set([
+  '/how-it-works',
+  '/shipping',
+  '/help',
+  '/welcome/setup',
+  '/forgot',
+  '/reset-password',
+  '/products',
+  '/search',
+  '/about',
+  '/contact',
+  '/suppliers',
+  '/developers',
+  '/wallet',
+  '/assistant',
+  '/turnkey',
+  '/turnkey/catalogue',
+  '/turnkey/services',
+  '/turnkey/terms',
+  '/pools/terms',
+  '/pools/start',
+  '/request',
+  '/request/brand',
+  '/3pl/apply',
+]);
+
+/** Public URL → internal ODS path, or null when the ODS theme has no page for it (or a redirect applies instead). */
 export function odsRewritePath(path: string): string | null {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  if (p.split('/').some((seg) => seg === '.' || seg === '..')) return null;
   if (p === '/') return ODS_INTERNAL;
   if (p === '/login' || p === '/signup') return `${ODS_INTERNAL}/login`;
-  if (p === '/turnkey') return `${ODS_INTERNAL}/turnkey`;
-  if (INFO_PAGES.includes(p)) return `${ODS_INTERNAL}${p}`;
-  if (p === '/welcome/setup') return `${ODS_INTERNAL}/welcome/setup`;
+  if (STATIC_PUBLIC_PAGES.has(p)) return `${ODS_INTERNAL}${p}`;
+
   let m = p.match(/^\/services\/([a-z]+)$/);
   if (m && (ODS_SERVICE_PAGES as readonly string[]).includes(m[1])) return `${ODS_INTERNAL}/services/${m[1]}`;
-  m = p.match(/^\/legal\/([a-z]+)$/);
-  if (m && (ODS_LEGAL_PAGES as readonly string[]).includes(m[1])) return `${ODS_INTERNAL}/legal/${m[1]}`;
+
+  m = p.match(/^\/legal\/([a-z0-9-]+)$/);
+  if (m && m[1] !== 'group-buy') return `${ODS_INTERNAL}/legal/${m[1]}`;
+
   m = p.match(/^\/invite\/([A-Za-z0-9_-]{1,128})$/);
   if (m) return `${ODS_INTERNAL}/invite/${m[1]}`;
+
+  m = p.match(/^\/request\/([a-z-]+)$/);
+  if (m && (ODS_REQUEST_TYPES as readonly string[]).includes(m[1])) return `${ODS_INTERNAL}/request/${m[1]}`;
+
+  m = p.match(/^\/p\/([A-Za-z0-9._~%-]{1,220})$/);
+  if (m) return `${ODS_INTERNAL}${p}`;
+
+  if (/^\/c(\/[A-Za-z0-9._~%-]{1,160}){1,6}$/.test(p)) return `${ODS_INTERNAL}${p}`;
+
+  m = p.match(/^\/pool\/([A-Za-z0-9._~-]{1,64})$/);
+  if (m) return `${ODS_INTERNAL}${p}`;
+
+  m = p.match(/^\/pay\/mock\/([A-Za-z0-9_-]{1,64})$/);
+  if (m) return `${ODS_INTERNAL}${p}`;
+
   return null;
 }
 
@@ -73,12 +117,11 @@ export function odsShopRewritePath(path: string): string | null {
 /** On the ODS theme: /shop/all → /shop (Part 3.3); /shop/quote-list → the cart's Get a quote tab (T5a, audit C3). */
 export const ODS_SHOP_REDIRECTS: Record<string, string> = { '/shop/all': '/shop', '/shop/quote-list': '/shop/cart?tab=quote' };
 
-/* ───────── T6 · My account (tab 3) ───────── */
+/* ───────── T6+ · My account (tab 3) ───────── */
 
 /**
- * /account pages that have an ODS version (area "account": beta companies apply). Only these are rewritten to app/ods/account;
- * every other /account page (ledger, notifications, assistant, developer, pools, turnkey/new, dropship/* until T7 …) keeps
- * today's page for now.
+ * /account pages that have an ODS version. Every customer page is served inside app/ods/account except
+ * `/account/ledger/statement` (CSV export route handler) and `/account/dropship/*` (handled by odsDropshipRewritePath).
  */
 const ACCOUNT_ODS: RegExp[] = [
   /^\/account$/,
@@ -87,15 +130,21 @@ const ACCOUNT_ODS: RegExp[] = [
   /^\/account\/orders(\/[A-Za-z0-9-]{1,64})?$/,
   /^\/account\/wallet$/,
   /^\/account\/invoices$/,
-  /^\/account\/turnkey(\/TKP-\d{5,})?$/,
+  /^\/account\/turnkey(\/new|\/TKP-\d{5,})?$/,
   /^\/account\/warehouse$/,
   /^\/account\/shipping$/,
   /^\/account\/brand$/,
   /^\/account\/settings$/,
   /^\/account\/support(\/[0-9a-fA-F-]{36})?$/,
+  /^\/account\/notifications$/,
+  /^\/account\/developer$/,
+  /^\/account\/assistant$/,
+  /^\/account\/ledger(\/statement\/print)?$/,
+  /^\/account\/pools$/,
 ];
 export function odsAccountRewritePath(path: string): string | null {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  if (p.split('/').some((seg) => seg === '.' || seg === '..')) return null;
   return ACCOUNT_ODS.some((re) => re.test(p)) ? `${ODS_INTERNAL}${p}` : null;
 }
 
@@ -103,7 +152,7 @@ export function odsAccountRewritePath(path: string): string | null {
 export function odsAccountRedirect(path: string): string | null {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path;
   if (p === '/account/sourcing' || p === '/account/rfqs' || p === '/account/services') return '/account/requests';
-  const m = p.match(/^\/account\/sourcing\/([A-Za-z0-9-]{1,40})$/);
+  const m = p.match(/^\/account\/(?:sourcing|rfqs)\/([A-Za-z0-9-]{1,40})$/);
   if (m) return `/account/requests/${m[1]}`;
   if (p === '/account/kyc') return '/account/settings?tab=verification';
   return null;

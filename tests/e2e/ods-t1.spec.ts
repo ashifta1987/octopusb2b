@@ -131,6 +131,7 @@ test.describe('ODS T1 · /dev/ui tokens', () => {
   });
 
   test('flag off: the current site has no ODS root and keeps its font', async ({ page }) => {
+    test.skip(!!process.env.E2E_ODS_PREVIEW, 'checks the switched-off site; under E2E_ODS_PREVIEW every page is ODS');
     await page.setViewportSize({ width: 1280, height: 1000 });
     const res = await page.goto('/contact');
     expect(res?.status()).toBeLessThan(400);
