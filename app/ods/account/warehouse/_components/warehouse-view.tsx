@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import { Button, Card, EmptyState, ErrorState, KpiStrip, Skeleton, StatusPill, Tabs, formatNumber } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatNumber } from '@octopus/ui/format';
 import { Cents, Notice, PageHead, TextLink } from '../../_services/ui';
 import { LOW_STOCK_COVER_DAYS, LOW_STOCK_SETTING_KEY, WAREHOUSE_TABS, stockLevel, type WarehouseTab } from '../../_services/logic';
 import { InboundTable, OutboundTable, StockTable, type InboundRow, type OutboundRow, type StockRow } from './warehouse-tables';

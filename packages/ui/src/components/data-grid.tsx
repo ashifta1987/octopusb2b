@@ -1,7 +1,7 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowDown,
   ArrowUp,
@@ -40,9 +40,13 @@ import {
   type GridSort,
 } from '../grid-state';
 import { Button, IconButton } from './button';
-import { ContextMenu, type ContextMenuAnchor, type ContextMenuItem } from './context-menu';
+import type { ContextMenuAnchor, ContextMenuItem } from './context-menu';
 import { EmptyState, ErrorState, Skeleton } from './states';
-import { GridColumnsMenu, GridFilterChips, GridFilterPanel, type GridFilterChip, type GridFilterCondition, type GridFilterField, type GridFilterJoin } from './grid-toolbar';
+import { GridColumnsMenu, GridFilterChips, type GridFilterChip, type GridFilterCondition, type GridFilterField, type GridFilterJoin } from './grid-toolbar';
+
+const VirtualGridBody = dynamic(() => import('./data-grid-virtual').then((m) => m.VirtualGridBody));
+const GridFilterPanel = dynamic(() => import('./grid-toolbar').then((m) => m.GridFilterPanel));
+const ContextMenu = dynamic(() => import('./context-menu').then((m) => m.ContextMenu));
 
 export type { GridSort };
 
@@ -68,6 +72,8 @@ export type GridColumn<T> = {
   hideable?: boolean;
   /** Hidden at first (the user can show it from Columns). */
   defaultHidden?: boolean;
+  /** Allow multi-line / expandable cell content (e.g. inline details) without single-line clipping. */
+  wrap?: boolean;
 };
 
 export type GridSavedView = { id: string; label: string; shared?: boolean };
@@ -265,6 +271,7 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
   const menuReturn = useRef<HTMLElement | null>(null);
   const wantFocus = useRef<number | null>(null);
   const rowH = useRef(36);
+  const scrollToRef = useRef<((index: number) => void) | null>(null);
 
   const selected = useMemo(() => new Set(selectedArr), [selectedArr]);
   const visibleCols = columns.filter((c, i) => i === 0 || !hiddenCols.has(c.id));
@@ -292,15 +299,6 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
   const tableWidth = visibleCols.reduce((s, c) => s + (widths[c.id] ?? 140), 0) + (selectable ? SELECT_W : 0) + (hasActions ? ACTIONS_W : 0);
   const fIdx = Math.min(focusIdx, Math.max(0, pageRows.length - 1));
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual returns functions that read live scroll state
-  const virtualizer = useVirtualizer({
-    count: virtual ? pageRows.length : 0,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowH.current,
-    overscan: 12,
-    initialRect: { width: 1200, height: 520 },
-  });
-
   // the row height follows the density token (36 / 52)
   useLayoutEffect(() => {
     const el = scrollRef.current ?? rootRef.current;
@@ -308,11 +306,10 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
     const h = parseFloat(getComputedStyle(el).getPropertyValue('--ods-row-h'));
     if (h && h !== rowH.current) {
       rowH.current = h;
-      virtualizer.measure();
     }
     const d = rootRef.current?.parentElement?.closest('[data-density]')?.getAttribute('data-density');
     if (d === 'compact' || d === 'comfortable') setInheritedDensity(d);
-  }, [density, virtualizer]);
+  }, [density]);
 
   // move DOM focus to the requested row once it is rendered
   useEffect(() => {
@@ -330,7 +327,7 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
     const n = Math.max(0, Math.min(pageRows.length - 1, i));
     setFocusIdx(n);
     wantFocus.current = n;
-    if (virtual) virtualizer.scrollToIndex(n, { align: 'auto' });
+    if (virtual) scrollToRef.current?.(n);
   };
   const toggleSort = (id: string) => {
     setSort(nextGridSort(sort, id));
@@ -404,10 +401,6 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
   };
 
   /* ───────── body rows ───────── */
-  const vItems = virtual ? virtualizer.getVirtualItems() : [];
-  const padTop = virtual && vItems.length ? vItems[0].start : 0;
-  const padBottom = virtual && vItems.length ? virtualizer.getTotalSize() - vItems[vItems.length - 1].end : 0;
-  const renderIdx = virtual ? vItems.map((v) => v.index) : pageRows.map((_, i) => i);
   const rowOffset = pagination && !manualPagination ? safePage * pageSize : 0;
 
   const frozenStyle = (start: number) => ({ insetInlineStart: start });
@@ -463,7 +456,7 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
           <td
             key={c.id}
             className={cx(
-              cellBase,
+              c.wrap ? 'min-h-ods-row border-b border-ods-line px-3 py-1.5 whitespace-normal' : cellBase,
               bg,
               c.numeric && 'text-end tabular-nums',
               ci === 0 && 'sticky z-[2] border-e border-e-ods-line-strong font-semibold text-ods-navy',
@@ -546,22 +539,20 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
     body = fullRow(errorNode);
   } else if (!pageRows.length) {
     body = fullRow(emptyNode);
-  } else {
+  } else if (virtual) {
     body = (
-      <>
-        {padTop > 0 ? (
-          <tr aria-hidden="true">
-            <td colSpan={colCount} style={{ height: padTop, padding: 0, border: 0 }} />
-          </tr>
-        ) : null}
-        {renderIdx.map(renderRow)}
-        {padBottom > 0 ? (
-          <tr aria-hidden="true">
-            <td colSpan={colCount} style={{ height: padBottom, padding: 0, border: 0 }} />
-          </tr>
-        ) : null}
-      </>
+      <VirtualGridBody
+        count={pageRows.length}
+        scrollRef={scrollRef}
+        rowH={rowH}
+        colCount={colCount}
+        density={density}
+        scrollToRef={scrollToRef}
+        renderRow={renderRow}
+      />
     );
+  } else {
+    body = <>{pageRows.map((_, i) => renderRow(i))}</>;
   }
 
   const headCell = 'sticky top-0 h-ods-head border-b border-ods-line-strong bg-ods-canvas px-3 text-ods-label font-semibold text-ods-slate whitespace-nowrap';
@@ -574,7 +565,7 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
     <div ref={rootRef} data-testid={testId} data-density={density ?? undefined} className={cx('flex min-w-0 flex-col gap-2', className)}>
       {/* toolbar */}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <label className="flex h-ods-control w-full min-w-0 items-center gap-2 rounded-ods-control border border-ods-line-strong bg-ods-surface px-2.5 focus-within:border-ods-blue ods-tablet:w-60">
+        <label className="flex min-h-[46px] h-ods-control w-full min-w-0 items-center gap-2 rounded-ods-control border border-ods-line-strong bg-ods-surface px-2.5 focus-within:border-ods-blue ods-tablet:min-h-0 ods-tablet:w-60">
           <Icon icon={Search} className="text-ods-slate" />
           <span className="sr-only">Search in {label.toLowerCase()}</span>
           <input
@@ -871,7 +862,7 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
           <div className="mt-2 rounded-ods-card border border-ods-line bg-ods-surface">{emptyNode}</div>
         ) : (
           <>
-            <ul aria-label={`${label} (read-only)`} className="mt-2 divide-y divide-ods-line rounded-ods-card border border-ods-line bg-ods-surface">
+            <ul aria-label={`${label} (read-only)`} className="mt-2 divide-y divide-ods-line rounded-ods-card border border-ods-line bg-ods-surface [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_button]:inline-flex [&_button]:min-h-11 [&_button]:items-center">
               {processed.slice(0, phoneRows).map((row) => (
                 <li key={getRowId(row)} className="p-3">
                   <div className="font-semibold text-ods-navy">{visibleCols[0]?.cell ? visibleCols[0].cell(row) : text(visibleCols[0]?.accessor?.(row))}</div>
@@ -895,17 +886,19 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
         )}
       </div>
 
-      <ContextMenu
-        open={!!menu}
-        anchor={menu?.anchor ?? null}
-        items={menu ? menuItems(menu.row) : []}
-        label={menu ? `Actions for ${rowLabel(menu.row)}` : 'Row actions'}
-        returnFocusRef={menuReturn}
-        onClose={() => setMenu(null)}
-      />
-      {exportColumns && onExport ? (
+      {menu ? (
         <ContextMenu
-          open={!!exportAnchor}
+          open
+          anchor={menu.anchor}
+          items={menuItems(menu.row)}
+          label={`Actions for ${rowLabel(menu.row)}`}
+          returnFocusRef={menuReturn}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+      {exportColumns && onExport && exportAnchor ? (
+        <ContextMenu
+          open
           anchor={exportAnchor}
           label="Export"
           data-testid="grid-export-menu"

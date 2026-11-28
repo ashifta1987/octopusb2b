@@ -13,7 +13,7 @@
  */
 import { requestStatusName } from '@/app/ods/account/_lib/status';
 import { requestSteps, type RequestStatusName } from '@/app/ods/account/requests/_lib/request-logic';
-import type { StepStatus } from '@octopus/ui';
+import type { StepStatus } from '@octopus/ui/selection-logic';
 
 export const RFQS_PATH = '/office/rfqs';
 /** saved-views page key (lib/office/views: a path) */

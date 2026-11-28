@@ -1,11 +1,20 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Settings2 } from 'lucide-react';
-import {
-  Button, Checkbox, EmptyState, ErrorState, KpiStrip, Modal, Money, Select, Skeleton, StatusPill, cx, formatDate, type KpiItem,
-} from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
+import { Money } from '@octopus/ui/components/money';
+
+const Modal = dynamic(() => import('@octopus/ui/components/modal').then((m) => m.Modal));
+import { Select } from '@octopus/ui/components/input';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import type { QueueItem } from '@/lib/core/work-queue';
 import type { ActivityItem, Fx, KpiFigure, PoolSoon } from '../_lib/dashboard-data';
 import {
@@ -150,29 +159,31 @@ export function DashboardShell({ firstName, roleLabel, widgets, initialHidden, s
         </div>
       )}
 
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Customise your dashboard"
-        description="Choose the panels you want to see. Only panels your role can open are listed."
-        confirmLabel="Save"
-        onConfirm={save}
-        loading={saving}
-        loadingText="Saving"
-        data-testid="dashboard-customise-dialog"
-      >
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="sr-only">Panels</legend>
-          {widgets.map((w) => (
-            <Checkbox
-              key={w}
-              label={WIDGET_LABELS[w]}
-              checked={!draft.includes(w)}
-              onCheckedChange={(on) => setDraft((d) => (on ? d.filter((x) => x !== w) : [...d, w]))}
-            />
-          ))}
-        </fieldset>
-      </Modal>
+      {open ? (
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Customise your dashboard"
+          description="Choose the panels you want to see. Only panels your role can open are listed."
+          confirmLabel="Save"
+          onConfirm={save}
+          loading={saving}
+          loadingText="Saving"
+          data-testid="dashboard-customise-dialog"
+        >
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="sr-only">Panels</legend>
+            {widgets.map((w) => (
+              <Checkbox
+                key={w}
+                label={WIDGET_LABELS[w]}
+                checked={!draft.includes(w)}
+                onCheckedChange={(on) => setDraft((d) => (on ? d.filter((x) => x !== w) : [...d, w]))}
+              />
+            ))}
+          </fieldset>
+        </Modal>
+      ) : null}
     </div>
   );
 }

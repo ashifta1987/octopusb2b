@@ -4,7 +4,7 @@
  * tab loads and fails on its own. Tabs the staff member may not see are left out (Invoices without finance/orders).
  */
 import type { ReactNode } from 'react';
-import { Tabs, type TabItem } from '@octopus/ui';
+import { Tabs, type TabItem } from '@octopus/ui/components/tabs';
 import type { CustomerTab } from '../../_lib/customer-logic';
 import type { CustomerHeaderVM } from '../../_lib/types';
 

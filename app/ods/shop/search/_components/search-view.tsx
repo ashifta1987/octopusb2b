@@ -1,7 +1,13 @@
 'use client';
 
 import { Search, Send } from 'lucide-react';
-import { Breadcrumbs, Button, Card, EmptyState, Icon, ProductCardSkeleton, ServiceSection, Skeleton } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { ProductCardSkeleton } from '@octopus/ui/components/product-card';
+import { ServiceSection } from '@octopus/ui/components/service-section';
 import { ShopCard } from '../../_components/shop-card';
 import { SHOP_SECTIONS, type ShopSectionKey } from '../../_lib/sections';
 import type { SearchResult } from '../_lib/types';

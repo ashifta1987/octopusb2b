@@ -2,7 +2,7 @@
  * ODS T9 · /admin/turnkey/projects — presentational view: whose projects (All / My), the phase funnel (counts of open +
  * on-hold projects per phase, as today), status + search (GET form, today's parameters) and the grid.
  */
-import { Button } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
 import { STATUS_FILTERS, TK_PHASES, projectsHref, type ProjectStatusFilter } from '../_lib/turnkey-logic';
 import { ProjectsGrid, type ProjectRowVM } from './projects-grid';
 import { TurnkeyHead } from './tk-ui';

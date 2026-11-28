@@ -4,7 +4,7 @@
  * Assistant queue): page head, key/value list, inline notice. Server + client safe (no hooks).
  */
 import type { ReactNode } from 'react';
-import { Breadcrumbs, type BreadcrumbItem } from '@octopus/ui';
+import { Breadcrumbs, type BreadcrumbItem } from '@octopus/ui/components/breadcrumbs';
 
 export function SalesPageHead({ crumbs, title, subtitle, meta, actions, testId }: {
   crumbs: BreadcrumbItem[]; title: ReactNode; subtitle?: ReactNode; meta?: ReactNode; actions?: ReactNode; testId?: string;

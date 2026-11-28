@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import { Star } from 'lucide-react';
-import { Button, Field, Icon, Textarea, cx } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Icon } from '@octopus/ui/icon';
+import { Textarea } from '@octopus/ui/components/input';
+import { cx } from '@octopus/ui/cx';
 import { rateTicket, replyTicket } from '@/app/account/support/actions';
 import { ActionMessage, useRun } from '../../_services/action-kit';
 

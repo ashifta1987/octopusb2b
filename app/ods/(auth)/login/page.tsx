@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { Skeleton } from '@octopus/ui/components/states';
 import { safeNext } from '@/lib/safe-next';
 import { SERVICE_TARGET } from '@/lib/signup-service';
 import { customerHome, isShopEnabled } from '@/lib/shop/flag';
@@ -22,7 +23,17 @@ type SP = Promise<{ next?: string; error?: string; state?: string; reset?: strin
  */
 export default function Page({ searchParams }: { searchParams: SP }) {
   return (
-    <Suspense fallback={<main id="main" className="min-h-screen bg-ods-surface" aria-busy="true" />}>
+    <Suspense
+      fallback={
+        <main id="main" className="grid min-h-screen place-items-center bg-ods-surface p-ods-pad-page" aria-busy="true">
+          <div className="w-full max-w-md rounded-ods-card border border-ods-line bg-ods-surface p-6 shadow-ods-card">
+            <Skeleton className="h-7 w-48" label="Loading sign in" />
+            <Skeleton silent className="mt-4 h-11 w-full rounded-ods-control" />
+            <Skeleton silent lines={3} className="mt-4" />
+          </div>
+        </main>
+      }
+    >
       <Login searchParams={searchParams} />
     </Suspense>
   );

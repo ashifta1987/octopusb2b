@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
-import { Button, Drawer, EmptyState, ErrorState, Skeleton, formatDate } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { formatDate } from '@octopus/ui/format';
 import { markStaffNotificationsReadAction, staffNotificationsAction } from '../_actions/notifications';
 import type { StaffNotification } from '@/lib/office/workspace-core';
 
@@ -67,7 +70,17 @@ export function NotificationsDrawer({
       data-testid="notifications-panel"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onOpenHref('/admin/notifications')}>
+          {/* a real link (it navigates): the click still goes through onOpenHref so the drawer closes first */}
+          <Button
+            variant="secondary"
+            size="sm"
+            href="/admin/notifications"
+            prefetch={false}
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenHref('/admin/notifications');
+            }}
+          >
             Staff inbox{inboxUnread ? ` (${inboxUnread} unread)` : ''}
           </Button>
           {unread ? (

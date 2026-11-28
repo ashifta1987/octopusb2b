@@ -3,24 +3,19 @@
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Copy, ExternalLink, FolderOpen, UserCheck } from 'lucide-react';
-import {
-  Breadcrumbs,
-  Button,
-  Card,
-  EmptyState,
-  Field,
-  Input,
-  KpiStrip,
-  OctopusDataGrid,
-  Select,
-  StatusPill,
-  Tabs,
-  Textarea,
-  cx,
-  formatDate,
-  type ContextMenuItem,
-  type GridColumn,
-} from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 import {
   FILTER_LABEL, PRIORITIES, REPLY_STATUSES, SUPPORT_PATH, TICKET_FILTERS, TICKET_STATUSES, categoryTone, claimWindowOpen, human, priorityTone, slaLabel, supportHref, ticketStatusTone,

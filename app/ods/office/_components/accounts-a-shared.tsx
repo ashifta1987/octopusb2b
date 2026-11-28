@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ErrorState } from '@octopus/ui';
+import { ErrorState } from '@octopus/ui/components/states';
 
 /** ODS T9 · Accounts batch A: whole-page failure (keeps the one H1; Try again re-renders the server data). */
 export function ErrorPage({ title }: { title: string }) {

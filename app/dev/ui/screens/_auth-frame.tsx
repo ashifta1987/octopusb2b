@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { isStaging } from '@/lib/core/account';
-import { Logo, OdsThemeRoot } from '@octopus/ui';
+import { Logo } from '@octopus/ui/logo';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 
 /**
  * Frame for the T3 sign-in fixtures (/dev/ui/screens/login-states, welcome-setup, invite): staging only (404 on live),

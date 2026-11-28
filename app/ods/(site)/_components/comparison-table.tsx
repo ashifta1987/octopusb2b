@@ -1,4 +1,5 @@
-import { cx, Icon } from '@octopus/ui';
+import { cx } from '@octopus/ui/cx';
+import { Icon } from '@octopus/ui/icon';
 import type { SiteSettings } from '@/lib/ods-site';
 import { SITE_SERVICES } from './services';
 

@@ -1,10 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { LayoutGrid, ShoppingCart, Store, UserRound, Users, ChevronRight } from 'lucide-react';
-import { BottomNav, Icon, SectionBar, Sheet, ShopHeader, type BottomNavItem, type MegaMenuColumn } from '@octopus/ui';
+import { BottomNav, type BottomNavItem } from '@octopus/ui/components/bottom-nav';
+import { Icon } from '@octopus/ui/icon';
+import type { MegaMenuColumn } from '@octopus/ui/components/mega-menu';
+import { SectionBar } from '@octopus/ui/components/section-bar';
+import { ShopHeader } from '@octopus/ui/components/shop-header';
+
+const Sheet = dynamic(() => import('@octopus/ui/components/sheet').then((m) => m.Sheet));
 import { bottomNavForPath, categoryProductsHref, sectionBarItems, sectionForPath, SHOP_PATHS } from '../_lib/sections';
 import type { CartView } from '../_lib/cart-types';
 import { useMiniCart } from './mini-cart';
@@ -139,7 +146,7 @@ export function ShopBottomNav({ cartCount: countProp, categories, poolsOn, path,
         label="Shop"
         testId="shop-bottom-nav"
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title="Categories" testId="categories-sheet">
+            <Sheet open={open} onClose={() => setOpen(false)} title="Categories" testId="categories-sheet">
         <ul className="m-0 grid list-none p-0">
           <li>
             <Link href="/shop/products" onClick={() => setOpen(false)} className="flex min-h-ods-control items-center justify-between border-b border-ods-line px-1 text-ods-body font-semibold text-ods-navy">

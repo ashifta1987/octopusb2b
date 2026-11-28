@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AuthBroadcastListener } from '@octopus/ui';
+import { AuthBroadcastListener } from '@octopus/ui/components/auth-broadcast';
 
 /**
  * ODS T8 · staff sign-in pages on the ODS theme (/staff, /staff/login, /verify, /forgot, /set-password, /workspace,

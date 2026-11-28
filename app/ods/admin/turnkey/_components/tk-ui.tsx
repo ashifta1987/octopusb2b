@@ -3,7 +3,10 @@
  * panels, status pill from today's tone, simple compact tables and load-error states.
  */
 import type { ReactNode } from 'react';
-import { Breadcrumbs, Card, ErrorState, StatusPill, type BreadcrumbItem } from '@octopus/ui';
+import { Breadcrumbs, type BreadcrumbItem } from '@octopus/ui/components/breadcrumbs';
+import { Card } from '@octopus/ui/components/card';
+import { ErrorState } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { odsTone, turnkeySections } from '../_lib/turnkey-logic';
 
 export function TurnkeyHead({ title, subtitle, crumbs, current, isAdmin, actions, showNav = true }: { title: ReactNode; subtitle?: ReactNode; crumbs?: BreadcrumbItem[]; current?: string; isAdmin: boolean; actions?: ReactNode; showNav?: boolean }) {
@@ -35,7 +38,7 @@ export function TurnkeyNav({ current, isAdmin }: { current?: string; isAdmin: bo
                 href={i.href}
                 aria-current={on ? 'page' : undefined}
                 data-testid={i.testid}
-                className={`-mb-px inline-flex h-ods-tab items-center border-b-[length:var(--ods-tab-bar)] px-3 text-ods-body no-underline ${on ? 'border-ods-blue font-bold text-ods-navy' : 'border-transparent text-ods-slate hover:text-ods-navy'}`}
+                className={`-mb-px inline-flex h-ods-tab min-h-11 items-center border-b-[length:var(--ods-tab-bar)] px-3 text-ods-body no-underline ods-tablet:min-h-0 ${on ? 'border-ods-blue font-bold text-ods-navy' : 'border-transparent text-ods-slate hover:text-ods-navy'}`}
               >
                 {i.label}
               </a>
@@ -64,7 +67,7 @@ export const TkPill = ({ label, tone, testId }: { label: string; tone: string; t
 export function SimpleTable({ caption, head, rows, numeric = [], empty, testId, minWidth = 560 }: { caption: string; head: string[]; rows: { key: string; cells: ReactNode[]; testId?: string; className?: string }[]; numeric?: number[]; empty?: ReactNode; testId?: string; minWidth?: number }) {
   if (!rows.length && empty) return <>{empty}</>;
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption} data-testid={testId}>
+    <div className="overflow-x-auto max-ods-tablet:[&_a]:inline-flex max-ods-tablet:[&_a]:min-h-11 max-ods-tablet:[&_a]:items-center max-ods-tablet:[&_button]:inline-flex max-ods-tablet:[&_button]:min-h-11 max-ods-tablet:[&_button]:items-center" tabIndex={0} role="region" aria-label={caption} data-testid={testId}>
       <table className="w-full border-collapse text-ods-table" style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -101,7 +104,7 @@ export function KeyValues({ rows, testId, labelWidth = '9rem' }: { rows: ([strin
 }
 
 export const A = ({ href, children, testId, external }: { href: string; children: ReactNode; testId?: string; external?: boolean }) => (
-  <a href={href} data-testid={testId} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined} className="inline-flex min-h-6 items-center font-semibold text-ods-blue hover:underline">{children}</a>
+  <a href={href} data-testid={testId} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined} className="inline-flex min-h-11 items-center font-semibold text-ods-blue hover:underline ods-tablet:min-h-6">{children}</a>
 );
 
 /** Blue/amber/red note line (gate texts), never colour alone: always a sentence. */

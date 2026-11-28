@@ -2,7 +2,7 @@
  * ODS T9 · /admin/turnkey/reports — presentational. Every number comes from today's tk_report_* functions; CSV downloads are
  * today's route handler (/admin/turnkey/reports/export, never rewritten). Period pills = ?months=.
  */
-import { EmptyState } from '@octopus/ui';
+import { EmptyState } from '@octopus/ui/components/states';
 import { fmtDate } from '@/lib/format';
 import { feeTotals, funnelShare, type TkAgeingRow, type TkFeeRow, type TkFunnelRow, type TkInspectorRow, type TkUnpaidRow } from '@/lib/turnkey/reports';
 import { A, LoadError, Note, Panel, SimpleTable, TurnkeyHead } from './tk-ui';

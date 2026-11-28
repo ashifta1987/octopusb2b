@@ -1,10 +1,22 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CreditCard, ExternalLink, FileText, Truck } from 'lucide-react';
-import { Breadcrumbs, Button, Card, EmptyState, MenuButton, Modal, Money, StatusPill, Stepper, Tabs, Textarea, Timeline, formatDate, type StepperStep } from '@octopus/ui';
-import { currencyPrefix } from '@/app/ods/office/accounts/invoices/_components/record-payment-drawer';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { MenuButton } from '@octopus/ui/components/menu-button';
+import { Modal } from '@octopus/ui/components/modal';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper, type StepperStep } from '@octopus/ui/components/stepper';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { Textarea } from '@octopus/ui/components/input';
+import { Timeline } from '@octopus/ui/components/timeline';
+import { formatDate } from '@octopus/ui/format';
 import type { PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import {
   ORDERS_PATH, ORDER_STEPS, SHIPMENT_HREF, docTypeLabel, isDestructiveMove, moveLabel, orderMoves, orderStepper, paymentBlock, primaryAction, reasonRequired, staffOrderStatus, stepAddsInfo, stepLabel,
@@ -12,7 +24,9 @@ import {
 } from '../_lib/order-core';
 import type { OrderRecordData } from '../_lib/types';
 import type { MoveResult, OrderPaymentInput } from '../actions';
-import { OrderPaymentDrawer } from './order-payment-drawer';
+
+const OrderPaymentDrawer = dynamic(() => import('./order-payment-drawer').then((m) => m.OrderPaymentDrawer));
+const currencyPrefix = (c: string | null | undefined) => ({ USD: 'US$', CNY: 'CN¥', HKD: 'HK$' } as Record<string, string>)[(c ?? 'USD').trim()] ?? (c ?? 'USD');
 
 export type OrderRecordActions = {
   recordPayment: (input: OrderPaymentInput) => Promise<PaymentOutcome>;
@@ -392,7 +406,7 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
               ]}
             />
           ) : null}
-          <a href={`/office/orders/${o.id}`} target="_blank" rel="noopener" className="inline-flex size-9 items-center justify-center rounded-ods-control border border-ods-line-strong text-ods-navy" aria-label={`Open ${o.code} in a new browser tab`}>
+          <a href={`/office/orders/${o.id}`} target="_blank" rel="noopener" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-ods-control border border-ods-line-strong text-ods-navy ods-tablet:size-9 ods-tablet:min-h-0 ods-tablet:min-w-0" aria-label={`Open ${o.code} in a new browser tab`}>
             <ExternalLink aria-hidden className="size-4" />
           </a>
         </div>
@@ -439,6 +453,7 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
         {moveErr ? <p role="alert" className="m-0 mt-2 text-ods-small text-ods-danger">{moveErr}</p> : null}
       </Modal>
 
+      {payDrawer ? (
       <OrderPaymentDrawer
         open={payDrawer}
         onClose={() => setPayDrawer(false)}
@@ -450,6 +465,7 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
         onSaved={() => !fixture && router.refresh()}
         initial={initialPay}
       />
+      ) : null}
     </div>
   );
 }

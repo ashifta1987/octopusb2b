@@ -2,7 +2,8 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot, ServiceSectionBoundary } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
+import { ServiceSectionBoundary } from '@octopus/ui/components/service-section-boundary';
 import { isStaging } from '@/lib/core/account';
 import { orderSections, seeAllHref, SHOP_SECTIONS } from '@/app/ods/shop/_lib/sections';
 import { ShopBottomNav, ShopTop } from '@/app/ods/shop/_components/shop-frame';
@@ -46,7 +47,7 @@ export default function ShopMainFixture({ searchParams }: { searchParams: SP }) 
         </a>
         <ShopTop cartCount={8} unread={3} walletAvailable={4250} categories={SAMPLE_CATEGORIES} poolsOn turnkeyOn suggestUrl="/dev/ui/screens/shop-main/suggest" path="/shop" />
         <main id="main" tabIndex={-1} className="flex-1 pb-[calc(60px+env(safe-area-inset-bottom))] focus:outline-none ods-tablet:pb-0">
-          <Suspense fallback={null}>
+          <Suspense fallback={<div aria-busy="true" className="min-h-screen" />}>
             <Content searchParams={searchParams} />
           </Suspense>
         </main>

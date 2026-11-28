@@ -2,8 +2,19 @@
 
 import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { ArrowUpRight, Info, PackageOpen, Send, ShieldAlert, ShoppingCart, Truck } from 'lucide-react';
-import { Breadcrumbs, Button, EmptyState, Field, Icon, Input, Money, NamedTabLink, Select, Tabs, Textarea, buttonClass, cx, formatNumber } from '@octopus/ui';
-import { COUNTRY_OPTIONS } from '@/components/store/request-schema';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Field } from '@octopus/ui/components/field';
+import { Icon } from '@octopus/ui/icon';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { Money } from '@octopus/ui/components/money';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { buttonClass } from '@octopus/ui/styles';
+import { cx } from '@octopus/ui/cx';
+import { formatNumber } from '@octopus/ui/format';
+import { COUNTRY_OPTIONS } from '@/app/ods/_lib/countries';
 import type { CartActionResult, CartTab, CartView } from '../../_lib/cart-types';
 import { useMiniCart } from '../../_components/mini-cart';
 import {
@@ -121,7 +132,7 @@ export function CartPageView({ cart: initial, initialTab, actions, initialSent =
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button href="/shop">Browse the shop</Button>
-              <Button href="/request/sourcing" variant="secondary" iconStart={Send}>
+              <Button href="/request/sourcing" prefetch={false} variant="secondary" iconStart={Send}>
                 Request a product
               </Button>
             </div>
@@ -352,7 +363,7 @@ function ShipTo({ cart, open, setOpen, onSave, pending, disabledBy }: { cart: Ca
         <span aria-hidden>·</span>
         <button
           type="button"
-          className="inline-flex min-h-[calc(var(--ods-control-h)-12px)] items-center font-semibold text-ods-blue underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-ods-blue underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-60 ods-tablet:min-h-[calc(var(--ods-control-h)-12px)] ods-tablet:min-w-0"
           aria-expanded={open}
           aria-controls={formId}
           onClick={() => setOpen(!open)}

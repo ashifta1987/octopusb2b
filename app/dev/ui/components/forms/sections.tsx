@@ -2,33 +2,23 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, Copy, Download, ExternalLink, Filter, Landmark, CreditCard, Search, Ship, Plane, TriangleAlert, Wallet, Settings } from 'lucide-react';
-import {
-  Button,
-  Checkbox,
-  DateInput,
-  Drawer,
-  Field,
-  FileDrop,
-  Icon,
-  IconButton,
-  Input,
-  Kbd,
-  Modal,
-  NumberInput,
-  QuantityStepper,
-  RadioCards,
-  Select,
-  Switch,
-  Tabs,
-  Textarea,
-  ToastProvider,
-  Tooltip,
-  formatMoney,
-  parseDecimal,
-  useToast,
-  type FileDropItem,
-  type OdsDensity,
-} from '@octopus/ui';
+import { Button, IconButton, Kbd } from '@octopus/ui/components/button';
+import { Checkbox, Switch } from '@octopus/ui/components/checkbox';
+import { DateInput } from '@octopus/ui/components/date-input';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { FileDrop, type FileDropItem } from '@octopus/ui/components/file-drop';
+import { Icon } from '@octopus/ui/icon';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { Modal } from '@octopus/ui/components/modal';
+import { NumberInput, QuantityStepper } from '@octopus/ui/components/number-input';
+import { RadioCards } from '@octopus/ui/components/radio-cards';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { ToastProvider, useToast } from '@octopus/ui/components/toast';
+import { Tooltip } from '@octopus/ui/components/tooltip';
+import { formatMoney } from '@octopus/ui/format';
+import { parseDecimal } from '@octopus/ui/form-utils';
+import type { OdsDensity } from '@octopus/ui/tokens';
 import { Demo, DensityPair, State } from '../_demo';
 
 const grid = 'grid min-w-0 grid-cols-1 gap-4 ods-tablet:grid-cols-2';

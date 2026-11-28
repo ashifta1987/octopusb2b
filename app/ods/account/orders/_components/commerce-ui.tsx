@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import {Breadcrumbs, ErrorState, type BreadcrumbItem } from '@octopus/ui';
+import { Breadcrumbs, type BreadcrumbItem } from '@octopus/ui/components/breadcrumbs';
+import { ErrorState } from '@octopus/ui/components/states';
 import { OdsButton } from './ods-button';
 
 /**

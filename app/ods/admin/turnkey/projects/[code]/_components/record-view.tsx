@@ -4,7 +4,9 @@
  * panels in fixtures) so every tab loads and fails on its own.
  */
 import type { ReactNode } from 'react';
-import { Breadcrumbs, Stepper, Tabs } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { Tabs } from '@octopus/ui/components/tabs';
 import { fmtDate } from '@/lib/format';
 import { phaseLabel, tkStatus } from '@/lib/turnkey/format';
 import { PROJECT_TABS, PROJECT_TAB_LABEL, phaseSteps, type ProjectTab } from '../../../_lib/turnkey-logic';

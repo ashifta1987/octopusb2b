@@ -2,8 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Button, Card, Checkbox, Field, Input, Select } from '@octopus/ui';
-import { createClient } from '@/lib/supabase/client';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select } from '@octopus/ui/components/input';
 import { COUNTRY_NAMES } from '@/lib/format';
 import { submitKyc, type KycInput } from '@/app/account/kyc/actions';
 import { KYC_DOCS } from '@/components/account/kyc-docs';
@@ -56,6 +59,7 @@ export function KycPanelForm({ mode, initial, existingDocs, latestSubmissionId, 
     setFiles((p) => ({ ...p, [t]: f }));
   };
   async function uploadDocs(submissionId: string, org: string, carryOver: boolean) {
+    const { createClient } = await import('@/lib/supabase/client');
     const sb = createClient();
     const rows: { submission_id: string; org_id: string; doc_type: string; storage_path: string; file_name: string | null }[] = [];
     for (const d of KYC_DOCS) {

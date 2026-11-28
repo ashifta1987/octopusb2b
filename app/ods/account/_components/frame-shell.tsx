@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 
 /**
  * ODS T6 · My account frame layout (server-safe; no data). Used by app/ods/account/layout.tsx (slots wrapped in

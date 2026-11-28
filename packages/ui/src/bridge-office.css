@@ -71,9 +71,30 @@
 
 /* phones: ≥ 44 px tap targets even in the compact staff frame (Part 2.2 "Tap targets ≥ 44 px always on phones") */
 @media (max-width: 767px) {
-  [data-theme="ods"] .ods-office[data-density="compact"] {
+  [data-theme="ods"] .ods-office[data-density="compact"],
+  [data-theme="ods"] .ods-office [data-density="compact"],
+  [data-theme="ods"][data-density="compact"]:has(.ods-office) {
     --ods-control-h: 44px;
     --ods-row-h: 44px;
+    --ods-tab-h: 48px;
+  }
+  [data-theme="ods"] .ods-office .chip {
+    min-height: 44px;
+  }
+  [data-theme="ods"] .ods-office :is(summary, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  [data-theme="ods"] .ods-office :is(button:not([role="switch"]), select, input[type="file"], input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+    min-height: 44px;
+  }
+  [data-theme="ods"] .ods-office button[role="switch"] {
+    box-sizing: border-box;
+    min-height: 44px;
+    min-width: 44px;
+    border-block: 10px solid transparent;
+    background-clip: padding-box;
   }
 }
 

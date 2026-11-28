@@ -49,8 +49,9 @@ const setFeatures = (value: Record<string, boolean>) => adminClient().from('site
 /** Desktop: the Dropship area inside the ODS frame (twin of `dropship-merchant-shell` visible). */
 async function expectOdsDropship(page: Page) {
   await expect(page.locator('[data-testid="ods-dropship-area"]:visible')).toHaveCount(1);
-  await expect(page.getByTestId('account-sidebar')).toBeVisible();
-  await expect(page.getByTestId('dropship-group')).toBeVisible();
+  // Next 16 keeps the previous route's tree hidden (<Activity mode="hidden">), so count only the visible frame
+  await expect(page.locator('[data-testid="account-sidebar"]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-testid="dropship-group"]:visible').first()).toBeVisible();
 }
 /** Phones: open the More sheet from the account BottomNav and return the Dropshipping sub-list inside it. */
 async function openMoreDropship(page: Page): Promise<Locator> {
@@ -116,7 +117,8 @@ test.describe('replaces dropship-u1.spec.ts:258 (flag off → no merchant shell;
       await page.setViewportSize({ width: 1280, height: 1000 });
       await customerLogin(page, notEnabled!, '/account/dropship');
       await page.goto('/account/dropship');
-      await expect(page.getByTestId('account-sidebar')).toBeVisible();
+      // Next 16 keeps the previous route's tree hidden (<Activity mode="hidden">), so count only the visible frame
+      await expect(page.locator('[data-testid="account-sidebar"]:visible')).toHaveCount(1);
       // The `ods-dropship-area` wrapper is only the restyle root and is always present; "no merchant app" in ODS = no
       // Dropshipping sub-items (today's rule: the merchant menu only with dropship_v2_ui ON).
       await expect(page.getByTestId('dropship-sidebar')).toHaveCount(0);

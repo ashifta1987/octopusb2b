@@ -3,7 +3,14 @@
 import { useId, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Send } from 'lucide-react';
-import { Button, Checkbox, Drawer, Field, Icon, Input, NamedTabLink, Segmented, Select, Textarea } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Icon } from '@octopus/ui/icon';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { Segmented } from '@octopus/ui/components/segmented';
 import type { ApplyInput } from '@/app/(store)/3pl/apply/actions';
 import { WAREHOUSE_VIEWS, WH_BANDS, WH_CHANNELS, WH_ROUTES, warehouseHref, type QuoteDefaults, type WarehouseView } from '../_lib/warehouse-logic';
 

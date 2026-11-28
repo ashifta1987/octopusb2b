@@ -2,7 +2,14 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, DataTable, EmptyState, KpiStrip, Modal, StatusPill, Switch, cx } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { DataTable } from '@octopus/ui/components/data-table';
+import { EmptyState } from '@octopus/ui/components/states';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { Modal } from '@octopus/ui/components/modal';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Switch } from '@octopus/ui/components/checkbox';
+import { cx } from '@octopus/ui/cx';
 import { goStepUp } from '@/components/admin/client';
 import { setSetting } from '@/app/admin/actions';
 import { moderateCampaign, savePlacement } from '@/app/admin/ads/actions';

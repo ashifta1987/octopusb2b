@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { OdsDensity } from '@octopus/ui';
+import type { OdsDensity } from '@octopus/ui/tokens';
 
 /**
  * Demo helpers for /dev/ui/components/* (T2). No hooks and no 'use client', so they work inside client section files.

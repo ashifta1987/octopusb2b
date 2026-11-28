@@ -1,7 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { FilterPills, Field, Select } from '@octopus/ui';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { Field } from '@octopus/ui/components/field';
+import { Select } from '@octopus/ui/components/input';
 import { POOL_FILTERS, POOL_SORTS, poolsListHref, type PoolFilter, type PoolSort } from '../_lib/pool-logic';
 
 /**

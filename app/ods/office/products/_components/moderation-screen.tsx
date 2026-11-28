@@ -3,7 +3,12 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Copy, PlayCircle, XCircle } from 'lucide-react';
-import { Button, Drawer, KpiStrip, OctopusDataGrid, Tabs, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
 import { MODERATION_TABS, matchesModerationTab, moderationActions, moderationIssues, productPill, tierRanges, type ModerationTab } from '../../../admin/_catalogue/core';
 import { KV, Note, NoPermission, PageHead, PillView, RunMsg, useConfirm, useRun } from '../../../admin/_catalogue/kit';
 
@@ -160,7 +165,7 @@ function ProductDrawer({ p, onClose, actions, onDone }: { p: ProductDetail; onCl
             {images.slice(0, 6).map((u, i) => (
               <div role="listitem" key={u} className="size-24 shrink-0 overflow-hidden rounded-ods-control border border-ods-line bg-ods-canvas">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={u} alt={`${p.title} — photo ${i + 1}`} className="size-full object-cover" />
+                <img src={u} alt={`${p.title} — photo ${i + 1}`} width={96} height={96} loading="lazy" decoding="async" className="size-full object-cover" />
               </div>
             ))}
           </div>

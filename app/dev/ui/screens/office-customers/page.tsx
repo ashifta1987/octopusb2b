@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Breadcrumbs, OdsThemeRoot } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { companyStatusName, isKycFilter, KYC_FILTERS } from '@/app/ods/admin/customers/_lib/customer-logic';
 import { CustomersList, type CustomerListRow } from '@/app/ods/admin/customers/_components/customers-list';

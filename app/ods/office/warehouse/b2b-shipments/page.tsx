@@ -15,7 +15,9 @@ import { isWarehouseMember } from '@/lib/warehouse-retire-server';
 import { B2B_SHIPMENTS_PATH, isUuid } from '@/lib/warehouse-retire';
 import { getDivisionScope } from '@/lib/divisions/scope';
 import { priceTrial, createShipment } from '@/app/office/actions';
-import { StatusPill, Button } from '@octopus/ui';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Button } from '@octopus/ui/components/button';
+import { Skeleton } from '@octopus/ui/components/states';
 import { applyShippingAccess, b2bShippingAccess, b2bView, carrierStatusText, type ReadyRow, type ShipEvent, type ShipmentRow } from './_lib/shipping-core';
 import { B2bShipments } from './_components/b2b-shipments';
 import { CreateShipment } from './_components/create-shipment';
@@ -33,7 +35,7 @@ type SP = Promise<{ order?: string; view?: string }>;
 export default function Page(props: { searchParams: SP }) {
   return (
     <div className="grid min-w-0 gap-3" data-testid="b2b-shipments-page">
-      <Suspense fallback={<SalesPageHead crumbs={[{ label: 'Warehouse' }, { label: 'B2B shipments' }]} title="B2B shipments" />}>
+      <Suspense fallback={<Skeleton lines={5} label="Loading B2B shipments…" />}>
         <Content {...props} />
       </Suspense>
     </div>

@@ -2,7 +2,7 @@
  * SAMPLE data for the staging-only Back Office frame fixture (/dev/ui/screens/office-frame). Labelled sample; never used
  * by real pages. Names, numbers and records are invented for design review.
  */
-import type { WorkspaceTab } from '@octopus/ui';
+import type { WorkspaceTab } from '@octopus/ui/workspace-state';
 import type { OfficeFrameData } from '@/app/ods/office/_lib/frame-data';
 import type { PaletteRecord } from '@/app/ods/office/_lib/search-core';
 import type { StaffNotification } from '@/lib/office/workspace-core';

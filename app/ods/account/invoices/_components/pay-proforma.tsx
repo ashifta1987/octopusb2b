@@ -3,7 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { DollarSign } from 'lucide-react';
-import { Button, Modal } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Modal } from '@octopus/ui/components/modal';
 
 export type PayProformaAction = (prev: { ok: boolean; message: string } | null, fd: FormData) => Promise<{ ok: boolean; message: string }>;
 

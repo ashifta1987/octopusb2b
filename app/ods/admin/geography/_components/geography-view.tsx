@@ -7,7 +7,14 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Drawer, Field, FilterPills, KpiStrip, OctopusDataGrid, Panel, Select, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Panel } from '@octopus/ui/components/card';
+import { Select } from '@octopus/ui/components/input';
 import { money, CURRENCIES } from '@/lib/format';
 import { KYC_OPTIONS, PERIODS, exportHref, geoHref, isMixed, pct, share, topCities, topRegion, type GeoCountryRow, type GeoFilters, type GeoRegionCard } from '../_lib/geography-core';
 import { KeyValueList } from '@/app/ods/office/_components/sales-bits';

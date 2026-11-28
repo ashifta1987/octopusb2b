@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 /** params are URL data: read inside <Suspense> so navigations stay instant (Cache Components). Prerendered per name. */
 export default function ServiceRoute({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-[480px] bg-ods-canvas" />}>
+    <Suspense fallback={<div aria-busy="true" className="min-h-screen bg-ods-canvas" />}>
       <Content params={params} />
     </Suspense>
   );

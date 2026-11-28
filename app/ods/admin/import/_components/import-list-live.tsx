@@ -1,6 +1,5 @@
 'use client';
 
-import { createClient } from '@/lib/supabase/client';
 import { createImportUploads, stageImportRun } from '@/app/admin/import/actions';
 import { ImportListScreen, type ImportListProps } from './import-list';
 
@@ -13,6 +12,7 @@ export function ImportListLive(props: Omit<ImportListProps, 'actions'>) {
         createUploads: createImportUploads,
         stage: stageImportRun,
         uploadFile: async (path, token, file) => {
+          const { createClient } = await import('@/lib/supabase/client');
           const { error } = await createClient().storage.from('imports').uploadToSignedUrl(path, token, file, { contentType: file.type || undefined });
           return { error: error ? error.message : null };
         },

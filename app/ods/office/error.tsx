@@ -1,4 +1,8 @@
 'use client';
 
-// ODS T8: today's error boundary for this segment, unchanged.
-export { default } from '@/app/office/error';
+// ODS T10: ODS error boundary for /office/*.
+import { OdsRouteError } from '../_components/route-error';
+
+export default function OfficeError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return <OdsRouteError error={error} reset={reset} homeHref="/office" homeLabel="Back to Back Office" />;
+}

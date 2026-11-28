@@ -3,7 +3,9 @@
 import { useRef, useState, type KeyboardEvent, type UIEvent } from 'react';
 import Image from 'next/image';
 import { ImageIcon } from 'lucide-react';
-import { Icon, cx, type ProductCardImage } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { cx } from '@octopus/ui/cx';
+import type { ProductCardImage } from '@octopus/ui/components/product-card';
 
 /**
  * Product gallery (Part 5.4 item 2). Desktop / tablet: main image + up to 4 thumbnails (buttons, aria-pressed; arrow

@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { Landmark, Wallet } from 'lucide-react';
-import {Card, EmptyState, Icon, Money, Skeleton, StatusPill } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { OdsButton } from '../../orders/_components/ods-button';
 import { curLabel, dateText, moneyText, units } from '../../orders/_lib/commerce-format';
 import { KV, PageHead, PanelError } from '../../orders/_components/commerce-ui';

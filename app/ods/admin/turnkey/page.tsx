@@ -8,7 +8,7 @@ import { getDivisionScope } from '@/lib/divisions/scope';
 import { money } from '@/lib/format';
 import type { TkService } from '@/lib/turnkey/format';
 import type { TkDashboard } from '@/lib/turnkey/reports';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { overviewTab } from './_lib/turnkey-logic';
 import { OverviewView, type CatalogueRow, type LeadRow } from './_components/overview-view';
 

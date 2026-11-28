@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { DataTable, StatusPill, formatDate, formatNumber, type DataTableColumn } from '@octopus/ui';
+import { DataTable, type DataTableColumn } from '@octopus/ui/components/data-table';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate, formatNumber } from '@octopus/ui/format';
 import { coverText } from '@/lib/warehouse-w5';
 import { stockLevel } from '../../_services/logic';
 

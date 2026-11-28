@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { isStaging } from '@/lib/core/account';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { AccountFrameShell } from '@/app/ods/account/_components/frame-shell';
 import { AccountBottomBar, AccountSidebarNav, AccountTop } from '@/app/ods/account/_components/account-frame';
 import type { AccountFrameData } from '@/app/ods/account/_lib/types';

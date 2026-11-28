@@ -7,7 +7,14 @@
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { FilePlus2 } from 'lucide-react';
-import { Button, Card, Drawer, EmptyState, Money, OctopusDataGrid, StatusPill, formatDate, formatNumber, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Money } from '@octopus/ui/components/money';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate, formatNumber } from '@octopus/ui/format';
 import { QuoteForm } from '@/components/backoffice/quote-form';
 import type { ActionResult } from '@/components/backoffice/action-form';
 import { currencyLabel, customisationLabel, quoteStatusName, type RfqLineVM } from '../_lib/rfq-core';

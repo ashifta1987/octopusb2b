@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { ShoppingCart } from 'lucide-react';
-import {Card, EmptyState, Icon, Money, Skeleton, StatusPill } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { OdsButton, type OdsIconKey } from './ods-button';
 import { curLabel, units } from '../_lib/commerce-format';
 import {
@@ -37,7 +41,7 @@ export function OrdersView({ state, status, list, base = '/account/orders' }: Or
       title="Orders"
       subtitle="Everything you've ordered, in every service."
       actions={
-        <OdsButton href="/request/sourcing" icon="plus" data-testid="new-request">
+        <OdsButton href="/request/sourcing" prefetch={false} icon="plus" data-testid="new-request">
           New request
         </OdsButton>
       }
@@ -239,7 +243,7 @@ function OrdersCards({ rows }: { rows: OrderRowVM[] }) {
       {rows.map((r) => (
         <li key={r.id} className="rounded-ods-card border border-ods-line bg-ods-surface p-4" data-testid="order-row" data-status={r.statusName} data-ref={r.ref}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <Link href={orderHref(r)} className="font-bold text-ods-navy underline-offset-4 hover:underline">
+            <Link href={orderHref(r)} className="inline-flex min-h-11 items-center font-bold text-ods-navy underline-offset-4 hover:underline ods-tablet:min-h-0">
               {r.ref}
             </Link>
             <OrderStatus r={r} />

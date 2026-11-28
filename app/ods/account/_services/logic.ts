@@ -4,7 +4,7 @@
  * no 'use client' (so server pages can call these). The database (RLS + RPCs) decides what is allowed; nothing here grants
  * anything, and nothing here changes a money calculation.
  */
-import type { StatusTone } from '@octopus/ui';
+import type { StatusTone } from '@octopus/ui/status';
 import { companyStatusName, kycState } from '../_lib/status';
 
 /* ───────── URL state (2.8) ───────── */

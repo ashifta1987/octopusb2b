@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { Bell } from 'lucide-react';
-import { Button } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
 import type { NotifyAction } from './pool-types';
 
 /**

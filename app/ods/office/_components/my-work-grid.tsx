@@ -2,7 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, FilterPills, KpiStrip, OctopusDataGrid, StatusPill, Switch, cx, type GridColumn, type GridFilterChip } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn, type GridFilterChip } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Switch } from '@octopus/ui/components/checkbox';
+import { cx } from '@octopus/ui/cx';
 import type { QueueItem } from '@/lib/core/work-queue';
 import { workStatus } from '../_lib/dashboard-core';
 import { useOfficeWorkspace } from './office-context';

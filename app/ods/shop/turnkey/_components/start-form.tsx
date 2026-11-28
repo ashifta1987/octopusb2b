@@ -2,7 +2,12 @@
 
 import { useId, useState, useTransition } from 'react';
 import { Check, Info, Send } from 'lucide-react';
-import { Button, Field, FileDrop, Icon, Input, NamedTabLink, Select, Textarea, type FileDropItem } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { FileDrop, type FileDropItem } from '@octopus/ui/components/file-drop';
+import { Icon } from '@octopus/ui/icon';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
 import { COUNTRY_NAMES } from '@/lib/format';
 import type { EnquiryInput } from '@/app/account/turnkey/actions';
 import { BRIEF_MIN, TURNKEY_FILE_MAX_BYTES, budgetError, buildTurnkeyPlan, startMissing, type TurnkeyStartValues } from '../_lib/turnkey-logic';

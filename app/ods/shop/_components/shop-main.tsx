@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Send } from 'lucide-react';
-import { buttonClass, Icon } from '@octopus/ui';
+import { buttonClass } from '@octopus/ui/styles';
+import { Icon } from '@octopus/ui/icon';
 import Link from 'next/link';
 import { SHOP_SECTIONS, type ShopSectionKey } from '../_lib/sections';
 import { ShopJumpBar } from './shop-jump-bar';
@@ -55,7 +56,7 @@ export function RequestProductPanel() {
         </h2>
         <p className="m-0 mt-1 text-ods-small text-ods-slate">Tell us the product, quantity and target price. Our sourcing team finds it and sends you quotes.</p>
       </div>
-      <Link href="/request/sourcing" className={`${buttonClass('primary', 'md')} shrink-0 self-start ods-tablet:self-center`}>
+      <Link href="/request/sourcing" prefetch={false} className={`${buttonClass('primary', 'md')} shrink-0 self-start ods-tablet:self-center`}>
         <Icon icon={Send} />
         Request a product
       </Link>

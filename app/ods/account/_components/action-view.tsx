@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { CalendarClock, Inbox } from 'lucide-react';
-import { EmptyState, Icon, Skeleton, buttonClass, cx } from '@octopus/ui';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { buttonClass } from '@octopus/ui/styles';
+import { cx } from '@octopus/ui/cx';
 import type { WaitingActionType } from '@/lib/core/waiting-items';
 import { ACCOUNT_PATHS } from '../_lib/nav';
 import { WAITING_TYPE_ORDER } from '../_lib/status';

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { EmptyState } from '@octopus/ui';
+import { EmptyState } from '@octopus/ui/components/states';
 import { RecoveryCompare, type CompareRow } from '@/components/admin/backups/recovery';
 import { MONEY_TABLES, errorText } from '@/components/admin/backups/shared';
 import { Panel, PanelSkeleton } from '@/app/ods/office/_components/dashboard';

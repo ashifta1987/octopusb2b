@@ -5,7 +5,16 @@
  */
 import type { ReactNode } from 'react';
 import { ExternalLink, FilePlus2 } from 'lucide-react';
-import { Breadcrumbs, Card, EmptyState, ErrorState, Money, StatusPill, Stepper, Tabs, Timeline, buttonClass, formatDate, formatNumber, formatTime, type TabItem, type TimelineItem } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { Tabs, type TabItem } from '@octopus/ui/components/tabs';
+import { Timeline, type TimelineItem } from '@octopus/ui/components/timeline';
+import { buttonClass } from '@octopus/ui/styles';
+import { formatDate, formatNumber, formatTime } from '@octopus/ui/format';
 import { closedNote, currencyLabel, rfqSteps, type RecordTab } from '../_lib/rfq-core';
 import type { QuoteRowVM, RfqRecordVM, ThreadVM } from '../_lib/rfq-data';
 

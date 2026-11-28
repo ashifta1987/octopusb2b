@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowLeft, ArrowRight, DollarSign, Download, Eye, FileText, HelpCircle, LayoutGrid, List, MessageSquare, Plus, Truck, Users, Wallet, type LucideIcon } from 'lucide-react';
-import { Button, type ButtonProps } from '@octopus/ui';
+import { Button, type ButtonProps } from '@octopus/ui/components/button';
 
 /** Icon names server components can pass (a lucide component itself can't cross the server → client boundary). */
 export const ODS_BUTTON_ICONS = {

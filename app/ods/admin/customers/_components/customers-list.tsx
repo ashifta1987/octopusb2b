@@ -6,7 +6,10 @@
  */
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { FilterPills, OctopusDataGrid, StatusPill, formatDate, type GridColumn } from '@octopus/ui';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import { KYC_FILTERS, type KycFilter } from '../_lib/customer-logic';
 import type { CompanyStatusName } from '../_lib/customer-logic';
 

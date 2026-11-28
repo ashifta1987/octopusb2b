@@ -1,24 +1,18 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, FilePlus2, MessageSquare, Save, UserRound } from 'lucide-react';
-import {
-  Breadcrumbs,
-  Button,
-  Input,
-  KpiStrip,
-  Modal,
-  Money,
-  OctopusDataGrid,
-  StatusPill,
-  Tabs,
-  formatDate,
-  formatNumber,
-  type ContextMenuItem,
-  type GridColumn,
-  type KpiItem,
-} from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
+import { Money } from '@octopus/ui/components/money';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate, formatNumber } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 import { listViewsAction, saveViewAction } from '@/app/ods/office/_actions/views';
 import type { OfficeResult, SavedView, SaveViewInput } from '@/lib/office/workspace-core';
@@ -26,6 +20,8 @@ import {
   BUILTIN_VIEWS, RFQS_PATH, RFQ_TABS, RFQ_VIEWS_PAGE, acceptsQuotes, currencyLabel, queryFromView, rfqQueryHref, type RfqQuery, type RfqTab,
 } from '../_lib/rfq-core';
 import type { RfqKpis, RfqRowVM } from '../_lib/rfq-data';
+
+const SaveViewModal = dynamic(() => import('@/app/ods/office/_components/save-view-modal').then((m) => m.SaveViewModal));
 
 export type RfqsViewsActions = {
   listViews: (page: string) => Promise<OfficeResult<SavedView[]>>;
@@ -325,13 +321,18 @@ export function RfqsScreen({ basePath = RFQS_PATH, extraParams, query, result, p
         <p className="m-0 text-ods-small text-ods-slate">Showing the first 200 requests of this tab (same limit as before). Use search or a narrower tab.</p>
       ) : null}
 
-      <Modal open={saveOpen} onClose={() => setSaveOpen(false)} title="Save as view" description="Saves this tab and search as one of your views." confirmLabel="Save view" onConfirm={() => void doSaveView()}>
-        <label className="flex flex-col gap-1 text-ods-label font-semibold text-ods-navy">
-          View name
-          <Input value={viewName} onChange={(e) => setViewName(e.target.value)} maxLength={60} placeholder="e.g. Sales · to quote" />
-        </label>
-        {viewMsg ? <p className="mt-2 text-ods-small text-ods-danger">{viewMsg}</p> : null}
-      </Modal>
+      {saveOpen ? (
+        <SaveViewModal
+          open
+          onClose={() => setSaveOpen(false)}
+          description="Saves this tab and search as one of your views."
+          value={viewName}
+          onChange={setViewName}
+          onConfirm={() => void doSaveView()}
+          placeholder="e.g. Sales · to quote"
+          error={viewMsg}
+        />
+      ) : null}
     </div>
   );
 }

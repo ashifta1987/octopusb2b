@@ -144,7 +144,7 @@ export function AccountTopbar({
                 New request
               </button>
             ) : (
-              <Link href={newRequestHref} className={buttonClass('primary')}>
+              <Link href={newRequestHref} prefetch={newRequestHref.startsWith('/request/') ? false : undefined} className={buttonClass('primary')}>
                 <Icon icon={Plus} />
                 New request
               </Link>

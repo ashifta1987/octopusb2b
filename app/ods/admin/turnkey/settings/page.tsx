@@ -5,7 +5,7 @@ import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { money } from '@/lib/format';
 import type { TkSettings } from '@/lib/turnkey/reports';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { SettingsView } from '../_components/settings-view';
 
 export const metadata = { title: 'Turnkey settings' };

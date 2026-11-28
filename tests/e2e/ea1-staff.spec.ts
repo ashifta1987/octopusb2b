@@ -252,7 +252,8 @@ test('EA-1 axe: rates, duty and fees at 1280 px and 390 px', async ({ page }) =>
     await page.setViewportSize({ width: w, height: h });
     for (const route of ['/office/dropship/rates', '/office/dropship/compliance', '/office/dropship/fees', '/office/dropship/requests']) {
       await page.goto(route);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.locator('h1').filter({ visible: true })).toHaveCount(1);
       await checkAxe(page, `${route} @${w}`);
     }
   }

@@ -4,7 +4,7 @@
  * else with turnkey:view sees the values. Every change is audited (recent changes list).
  */
 import type { ReactNode } from 'react';
-import { EmptyState } from '@octopus/ui';
+import { EmptyState } from '@octopus/ui/components/states';
 import { fmtDate } from '@/lib/format';
 import { settingChangeLabel, type TkSettings } from '@/lib/turnkey/reports';
 import { DepositCustomSetting, DepositSetting } from '@/components/turnkey/quote-staff';

@@ -9,7 +9,7 @@ import { requireStaffOrManager } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { brandMoves, type BrandRow } from '@/lib/brand-projects';
 import { BrandStatusControls } from '@/app/admin/brand-projects/status-controls';
-import { Card } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
 import { BrandHeader, BrandHistory, BrandLogos, BrandOverview, BrandRecordView, type HistoryRow } from '../_components/brand-record';
 import { BrandStatusDrawer } from '../_components/status-drawer';
 import { isBrandRecordTab, type BrandRecordTab } from '../_lib/brand-core';

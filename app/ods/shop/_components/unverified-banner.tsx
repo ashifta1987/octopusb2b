@@ -1,5 +1,7 @@
 import { ArrowUpRight, ShieldAlert } from 'lucide-react';
-import { buttonClass, Icon, NamedTabLink } from '@octopus/ui';
+import { buttonClass } from '@octopus/ui/styles';
+import { Icon } from '@octopus/ui/icon';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
 import { SHOP_PATHS } from '../_lib/sections';
 
 /**

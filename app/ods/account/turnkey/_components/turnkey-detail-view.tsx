@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { Button, Card, EmptyState, StatusPill, Stepper, Tabs, Timeline, formatDate, type StepperStep } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper, type StepperStep } from '@octopus/ui/components/stepper';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { Timeline } from '@octopus/ui/components/timeline';
+import { formatDate } from '@octopus/ui/format';
 import { countryName } from '@/lib/factory-label';
 import { money } from '@/lib/format';
 import {
@@ -319,7 +326,7 @@ export function TurnkeyDetailView({ d, tab, tabParam = 'tab' }: { d: TurnkeyDeta
                       <ul aria-label="Inspection photos" className="m-0 grid list-none grid-cols-3 gap-2 p-0 ods-tablet:grid-cols-4">
                         {i.photos.map((ph, n) => ph.url ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <li key={ph.id}><a href={ph.url} target="_blank" rel="noopener noreferrer" className="block"><img src={ph.url} alt={`${inspectionLabel(i.kind, i.round)} photo ${n + 1}`} className="aspect-square w-full rounded-ods-control border border-ods-line object-cover" /></a></li>
+                          <li key={ph.id}><a href={ph.url} target="_blank" rel="noopener noreferrer" className="block"><img src={ph.url} alt={`${inspectionLabel(i.kind, i.round)} photo ${n + 1}`} width={240} height={240} loading="lazy" decoding="async" className="aspect-square w-full rounded-ods-control border border-ods-line object-cover" /></a></li>
                         ) : null)}
                       </ul>
                     ) : null}

@@ -3,7 +3,17 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Pencil } from 'lucide-react';
-import { Button, Card, Drawer, Field, Input, KpiStrip, Modal, OctopusDataGrid, Select, StatusPill, Tabs, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { Modal } from '@octopus/ui/components/modal';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
 import type { PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import { PLATFORM_SETTINGS, WALLET_TABS, creditSource, fmtMinor, human, topupPill, totalsText, type WalletPerms } from '../../finance/_accounts-b/core';
 import { KV, Note, NoPermission, OutcomeNote, PageHead, PillView, RunMsg, useRun } from '../../finance/_accounts-b/kit';

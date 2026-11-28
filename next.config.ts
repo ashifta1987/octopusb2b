@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: 'https', hostname: '*.supabase.co', pathname: '/storage/v1/object/public/site-media/**' }],
   },
   // authInterrupts: forbidden() → 403 page for another supplier's product in the distributor portal (item 3, 8 Nov 2026)
-  experimental: { serverActions: { bodySizeLimit: '6mb' }, authInterrupts: true },
+  experimental: { serverActions: { bodySizeLimit: '6mb' }, authInterrupts: true, optimizePackageImports: ['lucide-react', '@octopus/ui'] },
   partialPrefetching: true,
   // Turnkey T0 (26 Nov 2026): the ADDON-31 project, Atlas and lead pages are retired; their URLs go to the Turnkey overview.
   // Design handoff (Nov 2026): /turnkey is the overview (page 07) and the live catalogue is /turnkey/catalogue (page 08), so `catalogue` is excluded too.

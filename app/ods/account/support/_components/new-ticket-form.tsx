@@ -2,8 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, FileDrop, Input, RadioCards, Select, Textarea, formatDate, type FileDropItem } from '@octopus/ui';
-import { createClient } from '@/lib/supabase/client';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { FileDrop, type FileDropItem } from '@octopus/ui/components/file-drop';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { RadioCards } from '@octopus/ui/components/radio-cards';
+import { formatDate } from '@octopus/ui/format';
 import { createTicket } from '@/app/account/support/actions';
 import { ActionMessage, type ActionMsg } from '../../_services/action-kit';
 import { Notice } from '../../_services/ui';
@@ -80,6 +84,7 @@ export function NewTicketForm({ orders, orgId, now, defaultOrderId, defaultSubje
     try {
       const attachments: { path: string; name: string }[] = [];
       if (files.length) {
+        const { createClient } = await import('@/lib/supabase/client');
         const sb = createClient();
         for (let i = 0; i < files.length; i++) {
           const f = files[i].file;

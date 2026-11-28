@@ -2,7 +2,17 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { ExternalLink, FileText } from 'lucide-react';
-import { Button, Drawer, Field, IconButton, Input, Kbd, Money, NumberInput, Select, Skeleton, StatusPill, Tabs, formatDate, cx } from '@octopus/ui';
+import { Button, IconButton, Kbd } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select } from '@octopus/ui/components/input';
+import { Money } from '@octopus/ui/components/money';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { Skeleton } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
+import { cx } from '@octopus/ui/cx';
 import type { InvoiceActivityItem } from '../actions';
 import { amountToMinor, payableMinor, secondApproverNote, validatePayment, type InvoiceRow, type PaymentOutcome } from '../_lib/invoice-core';
 

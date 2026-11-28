@@ -1,7 +1,8 @@
 'use client';
 /** ODS T9 · Turnkey client projects grid (OctopusDataGrid, compact). Rows open the project record. Phones: read-only list. */
 import { useRouter } from 'next/navigation';
-import { OctopusDataGrid, formatDate, type GridColumn } from '@octopus/ui';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { formatDate } from '@octopus/ui/format';
 import { phaseLabel, tkStatus } from '@/lib/turnkey/format';
 import { TkPill } from './tk-ui';
 

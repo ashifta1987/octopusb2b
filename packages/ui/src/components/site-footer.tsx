@@ -42,7 +42,7 @@ export function SiteFooter({ columns, summary, legalName, year, localeLabel = 'E
                   <ul className="mt-2 grid">
                     {col.links.map((l) => (
                       <li key={l.href + l.label}>
-                        <Link href={l.href} className="inline-flex min-h-[calc(var(--ods-control-h)-8px)] items-center rounded-ods-control text-ods-table text-white/80 hover:text-white hover:underline">
+                        <Link href={l.href} className="inline-flex min-h-11 min-w-11 items-center rounded-ods-control text-ods-table text-white/80 hover:text-white hover:underline ods-tablet:min-h-[calc(var(--ods-control-h)-8px)] ods-tablet:min-w-0">
                           {l.label}
                         </Link>
                       </li>

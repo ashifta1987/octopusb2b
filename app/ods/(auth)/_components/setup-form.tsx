@@ -1,7 +1,12 @@
 'use client';
 
 import { useActionState, useState, type FormEvent } from 'react';
-import { Button, Field, Icon, Input, Select, ODS_SERVICE_ICONS, odsServices, cx, type OdsServiceKey } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Icon, ODS_SERVICE_ICONS } from '@octopus/ui/icon';
+import { Input, Select } from '@octopus/ui/components/input';
+import { odsServices, type OdsServiceKey } from '@octopus/ui/tokens';
+import { cx } from '@octopus/ui/cx';
 import { normalizeE164, OTHER_COUNTRY, PHONE_ERROR, PHONE_HINT, SETUP_ROLES } from '@/lib/ods-auth';
 import type { CountryOption } from '@/lib/ods-auth-settings';
 import type { SetupField, SetupFormState } from '../welcome/setup/actions';

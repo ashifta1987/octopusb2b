@@ -128,7 +128,7 @@ export function Tabs({ items, value, defaultValue, onChange, param, label, stick
                 tabIndex={selected ? 0 : -1}
                 onClick={() => !item.disabled && select(item.id)}
                 className={cx(
-                  'relative inline-flex h-ods-tab shrink-0 items-center gap-2 px-4 whitespace-nowrap',
+                  'relative inline-flex h-ods-tab min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 px-4 whitespace-nowrap ods-tablet:min-h-0 ods-tablet:min-w-0',
                   'text-ods-body transition-colors duration-(--ods-motion) ease-ods',
                   INSET_RING,
                   selected ? 'font-bold text-ods-navy' : 'font-medium text-ods-slate',

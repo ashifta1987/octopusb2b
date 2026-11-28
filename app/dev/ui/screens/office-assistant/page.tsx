@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { AssistantFixture } from './_fixture';
 import { ASSISTANT_FIXTURE_STATES, type AssistantFixtureState } from '../office-services/sample-data';

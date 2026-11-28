@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot, Skeleton } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
+import { Skeleton } from '@octopus/ui/components/states';
 import { isStaging } from '@/lib/core/account';
 import { PROJECT_TABS, PROJECT_TAB_LABEL, type ProjectTab } from '@/app/ods/admin/turnkey/_lib/turnkey-logic';
 import { Panel } from '@/app/ods/admin/turnkey/_components/tk-ui';

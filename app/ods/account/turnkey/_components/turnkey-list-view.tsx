@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { Button, EmptyState, ErrorState, Icon, Skeleton, StatusPill, formatDate } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import { TURNKEY_STEPS } from '../../_services/logic';
 
 /** One project card as the list needs it (customer-safe columns of tk_client_projects + the derived labels). */

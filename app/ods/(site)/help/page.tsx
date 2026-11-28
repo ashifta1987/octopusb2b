@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import { Icon } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
 import { getSiteData } from '@/lib/ods-site';
 import { Container, Faq, FinalCta } from '../_components/blocks';
 import { helpGroups } from '../_components/copy';

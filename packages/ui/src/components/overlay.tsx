@@ -22,18 +22,19 @@ let savedOverflow = '';
 
 export function OverlayPortal({ children }: { children: ReactNode }) {
   const anchor = useRef<HTMLSpanElement>(null);
-  const [target, setTarget] = useState<{ el: HTMLElement; density: string | null } | null>(null);
+  const [target, setTarget] = useState<{ el: HTMLElement; density: string | null; office: boolean } | null>(null);
   useEffect(() => {
     const a = anchor.current;
     if (!a) return;
     const root = a.closest<HTMLElement>('[data-theme="ods"]') ?? document.body;
     const density = a.closest('[data-density]')?.getAttribute('data-density') ?? null;
-    setTarget({ el: root, density });
+    const office = Boolean(a.closest('.ods-office'));
+    setTarget({ el: root, density, office });
   }, []);
   return (
     <>
       <span ref={anchor} hidden />
-      {target && children ? createPortal(<div data-density={target.density ?? undefined}>{children}</div>, target.el) : null}
+      {target && children ? createPortal(<div className={target.office ? 'ods-office' : undefined} data-density={target.density ?? undefined}>{children}</div>, target.el) : null}
     </>
   );
 }

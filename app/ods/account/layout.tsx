@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 import type { Metadata } from 'next';
-import { AuthBroadcastListener } from '@octopus/ui';
+import { AuthBroadcastListener } from '@octopus/ui/components/auth-broadcast';
 import { getAccountFrameData } from './_lib/loaders';
 import { AccountBottomBar, AccountSidebarNav, AccountTop } from './_components/account-frame';
 import { AccountFrameShell, AccountSidebarSkeleton, AccountTopbarSkeleton } from './_components/frame-shell';

@@ -1,5 +1,8 @@
 import { ArrowUpRight, CircleCheck, CreditCard, FileText, Landmark, ShieldAlert, type LucideIcon } from 'lucide-react';
-import { formatMoney, Icon, NamedTabLink, Skeleton } from '@octopus/ui';
+import { formatMoney } from '@octopus/ui/format';
+import { Icon } from '@octopus/ui/icon';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { Skeleton } from '@octopus/ui/components/states';
 import type { WaitingItem, WaitingKind } from '@/lib/core/waiting-items';
 import { SHOP_PATHS } from '../_lib/sections';
 import { Greeting } from './greeting';

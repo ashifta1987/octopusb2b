@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { InspectJobView, InspectListView } from '@/app/ods/office/turnkey/inspect/_components/inspect-views';
 import { TurnkeyFixtureFrame } from '../_office-turnkey-frame';

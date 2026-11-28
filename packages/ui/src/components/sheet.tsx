@@ -39,6 +39,7 @@ export function Sheet({ open, onClose, title, description, variant = 'bottom', c
   const descId = `${id}-desc`;
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
+  const navigatingRef = useRef(false);
   useEffect(() => {
     closeRef.current = onClose;
   });
@@ -58,7 +59,15 @@ export function Sheet({ open, onClose, title, description, variant = 'bottom', c
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
-      if ((window.history.state as { odsSheet?: string } | null)?.odsSheet === key) window.history.back();
+      if ((window.history.state as { odsSheet?: string } | null)?.odsSheet !== key) return;
+      // Closed by following a link inside the sheet: going back here would cancel that navigation, so only drop our
+      // marker from the current entry. Any other close (X, Esc, backdrop) removes the extra entry it pushed.
+      if (navigatingRef.current) {
+        const { odsSheet: _drop, ...rest } = window.history.state as Record<string, unknown>;
+        void _drop;
+        window.history.replaceState(rest, '');
+      } else window.history.back();
+      navigatingRef.current = false;
     };
   }, [open, closeOnBack, id]);
 
@@ -76,6 +85,10 @@ export function Sheet({ open, onClose, title, description, variant = 'bottom', c
         tabIndex={-1}
         data-testid={testId}
         data-variant={variant}
+        onClickCapture={(e) => {
+          const a = (e.target as HTMLElement).closest?.('a[href]');
+          if (a && !e.defaultPrevented && !(a as HTMLAnchorElement).target && !e.metaKey && !e.ctrlKey && !e.shiftKey) navigatingRef.current = true;
+        }}
         className={cx(
           'absolute flex flex-col bg-ods-surface text-ods-text shadow-ods-dialog',
           variant === 'bottom' ? 'inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[640px] rounded-t-[16px]' : 'inset-0',

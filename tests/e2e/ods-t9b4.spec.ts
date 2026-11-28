@@ -114,7 +114,10 @@ test.describe('ODS T9b4 · real screens (@writes: temporary staff member)', () =
     }
     for (const [list, prefix, record] of [['/admin/turnkey/projects', '/admin/turnkey/projects/', 'tk-record'], ['/admin/brand-projects', '/admin/brand-projects/', 'brand-record']] as const) {
       await open(page, list);
-      const first = page.locator(`a[href^="${prefix}"]`).first();
+      // this test opens many pages: at the 12-tab limit the workspace asks to close the oldest tab (by design)
+      const tabLimit = page.getByRole('dialog', { name: /tabs open/i });
+      if (await tabLimit.waitFor({ timeout: 3000 }).then(() => true, () => false)) await tabLimit.getByRole('button', { name: /close it and open/i }).click();
+      const first = page.locator(`a[href^="${prefix}"]:visible`).first();
       if (await first.count()) {
         await first.click();
         await waitForHydration(page);

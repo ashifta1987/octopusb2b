@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { fmtDate, money } from '@/lib/format';
 import { nowMs } from '@/components/admin/server';
 import { reportPeriod, type TkAgeingRow, type TkFeeRow, type TkFunnelRow, type TkInspectorRow, type TkUnpaidRow } from '@/lib/turnkey/reports';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { ReportsView } from '../_components/reports-view';
 
 export const metadata = { title: 'Turnkey reports' };

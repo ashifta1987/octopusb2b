@@ -1,7 +1,12 @@
 'use client';
 
 import { ExternalLink } from 'lucide-react';
-import { Drawer, IconButton, Money, StatusPill, formatDate, type GridColumn } from '@octopus/ui';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { IconButton } from '@octopus/ui/components/button';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
+import type { GridColumn } from '@octopus/ui/components/data-grid';
 import { AccountsListScreen, DetailRow, TabLink, type ListCtx, type ViewActions } from '../../_shared/accounts-list-screen';
 import { JournalPanel, type JournalLoader } from '../../_shared/journal-panel';
 import { journalViewAction } from '../../_shared/actions';

@@ -1,9 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Modal, type ButtonProps } from '@octopus/ui';
+import { Button, type ButtonProps } from '@octopus/ui/components/button';
 import { goStepUp } from '@/components/admin/client';
 import type { ActionResult } from './accounts-a-actions';
+
+const Modal = dynamic(() => import('@octopus/ui/components/modal').then((m) => m.Modal));
 
 /**
  * ODS T9 · Admin batch C — ODS form that calls TODAY's form actions unchanged (useActionState), with an optional
@@ -65,7 +68,7 @@ export function AdminForm({
           <Feedback r={state} />
         </div>
       )}
-      {confirm ? (
+      {confirm && ask ? (
         <Modal
           open={ask}
           onClose={() => setAsk(false)}

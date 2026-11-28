@@ -1,7 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { buttonClass, cx, type ButtonVariant } from '@octopus/ui';
+import { buttonClass, type ButtonVariant } from '@octopus/ui/styles';
+import { cx } from '@octopus/ui/cx';
 import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
 import { useSiteUser } from './site-session';
 

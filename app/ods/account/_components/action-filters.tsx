@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { FilterPills } from '@octopus/ui';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
 import type { WaitingActionType } from '@/lib/core/waiting-items';
 import { WAITING_TYPE_LABEL, WAITING_TYPE_ORDER } from '../_lib/status';
 

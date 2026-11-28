@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { isCustomerTab, type CustomerTab } from '@/app/ods/admin/customers/_lib/customer-logic';
 import { CustomerActionsMenu } from '@/app/ods/admin/customers/[id]/_components/customer-actions';

@@ -1,5 +1,11 @@
 import { KeyRound, PackageSearch } from 'lucide-react';
-import { Breadcrumbs, Button, EmptyState, ErrorState, Icon, NamedTabLink, buttonClass, formatNumber } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { buttonClass } from '@octopus/ui/styles';
+import { formatNumber } from '@octopus/ui/format';
 import type { DropshipCardModel } from '../../_lib/cards';
 import { ShopCard } from '../../_components/shop-card';
 
@@ -103,7 +109,7 @@ export function DropshipView({ hasAccess, requestHref, countryName, items, total
           </ul>
         )}
         {hasAccess && total > items.length ? (
-          <NamedTabLink href="/account/dropship/catalogue" tab="account" className="self-start text-ods-body font-semibold text-ods-navy underline">
+          <NamedTabLink href="/account/dropship/catalogue" tab="account" className="inline-flex min-h-ods-control items-center self-start text-ods-body font-semibold text-ods-navy underline">
             See all {formatNumber(total)} products in your catalogue
           </NamedTabLink>
         ) : null}

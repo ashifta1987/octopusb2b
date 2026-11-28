@@ -57,6 +57,7 @@ async function both(page: Page, name: string, path: string, focus: string) {
 
 // design handoff page 01 (Nov 2026): the homepage Dropshipping card is marked Coming soon and leads to the launch list
 test('home: Dropshipping card says Coming soon, no store-connection promise, no "Start dropshipping"', async ({ page }) => {
+  test.skip(!!process.env.E2E_ODS_PREVIEW, 'Classic home card is superseded under ODS preview; covered by ods-t9b6-twins.spec.ts');
   await page.goto('/');
   const card = page.getByTestId('home-service-dropship');
   // the card follows dropship_v2_ui through the cached site settings (5 min, tag site-content), so right after this
@@ -138,6 +139,7 @@ test('a visitor signs up; the e-mail is stored once; staff see it on Admin › S
 });
 
 test('My account: the Dropshipping tile and tab say Coming soon with the sign-up (no "Start")', async ({ page }) => {
+  test.skip(!!process.env.E2E_ODS_PREVIEW, 'Classic /account Dropshipping tile is superseded under ODS preview; covered by ods-t9b6-twins.spec.ts');
   buyer = await createTempCustomer('dropsoon');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await customerLogin(page, buyer, '/account');

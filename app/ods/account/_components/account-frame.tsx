@@ -1,17 +1,23 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState } from 'react';
 import {
   ArrowUpRight, Bell, Box, ChevronRight, CircleHelp, FileText, Flag, Home, Layers, Lock, LogOut, Menu as MenuIcon, Package, Plus, Receipt, Sparkles, Store, Truck, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  AccountSidebar, AccountTopbar, BottomNav, Icon, NamedTabLink, Sheet, SignOutButton, broadcastAuth, buttonClass,
-  type AccountSidebarGroup, type BottomNavItem,
-} from '@octopus/ui';
+import { AccountSidebar, type AccountSidebarGroup } from '@octopus/ui/components/account-sidebar';
+import { AccountTopbar } from '@octopus/ui/components/account-topbar';
+import { SignOutButton, broadcastAuth } from '@octopus/ui/components/auth-broadcast';
+import { BottomNav, type BottomNavItem } from '@octopus/ui/components/bottom-nav';
+import { Icon } from '@octopus/ui/icon';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { buttonClass } from '@octopus/ui/styles';
 import { usePhone } from '@octopus/ui/hooks';
+
+const Sheet = dynamic(() => import('@octopus/ui/components/sheet').then((m) => m.Sheet));
 import { ACCOUNT_PATHS, MORE_SHEET_IDS, accountNavCurrent, bottomNavCurrent, buildAccountNav, type AccountNavId } from '../_lib/nav';
 import type { AccountFrameData } from '../_lib/types';
 import { dropshipNavCurrent } from '../_lib/dropship-nav';
@@ -196,7 +202,7 @@ function BottomBarView({ data, path, fixed = true, defaultOpen = false, query }:
         label="My account"
         testId="account-bottom-nav"
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title="More" testId="more-sheet" closeOnBack={!defaultOpen}>
+            <Sheet open={open} onClose={() => setOpen(false)} title="More" testId="more-sheet" closeOnBack={!defaultOpen}>
         <ul className="m-0 grid list-none p-0">
           {more.map((it) => (
             <li key={it.id}>
@@ -227,7 +233,7 @@ function BottomBarView({ data, path, fixed = true, defaultOpen = false, query }:
           </li>
         </ul>
         <div className="mt-4 grid gap-2">
-          <Link href={ACCOUNT_PATHS.newRequest} className={buttonClass('primary', 'md', true)}>
+          <Link href={ACCOUNT_PATHS.newRequest} prefetch={false} className={buttonClass('primary', 'md', true)}>
             <Icon icon={Plus} />
             New request
           </Link>

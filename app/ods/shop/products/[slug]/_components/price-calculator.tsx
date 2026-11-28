@@ -1,7 +1,10 @@
 'use client';
 
 import { useId } from 'react';
-import { Field, Money, NumberInput, formatMoney } from '@octopus/ui';
+import { Field } from '@octopus/ui/components/field';
+import { Money } from '@octopus/ui/components/money';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { formatMoney } from '@octopus/ui/format';
 import type { PriceResult, PriceTier } from '../../_lib/price';
 
 const n = (x: number) => x.toLocaleString('en-US');

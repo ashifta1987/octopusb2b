@@ -5,7 +5,10 @@
  * Phones: the grid's own read-only stacked list ("Open this on a computer to edit").
  */
 import { useRouter } from 'next/navigation';
-import { OctopusDataGrid, Money, StatusPill, formatDate, type GridColumn } from '@octopus/ui';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import { centsToAmount, currencyLabel, docTypeLabel, humanizeWord, orderStatusName, requestStatusName } from '../../_lib/customer-logic';
 import type { DocumentRowVM, InvoiceRowVM, OrderRowVM, RfqRowVM } from '../../_lib/types';
 

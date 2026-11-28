@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { WalletFixture } from '../office-holds/_fixtures';
 import { WALLET, SAMPLE_LIMIT } from '../office-holds/sample-data';

@@ -25,6 +25,8 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disable
   fullWidth?: boolean;
   /** Renders a link styled as a button. */
   href?: string;
+  /** Passed through to Next Link (default undefined = Next default). */
+  prefetch?: boolean;
   target?: string;
   children?: ReactNode;
 };
@@ -35,7 +37,7 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disable
  * Phones: same; pass `fullWidth` for sticky footers.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', loading, loadingText, disabled, disabledReason, iconStart, iconEnd, fullWidth, href, target, className, children, onClick, type = 'button', ...rest },
+  { variant = 'primary', size = 'md', loading, loadingText, disabled, disabledReason, iconStart, iconEnd, fullWidth, href, prefetch, target, className, children, onClick, type = 'button', ...rest },
   ref,
 ) {
   const reasonId = useId();
@@ -54,6 +56,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         {...(rest as unknown as AnchorHTMLAttributes<HTMLAnchorElement>)}
         onClick={onClick as unknown as AnchorHTMLAttributes<HTMLAnchorElement>['onClick']}
         href={href}
+        prefetch={prefetch}
         target={target}
         rel={target === '_blank' ? 'noopener noreferrer' : undefined}
         className={cx(buttonClass(variant, size, fullWidth), className)}
@@ -117,7 +120,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         aria-label={name}
         aria-pressed={pressed}
         className={cx(
-          'relative inline-grid size-ods-control shrink-0 place-items-center rounded-ods-control border transition-colors duration-(--ods-motion-fast)',
+          'relative inline-grid size-ods-control min-h-11 min-w-11 shrink-0 place-items-center rounded-ods-control border transition-colors duration-(--ods-motion-fast) ods-tablet:min-h-0 ods-tablet:min-w-0',
           variant === 'ghost' && 'border-transparent text-ods-navy hover:bg-ods-blue-tint',
           variant === 'secondary' && 'border-ods-line-strong bg-ods-surface text-ods-navy hover:border-ods-navy',
           variant === 'on-navy' && 'border-transparent text-white hover:bg-white/10',

@@ -1,4 +1,4 @@
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 
 /** Order record loading state: header, stepper and tab panel placeholders (the frame stays). */
 export function OrderRecordSkeleton() {

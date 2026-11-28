@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { FilterPills } from '@octopus/ui';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
 
 export type ChipCategory = { slug: string; name: string };
 

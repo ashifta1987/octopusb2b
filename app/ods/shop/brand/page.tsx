@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { getShopViewer } from '@/lib/shop/data';
 import { loadSectionItems } from '../_lib/loaders';
 import type { BrandCardModel } from '../_lib/cards';

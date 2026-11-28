@@ -2,7 +2,11 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Modal, Switch, Textarea, cx, type ButtonProps } from '@octopus/ui';
+import { Button, type ButtonProps } from '@octopus/ui/components/button';
+import { Modal } from '@octopus/ui/components/modal';
+import { Switch } from '@octopus/ui/components/checkbox';
+import { Textarea } from '@octopus/ui/components/input';
+import { cx } from '@octopus/ui/cx';
 import { goStepUp } from '@/components/admin/client';
 
 /**

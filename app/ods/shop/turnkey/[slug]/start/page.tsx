@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Breadcrumbs, Skeleton } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Skeleton } from '@octopus/ui/components/states';
 import { getShopViewer } from '@/lib/shop/data';
 import { shopCan, ROLE_REASON } from '@/lib/shop/shared';
 import { submitEnquiryAction } from '@/app/account/turnkey/actions';

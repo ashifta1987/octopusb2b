@@ -9,7 +9,7 @@ import { ASN_STATUS } from '@/lib/warehouse-inbound';
 import { ORDER_STATUS } from '@/lib/warehouse-orders';
 import type { Inventory } from '@/lib/warehouse-w5';
 import type { IssuedInvoice } from '@/lib/warehouse-w6';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { LOW_STOCK_SETTING_KEY, WAREHOUSE_TABS, lowStockCoverDays, odsTone, pickTab } from '../_services/logic';
 import {
   FeesPanel, InboundPanel, OutboundPanel, StockPanel, WarehouseKpiStrip, WarehouseNotStarted, WarehouseView,

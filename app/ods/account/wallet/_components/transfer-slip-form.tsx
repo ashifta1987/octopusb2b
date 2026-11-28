@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Send } from 'lucide-react';
-import { Button, Field, Input } from '@octopus/ui';
-import { createClient } from '@/lib/supabase/client';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Input } from '@octopus/ui/components/input';
 
 const SLIP = /\.(pdf|jpe?g|png)$/i;
 
@@ -51,6 +52,7 @@ export function TransferSlipForm({
     }
     setBusy('Uploading slip…');
     const path = `${orgId}/${crypto.randomUUID()}-${file.name.normalize('NFKD').replace(/[^\w.-]+/g, '_').slice(-60)}`;
+    const { createClient } = await import('@/lib/supabase/client');
     const up = await createClient().storage.from('transfer-slips').upload(path, file, { contentType: file.type || 'application/octet-stream' });
     if (up.error) {
       setBusy(null);

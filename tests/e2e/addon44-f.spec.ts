@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { adminClient } from './helpers/customer';
+import { waitForHydration } from './helpers/settled';
 
 /** ADDON-44-F (staging): boards 24 (public product page), 25 (3PL request) and 26 (Make My Brand request). */
 let user: { id: string; email: string; password: string; org: string } | null = null;
@@ -29,9 +30,15 @@ test.afterAll(async () => {
 });
 async function login(page: Page, next: string) {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel(/email/i).first().fill(user!.email);
-  await page.getByLabel(/^password/i).first().fill(user!.password);
-  await page.getByRole('button', { name: /^log in$/i }).click();
+  await waitForHydration(page);
+  await page.getByLabel(/email/i).filter({ visible: true }).first().fill(user!.email);
+  const nextStep = page.getByTestId('email-continue');
+  if (await nextStep.isVisible().catch(() => false)) {
+    await nextStep.click();
+    await page.getByLabel(/^password/i).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  }
+  await page.getByLabel(/^password/i).filter({ visible: true }).first().fill(user!.password);
+  await page.getByRole('button', { name: /^(log|sign) in$/i }).first().click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
 }
 

@@ -2,7 +2,14 @@
 
 import { useState } from 'react';
 import { LayoutGrid, List, Plane, Ship } from 'lucide-react';
-import { CardTabs, FilterPills, JumpBar, Segmented, Stepper, Tabs, formatMoney, odsServices, type CardTabItem, type FilterPillItem, type OdsDensity, type StepperStep, type TabItem } from '@octopus/ui';
+import { CardTabs, type CardTabItem } from '@octopus/ui/components/card-tabs';
+import { FilterPills, type FilterPillItem } from '@octopus/ui/components/filter-pills';
+import { JumpBar } from '@octopus/ui/components/jump-bar';
+import { Segmented } from '@octopus/ui/components/segmented';
+import { Stepper, type StepperStep } from '@octopus/ui/components/stepper';
+import { Tabs, type TabItem } from '@octopus/ui/components/tabs';
+import { formatMoney } from '@octopus/ui/format';
+import { odsServices, type OdsDensity } from '@octopus/ui/tokens';
 import { Demo, DensityPair, State } from '../_demo';
 
 /* ───────── demo data (lives only here) ───────── */

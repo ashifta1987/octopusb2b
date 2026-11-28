@@ -139,7 +139,7 @@ export function SectionBar({ items = DEFAULT_ITEMS, current, categories, walletB
           <Link
             href={walletHref}
             target={sameTab ? undefined : ACCOUNT_TAB}
-            className="inline-flex shrink-0 items-center gap-2 px-3 text-ods-table font-semibold whitespace-nowrap text-ods-navy hover:text-ods-blue"
+            className="inline-flex min-w-ods-control shrink-0 items-center justify-center gap-2 px-3 text-ods-table font-semibold whitespace-nowrap text-ods-navy hover:text-ods-blue"
           >
             <Icon icon={Wallet} />
             <span className="sr-only @min-[640px]:not-sr-only">Wallet</span>

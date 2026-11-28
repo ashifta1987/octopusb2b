@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, X, Upload } from 'lucide-react';
-import { Button, Checkbox, Field, Input, Modal, Money, Select, Textarea } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { Modal } from '@octopus/ui/components/modal';
+import { Money } from '@octopus/ui/components/money';
 import { curLabel, units } from '../../orders/_lib/commerce-format';
 import { KV } from '../../orders/_components/commerce-ui';
 

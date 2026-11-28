@@ -3,7 +3,14 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Copy, Download, ListChecks, Upload } from 'lucide-react';
-import { Button, Card, Drawer, Field, Input, KpiStrip, OctopusDataGrid, Select, Textarea, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { formatDate } from '@octopus/ui/format';
 import { suggestProductId } from '@/lib/import/product-id';
 import { importRunPill, runCounts, validateImportUpload } from '../../_catalogue/core';
 import { LinkButton, Note, NoPermission, PageHead, PillView } from '../../_catalogue/kit';

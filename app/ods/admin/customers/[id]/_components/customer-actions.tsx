@@ -13,7 +13,12 @@
 import { useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Crown, Gauge, IdCard, Landmark, MessagesSquare, ShieldCheck, ToggleRight, UserCog } from 'lucide-react';
-import { Button, Drawer, Field, Input, MenuButton, Select, Switch, Textarea, type MenuButtonItem } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { MenuButton, type MenuButtonItem } from '@octopus/ui/components/menu-button';
+import { Switch } from '@octopus/ui/components/checkbox';
 import { goStepUp } from '@/components/admin/client';
 import { reassignAccountManager, setOrgCreditEligibleAction, setVip } from '@/app/admin/customers/actions';
 import { saveCustomerDropshipMarkets, saveCustomerLimits, setService } from '@/app/admin/one-app-actions';

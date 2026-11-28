@@ -1,4 +1,8 @@
 'use client';
 
-// ODS T8: today's error boundary for this segment, unchanged.
-export { default } from '@/app/admin/error';
+// ODS T10: ODS error boundary for /admin/*.
+import { OdsRouteError } from '../_components/route-error';
+
+export default function AdminError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return <OdsRouteError error={error} reset={reset} homeHref="/office" homeLabel="Back to Back Office" />;
+}

@@ -3,7 +3,13 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Pencil } from 'lucide-react';
-import { Button, Card, Drawer, Field, Input, KpiStrip, OctopusDataGrid, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
 import { hsProposalPill, hsSourceLabel, hsTypePill, validHeading } from '../../_catalogue/core';
 import { Note, NoPermission, PageHead, PillView, RunMsg, useConfirm, useRun } from '../../_catalogue/kit';
 

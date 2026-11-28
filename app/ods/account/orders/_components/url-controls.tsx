@@ -1,7 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { CardTabs, FilterPills, Segmented, Select, type CardTabItem, type FilterPillItem, type SegmentedOption } from '@octopus/ui';
+import { CardTabs, type CardTabItem } from '@octopus/ui/components/card-tabs';
+import { FilterPills, type FilterPillItem } from '@octopus/ui/components/filter-pills';
+import { Segmented, type SegmentedOption } from '@octopus/ui/components/segmented';
+import { Select } from '@octopus/ui/components/input';
 import { ODS_BUTTON_ICONS, type OdsIconKey } from './ods-button';
 
 /**

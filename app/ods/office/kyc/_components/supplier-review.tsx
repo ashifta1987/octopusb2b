@@ -7,7 +7,12 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, Modal, Panel, StatusPill, Textarea } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Modal } from '@octopus/ui/components/modal';
+import { Panel } from '@octopus/ui/components/card';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Textarea } from '@octopus/ui/components/input';
 import { externalHref, SUPPLIER_RAW_LABEL, supplierStatusName, validateSupplierReject, type SupplierDecisionState } from '../_lib/kyc-core';
 import { InlineNotice, KeyValueList, SalesPageHead } from '../../_components/sales-bits';
 import type { ActionOutcome } from './kyc-review';

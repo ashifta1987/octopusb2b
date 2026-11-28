@@ -1,6 +1,13 @@
 import Link from 'next/link';
 import { CheckCircle2, Clock, FileText, Package, Truck } from 'lucide-react';
-import {Card, EmptyState, Icon, Money, Skeleton, StatusPill, Stepper, Tabs, Timeline } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { Timeline } from '@octopus/ui/components/timeline';
 import { OdsButton } from './ods-button';
 import { curLabel, dateText, docPdfHref, moneyText, units } from '../_lib/commerce-format';
 import { SERVICE_LABEL, nextSteps, stepsForService } from '../_lib/order-logic';

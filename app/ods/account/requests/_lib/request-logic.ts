@@ -4,7 +4,7 @@
  * (Sent → Quoting → Quote ready → Accepted → Ordered); URL state.
  */
 import { TYPE_LABEL, isSourcingType, type SourcingType } from '@/lib/sourcing';
-import type { StepStatus } from '@octopus/ui';
+import type { StepStatus } from '@octopus/ui/selection-logic';
 import { requestStatusName } from '../../_lib/status';
 import { hrefWith, one, type SearchParamsRecord } from '../../orders/_lib/commerce-format';
 

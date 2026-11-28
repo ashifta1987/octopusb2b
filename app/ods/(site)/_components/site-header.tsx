@@ -1,7 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { PublicHeader, type MegaMenuColumn, type MegaMenuPromo } from '@octopus/ui';
+import { PublicHeader } from '@octopus/ui/components/public-header';
+import type { MegaMenuColumn, MegaMenuPromo } from '@octopus/ui/components/mega-menu';
 import { SITE_SERVICES } from './services';
 import { ReportSiteUser, type SiteUser } from './site-session';
 

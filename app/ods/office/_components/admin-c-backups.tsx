@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Lock } from 'lucide-react';
-import { Icon, KpiStrip, buttonClass } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { buttonClass } from '@octopus/ui/styles';
 import { BackupNowButton, BackupProgress, MaintenanceControl } from '@/components/admin/backups/client';
 import { StatusCards, BackupsTable, RestoreCard, RestoreList, ExportsCard, SettingsCard } from '@/components/admin/backups/sections';
 import { nextCronRun, chinaTime, type BackupRow, type RestoreRow, type CheckRow, type ExportRow, type BackupSettings, type MaintenanceMode } from '@/components/admin/backups/shared';

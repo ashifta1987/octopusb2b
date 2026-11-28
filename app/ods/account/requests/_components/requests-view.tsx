@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Send } from 'lucide-react';
-import {Card, EmptyState, Icon, Skeleton, StatusPill } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { OdsButton } from '../../orders/_components/ods-button';
 import { SOURCING_TYPES, TYPE_LABEL } from '@/lib/sourcing';
 import { dateText } from '../../orders/_lib/commerce-format';
@@ -190,7 +193,7 @@ function RequestsCards({ rows }: { rows: RequestRowVM[] }) {
       {rows.map((r) => (
         <li key={r.id} className="rounded-ods-card border border-ods-line bg-ods-surface p-4" data-testid="request-row" data-status={r.statusName} data-ref={r.ref}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <Link href={href(r)} className="font-bold text-ods-navy underline-offset-4 hover:underline">
+            <Link href={href(r)} className="inline-flex min-h-11 items-center font-bold text-ods-navy underline-offset-4 hover:underline ods-tablet:min-h-0">
               {r.ref}
             </Link>
             <StatusPill status={r.statusName} />

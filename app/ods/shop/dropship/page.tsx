@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { countryName, getShopFrameData, loadSectionItems } from '../_lib/loaders';
 import type { DropshipCardModel } from '../_lib/cards';
 import { DropshipView } from './_components/dropship-view';

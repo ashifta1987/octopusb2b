@@ -1,7 +1,14 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { Button, Drawer, Field, Input, Kbd, Money, NumberInput, Select, cx, formatDate } from '@octopus/ui';
+import { Button, Kbd } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select } from '@octopus/ui/components/input';
+import { Money } from '@octopus/ui/components/money';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import { currencyPrefix } from '@/app/ods/office/accounts/invoices/_components/record-payment-drawer';
 import { amountToMinor, secondApproverNote, type PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';

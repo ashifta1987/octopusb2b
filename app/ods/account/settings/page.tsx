@@ -9,7 +9,7 @@ import { COUNTRY_NAMES } from '@/lib/format';
 import { customerMessageFor } from '@/lib/kyc-message';
 import { getSettingsPage } from '@/lib/dropship-ds12';
 import { KYC_DOCS } from '@/components/account/kyc-docs';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { SETTINGS_TABS, kycMode, pickTab } from '../_services/logic';
 import { SettingsView, type AddressRow, type CompanyData, type KycData, type KycSubmission, type Panel, type SettingsData, type TeamData } from './_components/settings-view';
 import type { KycDoc } from './_components/kyc-panel-form';

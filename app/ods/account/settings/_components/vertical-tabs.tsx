@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { rovingKeyDown } from '@octopus/ui/hooks';
-import { Select, cx } from '@octopus/ui';
+import { Select } from '@octopus/ui/components/input';
+import { cx } from '@octopus/ui/cx';
 
 export type VerticalTabItem = { id: string; label: string; panel: ReactNode; badge?: ReactNode };
 
@@ -60,7 +61,7 @@ export function VerticalTabs({ items, value, param = 'tab', label, testId }: { i
       <div className="min-w-0">
         {items.map((i) => (
           <div key={i.id} role="tabpanel" id={`${uid}-p-${i.id}`} aria-labelledby={`${uid}-t-${i.id}`} hidden={i.id !== current} tabIndex={0}
-            data-testid="settings-panel" data-tab={i.id} className="outline-none focus-visible:ring-2 focus-visible:ring-ods-focus rounded-ods-card">
+            data-testid="settings-panel" data-tab={i.id} className="rounded-ods-card">
             {visited.has(i.id) ? i.panel : null}
           </div>
         ))}

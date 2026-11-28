@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { BrandCard, DropshipCard, PoolCard, ServiceCard, SourcingCard, TurnkeyCard } from '@octopus/ui';
+import { BrandCard, DropshipCard, PoolCard, ServiceCard, SourcingCard, TurnkeyCard } from '@octopus/ui/components/product-card';
 import { addToQuoteList } from '@/app/shop/actions';
 import { ROLE_REASON } from '@/lib/shop/shared';
 import type { ShopCardModel } from '../_lib/cards';

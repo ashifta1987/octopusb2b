@@ -1,6 +1,6 @@
 'use client';
 
-import { StatusPill } from '@octopus/ui';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { B2bShipments } from '@/app/ods/office/warehouse/b2b-shipments/_components/b2b-shipments';
 import { CreateShipment } from '@/app/ods/office/warehouse/b2b-shipments/_components/create-shipment';
 import { applyShippingAccess, b2bShippingAccess, b2bView } from '@/app/ods/office/warehouse/b2b-shipments/_lib/shipping-core';

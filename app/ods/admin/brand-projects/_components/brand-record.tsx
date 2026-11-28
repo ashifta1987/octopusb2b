@@ -4,7 +4,14 @@
  * (status-drawer.tsx) — passed in as a node so fixtures can pass a sample control.
  */
 import type { ReactNode } from 'react';
-import { Breadcrumbs, Card, EmptyState, StatusPill, Stepper, Tabs, Timeline, formatDate, formatTime, type TabItem } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { Tabs, type TabItem } from '@octopus/ui/components/tabs';
+import { Timeline } from '@octopus/ui/components/timeline';
+import { formatDate, formatTime } from '@octopus/ui/format';
 import { COUNTRY_NAMES } from '@/lib/format';
 import { BRAND_METHOD, BRAND_PACK, brandDestination, type BrandRow } from '@/lib/brand-projects';
 import { brandLabel, brandSteps, brandTone, historyTitle, logoName, type BrandRecordTab } from '../_lib/brand-core';

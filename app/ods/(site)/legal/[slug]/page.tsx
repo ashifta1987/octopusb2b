@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { formatDate } from '@octopus/ui';
+import { formatDate } from '@octopus/ui/format';
 import { getPage, getPublishedTerms } from '@/components/store/data';
 import { getSiteData } from '@/lib/ods-site';
 import { Container } from '../../_components/blocks';
@@ -43,7 +43,7 @@ function Prose({ text }: { text: string }) {
 /** params are URL data: read inside <Suspense> so navigations stay instant (Cache Components). Prerendered per slug. */
 export default function LegalPage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-[480px] bg-ods-canvas" />}>
+    <Suspense fallback={<div aria-busy="true" className="min-h-screen bg-ods-canvas" />}>
       <LegalContent params={params} />
     </Suspense>
   );
@@ -77,7 +77,7 @@ async function LegalContent({ params }: { params: Params }) {
             <ol className="mt-3 grid gap-x-6 gap-y-1 ods-tablet:grid-cols-2">
               {terms.sections.map((s) => (
                 <li key={s.no}>
-                  <a href={`#s-${s.no}`} className="inline-flex min-h-[calc(var(--ods-control-h)-12px)] items-center text-ods-table text-ods-blue underline underline-offset-4">
+                  <a href={`#s-${s.no}`} className="inline-flex min-h-11 items-center text-ods-table text-ods-blue underline underline-offset-4 ods-tablet:min-h-[calc(var(--ods-control-h)-12px)]">
                     {s.no}. {s.title}
                   </a>
                 </li>

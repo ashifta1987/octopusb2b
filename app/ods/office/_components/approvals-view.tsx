@@ -1,11 +1,17 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
-import {
-  Button, Drawer, EmptyState, ErrorState, Icon, Money, OctopusDataGrid, StatusPill, Textarea, cx, formatDate, type GridColumn,
-} from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import type { ApprovalItem, ApprovalSource, OfficeResult } from '@/lib/office/workspace-core';
 import { approvalCardState, approvalKindLabel, rejectReasonError, secondApproverText, SELF_APPROVAL_NOTE } from '../_lib/dashboard-core';
 import { LocalTime } from './dashboard';
@@ -24,6 +30,9 @@ export type DecideFn = (input: DecideInput) => Promise<OfficeResult<{ status: 'a
 export type QueueState = 'ok' | 'unavailable' | 'error' | 'no-finance';
 export type Readiness = { approvers: number; secondApproverNeeded: boolean; limitMinor: number };
 type Notice = { tone: 'success' | 'warning' | 'danger'; text: string; href?: string };
+
+const Drawer = dynamic(() => import('@octopus/ui/components/drawer').then((m) => m.Drawer));
+const Textarea = dynamic(() => import('@octopus/ui/components/input').then((m) => m.Textarea));
 
 const PREFIX: Record<string, string> = { USD: 'US$', CNY: 'CN¥' };
 const prefixOf = (c: string) => PREFIX[c] ?? c;
@@ -202,7 +211,7 @@ export function ApprovalsView({ items, status, queueState, readiness, focusId, s
             aria-current={status === k ? 'page' : undefined}
             data-testid={`approvals-filter-${k}`}
             className={cx(
-              'inline-flex min-h-8 items-center rounded-ods-pill border px-3 text-ods-small font-semibold no-underline',
+              'inline-flex min-h-11 items-center rounded-ods-pill border px-3 text-ods-small font-semibold no-underline ods-tablet:min-h-8',
               status === k ? 'border-ods-navy bg-ods-navy text-white' : 'border-ods-line-strong bg-ods-surface text-ods-navy',
             )}
           >
@@ -210,7 +219,7 @@ export function ApprovalsView({ items, status, queueState, readiness, focusId, s
           </a>
         ))}
         {showPriceApprovals ? (
-          <a href="/admin/approvals" className="ms-auto text-ods-small font-semibold text-ods-blue underline underline-offset-4" data-testid="price-approvals-link">
+          <a href="/admin/approvals" className="ms-auto inline-flex min-h-11 items-center text-ods-small font-semibold text-ods-blue underline underline-offset-4 ods-tablet:min-h-0" data-testid="price-approvals-link">
             Price approvals and limits
           </a>
         ) : null}
@@ -260,16 +269,18 @@ export function ApprovalsView({ items, status, queueState, readiness, focusId, s
         </>
       )}
 
-      <Drawer
-        open={!!drawerItem}
-        onClose={() => { setDrawerId(null); setDrawerReject(false); }}
-        title={drawerItem ? `${approvalKindLabel(drawerItem)} · ${refText(drawerItem)}` : 'Approval'}
-        description={drawerItem ? <StatusPill tone={approvalCardState(drawerItem).tone}>{approvalCardState(drawerItem).statusLabel}</StatusPill> : null}
-        width={460}
-        data-testid="approval-drawer"
-      >
-        {drawerItem ? <ReviewBody a={drawerItem} busy={busy === drawerItem.id} startReject={drawerReject} onDecide={run} /> : <span />}
-      </Drawer>
+      {drawerItem ? (
+        <Drawer
+          open
+          onClose={() => { setDrawerId(null); setDrawerReject(false); }}
+          title={`${approvalKindLabel(drawerItem)} · ${refText(drawerItem)}`}
+          description={<StatusPill tone={approvalCardState(drawerItem).tone}>{approvalCardState(drawerItem).statusLabel}</StatusPill>}
+          width={460}
+          data-testid="approval-drawer"
+        >
+          <ReviewBody a={drawerItem} busy={busy === drawerItem.id} startReject={drawerReject} onDecide={run} />
+        </Drawer>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { OverviewView } from '@/app/ods/admin/turnkey/_components/overview-view';
 import type { OverviewTab } from '@/app/ods/admin/turnkey/_lib/turnkey-logic';

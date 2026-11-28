@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useTransition, type ReactNode } from 'react';
-import { Breadcrumbs, StatusPill, cx } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
 import type { PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import type { Pill } from './core';
 

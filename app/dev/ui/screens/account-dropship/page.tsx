@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { ALL_ON, EARLY_ACCESS_DEFAULTS } from '@/lib/dropship-features-shared';
 import { DsBadge, DsButton, DsCard, DsChip, DsNotice, DsOrderStatusBadge, DsPageHeader, DsPriceBreakdown, DsTableCard, type DsOrderStatus } from '@/components/dropship-ui';

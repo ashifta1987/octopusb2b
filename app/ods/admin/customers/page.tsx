@@ -6,7 +6,7 @@ import { requireStaffOrManager } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { loadAssistantSettings } from '@/components/admin/assistant/data';
 import { COUNTRY_NAMES } from '@/lib/format';
-import { Breadcrumbs } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { KYC_FILTERS, companyStatusName, isKycFilter } from './_lib/customer-logic';
 import { CustomersList, type CustomerListRow } from './_components/customers-list';
 

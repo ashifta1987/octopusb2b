@@ -3,7 +3,17 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, ExternalLink, Wallet, XCircle } from 'lucide-react';
-import { Button, Card, Drawer, Field, Input, KpiStrip, NumberInput, OctopusDataGrid, Select, Tabs, formatDate, type ContextMenuItem, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import {
   HOLD_ACTIONS, HOLD_SERVICES, HOLD_TABS, defaultHoldReason, fmtMinor, holdIsOpen, holdNeedsSecond, holdPill, holdRemaining, holdServiceLabel, matchesHoldTab, totalsByCurrency, totalsText,
   type HoldTab,

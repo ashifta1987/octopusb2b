@@ -1,2 +1,16 @@
-// ODS T8: today's page module, unchanged, inside the ODS Back Office shell (Part 7.1). Do not add logic here.
-export { default } from '@/app/office/dropship/products/[id]/page';
+// ODS T9 · /office/dropship/products/[id] redirect → /office/dropship/[id]. Replaces T8 re-export.
+import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
+
+export default function OdsDropshipProductEditorRedirect({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={null}>
+      <DoRedirect params={params} />
+    </Suspense>
+  );
+}
+
+async function DoRedirect({ params }: { params: Promise<{ id: string }> }): Promise<never> {
+  const { id } = await params;
+  return redirect(`/office/dropship/${encodeURIComponent(id)}`);
+}

@@ -24,7 +24,9 @@ export const buttonClass = (variant: ButtonVariant = 'primary', size: ButtonSize
   cx(
     'inline-flex items-center justify-center gap-2 border font-semibold whitespace-nowrap rounded-ods-control select-none',
     'transition-colors duration-(--ods-motion-fast) ease-ods',
-    size === 'md' ? 'h-ods-control text-ods-body' : 'h-[calc(var(--ods-control-h)-8px)] text-ods-label',
+    size === 'md'
+      ? 'h-ods-control min-h-11 ods-tablet:min-h-0 text-ods-body'
+      : 'min-h-11 min-w-11 ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[calc(var(--ods-control-h)-8px)] text-ods-label',
     // padding is decided here, not in VARIANT: without tailwind-merge, `px-4` + `px-0` both apply and px-4 won (link had padding)
     variant === 'link' ? 'px-0' : size === 'md' ? 'px-4' : 'px-3',
     VARIANT[variant],

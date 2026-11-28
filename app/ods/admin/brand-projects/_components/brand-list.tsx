@@ -3,7 +3,13 @@
 import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, UserRound } from 'lucide-react';
-import { Breadcrumbs, KpiStrip, OctopusDataGrid, StatusPill, Tabs, formatDate, formatNumber, type ContextMenuItem, type GridColumn } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate, formatNumber } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import { BRAND_METHOD, BRAND_PACK, brandDestination, type BrandRow } from '@/lib/brand-projects';
 import { BRAND_TABS, brandLabel, brandTabHref, brandTone, type BrandTab } from '../_lib/brand-core';
 

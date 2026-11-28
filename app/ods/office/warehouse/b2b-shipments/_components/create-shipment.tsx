@@ -9,7 +9,13 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, Input, Modal, NumberInput, Panel, RadioCards } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Input } from '@octopus/ui/components/input';
+import { Modal } from '@octopus/ui/components/modal';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { Panel } from '@octopus/ui/components/card';
+import { RadioCards } from '@octopus/ui/components/radio-cards';
 import { money } from '@/lib/format';
 import { RATE_CURRENCY, billedTo, validateParcel } from '../_lib/shipping-core';
 import { InlineNotice } from '../../../_components/sales-bits';

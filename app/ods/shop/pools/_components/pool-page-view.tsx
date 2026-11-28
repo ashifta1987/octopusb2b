@@ -1,6 +1,13 @@
 import Image from 'next/image';
 import { ImageIcon, Users } from 'lucide-react';
-import { Breadcrumbs, Button, Icon, Money, NamedTabLink, StatusPill, Timeline, formatNumber, type TimelineItem } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Timeline, type TimelineItem } from '@octopus/ui/components/timeline';
+import { formatNumber } from '@octopus/ui/format';
 import { isOptimizableImage } from '@octopus/ui/image-url';
 import { closesIn } from '../../_lib/cards';
 import { buyerCount, currencyPrefix, isFilledStatus, major, poolStatusName, unitWord, type PoolView } from '../_lib/pool-logic';

@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+import { Skeleton } from '@octopus/ui/components/states';
 import { createClient } from '@/lib/supabase/server';
 import { safeCustomerNext } from '@/lib/safe-next';
 import { customerHome, isShopEnabled } from '@/lib/shop/flag';
@@ -23,7 +24,16 @@ type SP = Promise<{ next?: string }>;
  */
 export default function Page({ searchParams }: { searchParams: SP }) {
   return (
-    <Suspense fallback={<main id="main" className="min-h-screen bg-ods-canvas" aria-busy="true" />}>
+    <Suspense
+      fallback={
+        <main id="main" className="grid min-h-screen place-items-center bg-ods-canvas p-ods-pad-page" aria-busy="true">
+          <div className="w-full max-w-[760px] rounded-ods-card border border-ods-line bg-ods-surface p-6 shadow-ods-card">
+            <Skeleton className="h-7 w-64" label="Loading company setup" />
+            <Skeleton silent lines={5} className="mt-4" />
+          </div>
+        </main>
+      }
+    >
       <Setup searchParams={searchParams} />
     </Suspense>
   );

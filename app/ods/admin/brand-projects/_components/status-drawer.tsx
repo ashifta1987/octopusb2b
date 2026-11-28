@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from 'react';
 import { ArrowRightLeft } from 'lucide-react';
-import { Button, Drawer } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
 
 /** "Change status" → drawer hosting today's BrandStatusControls (set_brand_project_status, unchanged). */
 export function BrandStatusDrawer({ code, paid, children, initialOpen }: { code: string; paid: boolean; children: ReactNode; initialOpen?: boolean }) {

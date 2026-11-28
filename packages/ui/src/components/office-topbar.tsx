@@ -36,7 +36,7 @@ const initials = (name: string) =>
     .map((p) => p[0]!.toUpperCase())
     .join('');
 
-const ON_DARK = 'inline-flex h-[min(var(--ods-control-h),40px)] items-center gap-1.5 rounded-ods-control px-2 text-ods-label font-semibold whitespace-nowrap text-white hover:bg-white/10 aria-expanded:bg-white/10';
+const ON_DARK = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-ods-control px-2 text-ods-label font-semibold whitespace-nowrap text-white hover:bg-white/10 aria-expanded:bg-white/10 ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[min(var(--ods-control-h),40px)]';
 const PALETTE_TEXT = 'Search customers, RFQs, orders, invoices… or type a command';
 
 /**
@@ -110,7 +110,7 @@ export function OfficeTopbar({ apps, currentApp, onOpenPalette, bindPaletteHotke
         }
         menuLabel="Create new"
         items={newItems}
-        triggerClassName="inline-flex h-[min(var(--ods-control-h),40px)] items-center gap-1 rounded-ods-control bg-ods-blue px-2.5 text-ods-label font-semibold whitespace-nowrap text-white hover:bg-ods-blue-hover"
+        triggerClassName="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-ods-control bg-ods-blue px-2.5 text-ods-label font-semibold whitespace-nowrap text-white hover:bg-ods-blue-hover ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[min(var(--ods-control-h),40px)]"
       />
       <IconButton icon={Bell} label="Notifications" count={notificationsCount} variant="on-navy" onClick={onNotifications} />
       <span className="hidden @min-[420px]:inline-flex">

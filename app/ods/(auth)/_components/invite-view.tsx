@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Users } from 'lucide-react';
-import { Icon, buttonClass, formatDate } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { buttonClass } from '@octopus/ui/styles';
+import { formatDate } from '@octopus/ui/format';
 import { SignOutButton } from '@octopus/ui/components/auth-broadcast';
 import { ROLE_LABELS } from '@/lib/dropship-ds12-shared';
 import type { AcceptInviteResult } from '../invite/actions';

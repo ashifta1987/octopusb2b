@@ -2,7 +2,12 @@
 
 import type { ReactNode } from 'react';
 import { Lock } from 'lucide-react';
-import { Button, EmptyState, Icon, StatusPill, cx, formatDate } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import type { CompanyData, DivisionCard } from '../_lib/admin-c-data';
 import { COMPANY_LABELS } from '../_lib/admin-c-core';
 import type { ActionResult } from './accounts-a-actions';
@@ -55,7 +60,7 @@ export function DivisionsAdmin({ divisions, logos, save }: { divisions: Division
                       <label key={key} className={box}>
                         <input type="radio" name="logo_key" value={key} defaultChecked={d.logoKey === key} />
                         {/* eslint-disable-next-line @next/next/no-img-element -- approved brand file shown as-is (as today) */}
-                        <img src={src} alt={LOGO_LABEL[key] ?? key} className="h-7 w-auto max-w-[150px] object-contain" />
+                        <img src={src} alt={LOGO_LABEL[key] ?? key} width={150} height={28} loading="lazy" decoding="async" className="h-7 w-auto max-w-[150px] object-contain" />
                       </label>
                     ))}
                   </div>

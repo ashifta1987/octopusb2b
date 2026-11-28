@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Check } from 'lucide-react';
-import { Icon } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
 import { getSiteData } from '@/lib/ods-site';
 import { Countries, Faq, FinalCta, Section, Steps } from '../_components/blocks';
 import { shippingFaq } from '../_components/copy';

@@ -1,6 +1,6 @@
 'use client';
 
-import { JumpBar, type JumpBarSection } from '@octopus/ui';
+import { JumpBar, type JumpBarSection } from '@octopus/ui/components/jump-bar';
 
 /** Client wrapper so server components can render the JumpBar inline (sticky handled by JumpBarSlot). */
 export function ShopJumpBar({ sections }: { sections: JumpBarSection[] }) {

@@ -8,7 +8,16 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Drawer, Field, FilterPills, Modal, Money, OctopusDataGrid, Select, StatusPill, Textarea, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { Modal } from '@octopus/ui/components/modal';
+import { Money } from '@octopus/ui/components/money';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Select, Textarea } from '@octopus/ui/components/input';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import { SERVICE_TABS, serviceActions, serviceStageLabel, serviceStatusName, validateServiceReason, type ServiceAction, type ServiceRow, type ServiceTab } from '../_lib/services-core';
 import { InlineNotice, KeyValueList } from '../../_components/sales-bits';
 

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { EmptyState, ErrorState, ProductCardSkeleton } from '@octopus/ui';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
+import { ProductCardSkeleton } from '@octopus/ui/components/product-card';
 import { ShopCard } from '../../../_components/shop-card';
 import type { SourcingCardModel } from '../../../_lib/cards';
 import type { LoadSimilarFn } from '../../_lib/types';

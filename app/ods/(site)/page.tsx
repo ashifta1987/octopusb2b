@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ClipboardCheck, CreditCard, Lock, ShieldCheck, Truck, Wallet } from 'lucide-react';
-import { Icon, buttonClass } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { buttonClass } from '@octopus/ui/styles';
 import { brandName, formatUnits, getSiteData, type SiteData } from '@/lib/ods-site';
 import { Container, Countries, ExampleTag, Faq, FinalCta, Section, ServiceCards, Steps, TwoTabs } from './_components/blocks';
 import { ComparisonTable } from './_components/comparison-table';
@@ -82,7 +83,7 @@ export default async function HomePage() {
               Buy from verified factories, share a minimum order with other buyers, dropship to your Shopify customers, keep stock in our warehouse,
               launch a full product line and put your brand on it.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-col items-start gap-3 min-[420px]:flex-row min-[420px]:flex-wrap min-[420px]:items-center">
               <GoogleCta variant="accent" testId="hero-cta" />
               <a href="#how-it-works" className={buttonClass('on-navy')}>
                 See how it works

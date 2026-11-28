@@ -3,7 +3,13 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, DollarSign, Landmark, ShieldCheck, CreditCard } from 'lucide-react';
-import { Button, Card, Field, Modal, Money, StatusPill, Textarea } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Field } from '@octopus/ui/components/field';
+import { Modal } from '@octopus/ui/components/modal';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Textarea } from '@octopus/ui/components/input';
 import type { PaymentServiceCode, PaymentTargetType } from '@/lib/payments';
 import { curLabel, moneyText, units } from '../_lib/commerce-format';
 import { walletCovers } from '../_lib/order-logic';

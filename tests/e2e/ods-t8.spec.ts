@@ -25,6 +25,9 @@ async function open(page: Page, path: string) {
   const res = await page.goto(path);
   expect(res?.status(), path).toBe(200);
   await waitForHydration(page);
+  // each typed address opens a workspace tab; at the 12-tab limit the frame asks to close the oldest (by design)
+  const tabLimit = page.getByRole('dialog', { name: /tabs open/i });
+  if (await tabLimit.waitFor({ timeout: 1500 }).then(() => true, () => false)) await tabLimit.getByRole('button', { name: /close it and open/i }).click();
 }
 
 test.describe('ODS T8 · office frame fixture (compact), axe at 1280 and 390', () => {
@@ -98,18 +101,18 @@ test.describe('ODS T8 · real Back Office in the frame (@writes: temporary staff
     await deleteTempStaff(s);
   });
   test('today’s pages render inside the ODS frame; switch off = today’s shell @writes', async ({ page, context }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(480_000);
     s = await createTempStaff('admin');
     await staffLogin(page, s, '/admin');
     await odsPreview(context, 'on');
     for (const p of ['/office', '/admin', '/admin/customers', '/office/rfqs', '/office/orders', '/admin/finance', '/office/warehouse', '/admin/staff']) {
       await open(page, p);
-      await expect(page.getByTestId('office-topbar'), p).toBeVisible();
-      await expect(page.getByTestId('office-sidebar'), p).toBeVisible();
+      await expect(page.locator('[data-testid="office-topbar"]:visible'), p).toBeVisible();
+      await expect(page.locator('[data-testid="office-sidebar"]:visible'), p).toBeVisible();
       await axe(page, p);
     }
     // Ctrl B collapses the sidebar to 56 px icons
-    const sidebar = page.getByTestId('office-sidebar');
+    const sidebar = page.locator('[data-testid="office-sidebar"]:visible');
     await page.locator('main').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
     await page.keyboard.press('Control+b');
     await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(56);

@@ -1,12 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useId, useRef, type FocusEvent, type ReactNode } from 'react';
 import { ArrowRight, ChevronDown, type LucideIcon } from 'lucide-react';
 import { cx } from '../cx';
 import { Icon } from '../icon';
 import { useControllable, useEscape, useOutsideClick, usePhone } from '../hooks';
-import { Sheet } from './sheet';
+
+const Sheet = dynamic(() => import('./sheet').then((m) => m.Sheet));
 
 export type MegaMenuLink = { label: string; href: string; description?: string; icon?: LucideIcon; target?: string };
 export type MegaMenuColumn = { title: string; href?: string; icon?: LucideIcon; links: MegaMenuLink[] };
@@ -103,7 +105,7 @@ export function MegaMenu({
                   href={l.href}
                   target={l.target}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-[calc(var(--ods-control-h)-8px)] items-start gap-2 rounded-ods-control px-2 py-1.5 text-ods-table text-ods-text hover:bg-ods-blue-tint hover:text-ods-blue"
+                  className="flex min-h-11 items-start gap-2 rounded-ods-control px-2 py-1.5 text-ods-table text-ods-text hover:bg-ods-blue-tint hover:text-ods-blue ods-tablet:min-h-[calc(var(--ods-control-h)-8px)]"
                 >
                   {l.icon ? <Icon icon={l.icon} className="mt-0.5" /> : null}
                   <span className="min-w-0">
@@ -121,7 +123,7 @@ export function MegaMenu({
           {promo.eyebrow ? <p className="text-ods-small font-semibold text-ods-teal">{promo.eyebrow}</p> : null}
           <h3 className="mt-1 text-ods-body font-bold text-white">{promo.title}</h3>
           {promo.body ? <p className="mt-1 text-ods-small text-white/85">{promo.body}</p> : null}
-          <Link href={promo.href} onClick={() => setOpen(false)} className="mt-3 inline-flex min-h-ods-control items-center gap-1 rounded-ods-control font-semibold text-ods-teal hover:underline">
+          <Link href={promo.href} prefetch={promo.href.startsWith('/request/') ? false : undefined} onClick={() => setOpen(false)} className="mt-3 inline-flex min-h-ods-control items-center gap-1 rounded-ods-control font-semibold text-ods-teal hover:underline">
             {promo.linkLabel}
             <Icon icon={ArrowRight} className="rtl:rotate-180" />
           </Link>
@@ -153,9 +155,11 @@ export function MegaMenu({
         <Icon icon={ChevronDown} className={cx('transition-transform duration-(--ods-motion-fast)', open && 'rotate-180')} />
       </button>
       {phone ? (
-        <Sheet open={open} onClose={() => setOpen(false)} title={name ?? 'Menu'} variant="full" testId={testIds?.panel}>
-          <div id={panelId}>{body}</div>
-        </Sheet>
+        open ? (
+          <Sheet open onClose={() => setOpen(false)} title={name ?? 'Menu'} variant="full" testId={testIds?.panel}>
+            <div id={panelId}>{body}</div>
+          </Sheet>
+        ) : null
       ) : (
         <div
           ref={panelRef}

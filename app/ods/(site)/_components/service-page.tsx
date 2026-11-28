@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Check } from 'lucide-react';
-import { Breadcrumbs, Icon, cx } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Icon } from '@octopus/ui/icon';
+import { cx } from '@octopus/ui/cx';
 import type { SiteSettings } from '@/lib/ods-site';
 import { Container, ExampleTag, Facts, Faq, FinalCta, Section, Steps } from './blocks';
 import { GoogleCta } from './google-cta';

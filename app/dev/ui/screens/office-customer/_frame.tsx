@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { WorkspaceTab } from '@octopus/ui';
+import type { WorkspaceTab } from '@octopus/ui/workspace-state';
 import { OfficeFrame } from '@/app/ods/office/_components/office-frame';
 import { SAMPLE_NOTIFICATIONS, SAMPLE_OFFICE, SAMPLE_RECORDS } from '../office-frame/sample-data';
 

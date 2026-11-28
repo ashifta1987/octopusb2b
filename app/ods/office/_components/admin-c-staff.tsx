@@ -2,7 +2,15 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { Lock, UserPlus } from 'lucide-react';
-import { Button, Drawer, EmptyState, FilterPills, Icon, OctopusDataGrid, StatusPill, cx, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { EmptyState } from '@octopus/ui/components/states';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { Icon } from '@octopus/ui/icon';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import type { StaffData, StaffMember } from '../_lib/admin-c-data';
 import { MATRIX_ACTIONS } from '../_lib/admin-c-core';
 import { DIVISION_ROLES } from '@/lib/divisions/shared';

@@ -20,27 +20,16 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
-import {
-  Button,
-  CommandPalette,
-  ContextMenu,
-  Kbd,
-  OctopusDataGrid,
-  ShortcutsList,
-  StatusPill,
-  Workspace,
-  formatDate,
-  formatMoney,
-  formatNumber,
-  useContextMenu,
-  type CommandPaletteItem,
-  type ContextMenuItem,
-  type GridColumn,
-  type GridFilterChip,
-  type GridSort,
-  type WorkspaceHandle,
-  type WorkspaceTab,
-} from '@octopus/ui';
+import { Button, Kbd } from '@octopus/ui/components/button';
+import { CommandPalette, type CommandPaletteItem } from '@octopus/ui/components/command-palette';
+import { ContextMenu, useContextMenu, type ContextMenuItem } from '@octopus/ui/components/context-menu';
+import { OctopusDataGrid, type GridColumn, type GridFilterChip } from '@octopus/ui/components/data-grid';
+import { ShortcutsList } from '@octopus/ui/components/shortcuts-list';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Workspace, type WorkspaceHandle } from '@octopus/ui/components/workspace';
+import { formatDate, formatMoney, formatNumber } from '@octopus/ui/format';
+import type { GridSort } from '@octopus/ui/grid-state';
+import type { WorkspaceTab } from '@octopus/ui/workspace-state';
 import { DensityPair, Demo, State } from '../_demo';
 
 /* ───────── demo data (lives only here) ───────── */

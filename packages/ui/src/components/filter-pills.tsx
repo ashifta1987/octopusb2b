@@ -103,7 +103,7 @@ export function FilterPills({
               data-testid={item.testId}
               onClick={() => !item.disabled && setSelected(toggleSelection(selected, item.id, { mode, allowEmpty, order }))}
               className={cx(
-                'inline-flex h-[calc(var(--ods-control-h)-4px)] shrink-0 items-center gap-1.5 rounded-ods-pill border px-3 whitespace-nowrap',
+                'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-ods-pill border px-3 whitespace-nowrap ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]',
                 'text-ods-label font-semibold transition-colors duration-(--ods-motion) ease-ods',
                 INSET_RING,
                 on ? 'border-ods-navy bg-ods-navy text-white hover:bg-ods-navy-hover' : 'border-ods-line-strong bg-ods-surface text-ods-text',

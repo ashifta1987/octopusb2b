@@ -1,4 +1,5 @@
-import { cx, Icon } from '@octopus/ui';
+import { cx } from '@octopus/ui/cx';
+import { Icon } from '@octopus/ui/icon';
 import { SITE_SERVICES } from './services';
 
 /**

@@ -132,7 +132,7 @@ export function JumpBar({ sections, label = 'Shop sections', sticky = true, stic
                 aria-current={on ? 'location' : undefined}
                 onClick={(e) => onClick(e, s.targetId)}
                 className={cx(
-                  'inline-flex h-[calc(var(--ods-control-h)-4px)] items-center gap-1.5 rounded-ods-pill border px-3 whitespace-nowrap',
+                  'inline-flex min-h-11 items-center gap-1.5 rounded-ods-pill border px-3 whitespace-nowrap ods-tablet:min-h-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]',
                   'text-ods-label font-semibold no-underline transition-colors duration-(--ods-motion) ease-ods',
                   INSET_RING,
                   on ? 'border-ods-navy bg-ods-navy text-white hover:bg-ods-navy-hover' : 'border-ods-line-strong bg-ods-surface text-ods-text hover:border-ods-navy hover:bg-ods-canvas',

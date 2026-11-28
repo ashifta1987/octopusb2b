@@ -3,7 +3,16 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, FileInput, Paperclip, XCircle } from 'lucide-react';
-import { Button, Drawer, Field, Input, KpiStrip, Modal, NumberInput, OctopusDataGrid, Select, Tabs, Textarea, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { Modal } from '@octopus/ui/components/modal';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
 import type { PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import { TRANSFER_REASONS, OTHER_TEXT_MAX, transferReasonLabel } from '@/lib/core/transfer-reason';
 import { TRANSFER_TABS, fmtMinor, toMinor, topupPill, validateProformaTransfer, validateTransferConfirm } from '../../_accounts-b/core';

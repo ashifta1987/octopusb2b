@@ -4,7 +4,13 @@ import {
   ArrowRight, ArrowUpRight, Box, Check, CircleCheck, Clock, Eye, Layers, Package, Plus, RotateCw, ShoppingBag, Sparkles, Store, Truck, Upload, Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { EmptyState, Icon, Money, NamedTabLink, Skeleton, StatusPill, buttonClass, cx } from '@octopus/ui';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { buttonClass } from '@octopus/ui/styles';
+import { cx } from '@octopus/ui/cx';
 import { ACCOUNT_PATHS, type AccountServiceId } from '../_lib/nav';
 import type { InProgressRow, ManagerView, NewCustomerView, ServiceTileView, VerificationView, WaitingRowView, WalletView } from '../_lib/types';
 

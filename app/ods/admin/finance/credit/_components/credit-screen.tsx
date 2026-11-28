@@ -3,7 +3,16 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, FileText, Plus, XCircle } from 'lucide-react';
-import { Button, Card, Drawer, Field, Input, KpiStrip, NumberInput, OctopusDataGrid, Select, Tabs, Textarea, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
 import { CREDIT_TABS, NET_DAYS, creditAvailable, creditPill, fmtMinor, human, matchesCreditTab, totalsByCurrency, totalsText, type CreditTab } from '../../_accounts-b/core';
 import { KV, Note, NoPermission, PageHead, PillView, RunMsg, useRun } from '../../_accounts-b/kit';
 
@@ -170,7 +179,7 @@ export function CreditScreen({ state, rows, statements, orgs, divisions, meId, a
                     <td className="px-2 py-1.5 tabular-nums">{s.invoice_count} inv · {s.sample_count} sample</td>
                     <td className="px-2 py-1.5 tabular-nums font-semibold">{fmtMinor(s.amount_cents, s.currency)}</td>
                     <td className="px-2 py-1.5">{human(s.status)}</td>
-                    <td className="px-2 py-1.5"><a href={`/api/documents/${s.id}/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-ods-info underline"><FileText aria-hidden className="size-4" /> PDF<span className="sr-only"> {s.number} (opens in a new tab)</span></a></td>
+                    <td className="px-2 py-1.5"><a href={`/api/documents/${s.id}/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-11 items-center gap-1 font-semibold text-ods-info underline ods-tablet:min-h-0 ods-tablet:min-w-0"><FileText aria-hidden className="size-4" /> PDF<span className="sr-only"> {s.number} (opens in a new tab)</span></a></td>
                   </tr>
                 ))}
               </tbody>

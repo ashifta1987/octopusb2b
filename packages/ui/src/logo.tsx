@@ -27,7 +27,7 @@ export function Logo({ variant = 'mark', area, signedIn, sameTab, height, priori
       href={href}
       target={target}
       data-ods-logo={variant}
-      className={['inline-flex shrink-0 items-center rounded-ods-control', className].filter(Boolean).join(' ')}
+      className={['inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-ods-control ods-tablet:min-h-0 ods-tablet:min-w-0', className].filter(Boolean).join(' ')}
     >
       <Image src={file.src} alt={LOGO_ALT} width={size.width} height={size.height} priority={priority} style={{ width: size.width, height: 'auto' }} />
       {target ? <span className="sr-only"> (opens the Shop tab)</span> : null}

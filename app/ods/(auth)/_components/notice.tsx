@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CircleAlert, Info, LogOut, TriangleAlert } from 'lucide-react';
-import { Icon, cx } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { cx } from '@octopus/ui/cx';
 
 export type AuthNoticeTone = 'info' | 'warning' | 'danger' | 'neutral';
 

@@ -3,7 +3,16 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, FileText, Settings2, Users } from 'lucide-react';
-import { Breadcrumbs, Button, Drawer, KpiStrip, Money, OctopusDataGrid, StatusPill, Tabs, formatDate, formatNumber, formatTime, type ContextMenuItem, type GridColumn } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { Money } from '@octopus/ui/components/money';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate, formatNumber, formatTime } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import { ActionForm, RunButton, ToggleSetting } from '@/components/admin/client';
 import { cancelPool, confirmDeposit, defaultPledge, extendPool, forceSettlePool, savePoolRules, togglePools } from '@/app/admin/pools/actions';
 import { money as fmtMoney, asCurrency, type Currency } from '@/lib/format';

@@ -7,7 +7,11 @@
  */
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Checkbox, FilterPills, KpiStrip, OctopusDataGrid, StatusPill, type GridColumn } from '@octopus/ui';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import {
   ASSIGNMENT_LABEL, ASSISTANT_TABS, REASON_PILL_TONE, SESSION_STATUS_LABEL, SESSION_STATUS_TONE, ago, overdueCount, reasonLabel, slaInfo,
   type AssistantResult, type AssistantRow, type AssistantTab,

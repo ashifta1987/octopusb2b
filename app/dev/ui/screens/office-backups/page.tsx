@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { BackupsView } from '@/app/ods/office/_components/admin-c-backups';
 import { FixtureStates, OfficeScreenFrame } from '../_office-screen-frame';

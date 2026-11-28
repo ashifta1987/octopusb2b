@@ -7,7 +7,11 @@
  */
 import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { FilterPills, KpiStrip, OctopusDataGrid, StatusPill, formatDate, type GridColumn } from '@octopus/ui';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import {
   KYC_RAW_FILTERS, KYC_TABS, kycKpis, kycQueueHref, kycRawLabel, supplierStatusName, SUPPLIER_RAW_LABEL, waitingDays,
   type KycQueueRow, type KycRawFilter, type KycTab, type SupplierQueueRow,

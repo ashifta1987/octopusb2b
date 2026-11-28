@@ -1,7 +1,12 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Card, DataTable, EmptyState, KpiStrip, StatusPill, formatDate } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { DataTable } from '@octopus/ui/components/data-table';
+import { EmptyState } from '@octopus/ui/components/states';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/components/admin/currency-switch';
 import { StepUpNote } from '@/components/admin/step-up';
 import { money, CURRENCY_PREFIX } from '@/lib/format';

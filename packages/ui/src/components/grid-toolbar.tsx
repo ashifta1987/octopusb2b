@@ -14,7 +14,7 @@ export type GridFilterJoin = 'and' | 'or';
 
 const OPERATORS = ['is', 'is not', 'contains', 'is more than', 'is less than', 'is before', 'is after'];
 
-const chipH = 'h-[calc(var(--ods-control-h)-4px)]'; // 28 px compact, 40 comfortable (FilterPills sizes)
+const chipH = 'min-h-11 min-w-11 ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]'; // 44 px phones, 28 px compact, 40 comfortable
 
 /**
  * Filter chips (Part 7.2): one chip per active filter with ✕ (labelled "Remove filter …"), then "+ Add filter", which

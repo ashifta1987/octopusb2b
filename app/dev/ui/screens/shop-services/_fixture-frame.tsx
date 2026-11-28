@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { isStaging } from '@/lib/core/account';
-import { OdsThemeRoot, SectionBar, ShopHeader } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
+import { SectionBar } from '@octopus/ui/components/section-bar';
+import { ShopHeader } from '@octopus/ui/components/shop-header';
 
 /**
  * Frame for the T4 Shop services fixtures (/dev/ui/screens/shop-pools, shop-pool, shop-turnkey, shop-services): staging

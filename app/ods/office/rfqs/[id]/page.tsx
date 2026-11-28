@@ -11,7 +11,7 @@ import { sendQuote } from '@/components/backoffice/quote-actions';
 import { MessageForm } from '@/components/account/sourcing-forms';
 import { getCurrencyContext } from '@/lib/currency';
 import { nowMs as getNowMs } from '@/components/account/order-utils';
-import { Card } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
 import { LinesGrid, QuotesPanel } from '../_components/rfq-grids';
 import { FilesPanel, LoadError, MessagesPanel, OverviewPanel, RfqHeader, RfqRecordView, TimelinePanel, timelineItems } from '../_components/rfq-record';
 import { isRecordTab, quoteFormGate, rfqPerms, type RecordTab } from '../_lib/rfq-core';

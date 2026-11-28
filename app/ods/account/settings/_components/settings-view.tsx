@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { Bell, MapPin, ShieldCheck, Users } from 'lucide-react';
-import { Button, Card, EmptyState, ErrorState, Skeleton, StatusPill, Stepper, Timeline, formatDate } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { Timeline } from '@octopus/ui/components/timeline';
+import { formatDate } from '@octopus/ui/format';
 import { COUNTRY_NAMES } from '@/lib/format';
 import { Facts, Notice, PageHead, TextLink } from '../../_services/ui';
 import { KYC_STEPS, SETTINGS_TABS, SETTINGS_TAB_LABEL, kycView, memberRole, type SettingsTab } from '../../_services/logic';

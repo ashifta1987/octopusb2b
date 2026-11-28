@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { Button, Field, Input, Icon } from '@octopus/ui';
-import { createClient } from '@/lib/supabase/client';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Input } from '@octopus/ui/components/input';
+import { Icon } from '@octopus/ui/icon';
 import { onboardingHref } from '@/lib/signup-service';
 import { checkCustomerSignupEmail, staffRedirectAfterCustomerSignIn } from '@/lib/staff/customer-guard';
 import { customerSignIn, customerSignUp } from '@/app/(auth)/actions';
@@ -99,6 +101,7 @@ export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: 
         return setErr(guard.error);
       }
     }
+    const { createClient } = await import('@/lib/supabase/client');
     const { error } = await createClient().auth.signInWithOtp({ email, options: { emailRedirectTo: callback(), shouldCreateUser: mode === 'signup' } });
     setBusy(false);
     if (error) return setErr(error.message);
@@ -111,6 +114,7 @@ export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: 
     e.preventDefault();
     setErr(null);
     setBusy(true);
+    const { createClient } = await import('@/lib/supabase/client');
     const { error } = await createClient().auth.verifyOtp({ email, token: code.trim(), type: 'email' });
     setBusy(false);
     if (error) return setErr(error.message);

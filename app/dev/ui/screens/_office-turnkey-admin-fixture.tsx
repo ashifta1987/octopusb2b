@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { ApprovalsView } from '@/app/ods/admin/turnkey/_components/approvals-view';
 import { ReportsView } from '@/app/ods/admin/turnkey/_components/reports-view';

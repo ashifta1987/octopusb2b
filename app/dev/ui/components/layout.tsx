@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { isStaging } from '@/lib/core/account';
-import { Logo, OdsThemeRoot } from '@octopus/ui';
+import { Logo } from '@octopus/ui/logo';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { DevNav } from './dev-nav';
 
 /** ODS 1.0 · T2 component gallery. Staging and local only (404 on live), like /dev/ui. Rendered under data-theme="ods". */

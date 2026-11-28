@@ -1,4 +1,4 @@
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 
 /** ODS T9 · whole-record skeleton (header + tab row + three panels) while the staff session and the customer row load. */
 export function RecordSkeleton() {

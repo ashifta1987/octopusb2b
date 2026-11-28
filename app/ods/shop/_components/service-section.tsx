@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ServiceSection } from '@octopus/ui';
+import { ServiceSection } from '@octopus/ui/components/service-section';
 import type { ShopCardModel } from '../_lib/cards';
 import { seeAllHref, SHOP_SECTIONS, type ShopSectionKey } from '../_lib/sections';
 import { ShopCard } from './shop-card';

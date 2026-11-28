@@ -3,7 +3,13 @@
 import Image from 'next/image';
 import { useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Card, EmptyState, StatusPill, Tabs, cx, formatDate } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import {
   saveBlock, createBlock, savePage, applyProposal, createPage, newTermsDraft, saveTermsSection, setTermsStatus, publishTerms, saveCompany, saveBranch, deleteBranch,
 } from '@/app/admin/content/actions';
@@ -47,7 +53,7 @@ export function ContentScreen({ tab, data, perms, basePath = '/admin/content', e
     for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== '') sp.set(k, String(v));
     return `${basePath}?${sp.toString()}`;
   };
-  const { editable, canCreate, isAdmin } = perms;
+  const { editable, canCreate } = perms;
   const loading = 'loading' in data || nav;
 
   const panel = (() => {
@@ -279,7 +285,7 @@ function TermsPanel({ data, perms, sectionNo, viewId, href, suggested, actions }
                   <span className="w-16 font-mono font-semibold">{x.version}</span>
                   {pill(x.status)}
                   <span className="text-ods-slate">{x.published_at ? `published ${formatDate(x.published_at)}` : x.publish_at ? `scheduled ${formatDate(x.publish_at)}` : `created ${formatDate(x.created_at)}`}</span>
-                  <a href={href({ tab: 'terms', v: x.id, s: section.no })} className="ms-auto font-semibold text-ods-info underline">
+                  <a href={href({ tab: 'terms', v: x.id, s: section.no })} className="ms-auto inline-flex min-h-11 min-w-11 items-center justify-end font-semibold text-ods-info underline ods-tablet:min-h-0 ods-tablet:min-w-0">
                     View<span className="sr-only"> {x.version}</span>
                   </a>
                 </li>

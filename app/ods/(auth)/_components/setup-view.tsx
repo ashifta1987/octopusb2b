@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Logo, buttonClass } from '@octopus/ui';
+import { Logo } from '@octopus/ui/logo';
+import { buttonClass } from '@octopus/ui/styles';
 import { SignOutButton } from '@octopus/ui/components/auth-broadcast';
 import type { AuthIdentity } from '@/lib/ods-auth';
 import { SetupForm, type SetupFormProps } from './setup-form';

@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { isStaging } from '@/lib/core/account';
-import { Logo, OdsThemeRoot, cx } from '@octopus/ui';
+import { Logo } from '@octopus/ui/logo';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
+import { cx } from '@octopus/ui/cx';
 
 /**
  * Frame for the T4 catalogue fixtures (/dev/ui/screens/shop-products, shop-product, shop-search): staging only (404 on

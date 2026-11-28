@@ -1,5 +1,7 @@
 import { Sparkles } from 'lucide-react';
-import { Breadcrumbs, Button, EmptyState, ErrorState } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
 import type { BrandCardModel } from '../../_lib/cards';
 import { ShopCard } from '../../_components/shop-card';
 

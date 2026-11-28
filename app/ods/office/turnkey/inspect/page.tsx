@@ -4,7 +4,7 @@
 import { Suspense } from 'react';
 import { requireStaff } from '@/lib/auth';
 import { getMyInspections } from '@/lib/turnkey/qc';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { InspectListView } from './_components/inspect-views';
 
 export const metadata = { title: 'My inspections' };

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { TAB_STATUSES, parseRfqQuery, tabAscending } from '@/app/ods/office/rfqs/_lib/rfq-core';
 import { FixtureStates, OfficeScreenFrame } from '../_office-screen-frame';

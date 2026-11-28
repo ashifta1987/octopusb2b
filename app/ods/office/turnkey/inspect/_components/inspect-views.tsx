@@ -5,7 +5,10 @@
  * private bucket, AQL numbers, result, signature, one submit → app/office/turnkey/inspect/actions.ts).
  */
 import { ChevronRight, ClipboardCheck } from 'lucide-react';
-import { Breadcrumbs, EmptyState, Icon, StatusPill } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { fmtDate } from '@/lib/format';
 import { inspectionLabel, inspectionStatusLabel } from '@/lib/turnkey/format';
 import type { TkInspectorJob, TkInspectorJobListItem } from '@/lib/turnkey/qc';

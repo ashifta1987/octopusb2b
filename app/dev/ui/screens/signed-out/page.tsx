@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isStaging } from '@/lib/core/account';
-import { AuthBroadcastListener, OdsThemeRoot, SignOutButton } from '@octopus/ui';
+import { AuthBroadcastListener, SignOutButton } from '@octopus/ui/components/auth-broadcast';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 
 export const metadata: Metadata = { title: 'Sign-out across tabs (staging)', robots: { index: false, follow: false } };
 

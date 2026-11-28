@@ -3,7 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, Bookmark, Info, Trash2, Undo2 } from 'lucide-react';
-import { Field, Icon, Money, NumberInput, QuantityStepper, Select, cx, formatNumber } from '@octopus/ui';
+import { Field } from '@octopus/ui/components/field';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { NumberInput, QuantityStepper } from '@octopus/ui/components/number-input';
+import { Select } from '@octopus/ui/components/input';
+import { cx } from '@octopus/ui/cx';
+import { formatNumber } from '@octopus/ui/format';
 import type { BuyLine, QuoteLine } from '../../_lib/cart-types';
 import { CUSTOMISATION_OPTIONS } from '../../_lib/cart-types';
 import { KIND_LABEL, customisationLabel, money, noticeText, restQuoteHref, type CustomisationId } from '../_lib/cart-ui';
@@ -19,7 +25,7 @@ import { KindTag, LineImage } from './line-parts';
  * `disabledBy` = the id of the page note that says why actions are off (viewer role), linked with aria-describedby.
  */
 
-const linkBtn = 'inline-flex min-h-[calc(var(--ods-control-h)-12px)] items-center gap-1 text-ods-small font-semibold underline underline-offset-4 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60';
+const linkBtn = 'inline-flex min-h-11 items-center gap-1 text-ods-small font-semibold underline underline-offset-4 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 ods-tablet:min-h-[calc(var(--ods-control-h)-12px)]';
 
 function LineActions({ onSave, onRemove, saveLabel = 'Save for later', disabled, disabledBy, title }: { onSave: () => void; onRemove: () => void; saveLabel?: string; disabled?: boolean; disabledBy?: string; title: string }) {
   return (

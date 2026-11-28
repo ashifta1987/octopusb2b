@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Breadcrumbs } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Container } from './blocks';
 
 /** Plain page header for the info pages (/how-it-works, /shipping, /help) and legal pages: breadcrumbs, H1, intro. */

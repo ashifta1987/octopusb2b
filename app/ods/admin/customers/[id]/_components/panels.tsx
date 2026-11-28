@@ -5,7 +5,15 @@
  */
 import type { ReactNode } from 'react';
 import { Inbox, NotebookPen } from 'lucide-react';
-import { ActivityFeed, Breadcrumbs, Button, Card, EmptyState, ErrorState, KpiStrip, Money, StatusPill, formatDate, formatNumber } from '@octopus/ui';
+import { ActivityFeed } from '@octopus/ui/components/timeline';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate, formatNumber } from '@octopus/ui/format';
 import {
   centsToAmount, creditSummary, creditTermStatusName, currencyLabel, humanizeWord, initials, monthYear, orderStatusName, paymentMethodLabel, type MoneySummary, type OpenItem,
 } from '../../_lib/customer-logic';
@@ -48,7 +56,7 @@ const money = (cents: number, cur = 'USD') => <Money amount={centsToAmount(cents
 const date = (iso: string | null | undefined) => (iso ? formatDate(iso) : '—');
 const Restricted = ({ children }: { children: ReactNode }) => <span className="text-ods-slate">{children}</span>;
 const A = ({ href, children, external }: { href: string; children: ReactNode; external?: boolean }) => (
-  <a href={href} className="inline-flex min-h-6 items-center font-semibold text-ods-blue hover:underline" target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined}>{children}</a>
+  <a href={href} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-ods-blue underline ods-tablet:min-h-6 ods-tablet:min-w-0" target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined}>{children}</a>
 );
 
 /* ───────── header ───────── */

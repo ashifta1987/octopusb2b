@@ -3,7 +3,8 @@
  * Labels, steps and staff moves come from TODAY's lib/brand-projects (BRAND_STEPS / BRAND_STATUS_LABEL / brandMoves);
  * set_brand_project_status() still enforces every rule. This only maps them onto ODS tones, tabs and the stepper.
  */
-import type { StatusTone, StepStatus } from '@octopus/ui';
+import type { StatusTone } from '@octopus/ui/status';
+import type { StepStatus } from '@octopus/ui/selection-logic';
 import { BRAND_STATUS_LABEL, BRAND_STEPS, BRAND_TONE } from '@/lib/brand-projects';
 
 export const BRAND_PATH = '/admin/brand-projects';

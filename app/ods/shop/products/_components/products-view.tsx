@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { Check, PackageSearch, Send, X } from 'lucide-react';
-import { Breadcrumbs, Button, Card, EmptyState, ErrorState, Icon, ProductCardSkeleton, cx } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { ProductCardSkeleton } from '@octopus/ui/components/product-card';
+import { cx } from '@octopus/ui/cx';
 import { activeFilterCount, productsHref, PRODUCT_SORTS, type ProductFilterState } from '../_lib/filters';
 import { ShopCard } from '../../_components/shop-card';
 import type { CategoryOption, ProductListVM, ShopActor } from '../_lib/types';
@@ -70,7 +76,7 @@ export function ProductsView({ state, categories, chips, status, list, currency,
             Browse products from verified suppliers, compare prices by quantity and request a quote. Can’t find it? Ask us to source it.
           </p>
         </div>
-        <Button href={REQUEST_HREF} iconStart={Send}>
+        <Button href={REQUEST_HREF} prefetch={false} iconStart={Send}>
           Request a product we don’t list
         </Button>
       </header>
@@ -105,7 +111,7 @@ export function ProductsView({ state, categories, chips, status, list, currency,
                     href={href({ category: c.slug || null })}
                     aria-current={on ? 'page' : undefined}
                     className={cx(
-                      'inline-flex h-[calc(var(--ods-control-h)-4px)] items-center gap-1.5 rounded-ods-pill border px-4 text-ods-small font-semibold no-underline',
+                      'inline-flex min-h-11 items-center gap-1.5 rounded-ods-pill border px-4 text-ods-small font-semibold no-underline ods-tablet:min-h-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]',
                       on ? 'border-ods-navy bg-ods-navy text-white' : 'border-ods-line-strong bg-ods-surface text-ods-navy hover:border-ods-navy',
                     )}
                   >
@@ -156,7 +162,7 @@ export function ProductsView({ state, categories, chips, status, list, currency,
                   <li key={c.label}>
                     <Link
                       href={href(c.patch)}
-                      className="inline-flex min-h-[calc(var(--ods-control-h)-8px)] items-center gap-1.5 rounded-ods-pill bg-ods-blue-tint px-3 text-ods-small font-semibold text-ods-navy no-underline hover:underline"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-ods-pill bg-ods-blue-tint px-3 text-ods-small font-semibold text-ods-navy no-underline hover:underline ods-tablet:min-h-[calc(var(--ods-control-h)-8px)]"
                     >
                       {c.label}
                       <Icon icon={X} size="xs" />
@@ -202,7 +208,7 @@ export function ProductsView({ state, categories, chips, status, list, currency,
                     <Button variant="secondary" href={clearAll}>
                       Clear filters
                     </Button>
-                    <Button href={REQUEST_HREF} iconStart={Send}>
+                    <Button href={REQUEST_HREF} prefetch={false} iconStart={Send}>
                       Request a product
                     </Button>
                   </div>

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { cx } from '@octopus/ui';
+import { cx } from '@octopus/ui/cx';
 
 /** Result shape of today's server actions ({ ok, message } or { ok, error }), normalised. */
 export type ActionMsg = { ok: boolean; text: string } | null;

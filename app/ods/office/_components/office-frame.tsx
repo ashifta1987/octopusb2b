@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -7,26 +8,15 @@ import {
   FileText, Globe, Hash, Home, Hourglass, IdCard, Inbox, Landmark, Layers, LayoutDashboard, LifeBuoy, Map as MapIcon, Megaphone, Monitor, Package,
   Plug, Search, Send, Settings, Shield, ShoppingCart, Sparkles, Split, Tags, Truck, Upload, UserRound, Users, UsersRound, Wallet, type LucideIcon,
 } from 'lucide-react';
-import {
-  AuthBroadcastListener,
-  BottomNav,
-  CommandPalette,
-  Icon,
-  Modal,
-  ODS_SHORTCUTS,
-  OfficeSidebar,
-  OfficeTopbar,
-  ShortcutsList,
-  Workspace,
-  broadcastAuth,
-  type BottomNavItem,
-  type CommandPaletteItem,
-  type OfficeSidebarGroup,
-  type OfficeSidebarItem,
-  type ShortcutItem,
-  type WorkspaceHandle,
-  type WorkspaceTab,
-} from '@octopus/ui';
+import { AuthBroadcastListener, broadcastAuth } from '@octopus/ui/components/auth-broadcast';
+import { BottomNav, type BottomNavItem } from '@octopus/ui/components/bottom-nav';
+import type { CommandPaletteItem } from '@octopus/ui/components/command-palette';
+import { Icon } from '@octopus/ui/icon';
+import { OfficeSidebar, type OfficeSidebarGroup, type OfficeSidebarItem } from '@octopus/ui/components/office-sidebar';
+import { OfficeTopbar } from '@octopus/ui/components/office-topbar';
+import { ODS_SHORTCUTS, type ShortcutItem } from '@octopus/ui/components/shortcuts-list';
+import { Workspace, type WorkspaceHandle } from '@octopus/ui/components/workspace';
+import type { WorkspaceTab } from '@octopus/ui/workspace-state';
 import { staffSignOut } from '@/lib/staff/actions';
 import { setDivisionScope } from '@/app/admin/division-scope-actions';
 import {
@@ -66,9 +56,12 @@ import {
 import type { PaletteRecord } from '../_lib/search-core';
 import { createServerPersistence } from '../_lib/persistence-server';
 import type { StaffNotification } from '@/lib/office/workspace-core';
-import { NotificationsDrawer } from './notifications-drawer';
 import type { OfficeFrameData } from '../_lib/frame-data';
 import { OfficePermsContext, OfficeWorkspaceContext, type OfficeWorkspaceApi } from './office-context';
+
+const CommandPalette = dynamic(() => import('@octopus/ui/components/command-palette').then((m) => m.CommandPalette));
+const NotificationsDrawer = dynamic(() => import('./notifications-drawer').then((m) => m.NotificationsDrawer));
+const OfficeShortcutsModal = dynamic(() => import('./shortcuts-modal').then((m) => m.OfficeShortcutsModal));
 
 export const OFFICE_ICONS: Record<IconKey, LucideIcon> = {
   dashboard: LayoutDashboard, inbox: Inbox, check: CheckSquare, users: Users, id: IdCard, file: FileText, quote: FilePen, cart: ShoppingCart,
@@ -464,6 +457,7 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
               apps={apps}
               currentApp={currentAppId(pathname, perms)}
               onOpenPalette={() => setPaletteOpen(true)}
+              bindPaletteHotkey={!paletteOpen}
               newItems={newItems.length ? newItems.map((n) => ({ id: n.id, label: n.label, href: n.href, description: n.description })) : [{ id: 'none', label: 'Nothing to create', disabled: true, disabledReason: 'Your role has no create actions' }]}
               notificationsCount={bellCount || undefined}
               onNotifications={() => setNotesOpen(true)}
@@ -553,7 +547,7 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
                               navigate(it.href);
                             }}
                             aria-current={it.current ? 'page' : undefined}
-                            className="flex h-[calc(var(--ods-control-h)-4px)] items-center whitespace-nowrap rounded-ods-control px-2.5 text-ods-small font-medium text-ods-navy hover:bg-ods-canvas aria-[current=page]:bg-ods-blue-tint aria-[current=page]:font-semibold aria-[current=page]:text-ods-info"
+                            className="flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-ods-control px-2.5 text-ods-small font-medium text-ods-navy hover:bg-ods-canvas aria-[current=page]:bg-ods-blue-tint aria-[current=page]:font-semibold aria-[current=page]:text-ods-info ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]"
                           >
                             {it.label}
                           </a>
@@ -569,6 +563,7 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
           <div className="ods-tablet:hidden" data-office-nav>
             <BottomNav items={bottomItems} value={phoneCurrent} onAction={(id) => (id === 'search' ? setPaletteOpen(true) : id === 'alerts' ? setNotesOpen(true) : undefined)} label="Back Office" testId="office-bottom-nav" />
           </div>
+          {paletteOpen ? (
           <CommandPalette
             items={paletteItems}
             open={paletteOpen}
@@ -578,6 +573,8 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
             loading={loading}
             onSearchChange={onSearchChange}
           />
+          ) : null}
+          {notesOpen ? (
           <NotificationsDrawer
             open={notesOpen}
             onClose={() => setNotesOpen(false)}
@@ -589,12 +586,10 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
             onUnreadChange={setStaffUnread}
             sample={fixture ? (fixture.notifications ?? []) : undefined}
           />
-          <Modal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="Keyboard shortcuts" size="md" data-testid="shortcuts-dialog">
-            {/* focusable list: on phones the dialog body scrolls, and a scroll region needs keyboard access (axe) */}
-            <div tabIndex={0} role="group" aria-label="Shortcut list" className="rounded-ods-control">
-              <ShortcutsList items={shortcuts} caption="On a Mac, Ctrl also works as ⌘." />
-            </div>
-          </Modal>
+          ) : null}
+          {shortcutsOpen ? (
+          <OfficeShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} items={shortcuts} />
+          ) : null}
           {fixture ? null : <AuthBroadcastListener mode="overlay" signInHref="/staff/login" />}
         </div>
       </OfficeWorkspaceContext.Provider>
@@ -618,7 +613,7 @@ function DivisionSelect({ options, current, disabled }: { options: OfficeFrameDa
         defaultValue={current ?? 'all'}
         disabled={pending || disabled}
         onChange={() => start(() => form.current?.requestSubmit())}
-        className="h-[calc(var(--ods-control-h)-4px)] rounded-ods-control border border-ods-line-strong bg-ods-surface px-2 pe-7 text-ods-small text-ods-navy"
+        className="min-h-11 rounded-ods-control border border-ods-line-strong bg-ods-surface px-2 pe-7 text-ods-small text-ods-navy ods-tablet:min-h-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]"
       >
         <option value="all">All divisions</option>
         {options.map((d) => (

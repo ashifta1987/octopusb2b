@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { StatusPill } from '@octopus/ui';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { greetingFor } from '../_lib/status';
 
 const subscribe = () => () => {};

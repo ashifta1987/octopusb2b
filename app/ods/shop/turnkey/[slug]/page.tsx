@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { getShopViewer } from '@/lib/shop/data';
 import { findProject, loadIncluded, toProjectProps, turnkeyEnabled } from '../_lib/loaders';
 import { OWN_PROJECT_SLUG, isProjectSlug } from '../_lib/turnkey-logic';

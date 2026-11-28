@@ -2,32 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, ExternalLink, Filter, Plus, Search, Trash2 } from 'lucide-react';
-import {
-  ActivityFeed,
-  BrandCard,
-  Button,
-  Card,
-  DataTable,
-  DropshipCard,
-  EmptyState,
-  ErrorState,
-  IconButton,
-  KpiStrip,
-  Money,
-  Panel,
-  PoolCard,
-  ProductCardSkeleton,
-  STATUS_NAMES,
-  ServiceCard,
-  ServiceSection,
-  Skeleton,
-  SourcingCard,
-  StatusPill,
-  Timeline,
-  TurnkeyCard,
-  type DataTableColumn,
-  type KpiItem,
-} from '@octopus/ui';
+import { ActivityFeed, Timeline } from '@octopus/ui/components/timeline';
+import { BrandCard, DropshipCard, PoolCard, ProductCardSkeleton, ServiceCard, SourcingCard, TurnkeyCard } from '@octopus/ui/components/product-card';
+import { Button, IconButton } from '@octopus/ui/components/button';
+import { Card, Panel } from '@octopus/ui/components/card';
+import { DataTable, type DataTableColumn } from '@octopus/ui/components/data-table';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
+import { Money } from '@octopus/ui/components/money';
+import { STATUS_NAMES } from '@octopus/ui/status';
+import { ServiceSection } from '@octopus/ui/components/service-section';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { DensityPair, Demo, State } from '../_demo';
 
 /* ───────── demo data (lives only here) ───────── */

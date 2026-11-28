@@ -5,7 +5,7 @@
 import { Suspense, type ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { isProjectTab, type ProjectTab } from '../../_lib/turnkey-logic';
 import { Panel } from '../../_components/tk-ui';
 import { loadRecordBase, loadRecordSources } from './_lib/record-data';

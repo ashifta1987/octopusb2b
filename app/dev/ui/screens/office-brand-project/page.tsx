@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Card, OdsThemeRoot } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { brandMoves } from '@/lib/brand-projects';
 import { BrandHeader, BrandHistory, BrandLogos, BrandOverview, BrandRecordView } from '@/app/ods/admin/brand-projects/_components/brand-record';

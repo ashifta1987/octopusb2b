@@ -1,2 +1,6 @@
-// ODS T8: today's page module, unchanged, inside the ODS Back Office shell (Part 7.1). Do not add logic here.
-export { default } from '@/app/office/dropship/products/page';
+// ODS T9 · /office/dropship/products redirect → /office/dropship. Replaces T8 re-export.
+import { redirect } from 'next/navigation';
+
+export default function OdsDropshipProductsIndexPage() {
+  redirect('/office/dropship');
+}

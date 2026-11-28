@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Checkbox, Field, Input, Textarea } from '@octopus/ui';
-import { createClient } from '@/lib/supabase/client';
+import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Textarea } from '@octopus/ui/components/input';
 import { money } from '@/lib/format';
 import { TK_PASSPORT_MAX_BYTES, TK_PASSPORT_TYPES, passportExt, tripPrice, type TkTripPrices } from '@/lib/turnkey/format';
 import {
@@ -154,6 +156,7 @@ export function PassportUpload({ code, projectId, tripId, position }: { code: st
     run(async () => {
       const tid = crypto.randomUUID();
       const path = `${projectId}/${tripId}/${tid}.${passportExt(file.type)}`;
+      const { createClient } = await import('@/lib/supabase/client');
       const up = await createClient().storage.from('turnkey-passports').upload(path, file, { contentType: file.type, upsert: false });
       if (up.error) return { ok: false, text: 'The upload did not finish. Please try again.' };
       const r = await registerPassportAction(code, tid, tripId, position, name, path);

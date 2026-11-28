@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
+import { Skeleton } from '@octopus/ui/components/states';
 import { createClient } from '@/lib/supabase/server';
 import { getCustomerSocialProviders } from '@/lib/auth-providers';
 import { refuseStaff } from '@/lib/ods-auth-server';
@@ -18,7 +19,16 @@ type Params = Promise<{ token: string }>;
  */
 export default function Page({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<main id="main" className="min-h-screen bg-ods-canvas" aria-busy="true" />}>
+    <Suspense
+      fallback={
+        <main id="main" className="grid min-h-screen place-items-center bg-ods-canvas p-ods-pad-page" aria-busy="true">
+          <div className="w-full max-w-md rounded-ods-card border border-ods-line bg-ods-surface p-6 shadow-ods-card">
+            <Skeleton className="h-7 w-48" label="Loading team invitation" />
+            <Skeleton silent lines={3} className="mt-4" />
+          </div>
+        </main>
+      }
+    >
       <Invite params={params} />
     </Suspense>
   );

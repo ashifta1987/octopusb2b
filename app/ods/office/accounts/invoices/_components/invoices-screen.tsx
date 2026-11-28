@@ -1,26 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { CreditCard, Download, ExternalLink, FileText, Save } from 'lucide-react';
-import {
-  Breadcrumbs,
-  Button,
-  EmptyState,
-  Input,
-  KpiStrip,
-  MenuButton,
-  Modal,
-  Money,
-  OctopusDataGrid,
-  StatusPill,
-  Tabs,
-  formatDate,
-  type ContextMenuItem,
-  type GridBulkAction,
-  type GridColumn,
-  type KpiItem,
-} from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
+import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
+import { MenuButton } from '@octopus/ui/components/menu-button';
+import { Money } from '@octopus/ui/components/money';
+import { OctopusDataGrid, type GridBulkAction, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 import { listViewsAction, saveViewAction } from '@/app/ods/office/_actions/views';
 import type { OfficeResult, SavedView, SaveViewInput } from '@/lib/office/workspace-core';
@@ -46,7 +40,11 @@ import {
   type KpiFigure,
   type PaymentOutcome,
 } from '../_lib/invoice-core';
-import { RecordPaymentDrawer, currencyPrefix, type RecordPaymentInput } from './record-payment-drawer';
+import type { RecordPaymentInput } from './record-payment-drawer';
+
+const RecordPaymentDrawer = dynamic(() => import('./record-payment-drawer').then((m) => m.RecordPaymentDrawer));
+const SaveViewModal = dynamic(() => import('@/app/ods/office/_components/save-view-modal').then((m) => m.SaveViewModal));
+const currencyPrefix = (c: string) => ({ USD: 'US$', CNY: 'CN¥', HKD: 'HK$' }[c] ?? c);
 
 export const INVOICES_PATH = '/office/accounts/invoices';
 
@@ -466,6 +464,7 @@ export function InvoicesScreen({
         items={INVOICE_TABS.map(([t, label]) => ({ id: t, label, count: counts[t], testId: `invoices-tab-${t}`, panel: () => (t === query.tab ? <div className="pt-3">{grid}</div> : null) }))}
       />
 
+      {drawerRow ? (
       <RecordPaymentDrawer
         row={drawerRow}
         onClose={() => setOpen(null)}
@@ -477,21 +476,20 @@ export function InvoicesScreen({
         onSaved={() => router.refresh()}
         initial={initialDrawer}
       />
+      ) : null}
 
-      <Modal
-        open={saveOpen}
-        onClose={() => setSaveOpen(false)}
-        title="Save as view"
-        description="Saves this tab, search, filters and sort as one of your views."
-        confirmLabel="Save view"
-        onConfirm={() => void doSaveView()}
-      >
-        <label className="flex flex-col gap-1 text-ods-label font-semibold text-ods-navy">
-          View name
-          <Input value={viewName} onChange={(e) => setViewName(e.target.value)} maxLength={60} placeholder="e.g. Finance · to chase" />
-        </label>
-        {viewMsg ? <p className="mt-2 text-ods-small text-ods-danger">{viewMsg}</p> : null}
-      </Modal>
+      {saveOpen ? (
+        <SaveViewModal
+          open
+          onClose={() => setSaveOpen(false)}
+          description="Saves this tab, search, filters and sort as one of your views."
+          value={viewName}
+          onChange={setViewName}
+          onConfirm={() => void doSaveView()}
+          placeholder="e.g. Finance · to chase"
+          error={viewMsg}
+        />
+      ) : null}
     </div>
   );
 }

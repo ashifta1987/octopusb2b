@@ -1,12 +1,16 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { SlidersHorizontal } from 'lucide-react';
-import { Button, Select, Sheet } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Select } from '@octopus/ui/components/input';
 import { PRODUCT_SORTS, productsHref, type ProductFilterState, type ProductSort } from '../_lib/filters';
 import type { CategoryOption } from '../_lib/types';
-import { FiltersForm } from './filters-form';
+
+const Sheet = dynamic(() => import('@octopus/ui/components/sheet').then((m) => m.Sheet));
+const FiltersForm = dynamic(() => import('./filters-form').then((m) => m.FiltersForm));
 
 /** Sort (URL ?sort=). Changing it goes back to page 1. */
 export function SortSelect({ state, basePath = '/shop/products', id }: { state: ProductFilterState; basePath?: string; id?: string }) {
@@ -60,7 +64,7 @@ export function FiltersSheetButton({ state, categories, currency, activeCount, b
       <Button variant="secondary" iconStart={SlidersHorizontal} onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="filters-button">
         Filters{activeCount ? ` (${activeCount})` : ''}
       </Button>
-      <Sheet
+            <Sheet
         open={open}
         onClose={() => setOpen(false)}
         title="Filters"

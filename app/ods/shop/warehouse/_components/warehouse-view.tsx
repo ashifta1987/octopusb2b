@@ -1,4 +1,7 @@
-import { Breadcrumbs, ErrorState, Button, NamedTabLink } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { ErrorState } from '@octopus/ui/components/states';
+import { Button } from '@octopus/ui/components/button';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
 import type { ServiceCardModel } from '../../_lib/cards';
 import { ShopCard } from '../../_components/shop-card';
 import { servicesForView, warehouseHref, type QuoteDefaults, type WarehouseView } from '../_lib/warehouse-logic';

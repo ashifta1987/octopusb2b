@@ -1,5 +1,8 @@
 import { Users } from 'lucide-react';
-import { Breadcrumbs, Button, EmptyState, ErrorState, formatNumber } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState, ErrorState } from '@octopus/ui/components/states';
+import { formatNumber } from '@octopus/ui/format';
 import type { PoolCardModel } from '../../_lib/cards';
 import { ShopCard } from '../../_components/shop-card';
 import { POOL_FILTERS, type PoolFilter, type PoolSort } from '../_lib/pool-logic';

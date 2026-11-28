@@ -150,7 +150,7 @@ test.describe('ODS T9b2 · real screens (@writes: temporary staff member)', () =
     }
     for (const [list, prefix, record] of [['/office/rfqs', '/office/rfqs/', 'rfq-record'], ['/office/orders', '/office/orders/', 'order-record']] as const) {
       await open(page, list);
-      const first = page.locator(`a[href^="${prefix}"]`).first();
+      const first = page.locator(`a[href^="${prefix}"]:visible`).first();
       if (await first.count()) {
         await first.click();
         await waitForHydration(page);

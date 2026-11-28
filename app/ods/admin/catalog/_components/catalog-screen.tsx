@@ -3,7 +3,12 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus } from 'lucide-react';
-import { Button, Card, Field, Input, KpiStrip, Select, cx } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Select } from '@octopus/ui/components/input';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { cx } from '@octopus/ui/cx';
 import { slugify } from '@/lib/format';
 import { TAG_KINDS, catTree, human, mergeTargets, type CatRow, type TagRow } from '../../_catalogue/core';
 import { Note, NoPermission, PageHead, PillView, RunMsg, useConfirm, useRun } from '../../_catalogue/kit';
@@ -51,12 +56,12 @@ export function CatalogScreen({ state, categories, tags, canEdit, actions, fixtu
             <li key={x.id} role="treeitem" aria-expanded={kids.length ? isOpen : undefined} aria-selected={selected === x.id}>
               <div className={cx('flex items-center gap-2 border-s-[3px] py-1.5 pe-3', selected === x.id ? 'border-ods-blue bg-ods-blue-tint' : 'border-transparent hover:bg-ods-canvas')} style={{ paddingInlineStart: 8 + depth * 18 }}>
                 {kids.length ? (
-                  <button type="button" className="grid size-6 place-items-center text-ods-slate" aria-label={isOpen ? `Collapse ${x.name}` : `Expand ${x.name}`} onClick={() => toggle(x.id)}>
+                  <button type="button" className="grid min-h-11 min-w-11 place-items-center text-ods-slate ods-tablet:size-6 ods-tablet:min-h-0 ods-tablet:min-w-0" aria-label={isOpen ? `Collapse ${x.name}` : `Expand ${x.name}`} onClick={() => toggle(x.id)}>
                     {isOpen ? <ChevronDown aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
                   </button>
                 ) : <span className="size-6" aria-hidden />}
                 <span className={cx('rounded px-1 font-mono text-[10px] font-bold', x.level === 1 ? 'bg-ods-navy text-white' : 'bg-ods-blue-tint text-ods-info')}>L{x.level}</span>
-                <button type="button" className={cx('min-w-0 flex-1 truncate text-start text-ods-body', selected === x.id && 'font-semibold', !x.active && 'text-ods-slate line-through')} onClick={() => setSelected(x.id)}>
+                <button type="button" className={cx('inline-flex min-h-11 min-w-0 flex-1 items-center truncate text-start text-ods-body ods-tablet:min-h-0', selected === x.id && 'font-semibold', !x.active && 'text-ods-slate line-through')} onClick={() => setSelected(x.id)}>
                   {x.name}{!x.active ? <span className="sr-only"> (hidden)</span> : null}
                 </button>
                 <span className="font-mono text-ods-small text-ods-slate">{t.totals.get(x.id) ?? 0}</span>

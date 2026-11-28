@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { GeographyFixture } from './_fixture';
 import { GEO_FIXTURE_STATES, type GeoFixtureState } from '../office-b2b-shipments/sample-data';

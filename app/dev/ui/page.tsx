@@ -5,10 +5,11 @@ import { notFound } from 'next/navigation';
 import { ArrowRight, Bell, Check, CircleAlert, Search, ShoppingCart } from 'lucide-react';
 import { isStaging } from '@/lib/core/account';
 import { DevNav } from './components/dev-nav';
-import {
-  Icon, Logo, OdsThemeRoot, ODS_ICON_SIZES, ODS_SERVICE_ICONS, LOGO_FILES, contrastRatio, odsBaseVars, odsDensityVars,
-  odsServices, odsZ, type LogoArea, type LogoVariant, type OdsDensity,
-} from '@octopus/ui';
+import { Icon, ODS_ICON_SIZES, ODS_SERVICE_ICONS } from '@octopus/ui/icon';
+import { Logo } from '@octopus/ui/logo';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
+import { LOGO_FILES, type LogoArea, type LogoVariant } from '@octopus/ui/logo-href';
+import { contrastRatio, odsBaseVars, odsDensityVars, odsServices, odsZ, type OdsDensity } from '@octopus/ui/tokens';
 
 export const metadata: Metadata = { title: 'ODS 1.0 tokens (staging)', robots: { index: false, follow: false } };
 

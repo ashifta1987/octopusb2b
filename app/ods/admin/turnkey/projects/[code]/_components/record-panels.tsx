@@ -4,7 +4,9 @@
  * calling today's server action (components/turnkey/*, project-controls, manager-panel, fee-propose). Only layout changed.
  */
 import type { ReactNode } from 'react';
-import { ActivityFeed, EmptyState, StatusPill } from '@octopus/ui';
+import { ActivityFeed } from '@octopus/ui/components/timeline';
+import { EmptyState } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { fmtDate, money } from '@/lib/format';
 import { countryName } from '@/lib/factory-label';
 import {
@@ -371,7 +373,7 @@ export function QcTab({ b, src, v, g }: RecordProps) {
                           {ph.url ? (
                             <a href={ph.url} target="_blank" rel="noopener noreferrer">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={ph.url} alt={`Inspection photo ${n + 1}`} className="size-20 rounded-ods-control border border-ods-line object-cover" />
+                              <img src={ph.url} alt={`Inspection photo ${n + 1}`} width={80} height={80} loading="lazy" decoding="async" className="size-20 rounded-ods-control border border-ods-line object-cover" />
                             </a>
                           ) : <span>Photo {n + 1}</span>}
                           {i.status === 'published' ? <span>{ph.client_visible ? 'Client sees it' : 'Hidden'}</span> : null}

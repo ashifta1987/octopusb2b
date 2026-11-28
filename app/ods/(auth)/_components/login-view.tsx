@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Icon, Logo, ODS_SERVICE_ICONS, odsServices, cx, type OdsServiceKey } from '@octopus/ui';
+import { Icon, ODS_SERVICE_ICONS } from '@octopus/ui/icon';
+import { Logo } from '@octopus/ui/logo';
+import { odsServices, type OdsServiceKey } from '@octopus/ui/tokens';
+import { cx } from '@octopus/ui/cx';
 import type { LoginState } from '@/lib/ods-auth';
 import { AuthNotice, InfoBox, type AuthNoticeTone } from './notice';
 import { OdsGoogleButton } from './google-button';

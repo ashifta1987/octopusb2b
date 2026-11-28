@@ -2,7 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, Modal, Textarea } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Modal } from '@octopus/ui/components/modal';
+import { Textarea } from '@octopus/ui/components/input';
 
 /** "Cancel order" (only until the deposit is paid — today's CANCELLABLE) → TODAY's cancelOrder action (transition_order). */
 export function CancelOrderButton({ orderId, orderRef, cancelOrder }: { orderId: string; orderRef: string; cancelOrder: (id: string, reason?: string) => Promise<{ ok: true; data?: undefined } | { ok: false; error: string }> }) {

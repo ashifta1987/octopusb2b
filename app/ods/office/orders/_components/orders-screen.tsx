@@ -3,23 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Copy, CreditCard, ExternalLink, FolderOpen, Save, Users } from 'lucide-react';
-import {
-  Breadcrumbs,
-  Button,
-  EmptyState,
-  Input,
-  KpiStrip,
-  Modal,
-  Money,
-  OctopusDataGrid,
-  StatusPill,
-  Tabs,
-  formatDate,
-  type ContextMenuItem,
-  type GridBulkAction,
-  type GridColumn,
-  type KpiItem,
-} from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Input } from '@octopus/ui/components/input';
+import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
+import { Modal } from '@octopus/ui/components/modal';
+import { Money } from '@octopus/ui/components/money';
+import { OctopusDataGrid, type GridBulkAction, type GridColumn } from '@octopus/ui/components/data-grid';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 import { listViewsAction, saveViewAction } from '@/app/ods/office/_actions/views';
 import type { OfficeResult, SavedView, SaveViewInput } from '@/lib/office/workspace-core';

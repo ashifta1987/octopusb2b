@@ -1,6 +1,11 @@
 import Image from 'next/image';
 import { ImageIcon, Tag } from 'lucide-react';
-import { Breadcrumbs, Button, Icon, Money, Stepper, formatNumber } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { formatNumber } from '@octopus/ui/format';
 import { isOptimizableImage } from '@octopus/ui/image-url';
 import { TK_PHASES } from '@/lib/turnkey/format';
 import { feeUnit, type IncludedRow } from '../_lib/turnkey-logic';

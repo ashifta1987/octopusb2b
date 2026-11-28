@@ -54,7 +54,7 @@ export function Segmented({ options, value, defaultValue, onChange, label, fullW
         aria-label={label}
         data-testid={testId}
         onKeyDown={(e) => rovingKeyDown(e, { orientation: 'both', onMove: (el) => el.dataset.value && setRaw(el.dataset.value) })}
-        className={cx('h-[calc((var(--ods-control-h)*2+32px)/3)] gap-1 rounded-ods-control bg-ods-line p-1', fullWidth ? 'flex w-full' : 'inline-flex')}
+        className={cx('min-h-[52px] ods-tablet:min-h-0 ods-tablet:h-[calc((var(--ods-control-h)*2+32px)/3)] gap-1 rounded-ods-control bg-ods-line p-1', fullWidth ? 'flex w-full' : 'inline-flex')}
       >
         {options.map((o) => {
           const on = o.value === current;
@@ -72,7 +72,7 @@ export function Segmented({ options, value, defaultValue, onChange, label, fullW
               tabIndex={on ? 0 : -1}
               onClick={() => !o.disabled && setRaw(o.value)}
               className={cx(
-                'inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-[calc(var(--ods-radius-control)-2px)] px-3 whitespace-nowrap',
+                'inline-flex h-full min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-[calc(var(--ods-radius-control)-2px)] px-3 whitespace-nowrap ods-tablet:min-h-0',
                 'text-ods-label font-semibold transition-colors duration-(--ods-motion) ease-ods',
                 fullWidth && 'flex-1',
                 on ? 'bg-ods-surface text-ods-navy shadow-ods-pop' : 'text-ods-slate',

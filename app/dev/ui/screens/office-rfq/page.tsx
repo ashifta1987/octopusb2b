@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { LinesGrid, QuotesLoading, QuotesPanel } from '@/app/ods/office/rfqs/_components/rfq-grids';
 import { FilesPanel, LoadError, MessagesPanel, OverviewPanel, PanelLoading, RfqHeader, RfqRecordView, TimelinePanel, timelineItems } from '@/app/ods/office/rfqs/_components/rfq-record';

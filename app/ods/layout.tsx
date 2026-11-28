@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 
 /**
  * ODS 1.0 (T3+) route tree for the introduction site and sign-in. Never requested directly: proxy.ts rewrites the public

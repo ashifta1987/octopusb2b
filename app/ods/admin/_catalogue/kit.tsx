@@ -1,7 +1,12 @@
 'use client';
 
 import { useState, useTransition, type ReactNode } from 'react';
-import { Breadcrumbs, Button, Modal, StatusPill, Textarea, cx } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Modal } from '@octopus/ui/components/modal';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Textarea } from '@octopus/ui/components/input';
+import { cx } from '@octopus/ui/cx';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import type { Pill } from './core';
 

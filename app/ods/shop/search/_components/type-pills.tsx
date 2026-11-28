@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { FilterPills } from '@octopus/ui';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
 import { SECTION_ORDER, SHOP_SECTIONS, type ShopSectionKey } from '../../_lib/sections';
 import { searchHref } from '../_lib/types';
 

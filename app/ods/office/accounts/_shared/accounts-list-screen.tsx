@@ -1,28 +1,23 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Save } from 'lucide-react';
-import {
-  Breadcrumbs,
-  Button,
-  EmptyState,
-  Input,
-  MenuButton,
-  Modal,
-  OctopusDataGrid,
-  Tabs,
-  formatDate,
-  type ContextMenuItem,
-  type GridColumn,
-  type GridFilterCondition,
-  type GridFilterField,
-  type MenuButtonItem,
-} from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
+import { MenuButton, type MenuButtonItem } from '@octopus/ui/components/menu-button';
+import { OctopusDataGrid, type GridColumn, type GridFilterCondition, type GridFilterField } from '@octopus/ui/components/data-grid';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
+import type { ContextMenuItem } from '@octopus/ui/components/context-menu';
 import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 import { listViewsAction, saveViewAction } from '@/app/ods/office/_actions/views';
 import type { OfficeResult, SavedView, SaveViewInput } from '@/lib/office/workspace-core';
 import { listQueryFromView, listQueryHref, listViewFilters, type ListQuery, type ListResult, type ListSpec } from './accounts-core';
+
+const SaveViewModal = dynamic(() => import('@/app/ods/office/_components/save-view-modal').then((m) => m.SaveViewModal));
 
 export type ViewActions = {
   listViews: (page: string) => Promise<OfficeResult<SavedView[]>>;
@@ -327,13 +322,17 @@ export function AccountsListScreen<T>(p: AccountsListScreenProps<T>) {
         items={p.tabs.map(([t, label]) => ({ id: t, label, count: counts[t], panel: () => (t === query.tab ? <div className="pt-3">{grid}</div> : null) }))}
       />
       {p.renderDrawer(drawerRow, { ...ctx, close: () => open(null) })}
-      <Modal open={saveOpen} onClose={() => setSaveOpen(false)} title="Save as view" description="Saves this tab, search, filters and sort as one of your views." confirmLabel="Save view" onConfirm={() => void doSaveView()}>
-        <label className="flex flex-col gap-1 text-ods-label font-semibold text-ods-navy">
-          View name
-          <Input value={viewName} onChange={(e) => setViewName(e.target.value)} maxLength={60} />
-        </label>
-        {viewMsg ? <p className="mt-2 text-ods-small text-ods-danger">{viewMsg}</p> : null}
-      </Modal>
+      {saveOpen ? (
+        <SaveViewModal
+          open
+          onClose={() => setSaveOpen(false)}
+          description="Saves this tab, search, filters and sort as one of your views."
+          value={viewName}
+          onChange={setViewName}
+          onConfirm={() => void doSaveView()}
+          error={viewMsg}
+        />
+      ) : null}
     </div>
   );
 }

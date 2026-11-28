@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { Button, buttonClass } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { buttonClass } from '@octopus/ui/styles';
 import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
 import type { AcceptInviteResult } from '../invite/actions';
 import { AuthNotice } from './notice';

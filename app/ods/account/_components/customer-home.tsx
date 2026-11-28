@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 
 /**
  * ODS T6 · My account Home layout (Part 6.2, boards CustomerHome / M_CustomerHome). Server-safe, slots only — the real

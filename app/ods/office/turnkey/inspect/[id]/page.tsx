@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/auth';
 import { getInspectorJob } from '@/lib/turnkey/qc';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { InspectJobView } from '../_components/inspect-views';
 
 export const metadata = { title: 'Inspection' };

@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { Box, FileText, ImageIcon, Package, Sparkles, Users, Warehouse, type LucideIcon } from 'lucide-react';
-import { Icon, cx } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { cx } from '@octopus/ui/cx';
 import type { BuyKind, CartImage } from '../../_lib/cart-types';
 import { KIND_LABEL } from '../_lib/cart-ui';
 

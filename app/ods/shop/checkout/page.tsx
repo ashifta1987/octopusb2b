@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { getCart } from '../_lib/cart';
 import { CheckoutPlaceholder } from './_components/checkout-placeholder';
 

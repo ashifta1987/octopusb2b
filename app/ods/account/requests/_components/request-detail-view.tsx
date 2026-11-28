@@ -1,6 +1,13 @@
 import Link from 'next/link';
 import { Clock, FileText } from 'lucide-react';
-import {Card, EmptyState, Icon, Money, Skeleton, StatusPill, Stepper, Tabs, Timeline } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { Timeline } from '@octopus/ui/components/timeline';
 import { OdsButton } from '../../orders/_components/ods-button';
 import { curLabel, dateText, units } from '../../orders/_lib/commerce-format';
 import { KV, PageHead, PanelError } from '../../orders/_components/commerce-ui';

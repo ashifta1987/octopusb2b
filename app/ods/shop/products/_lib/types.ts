@@ -3,7 +3,7 @@
  * Money is in MINOR units (cents) of `currency`; components divide by 100 for <Money>. Nothing here can carry a
  * supplier/factory name or code, a model number, cost or margin (Part 1 rule 7).
  */
-import type { ProductCardImage } from '@octopus/ui';
+import type { ProductCardImage } from '@octopus/ui/components/product-card';
 import type { SourcingCardModel } from '../../_lib/cards';
 import type { PriceTier } from './price';
 

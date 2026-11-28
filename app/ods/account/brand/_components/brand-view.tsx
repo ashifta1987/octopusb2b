@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import { Button, Card, EmptyState, ErrorState, Skeleton, StatusPill, Stepper, Tabs, formatDate, formatNumber } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Stepper } from '@octopus/ui/components/stepper';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate, formatNumber } from '@octopus/ui/format';
 import { PageHead, Facts, TextLink } from '../../_services/ui';
 import { BRAND_ORDER_STATUSES, BRAND_TABS, brandStatus, type BrandTab } from '../../_services/logic';
 import { ProofReply } from './proof-reply';

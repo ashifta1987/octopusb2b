@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { parseOrderQuery, queryOrderRows, showSupplierCodes, tabCounts } from '@/app/ods/office/orders/_lib/order-core';

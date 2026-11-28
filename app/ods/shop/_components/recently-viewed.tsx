@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from 'react';
 import { History } from 'lucide-react';
-import { Button, EmptyState } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
 import type { SourcingCardModel } from '../_lib/cards';
 import { ShopCard } from './shop-card';
 
@@ -68,13 +69,20 @@ export function RecentlyViewed({ items, canAct, demo }: { items: SourcingCardMod
           <EmptyState icon={History} headingLevel={3} title="Nothing here yet" description="Products you open in the shop show here, so you can find them again." />
         </div>
       ) : (
-        <ul role="list" className="-mx-1 flex snap-x snap-mandatory gap-ods-gap overflow-x-auto px-1 pb-2 ods-tablet:mx-0 ods-tablet:grid ods-tablet:grid-cols-2 ods-tablet:overflow-visible ods-tablet:px-0 ods-tablet:pb-0 ods-desktop:grid-cols-4">
-          {list.slice(0, 4).map((m) => (
-            <li key={m.id} className="flex w-[min(80%,300px)] shrink-0 snap-start ods-tablet:w-auto [&>*]:w-full">
-              <ShopCard model={m} canAct={canAct} demo={demo} showService />
-            </li>
-          ))}
-        </ul>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Recently viewed products"
+          className="-mx-1 overflow-x-auto px-1 pb-2 ods-tablet:mx-0 ods-tablet:overflow-visible ods-tablet:px-0 ods-tablet:pb-0"
+        >
+          <ul role="list" className="flex snap-x snap-mandatory gap-ods-gap ods-tablet:grid ods-tablet:grid-cols-2 ods-desktop:grid-cols-4">
+            {list.slice(0, 4).map((m) => (
+              <li key={m.id} className="flex w-[min(80%,300px)] shrink-0 snap-start ods-tablet:w-auto [&>*]:w-full">
+                <ShopCard model={m} canAct={canAct} demo={demo} showService />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

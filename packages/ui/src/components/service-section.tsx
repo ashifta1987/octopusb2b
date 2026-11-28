@@ -127,19 +127,26 @@ export function ServiceSection({
     );
   } else {
     content = (
-      <ul
-        role="list"
-        className={cx(
-          '-mx-1 flex snap-x snap-mandatory gap-ods-gap overflow-x-auto px-1 pb-2',
-          'ods-tablet:mx-0 ods-tablet:grid ods-tablet:snap-none ods-tablet:grid-cols-2 ods-tablet:overflow-visible ods-tablet:px-0 ods-tablet:pb-0 ods-desktop:grid-cols-4',
-        )}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={`${name} items`}
+        className="-mx-1 overflow-x-auto px-1 pb-2 ods-tablet:mx-0 ods-tablet:overflow-visible ods-tablet:px-0 ods-tablet:pb-0"
       >
-        {items.map((child, i) => (
-          <li key={i} className="flex w-[min(80%,300px)] shrink-0 snap-start ods-tablet:w-auto [&>*]:w-full">
-            {child}
-          </li>
-        ))}
-      </ul>
+        <ul
+          role="list"
+          className={cx(
+            'flex snap-x snap-mandatory gap-ods-gap',
+            'ods-tablet:grid ods-tablet:snap-none ods-tablet:grid-cols-2 ods-desktop:grid-cols-4',
+          )}
+        >
+          {items.map((child, i) => (
+            <li key={i} className="flex w-[min(80%,300px)] shrink-0 snap-start ods-tablet:w-auto [&>*]:w-full">
+              {child}
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   }
 

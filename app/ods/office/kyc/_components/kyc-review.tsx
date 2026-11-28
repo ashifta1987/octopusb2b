@@ -8,7 +8,15 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ActivityFeed, Button, Field, Modal, Panel, Segmented, StatusPill, Textarea, formatDate } from '@octopus/ui';
+import { ActivityFeed } from '@octopus/ui/components/timeline';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Modal } from '@octopus/ui/components/modal';
+import { Panel } from '@octopus/ui/components/card';
+import { Segmented } from '@octopus/ui/components/segmented';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Textarea } from '@octopus/ui/components/input';
+import { formatDate } from '@octopus/ui/format';
 import {
   KYC_DECISION_CONFIRM, KYC_DECISION_LABEL, kycHistoryItems, kycMessageRequired, kycRawLabel, validateKycDecision,
   type CompanyStatusName, type KycDecision, type KycDecisionState, type KycDocVM, type KycDocsState, type KycHistoryRow,

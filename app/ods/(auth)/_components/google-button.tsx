@@ -2,7 +2,6 @@
 
 import { useId, useState } from 'react';
 import { GoogleSignInButton, type GoogleButtonText } from '@octopus/ui/components/google-sign-in-button';
-import { createClient } from '@/lib/supabase/client';
 import { safeNext } from '@/lib/safe-next';
 
 export const GOOGLE_NOT_READY = 'Google sign-in is being set up. Use your work email for now.';
@@ -25,6 +24,7 @@ export function OdsGoogleButton({ next, enabled, text = 'signin', testId = 'goog
     setBusy(true);
     const target = safeNext(next, '/shop');
     const redirectTo = `${window.location.origin}/auth/callback?via=google&next=${encodeURIComponent(target)}`;
+    const { createClient } = await import('@/lib/supabase/client');
     const { error } = await createClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } });
     if (error) {
       setBusy(false);

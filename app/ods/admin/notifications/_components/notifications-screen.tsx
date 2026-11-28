@@ -3,7 +3,12 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
-import { Button, Card, EmptyState, Segmented, cx, formatDate, formatTime } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Segmented } from '@octopus/ui/components/segmented';
+import { cx } from '@octopus/ui/cx';
+import { formatDate, formatTime } from '@octopus/ui/format';
 import { markNotificationsRead, openNotification } from '@/app/account/notifications/actions';
 import { bumpUnread } from '@/components/account/unread-count';
 import { WebsiteHead } from '../../_website/ods-form';

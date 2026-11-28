@@ -9,7 +9,14 @@
  */
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Checkbox, Field, Input, Modal, Panel, RadioCards, StatusPill, Textarea } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { Field } from '@octopus/ui/components/field';
+import { Input, Textarea } from '@octopus/ui/components/input';
+import { Modal } from '@octopus/ui/components/modal';
+import { Panel } from '@octopus/ui/components/card';
+import { RadioCards } from '@octopus/ui/components/radio-cards';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import {
   authorLabel, conversationActions, conversationStatusText, initials, validateReply,

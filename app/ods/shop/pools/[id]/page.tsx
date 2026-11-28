@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { nowIso } from '@/lib/core/account';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { getShopViewer } from '@/lib/shop/data';
 import { subscribePoolAlerts } from '@/app/(store)/pools/actions';
 import { loadJoinState, loadPool, resolvePoolCode } from '../_lib/loaders';

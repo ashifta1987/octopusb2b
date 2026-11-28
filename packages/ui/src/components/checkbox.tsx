@@ -36,7 +36,7 @@ export function Checkbox({ label, description, checked, defaultChecked = false, 
   const errId = `${id}-err`;
   return (
     <div className={cx('flex min-w-0 flex-col', className)}>
-      <label htmlFor={id} className={cx('inline-flex min-h-ods-control items-start gap-2 py-[calc((var(--ods-control-h)-1.5em)/2)]', disabled ? 'cursor-not-allowed' : 'cursor-pointer')}>
+      <label htmlFor={id} className={cx('inline-flex min-h-11 items-start gap-2 py-[calc((var(--ods-control-h)-1.5em)/2)] ods-tablet:min-h-ods-control', disabled ? 'cursor-not-allowed' : 'cursor-pointer')}>
         <span className="relative mt-[calc((1.5em-var(--ods-icon)-2px)/2)] grid shrink-0 place-items-center">
           <input
             {...rest}
@@ -114,7 +114,7 @@ export function Switch({ label, description, checked, defaultChecked = false, on
   const reasonId = `${id}-reason`;
   return (
     <div className={cx('flex min-w-0 flex-col', className)}>
-      <div className="flex min-h-ods-control items-center gap-3">
+      <div className="flex min-h-11 items-center gap-3 ods-tablet:min-h-ods-control">
         <button
           type="button"
           role="switch"
@@ -126,18 +126,24 @@ export function Switch({ label, description, checked, defaultChecked = false, on
           aria-describedby={cx(!!description && descId, disabled && !!disabledReason && reasonId) || undefined}
           onClick={() => !blocked && setOn(!on)}
           className={cx(
-            'group relative inline-flex h-[calc(var(--ods-icon)+6px)] w-[calc(var(--ods-icon)*2+4px)] shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-(--ods-motion-fast)',
-            on ? 'bg-ods-blue' : 'bg-ods-slate',
+            'group relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-ods-control ods-tablet:min-h-0 ods-tablet:min-w-0',
             blocked && 'cursor-not-allowed opacity-50',
           )}
         >
           <span
             aria-hidden="true"
             className={cx(
-              'size-[calc(var(--ods-icon)+2px)] rounded-full bg-white shadow-ods-card transition-transform duration-(--ods-motion-fast) ease-ods',
-              on && 'translate-x-[calc(var(--ods-icon)-2px)] rtl:-translate-x-[calc(var(--ods-icon)-2px)]',
+              'inline-flex h-[calc(var(--ods-icon)+6px)] w-[calc(var(--ods-icon)*2+4px)] items-center rounded-full border-2 border-transparent transition-colors duration-(--ods-motion-fast)',
+              on ? 'bg-ods-blue' : 'bg-ods-slate',
             )}
-          />
+          >
+            <span
+              className={cx(
+                'size-[calc(var(--ods-icon)+2px)] rounded-full bg-white shadow-ods-card transition-transform duration-(--ods-motion-fast) ease-ods',
+                on && 'translate-x-[calc(var(--ods-icon)-2px)] rtl:-translate-x-[calc(var(--ods-icon)-2px)]',
+              )}
+            />
+          </span>
         </button>
         <span className="min-w-0">
           <label htmlFor={id} className={cx('text-ods-body', blocked ? 'cursor-not-allowed text-ods-slate' : 'cursor-pointer text-ods-text')}>

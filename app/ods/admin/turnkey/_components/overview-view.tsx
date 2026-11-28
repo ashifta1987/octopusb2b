@@ -4,7 +4,9 @@
  * ImportClient (tk_import_catalogue, turnkey:edit) and DepositSetting (setDepositPctAction, admin).
  */
 import type { ReactNode } from 'react';
-import { EmptyState, StatusPill, formatDate } from '@octopus/ui';
+import { EmptyState } from '@octopus/ui/components/states';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import { categoryLabel, inspectionLabel, phaseLabel, servicePrice, type TkService } from '@/lib/turnkey/format';
 import type { TkDashboard } from '@/lib/turnkey/reports';
 import { ImportClient } from '@/app/admin/turnkey/import-client';

@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { ServiceSectionBoundary } from '@octopus/ui';
+import { ServiceSectionBoundary } from '@octopus/ui/components/service-section-boundary';
 import {
   getCompanyInterests, getRecentlyViewedCards, getShopFrameData, getWaitingTiles, loadSectionItems, resolveCategory,
   type ShopFrameData,

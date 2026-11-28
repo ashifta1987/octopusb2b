@@ -2,9 +2,9 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
-import { ShopBottomNav, ShopTop } from '@/app/ods/shop/_components/shop-frame';
+import { ShopBottomNav, ShopTop, ShopTopSkeleton } from '@/app/ods/shop/_components/shop-frame';
 import { ShopFooter } from '@/app/ods/shop/_components/shop-footer';
 import { MiniCartProvider } from '@/app/ods/shop/_components/mini-cart';
 import { CartPageView } from '@/app/ods/shop/cart/_components/cart-view';
@@ -55,11 +55,11 @@ export default function ShopCartFixture({ searchParams }: { searchParams: SP }) 
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-(--z-toast) focus:rounded-ods-control focus:bg-ods-surface focus:px-4 focus:py-2 focus:font-semibold focus:text-ods-navy">
             Skip to content
           </a>
-          <Suspense fallback={null}>
+          <Suspense fallback={<ShopTopSkeleton />}>
             <Top searchParams={searchParams} />
           </Suspense>
           <main id="main" tabIndex={-1} className="flex-1 pb-[calc(60px+env(safe-area-inset-bottom))] focus:outline-none ods-tablet:pb-0">
-            <Suspense fallback={null}>
+            <Suspense fallback={<div aria-busy="true" className="min-h-screen" />}>
               <Content searchParams={searchParams} />
             </Suspense>
           </main>

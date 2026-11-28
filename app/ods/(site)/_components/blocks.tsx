@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight, Check, ChevronDown } from 'lucide-react';
-import { Icon, buttonClass, cx } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { buttonClass } from '@octopus/ui/styles';
+import { cx } from '@octopus/ui/cx';
 import type { SiteSettings } from '@/lib/ods-site';
 import { GoogleCta } from './google-cta';
 import { SITE_SERVICES, type SiteService } from './services';

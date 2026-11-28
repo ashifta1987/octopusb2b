@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { createClient } from '@/lib/supabase/server';
 import { parseAttachments } from '@/components/account/support-shared';
 import type { TicketContext } from '@/lib/warehouse-w5';

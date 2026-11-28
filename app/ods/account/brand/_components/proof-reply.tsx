@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Field, Textarea } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
+import { Textarea } from '@octopus/ui/components/input';
 import { createTicket } from '@/app/account/support/actions';
 import { ActionMessage, useRun } from '../../_services/action-kit';
 

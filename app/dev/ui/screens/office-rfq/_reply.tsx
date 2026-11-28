@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
 
 /** Fixture stand-in for today's MessageForm (which posts to post_request_message): same fields, sample only. */
 export function SampleReplyForm() {

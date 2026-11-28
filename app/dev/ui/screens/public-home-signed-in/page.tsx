@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { GoogleCta } from '@/app/ods/(site)/_components/google-cta';
 import { SiteHeader } from '@/app/ods/(site)/_components/site-header';

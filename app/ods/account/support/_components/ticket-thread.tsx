@@ -1,5 +1,10 @@
 import { Paperclip } from 'lucide-react';
-import { Card, EmptyState, Icon, StatusPill, cx, formatDate, formatTime } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
+import { formatDate, formatTime } from '@octopus/ui/format';
 import { Facts, PageHead, TextLink } from '../../_services/ui';
 import { ticketCategory, ticketStatus } from '../../_services/logic';
 import { TicketRating, TicketReply } from './ticket-actions';
@@ -45,7 +50,7 @@ export function TicketThreadView({ t, messages }: { t: ThreadTicket; messages: T
                                 className="inline-flex min-h-ods-control items-center gap-2 rounded-ods-control border border-ods-line bg-ods-surface px-2 text-ods-small font-semibold text-ods-navy hover:border-ods-line-strong">
                                 {a.previewUrl ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={a.previewUrl} alt="" className="size-8 rounded object-cover" />
+                                  <img src={a.previewUrl} alt="" width={32} height={32} loading="lazy" decoding="async" className="size-8 rounded object-cover" />
                                 ) : <Icon icon={Paperclip} size="sm" />}
                                 <span className="max-w-[200px] truncate">{a.name}</span><span className="sr-only"> (download)</span>
                               </a>

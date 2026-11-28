@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 import type { Metadata } from 'next';
-import { AuthBroadcastListener } from '@octopus/ui';
+import { AuthBroadcastListener } from '@octopus/ui/components/auth-broadcast';
 import { getSiteContent } from '@/lib/content';
 import { getShopFrameData } from './_lib/loaders';
 import { getFrameCart } from './_lib/cart-frame';

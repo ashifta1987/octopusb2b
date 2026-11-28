@@ -2,7 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Send, Trash2 } from 'lucide-react';
-import { Button, Card, KpiStrip, OctopusDataGrid, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { KpiStrip } from '@octopus/ui/components/kpi-strip';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
 import type { StagingBatch, StagedProduct, StagedPrice } from '@/lib/import/types';
 import type { FieldChange, ImportDiff } from '@/lib/import/core';
 import { human, importRunPill, productStatusPill, runActions, usd4 } from '../../_catalogue/core';

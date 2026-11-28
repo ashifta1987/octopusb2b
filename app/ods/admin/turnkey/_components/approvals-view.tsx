@@ -3,7 +3,7 @@
  * China visit fees waiting for an admin who did not propose them. Decisions are TODAY's components (TkFeeDecision →
  * decideFeeAction; InspectionFeeDecision; TripFeeDecision): the proposer can't approve (UI) and the database refuses too.
  */
-import { EmptyState } from '@octopus/ui';
+import { EmptyState } from '@octopus/ui/components/states';
 import { fmtDate } from '@/lib/format';
 import { feeStatusLabel, fromPrice, inspectionLabel, tkPhase } from '@/lib/turnkey/format';
 import { TkFeeDecision } from '@/components/turnkey/fee-decision';

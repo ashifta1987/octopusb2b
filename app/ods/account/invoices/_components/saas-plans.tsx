@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Card, StatusPill } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { StatusPill } from '@octopus/ui/components/status-pill';
 import { dateText, moneyText } from '../../orders/_lib/commerce-format';
 import { saasPayLater } from '../_lib/invoice-logic';
 

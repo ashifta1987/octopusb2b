@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { AccountBottomBar, AccountSidebarNav, AccountTop } from '@/app/ods/account/_components/account-frame';
 import { AccountFrameShell } from '@/app/ods/account/_components/frame-shell';
 import type { AccountFrameData } from '@/app/ods/account/_lib/types';

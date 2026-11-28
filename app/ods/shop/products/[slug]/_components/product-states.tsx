@@ -1,4 +1,6 @@
-import { Card, ErrorState, ProductCardSkeleton, Skeleton } from '@octopus/ui';
+import { Card } from '@octopus/ui/components/card';
+import { ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { ProductCardSkeleton } from '@octopus/ui/components/product-card';
 
 /** Product page loading skeleton (Suspense fallback + fixture). One "Loading product" status. */
 export function ProductPageSkeleton() {

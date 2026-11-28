@@ -2,12 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  PAYMENT_PROVIDER_ENV_VARS,
-  type PaymentOptionMatrixRow,
-  type PaymentProviderName,
-  type PaymentProviderSettingRow,
-} from '@/lib/payments';
+import type { PaymentOptionMatrixRow, PaymentProviderSettingRow } from '@/lib/payments';
+import { PAYMENT_PROVIDER_ENV_VARS, type PaymentProviderName } from '@/lib/payments/types';
 import {
   saveUpcomingLegalEntityAction,
   updatePaymentOptionSettingAction,

@@ -2,7 +2,14 @@
 
 import type { ReactNode } from 'react';
 import { Download, Lock } from 'lucide-react';
-import { Button, EmptyState, Icon, KpiStrip, Select, StatusPill, cx, formatDate, type KpiItem } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
+import { Select } from '@octopus/ui/components/input';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import type { FinanceOverviewData } from '../_lib/accounts-a-data';
 import { moneyText, partsText, pct, type Totals } from '../_lib/accounts-a-core';
 import { ActionFormOds, ConfirmRun, type ActionResult } from './accounts-a-actions';

@@ -1,17 +1,30 @@
 'use client';
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Box, Plus, Send, Sparkles, Tag, Users } from 'lucide-react';
-import { Breadcrumbs, Button, Card, EmptyState, Icon, Money, RadioCards, Segmented, Tabs, cx, formatMoney } from '@octopus/ui';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { RadioCards } from '@octopus/ui/components/radio-cards';
+import { Segmented } from '@octopus/ui/components/segmented';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { cx } from '@octopus/ui/cx';
+import { formatMoney } from '@octopus/ui/format';
 import { priceForQuantity } from '../../_lib/price';
 import type { AddToCartFn, LoadSimilarFn, ProductPageVM, ShopActor, SubmitRfqFn, SubmitSampleFn } from '../../_lib/types';
 import { useMiniCart } from '../../../_components/mini-cart';
 import { cartTabHref, isCartNotReady, type CartAddFn, type QuoteAddFn } from '../../../cart/_lib/cart-ui';
 import { ProductGallery } from './gallery';
 import { PriceCalculator, TierTable, calcReason } from './price-calculator';
-import { RfqDrawer, SampleDrawer } from './request-drawers';
 import { SimilarProducts } from './similar-products';
+
+const RfqDrawer = dynamic(() => import('./request-drawers').then((m) => m.RfqDrawer));
+const SampleDrawer = dynamic(() => import('./request-drawers').then((m) => m.SampleDrawer));
 
 export type ProductPageViewProps = {
   product: ProductPageVM;
@@ -308,7 +321,7 @@ export function ProductPageView({ product: p, actor, submitRfq, submitSample, ad
             <p className="m-0 flex flex-wrap items-center gap-2 rounded-ods-card bg-ods-blue-tint px-4 py-3 text-ods-body text-ods-text" data-testid="pool-note">
               <Icon icon={Users} size="sm" />
               This product is in an open MOQ pool: buy below the factory minimum.
-              <Link href={`/shop/pools/${encodeURIComponent(p.pool.code)}`} className="font-semibold text-ods-navy underline underline-offset-4">
+              <Link href={`/shop/pools/${encodeURIComponent(p.pool.code)}`} className="inline-flex min-h-ods-control items-center font-semibold text-ods-navy underline underline-offset-4 ods-tablet:min-h-0">
                 See the pool
               </Link>
             </p>
@@ -370,6 +383,7 @@ export function ProductPageView({ product: p, actor, submitRfq, submitSample, ad
         ]}
       />
 
+      {rfqOpen ? (
       <RfqDrawer
         open={rfqOpen}
         onClose={() => setRfqOpen(false)}
@@ -382,7 +396,10 @@ export function ProductPageView({ product: p, actor, submitRfq, submitSample, ad
         customisation={custom !== 'none' ? [custom] : []}
         submit={submitRfq}
       />
+      ) : null}
+      {sampleOpen ? (
       <SampleDrawer open={sampleOpen} onClose={() => setSampleOpen(false)} productId={p.id} title={p.title} defaultCountry={actor.country} feeText={sampleText} submit={submitSample} />
+      ) : null}
     </div>
   );
 }

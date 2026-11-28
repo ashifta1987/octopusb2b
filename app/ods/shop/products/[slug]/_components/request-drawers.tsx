@@ -2,8 +2,14 @@
 
 import { useRef, useState, useTransition, type FormEvent } from 'react';
 import { ArrowUpRight, Send } from 'lucide-react';
-import { Button, Checkbox, Drawer, Field, Icon, Input, NamedTabLink, Select, Textarea } from '@octopus/ui';
-import { COUNTRY_OPTIONS } from '@/components/store/request-schema';
+import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { Drawer } from '@octopus/ui/components/drawer';
+import { Field } from '@octopus/ui/components/field';
+import { Icon } from '@octopus/ui/icon';
+import { Input, Select, Textarea } from '@octopus/ui/components/input';
+import { NamedTabLink } from '@octopus/ui/components/named-tab-link';
+import { COUNTRY_OPTIONS } from '@/app/ods/_lib/countries';
 import type { SubmitRfqFn, SubmitSampleFn } from '../../_lib/types';
 
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2)}`);

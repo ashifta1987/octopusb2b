@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { OdsThemeRoot } from '@octopus/ui';
+import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
 import { dashboardWidgets, firstNameOf, kpiKindFor, type WidgetId } from '@/app/ods/office/_lib/dashboard-core';
 import {

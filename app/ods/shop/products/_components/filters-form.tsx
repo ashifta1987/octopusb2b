@@ -3,7 +3,12 @@
 import { useId, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Checkbox, Field, NumberInput, Select, cx } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
+import { Field } from '@octopus/ui/components/field';
+import { NumberInput } from '@octopus/ui/components/number-input';
+import { Select } from '@octopus/ui/components/input';
+import { cx } from '@octopus/ui/cx';
 import { LEAD_OPTIONS, MOQ_OPTIONS, productsHref, type ProductFilterState } from '../_lib/filters';
 import type { CategoryOption } from '../_lib/types';
 

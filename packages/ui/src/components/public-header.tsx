@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { ArrowUpRight, Menu } from 'lucide-react';
 import { cx } from '../cx';
@@ -9,7 +10,8 @@ import { Logo } from '../logo';
 import { buttonClass } from '../styles';
 import { MegaMenu, type MegaMenuColumn, type MegaMenuPromo } from './mega-menu';
 import { NamedTabLink } from './named-tab-link';
-import { Sheet } from './sheet';
+
+const Sheet = dynamic(() => import('./sheet').then((m) => m.Sheet));
 
 export type PublicHeaderProps = {
   /** Content of the Services ▾ mega menu: the six services (four columns + one promoted box). */
@@ -142,6 +144,7 @@ export function PublicHeader({
           </button>
         </div>
       </div>
+      {menuOpen ? (
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" variant="full">
         <nav aria-label={`${navLabel} (menu)`}>
           <h3 className="mt-2 text-ods-label font-bold text-ods-slate">Services</h3>
@@ -185,6 +188,7 @@ export function PublicHeader({
           )}
         </div>
       </Sheet>
+      ) : null}
     </header>
   );
 }

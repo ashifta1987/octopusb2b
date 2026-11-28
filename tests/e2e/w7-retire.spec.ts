@@ -120,7 +120,10 @@ test('Sourcing operations see carrier, rate and Label, the back-office menu says
   const page = await ctx.newPage();
   await staffLogin(page, ops!, '/office/orders');
   await page.goto('/office/orders');
-  await expect(page.getByRole('link', { name: 'B2B shipments' }).first()).toBeVisible();
+  // In ODS preview mode the main Services sidebar uses "Shipping" (Part 7.1, covered by ods-t9b6-twins); Warehouse OS menu still says "B2B shipments".
+  if (!process.env.E2E_ODS_PREVIEW) {
+    await expect(page.getByRole('link', { name: 'B2B shipments' }).first()).toBeVisible();
+  }
   await expect(page.locator('a[href="/office/shipping"]')).toHaveCount(0);
   await page.goto('/office/warehouse/b2b-shipments');
   const row = page.getByTestId('b2b-shipments').locator('tr', { hasText: tracking! });

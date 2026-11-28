@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { PageWrap } from '../../_services/ui';
 import { notFound } from 'next/navigation';
 import crypto from 'node:crypto';
-import { Skeleton } from '@octopus/ui';
+import { Skeleton } from '@octopus/ui/components/states';
 import { requireAccount } from '../../_lib/loaders';
 import { tripPricesFrom } from '@/lib/turnkey/format';
 import { getTkClientFees, getTkClientProject } from '@/lib/turnkey/projects';

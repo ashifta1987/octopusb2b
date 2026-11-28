@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Inbox, Mail, MessageCircle, Phone } from 'lucide-react';
-import { Button, Card, EmptyState, ErrorState, Icon, Skeleton, StatusPill, Tabs, cx, formatDate } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { Icon } from '@octopus/ui/icon';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import { PageHead } from '../../_services/ui';
 import { SUPPORT_TABS, ticketCategory, ticketStatus, type SupportTab } from '../../_services/logic';
 

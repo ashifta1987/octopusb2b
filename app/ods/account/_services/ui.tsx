@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
-import { Icon, Money, cx } from '@octopus/ui';
+import { Icon } from '@octopus/ui/icon';
+import { Money } from '@octopus/ui/components/money';
+import { cx } from '@octopus/ui/cx';
 import { money } from '@/lib/format';
 
 /**

@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Money, Skeleton, formatDate } from '@octopus/ui';
+import { Money } from '@octopus/ui/components/money';
+import { Skeleton } from '@octopus/ui/components/states';
+import { formatDate } from '@octopus/ui/format';
 import { currencyPrefix, journalTotals, refHref, type JournalView } from './accounts-core';
 import { DetailRow } from './accounts-list-screen';
 

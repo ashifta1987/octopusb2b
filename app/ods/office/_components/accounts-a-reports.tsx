@@ -3,7 +3,13 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
-import { Button, EmptyState, KpiStrip, Select, StatusPill, cx, formatDate, type KpiItem } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { EmptyState } from '@octopus/ui/components/states';
+import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
+import { Select } from '@octopus/ui/components/input';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { cx } from '@octopus/ui/cx';
+import { formatDate } from '@octopus/ui/format';
 import type { DivisionReportData, ReportsData } from '../_lib/accounts-a-data';
 import { byCurrencyText, moneyText, pct, WORK_LABEL, type DivisionRow } from '../_lib/accounts-a-core';
 import { SettingSwitch, type ActionResult } from './accounts-a-actions';

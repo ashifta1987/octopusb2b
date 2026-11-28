@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createTempCustomer, customerLogin, pgClient, purgeTestOrgs, type TempCustomer } from './helpers/customer';
+import { waitForHydration } from './helpers/settled';
 import { createTempStaff, deleteTempStaff, staffLogin, type TempStaff } from './helpers/staff';
 import { assertStagingOrThrow, assertStagingDatabase } from '../../scripts/lib-staging-guard.mjs';
 import { getShopFlag, setShopFlag, type ShopFlag } from './helpers/shop-flag';
@@ -64,9 +65,15 @@ test.afterAll(async () => {
 
 async function login(page: Page, c: TempCustomer, next?: string) {
   await page.goto(next === undefined ? '/login' : `/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel(/email/i).first().fill(c.email);
-  await page.getByLabel(/^password/i).first().fill(c.password);
-  await page.getByRole('button', { name: /^log in$/i }).click();
+  await waitForHydration(page);
+  await page.getByLabel(/email/i).filter({ visible: true }).first().fill(c.email);
+  const nextStep = page.getByTestId('email-continue');
+  if (await nextStep.isVisible().catch(() => false)) {
+    await nextStep.click();
+    await page.getByLabel(/^password/i).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  }
+  await page.getByLabel(/^password/i).filter({ visible: true }).first().fill(c.password);
+  await page.getByRole('button', { name: /^(log|sign) in$/i }).first().click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
 }
 

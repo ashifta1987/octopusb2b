@@ -4,6 +4,7 @@ import pg from 'pg';
 import { config } from 'dotenv';
 // purgeTestOrgs deletes rows and rewinds document counters: staging only
 import { assertStagingOrThrow } from '../../../scripts/lib-staging-guard.mjs';
+import { waitForHydration } from './settled';
 
 /**
  * Temporary customer for E2E against the live database: auth user (email confirmed) + profile + organisation + membership.
@@ -33,18 +34,28 @@ export async function createTempCustomer(tag: string): Promise<TempCustomer> {
   return { id, email, password, orgId: org.id as string };
 }
 
+async function fillEmailAndPassword(page: Page, email: string, password: string) {
+  await waitForHydration(page);
+  await page.getByLabel(/email/i).filter({ visible: true }).first().fill(email);
+  const nextStep = page.getByTestId('email-continue');
+  if (await nextStep.isVisible().catch(() => false)) {
+    await nextStep.click();
+    await page.getByLabel(/^password/i).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  }
+  await page.getByLabel(/^password/i).filter({ visible: true }).first().fill(password);
+}
+
 export async function customerLogin(page: Page, c: TempCustomer, next = '/account') {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
   // CH-1: when this browser context is already signed in, the proxy forwards /login to the safe ?next= (or /shop)
   if (!new URL(page.url()).pathname.startsWith('/login')) { await page.context().clearCookies(); await page.goto(`/login?next=${encodeURIComponent(next)}`); }
   const tab = page.getByRole('tab', { name: /log in/i });
   if (await tab.count()) await tab.click();
-  await page.getByLabel(/email/i).first().fill(c.email);
-  await page.getByLabel(/^password/i).first().fill(c.password);
+  await fillEmailAndPassword(page, c.email, c.password);
   // A full suite signs in many times: when the app's own per-network limit answers "Wait N seconds", wait that long
   // and try again (at most 3 tries). Any other error still fails the test.
   for (let attempt = 1; ; attempt++) {
-    await page.getByRole('button', { name: /^log in$/i }).click();
+    await page.getByRole('button', { name: /^(log|sign) in$/i }).first().click();
     const limited = page.getByText(/Too many attempts from your network\. Wait (\d+) seconds?/);
     const r = await Promise.race([
       page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 }).then(() => 'ok' as const, () => 'timeout' as const),
@@ -58,8 +69,7 @@ export async function customerLogin(page: Page, c: TempCustomer, next = '/accoun
     // fresh form, so the old message cannot be mistaken for a new one
     await page.goto(`/login?next=${encodeURIComponent(next)}`);
     if (await tab.count()) await tab.click();
-    await page.getByLabel(/email/i).first().fill(c.email);
-    await page.getByLabel(/^password/i).first().fill(c.password);
+    await fillEmailAndPassword(page, c.email, c.password);
   }
   await expect(page).not.toHaveURL(/\/login/);
 }

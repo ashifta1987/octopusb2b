@@ -3,7 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Truck } from 'lucide-react';
-import { Button, DataTable, EmptyState, ErrorState, FilterPills, Skeleton, StatusPill, formatDate, type DataTableColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { DataTable, type DataTableColumn } from '@octopus/ui/components/data-table';
+import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
+import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { StatusPill } from '@octopus/ui/components/status-pill';
+import { formatDate } from '@octopus/ui/format';
 import { SHIPPING_FILTERS, type ShippingFilter } from '../../_services/logic';
 
 /** One shipment line: a B2B order shipment (shipments) or a shipped warehouse order (wh_orders). Customer-safe fields only. */

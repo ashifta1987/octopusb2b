@@ -37,27 +37,20 @@ import {
   Quote,
   Trash2,
 } from 'lucide-react';
-import {
-  AccountSidebar,
-  AccountTopbar,
-  BottomNav,
-  Breadcrumbs,
-  MegaMenu,
-  MenuButton,
-  OfficeSidebar,
-  OfficeTopbar,
-  PublicHeader,
-  SectionBar,
-  Sheet,
-  ShopHeader,
-  buttonClass,
-  type AccountSidebarGroup,
-  type MegaMenuColumn,
-  type MegaMenuPromo,
-  type OdsDensity,
-  type OfficeSidebarGroup,
-  type OfficeSidebarItem,
-} from '@octopus/ui';
+import { AccountSidebar, type AccountSidebarGroup } from '@octopus/ui/components/account-sidebar';
+import { AccountTopbar } from '@octopus/ui/components/account-topbar';
+import { BottomNav } from '@octopus/ui/components/bottom-nav';
+import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
+import { MegaMenu, type MegaMenuColumn, type MegaMenuPromo } from '@octopus/ui/components/mega-menu';
+import { MenuButton } from '@octopus/ui/components/menu-button';
+import { OfficeSidebar, type OfficeSidebarGroup, type OfficeSidebarItem } from '@octopus/ui/components/office-sidebar';
+import { OfficeTopbar } from '@octopus/ui/components/office-topbar';
+import { PublicHeader } from '@octopus/ui/components/public-header';
+import { SectionBar } from '@octopus/ui/components/section-bar';
+import { Sheet } from '@octopus/ui/components/sheet';
+import { ShopHeader } from '@octopus/ui/components/shop-header';
+import { buttonClass } from '@octopus/ui/styles';
+import type { OdsDensity } from '@octopus/ui/tokens';
 import { Demo, DensityPair, State } from '../_demo';
 
 /* ───────── demo data (lives only here) ───────── */

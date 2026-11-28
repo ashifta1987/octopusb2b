@@ -27,7 +27,7 @@ export function ShopFooter({ legalName }: { legalName?: string | null }) {
           <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0">
             {LINKS.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className="inline-flex min-h-[calc(var(--ods-control-h)-12px)] items-center text-ods-small font-medium text-ods-blue underline underline-offset-4 hover:text-ods-navy">
+                <Link href={l.href} className="inline-flex min-h-11 min-w-11 items-center px-1 text-ods-small font-medium text-ods-blue underline underline-offset-4 hover:text-ods-navy ods-tablet:min-h-[calc(var(--ods-control-h)-12px)] ods-tablet:min-w-0 ods-tablet:px-0">
                   {l.label}
                 </Link>
               </li>

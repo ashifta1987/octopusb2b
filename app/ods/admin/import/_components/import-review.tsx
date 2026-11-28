@@ -2,7 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Card, OctopusDataGrid, Select, Tabs, Input, formatDate, type GridColumn } from '@octopus/ui';
+import { Button } from '@octopus/ui/components/button';
+import { Card } from '@octopus/ui/components/card';
+import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
+import { Select, Input } from '@octopus/ui/components/input';
+import { Tabs } from '@octopus/ui/components/tabs';
+import { formatDate } from '@octopus/ui/format';
 import { REVIEW_TABS, decisionsFor, human, productStatusPill, reviewPill, type ReviewTab } from '../../_catalogue/core';
 import { Note, PageHead, PillView, RunMsg, useConfirm, useRun } from '../../_catalogue/kit';
 
