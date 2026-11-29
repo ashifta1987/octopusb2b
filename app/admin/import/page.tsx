@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { getDivisionScope } from '@/lib/divisions/scope';
 import { Card, PageHeader, EmptyState, StatusBadge, Table } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 import { ImportUploadForm } from './upload-form';
@@ -12,13 +13,15 @@ type Run = { id: string; name: string; status: string; created_at: string; commi
 
 /** Admin → Bulk import (ADDON-27): supplier workbook + photo ZIP → preview → review → commit as drafts. */
 export default async function ImportPage() {
-  await requireStaff('products', 'edit', '/admin/import');
-  const sb = await createClient();
-  const [{ data: runs }, { count: openReview }] = await Promise.all([
+  const s = await requireStaff('products', 'edit', '/admin/import');
+  const [scope, sb] = await Promise.all([getDivisionScope(s), createClient()]);
+  let supQ = sb.from('suppliers').select('id, code, legal_name, external_id').is('archived_at', null);
+  if (!scope.all) supQ = supQ.eq('division_id', scope.division.id);
+  const [{ data: runs }, { count: openReview }, { data: suppliers }] = await Promise.all([
     sb.from('import_runs').select('id, name, status, created_at, committed_at, diff, report').order('created_at', { ascending: false }).limit(30),
     sb.from('import_review_items').select('id', { count: 'exact', head: true }).in('status', ['open', 'held']),
+    supQ.order('code'),
   ]);
-  const { data: suppliers } = await sb.from('suppliers').select('id, code, legal_name, external_id').is('archived_at', null).order('code');
   const now = new Date();
   const firstOfMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01`;
 
@@ -53,4 +56,3 @@ export default async function ImportPage() {
     </>
   );
 }
-

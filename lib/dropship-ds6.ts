@@ -277,6 +277,7 @@ export function rpcMessage(e: unknown): string {
   const MAP: Record<string, string> = {
     DROPSHIP_PAUSED: 'Dropshipping is paused for your company, so nothing new can be started. Orders in progress, your wallet and support keep working.',
     DROPSHIP_NOT_ENABLED: 'Dropshipping is not switched on for your company.',
+    KYC_NOT_VERIFIED: 'Complete company verification (KYC) first to place real orders or make Dropship payments.',
     FEATURE_OFF: 'This part of Octopus Dropship is not switched on yet.',
     FORBIDDEN: 'You do not have permission to do this.',
     NOT_FOUND: 'This item was not found.',

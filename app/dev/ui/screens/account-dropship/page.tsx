@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Dropshipping · ODS screens (staging
 const STATES = [
   ['active', 'Active merchant'],
   ['early', 'Early access'],
-  ['locked', 'Not activated'],
+  ['locked', 'Open (first visit)'],
   ['import', 'Import list current'],
 ] as const;
 type State = (typeof STATES)[number][0];

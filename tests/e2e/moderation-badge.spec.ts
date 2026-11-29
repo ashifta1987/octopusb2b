@@ -48,7 +48,13 @@ test('the side panel shows the exact pending moderation count, hidden at zero', 
   await expect(nav.getByTestId('moderation-badge')).toHaveAttribute('aria-label', `${now} pending`);
   // the moderation page agrees
   await nav.getByRole('link', { name: /^Moderation/ }).click();
-  await expect(page.getByText(`Queue · ${now}`)).toBeVisible();
+  // migration 268: the page opens on "All"; the badge counts Submitted + In review, so compare those two tabs
+  const tabCount = async (tab: string) => {
+    await page.goto(`/office/products?tab=${tab}`);
+    const m = (await page.getByText(/^Queue · \d+$/).first().innerText()).match(/(\d+)/);
+    return Number(m?.[1] ?? -1);
+  };
+  expect((await tabCount('submitted')) + (await tabCount('in_review'))).toBe(now);
 
   // back to the base after they leave the queue
   await t!.admin.from('products').update({ status: 'draft' }).in('id', tmp);

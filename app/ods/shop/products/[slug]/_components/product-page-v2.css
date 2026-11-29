@@ -1,0 +1,144 @@
+/*
+ * Scoped Buyer Product Sourcing Page tokens & typography (Spec §3, Owner decisions 29 Nov 2026).
+ * Only applies inside .pp-v2 (page root), .pp-v2-chrome (product header utility/strip), and .pp-v2-overlay (drawers).
+ * Never affects any other ODS route.
+ */
+[data-theme="ods"] .pp-v2,
+[data-theme="ods"] .pp-v2-chrome,
+[data-theme="ods"] .pp-v2-overlay {
+  --pp-ink: #1a174a;
+  --pp-ink-logo: #0d124c;
+  --pp-ink-2: #2c2870;
+  --pp-mint: #7ed0c9;
+  --pp-white: #ffffff;
+  --pp-tint: #f5f8fc;
+  --pp-line: #dce4ef;
+  --pp-line-strong: #c3d0e2;
+  --pp-fill: #e9eff7;
+  --pp-text: #231f20;
+  --pp-muted: #5a6475;
+
+  /* Five request-path palettes */
+  --pp-rfq-ink: #2a4d95;
+  --pp-rfq-tint: #ebf1fb;
+  --pp-rfq-border: #c9d9f2;
+
+  --pp-pool-ink: #2a5e5b;
+  --pp-pool-tint: #e6f4f3;
+  --pp-pool-border: #a9d5d1;
+
+  --pp-sample-ink: #15803d;
+  --pp-sample-tint: #dcfce7;
+  --pp-sample-border: #86efac;
+
+  --pp-brand-ink: #942959;
+  --pp-brand-tint: #f9eaf1;
+  --pp-brand-border: #e8bfd2;
+
+  --pp-dropship-ink: #563ba2;
+  --pp-dropship-tint: #efebfa;
+  --pp-dropship-border: #cbbeec;
+
+  --ods-font: var(--font-text), Rubik, system-ui, -apple-system, sans-serif;
+  --ods-navy: #1a174a;
+  --ods-text: #231f20;
+  --ods-slate: #5a6475;
+  --ods-canvas: #ffffff;
+  --ods-line: #dce4ef;
+  --ods-line-strong: #c3d0e2;
+  --ods-blue: #2a4d95;
+  --ods-blue-tint: #ebf1fb;
+  font-family: var(--font-text), Rubik, system-ui, -apple-system, sans-serif;
+  color: #231f20;
+}
+
+[data-theme="ods"] .pp-v2 {
+  background-color: #ffffff;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+[data-theme="ods"] .pp-v2 :where(h1, h2, h3, h4),
+[data-theme="ods"] .pp-v2-overlay :where(h2, h3, h4),
+[data-theme="ods"] .pp-v2 .pp-heading {
+  font-family: var(--font-ods-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1a174a;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+[data-theme="ods"] .pp-v2 h1 {
+  font-size: 27px;
+  line-height: 1.24;
+  font-weight: 600;
+}
+
+[data-theme="ods"] .pp-v2 .pp-section-h2 {
+  font-family: var(--font-ods-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1a174a;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-size: 27px;
+  line-height: 1.22;
+}
+
+@media (max-width: 767px) {
+  [data-theme="ods"] .pp-v2 h1,
+  [data-theme="ods"] .pp-v2 .pp-section-h2 {
+    font-size: 21px;
+    line-height: 1.26;
+  }
+}
+
+[data-theme="ods"] .pp-v2 .pp-micro,
+[data-theme="ods"] .pp-v2-overlay .pp-micro {
+  font-family: var(--font-ods-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+
+[data-theme="ods"] .pp-v2 .pp-mono,
+[data-theme="ods"] .pp-v2-overlay .pp-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Spec §3: 1240px max width, 40px gutter desktop / 16px mobile; 42px desktop / 22px mobile section padding */
+[data-theme="ods"] .pp-v2 .pp-wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+@media (min-width: 768px) {
+  [data-theme="ods"] .pp-v2 .pp-wrap {
+    padding-inline: 40px;
+  }
+}
+
+[data-theme="ods"] .pp-v2 .pp-band {
+  padding-block: 22px;
+}
+
+@media (min-width: 768px) {
+  [data-theme="ods"] .pp-v2 .pp-band {
+    padding-block: 42px;
+  }
+}
+
+[data-theme="ods"] .pp-v2 :where(button, a[href], input, select, textarea, summary):focus-visible,
+[data-theme="ods"] .pp-v2-overlay :where(button, a[href], input, select, textarea, summary):focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="ods"] .pp-v2 *,
+  [data-theme="ods"] .pp-v2-overlay * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

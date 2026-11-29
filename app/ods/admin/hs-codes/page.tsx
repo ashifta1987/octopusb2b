@@ -1,11 +1,12 @@
 // ODS T9 · Catalogue › HS codes. Replaces the T8 re-export of app/admin/hs-codes/page.tsx inside the ODS Back Office frame.
-// Same guard (requireStaff('products','approve')), the same reads as today (hs_product_types, portal_products() HS columns,
-// hs_backfill_proposals + hidden skus), today's actions unchanged (confirmHsType / changeHsHeading / runBackfillPreview /
-// applyBackfill — Admin only); the change preview is today's hs_type_change_preview read.
+// Same guard (requireStaff('products','approve')), division-scoped via getDivisionScope, portal_products() HS columns,
+// hs_backfill_proposals + hidden skus, today's actions unchanged; change preview is today's hs_type_change_preview read.
 import { Suspense } from 'react';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { hiddenColumnsByIds, portalProducts } from '@/components/backoffice/hidden-columns';
+import { getDivisionScope } from '@/lib/divisions/scope';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { confirmHsType, changeHsHeading, runBackfillPreview, applyBackfill } from '@/app/admin/hs-codes/actions';
 import { hsUsage } from '../_catalogue/core';
 import { previewHsChangeAction } from './actions';
@@ -18,14 +19,25 @@ const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ?
 
 async function HsContent() {
   const s = await requireStaff('products', 'approve', '/admin/hs-codes');
-  const sb = await createClient();
-  const [{ data: types, error }, { data: prods }, { data: props }] = await Promise.all([
+  const [scope, sb] = await Promise.all([getDivisionScope(s), createClient()]);
+  const propsBase = sb
+    .from('hs_backfill_proposals')
+    .select('product_id, heading, source, status, confidence, note, products!inner(title, division_id), hs_product_types(name)')
+    .order('status');
+  const propsQ = scope.all ? propsBase : propsBase.eq('products.division_id', scope.division.id);
+
+  const [{ data: types, error }, prodsRes, { data: props }] = await Promise.all([
     sb.from('hs_product_types').select('id, name, type_key, heading, confirmed, source, confidence, reason, keywords').order('name'),
-    portalProducts(sb).select('hs_product_type_id, hs_code_status, hs_code_source').is('archived_at', null).limit(10000),
-    sb.from('hs_backfill_proposals').select('product_id, heading, source, status, confidence, note, products(title), hs_product_types(name)').order('status'),
+    fetchAllRows<{ hs_product_type_id: string | null; hs_code_status: string | null; hs_code_source: string | null }>((from, to) => {
+      let pq = portalProducts(sb).select('hs_product_type_id, hs_code_status, hs_code_source').is('archived_at', null).neq('status', 'archived');
+      if (!scope.all) pq = pq.eq('division_id', scope.division.id);
+      return pq.order('id').range(from, to);
+    }),
+    propsQ,
   ]);
+  const prods = prodsRes.data;
   const skus = await hiddenColumnsByIds<{ id: string; sku: string | null }>('products', (props ?? []).map((p) => p.product_id as string), 'sku');
-  const u = hsUsage((prods ?? []) as { hs_product_type_id: string | null; hs_code_status: string | null }[]);
+  const u = hsUsage(prods);
   const rows: HsType[] | null = error
     ? null
     : ((types ?? []) as Record<string, unknown>[]).map((t) => {

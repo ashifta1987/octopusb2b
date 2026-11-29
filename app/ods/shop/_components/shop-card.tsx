@@ -89,7 +89,7 @@ export function ShopCard({ model: m, canAct = true, showService = false, heading
           landedCost={m.landedCost}
           landedIn={m.landedIn}
           importAction={m.importHref ? { href: m.importHref } : undefined}
-          accessAction={{ href: m.accessHref }}
+          accessAction={{ href: m.accessHref, label: m.accessHref === '/request/dropship' ? 'Join the launch list' : 'Start dropshipping' }}
         />
       );
       break;

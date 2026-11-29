@@ -312,7 +312,7 @@ export function DropshipCard({ hasAccess, yourPrice, landedCost, landedIn, unit 
         ) : (
           <>
             <Fact label="Minimum order">None, 1 {unit}</Fact>
-            <Fact label="Your price">After access is approved</Fact>
+            <Fact label="Your price">Open Dropshipping to see</Fact>
           </>
         )
       }
@@ -320,7 +320,7 @@ export function DropshipCard({ hasAccess, yourPrice, landedCost, landedIn, unit 
         hasAccess ? (
           <Act action={importAction} label="Add to import list" icon={ListPlus} variant="primary" describedBy={id} />
         ) : (
-          <Act action={accessAction} label="Request access" icon={KeyRound} variant="secondary" describedBy={id} />
+          <Act action={accessAction} label="Start dropshipping" icon={KeyRound} variant="secondary" describedBy={id} />
         )
       }
     />

@@ -241,30 +241,27 @@ test.describe('replaces dropship-step3.spec.ts:296 / :316 (Find screens inside t
   });
 });
 
-test.describe('replaces dropship-step4.spec.ts:127 / :135 / :144 / :148 (locked store switcher, back link, phone Home tab, 4 locked phone tabs)', () => {
-  test('company not activated: locked Stores item, Home link, More current, 12 locked items in More', async ({ page }) => {
+test.describe('replaces dropship-step4.spec.ts:127 / :135 / :144 / :148 (open Dropshipping access on first visit)', () => {
+  test('first-time company opens /account/dropship straight away: Stores unlocked, Home link, More current, 0 locked items', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await customerLogin(page, notEnabled!, '/account/dropship');
     await page.goto('/account/dropship');
-    await expect(page.getByTestId('dropship-activate')).toBeVisible();
-    // :127 dropship-store-switcher aria-disabled → the Stores sub-item is locked
-    const stores = subItem(page.locator('[data-testid="dropship-sidebar"]:visible').first(), 'stores');
-    await expect(stores).toHaveAttribute('aria-disabled', 'true');
-    await expect(stores).toHaveAttribute('data-testid', 'locked-nav-item');
+    await expectOdsDropship(page);
+    await expect(page.getByTestId('dropship-activate')).toHaveCount(0);
+    // Stores item is unlocked immediately without prior approval
+    const group = page.locator('[data-testid="dropship-sidebar"]:visible').first();
+    const stores = subItem(group, 'stores');
+    await expect(stores).toHaveAttribute('data-testid', 'dropship-nav-item');
+    await expect(group.getByTestId('locked-nav-item')).toHaveCount(0);
     // :135 back-to-octopus-account → Overview › Home
     await expect(page.getByTestId('account-sidebar').getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', '/account');
-    // :144 phone "Home" tab current → More current, "Start dropshipping" current in the More sheet
+    // phones: More current, Dashboard current in the More sheet, 0 locked items
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId('account-bottom-nav').getByRole('button', { name: /^More/ })).toHaveAttribute('aria-current', 'page');
     const list = await openMoreDropship(page);
-    await expect(list.getByRole('link', { name: 'Start dropshipping' })).toHaveAttribute('aria-current', 'page');
-    // :148 4 locked phone tabs → the locked Dropshipping items in the More sheet (same 12 as the sidebar)
-    const locked = list.getByTestId('locked-nav-item');
-    await expect(locked).toHaveCount(12);
-    await expect(locked.first()).toHaveAttribute('aria-disabled', 'true');
-    await expect(locked.first()).toHaveAttribute('title', 'Activate dropshipping');
-    await expect(list).toContainText('Activate dropshipping to open these pages.');
-    await checkAxe(page, 'ods activate more @390');
+    await expect(subItem(list, 'dashboard')).toHaveAttribute('aria-current', 'page');
+    await expect(list.getByTestId('locked-nav-item')).toHaveCount(0);
+    await checkAxe(page, 'ods open access more @390');
   });
 });
 

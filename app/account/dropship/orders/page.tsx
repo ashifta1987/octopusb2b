@@ -15,7 +15,7 @@ export const metadata = { title: 'Orders · Octopus Dropship' };
  * RPC. Orders reach this page from any source (store webhook / catch-up once a store is connected, CSV, API, staff test path).
  */
 async function Orders() {
-  const { ctx } = await requireDropshipV2Merchant('/account/dropship/orders');
+  const { session: s, ctx } = await requireDropshipV2Merchant('/account/dropship/orders');
   let data: OrdersPageData | null = null;
   let error: string | null = null;
   try {
@@ -37,6 +37,7 @@ async function Orders() {
     <OrdersClient
       data={data}
       countryNames={COUNTRY_NAMES}
+      kycVerified={s.org?.kyc_status === 'verified'}
       paused={data.dropship_status !== 'on' ? { status: data.dropship_status as 'paused' | 'off', reason: (ds?.status_reason as string | null | undefined) ?? null } : null}
     />
   );

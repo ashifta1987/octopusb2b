@@ -33,7 +33,7 @@ const SLOTS = {
   'home-team': { file: 'home-team.webp', fallback: T('10-six-person-china-team.webp'), alt: 'The Octopus team in China in matching navy shirts.', ...PHOTO },
   'share-home': { file: 'share-home.jpg', fallback: D('01-homepage-service-card-product-sourcin.webp'), alt: 'Octopus B2B: from the factory to your customer.', ...SHARE },
   // 3. Product sourcing
-  'sourcing-hero': { file: 'sourcing-hero.webp', fallback: D('10-product-sourcing-hero-image.webp'), alt: 'A buyer and an Octopus sourcing agent comparing product samples and supplier quotes.', ...HERO },
+  'sourcing-hero': { file: 'sourcing-hero.webp', fallback: D('10-product-sourcing-hero-image.webp'), alt: 'A buyer and an Octopus sourcing manager comparing product samples and supplier quotes.', ...HERO },
   'sourcing-audit': { file: 'sourcing-audit.webp', fallback: T('12-audit-with-checklist.webp'), alt: 'An Octopus auditor checking a factory with a checklist.', ...PHOTO },
   'sourcing-samples': { file: 'sourcing-samples.webp', fallback: D('11-product-sourcing-education-image-1.webp'), alt: 'Hands checking the stitching and finish of a product sample.', ...PHOTO },
   'sourcing-quote': { file: 'sourcing-quote.webp', fallback: D('13-product-sourcing-education-image-3.webp'), alt: 'A quote sheet with unit price, quantity and lead time.', ...PHOTO },

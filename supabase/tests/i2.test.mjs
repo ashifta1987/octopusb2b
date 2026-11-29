@@ -276,6 +276,19 @@ try {
     'Item 19: store_orders.fx_rate_to_usd is nullable and has NO default 1');
 
   await as(merchA, 'aal1');
+  const unverifiedOrder = await tryq(`
+    select create_dropship_store_order(
+      $1, 'shopify', 'SHP-ERR-KYC', '#9900', 'Jane Doe', '+44-7700-900077',
+      '{"line1":"10 Downing St","city":"London","country":"GB"}'::jsonb,
+      'GB', 'GBP', 1.25, 'express', 'DDP', $2::jsonb, true
+    )
+  `, [orgA, JSON.stringify([{ variant_id: varFast.id, qty: 1, buyer_unit_price_cents: 1800 }])]);
+  ok(/KYC_NOT_VERIFIED/.test(unverifiedOrder.err ?? ''),
+    'DS open access (267): create_dropship_store_order refuses unverified org even when p_is_test=true (KYC_NOT_VERIFIED)');
+  await owner();
+  await db.query(`update organizations set kyc_status = 'verified' where id = $1`, [orgA]);
+
+  await as(merchA, 'aal1');
   const badNonUsdOrder = await tryq(`
     select create_dropship_store_order(
       $1, 'shopify', 'SHP-ERR-FX', '#9901', 'Jane Doe', '+44-7700-900077',

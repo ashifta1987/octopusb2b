@@ -252,7 +252,7 @@ export function DropshipMerchantShell({
         >
           <AppLogo variant="dropship" href="/account/dropship" label="Octopus Dropship" className="mx-2 mb-5" />
 
-          {!showStore ? null : dropshipEnabled ? (
+          {!showStore ? null : (
             <Link
               href="/account/dropship/stores"
               data-testid="dropship-store-switcher"
@@ -266,22 +266,6 @@ export function DropshipMerchantShell({
                 <span className="truncate">{displayStore}</span>
               </span>
             </Link>
-          ) : (
-            <div
-              aria-disabled="true"
-              title="Activate dropshipping"
-              data-testid="dropship-store-switcher"
-              className="flex items-center gap-3 min-h-[52px] px-3 py-2 mb-1 border border-line rounded-[14px] bg-disabled text-muted text-[14px] font-bold box-border cursor-not-allowed select-none"
-            >
-              <span className="flex-none w-9 h-9 rounded-[10px] bg-white flex items-center justify-center" aria-hidden="true">
-                <DsIcon name="store" size={18} />
-              </span>
-              <span className="flex flex-col leading-[1.25] min-w-0">
-                <span className="text-[12px] font-medium text-muted">Store</span>
-                <span className="truncate">Activate dropshipping</span>
-              </span>
-              <DsIcon name="lock" size={14} className="ml-auto shrink-0" />
-            </div>
           )}
 
           {groups.map((group) => (
@@ -290,24 +274,7 @@ export function DropshipMerchantShell({
                 {group.title}
               </div>
               {group.items.map((item) => {
-                const isHome = item.href === '/account/dropship';
-                const label = isHome && !dropshipEnabled ? 'Start dropshipping' : item.label;
-                if (!dropshipEnabled && !isHome) {
-                  return (
-                    <span
-                      key={item.href}
-                      aria-disabled="true"
-                      title="Activate dropshipping"
-                      data-testid="locked-nav-item"
-                      className="app-nav box-border text-muted font-medium cursor-not-allowed select-none hover:bg-transparent"
-                    >
-                      <DsIcon name={item.icon} size={20} />
-                      <span>{label}</span>
-                      <DsIcon name="lock" size={14} className="ml-auto shrink-0" />
-                    </span>
-                  );
-                }
-
+                const label = item.label;
                 const active = isMerchantItemActive(item, pathname, isListParam, earlyAccess);
                 const badgeCount =
                   item.matchQuery === 'list=1'
@@ -336,13 +303,13 @@ export function DropshipMerchantShell({
             </div>
           ))}
 
-          {dropshipEnabled && earlyAccess && (
+          {earlyAccess && (
             <div className="mt-auto pt-5 mb-2 px-3.5 text-[13px] leading-[1.5] text-muted" data-testid="early-access-note">
               <div className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-coral-text">Early access</div>
               <div>Store connection is the next release.</div>
             </div>
           )}
-          <div className={`${dropshipEnabled && earlyAccess ? '' : 'mt-auto '}px-3.5 pt-3 pb-1 border border-line rounded-[14px] bg-pearl text-[13px] leading-[1.5] text-muted`}>
+          <div className={`${earlyAccess ? '' : 'mt-auto '}px-3.5 pt-3 pb-1 border border-line rounded-[14px] bg-pearl text-[13px] leading-[1.5] text-muted`}>
             <div>Part of your Octopus B2B account.</div>
             <Link
               href="/account"
@@ -362,8 +329,8 @@ export function DropshipMerchantShell({
           searchAction="/account/dropship/catalogue"
           unreadCount={unreadCount}
           notificationsHref="/account/notifications"
-          helpHref={dropshipEnabled ? '/account/dropship/support' : '/account/support'}
-          accountHref={dropshipEnabled ? '/account/dropship/settings' : '/account'}
+          helpHref="/account/dropship/support"
+          accountHref="/account/dropship/settings"
           backToAccountHref="/account"
           backToAccountLabel="Back to my Octopus account"
           userName={userName}
@@ -400,22 +367,6 @@ export function DropshipMerchantShell({
         className="md:hidden fixed inset-x-0 bottom-0 z-40 flex bg-white border-t border-line pb-[env(safe-area-inset-bottom)]"
       >
         {tabs.map((tab) => {
-          const isHome = tab.href === '/account/dropship';
-          if (!dropshipEnabled && !isHome) {
-            return (
-              <span
-                key={tab.href}
-                aria-disabled="true"
-                title="Activate dropshipping"
-                data-testid="locked-phone-tab"
-                className="flex-1 min-h-[60px] flex flex-col items-center justify-center gap-0.5 text-[12px] border-t-[3px] font-medium text-muted border-transparent cursor-not-allowed select-none"
-              >
-                <DsIcon name="lock" size={18} />
-                <span>{tab.label}</span>
-              </span>
-            );
-          }
-
           const active = isPhoneTabActive(tab.href, pathname, isListParam, earlyAccess);
           return (
             <Link

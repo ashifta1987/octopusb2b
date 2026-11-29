@@ -42,26 +42,28 @@ async function login(page: Page, next: string) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
 }
 
-test('24 · product page: verified factory line without supplier code, four ways, wallet-only payment', async ({ page }) => {
+test('24 · product page: verified factory panel with factory code chip, five paths, wallet prepayment structure', async ({ page }) => {
+  // the v2 product page (factory panel, five paths) is the ODS page; with the theme switched off /p/[slug] is today's page
+  test.skip(!process.env.E2E_ODS_PREVIEW, 'v2 product page renders only with the ODS theme on');
   const admin = adminClient();
-  const { data: sups } = await admin.from('suppliers').select('id').eq('verified', true).is('archived_at', null);
-  const { data: p } = await admin.from('products').select('slug').eq('status', 'live').in('supplier_id', (sups ?? []).map((s) => s.id)).limit(1).single();
+  const { data: sups } = await admin.from('suppliers').select('id, code, legal_name').eq('verified', true).is('archived_at', null);
+  const sup = (sups ?? []).find((s) => s.code);
+  const { data: p } = await admin.from('products').select('slug').eq('status', 'live').eq('supplier_id', sup!.id).limit(1).single();
   await page.goto(`/p/${p!.slug}`);
-  const line = page.getByTestId('factory-line');
-  await expect(line.getByTestId('verified-badge')).toBeVisible();
-  // customer-safe label (approved 20 Nov 2026): "Verified factory · China (province/region)", never a supplier code
-  await expect(line).toContainText(/Verified factory · China( \([^)]+\))?/);
-  await expect(line).toContainText('Octopus checked this factory');
-  expect(await line.innerText()).not.toMatch(/OCT-\d{4}/);
+  const vf = page.getByTestId('verified-factory-panel');
+  await expect(vf).toBeVisible();
+  await expect(vf.getByTestId('factory-code-chip')).toContainText(sup!.code);
+  await expect(vf).toContainText('Quote this number · name released with your quote');
+  if (sup!.legal_name && sup!.legal_name.length >= 4) {
+    await expect(page.locator('main')).not.toContainText(sup!.legal_name);
+  }
   const ways = page.getByTestId('product-ways');
-  for (const t of ['way-bulk', 'way-brand', 'way-dropship', 'way-3pl']) await expect(ways.getByTestId(t)).toBeVisible();
-  await expect(ways.getByTestId('way-brand').getByRole('link')).toHaveAttribute('href', /\/request\/brand\?product=/);
-  await expect(page.getByTestId('how-you-pay')).toContainText('no card payments');
-  expect(await page.locator('main').innerText()).not.toMatch(/Supplier OCT-\d{4}|by card/i);
+  await expect(ways.getByTestId('request-quote')).toBeVisible();
+  for (const t of ['pool', 'sample', 'brand', 'dropship']) await expect(ways.getByTestId(`path-card-${t}`)).toBeVisible();
+  await expect(page.getByTestId('how-order-structured')).toContainText('prepayment');
+  expect(await page.locator('main').innerText()).not.toMatch(/by card/i);
 });
 
-// W7 (owner, 26 Nov 2026): board 25 (the old 3PL request form with warehouse cards / rates from settings) is retired —
-// /request/3pl goes to the Warehouse OS intro, and the Request Center's 3PL tab opens it too.
 test('25 · 3PL request: /request/3pl opens the Warehouse OS intro; the 3PL tab points there', async ({ page }) => {
   await page.goto('/request/3pl');
   await expect(page).toHaveURL(/\/3pl$/);
@@ -99,7 +101,6 @@ test('26 · Make My Brand request: 3 steps, private logo upload, MB reference, p
   await expect(card).toBeVisible();
   const href = await card.getByTestId('logo-link').getAttribute('href');
   expect(href).toMatch(/\/storage\/v1\/object\/sign\/brand-logos\/.+token=/);
-  // the 10-minute signed link works
   const res = await page.request.get(href!);
   expect(res.status()).toBe(200);
 });

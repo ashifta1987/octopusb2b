@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { getSession } from '@/lib/auth';
+import { toCents } from '@/lib/format';
 import { createClient } from '@/lib/supabase/server';
 import { joinSchema, startSchema, type JoinInput, type StartInput } from '@/components/store/pools/schema';
 import { poolError, poolSettings } from '@/components/store/pools/shared';
@@ -22,19 +23,26 @@ async function customer(next: string) {
   return { s, org: s.org, sb: await createClient() };
 }
 
-async function resolveAddress(sb: Awaited<ReturnType<typeof createClient>>, orgId: string, addressId: string | undefined, na: JoinInput['newAddress']): Promise<{ id: string | null } | { error: string }> {
+async function resolveAddress(
+  sb: Awaited<ReturnType<typeof createClient>>,
+  orgId: string,
+  addressId: string | undefined,
+  na: JoinInput['newAddress'],
+): Promise<{ id: string | null } | { error: string }> {
   if (addressId === 'new' && na) {
-    const { data, error } = await sb.from('addresses')
+    const { data, error } = await sb
+      .from('addresses')
       .insert({ org_id: orgId, label: na.label || null, line1: na.line1, city: na.city, postal_code: na.postal_code || null, country: na.country })
-      .select('id').single();
+      .select('id')
+      .single();
     if (error) return { error: poolError(error.message) };
     return { id: data.id as string };
   }
   return { id: addressId && addressId !== 'new' ? addressId : null };
 }
 
-/** Join a pool: pledge + deposit (wallet → paid now; bank transfer → pending until finance confirms). */
-export async function joinPool(input: JoinInput & { code: string }): Promise<PoolResult<{ pledgeId: string; status: string }>> {
+/** Join a pool: pledge + deposit (wallet → paid now, held in escrow; bank transfer → pending until finance confirms). */
+export async function joinPool(input: JoinInput & { code: string }): Promise<PoolResult<{ pledgeId: string; status: string; code: string }>> {
   const c = await customer(`/pool/${input.code}`);
   if ('error' in c) return c.error!;
   const { data: pool } = await c.sb.from('pools').select('id, code, min_pledge').eq('id', input.poolId).maybeSingle();
@@ -44,10 +52,33 @@ export async function joinPool(input: JoinInput & { code: string }): Promise<Poo
   const v = parsed.data;
   const addr = await resolveAddress(c.sb, c.org.id, v.addressId, v.newAddress);
   if ('error' in addr) return { ok: false, error: addr.error };
-  const { data, error } = await c.sb.rpc('join_pool', { p_pool: v.poolId, p_qty: v.qty, p_address: addr.id, p_pay_source: v.paySource, p_terms: v.termsId ?? null });
-  if (error) return { ok: false, error: poolError(error.message) };
+  const maxMinor = v.maxUnitPrice ? toCents(v.maxUnitPrice) : null;
+  const hasPrefs = Boolean(v.variant?.trim() || maxMinor != null || v.rolloverNext);
+  const baseParams = { p_pool: v.poolId, p_qty: v.qty, p_address: addr.id, p_pay_source: v.paySource, p_terms: v.termsId ?? null };
+  let res = await c.sb.rpc(
+    'join_pool',
+    hasPrefs
+      ? {
+          ...baseParams,
+          p_variant: v.variant?.trim() || null,
+          p_max_unit_price_minor: maxMinor,
+          p_rollover_next: Boolean(v.rolloverNext),
+        }
+      : baseParams,
+  );
+  if (res.error && hasPrefs && /PGRST202|could not find the function/i.test(`${res.error.code ?? ''} ${res.error.message}`)) {
+    res = await c.sb.rpc('join_pool', baseParams);
+  }
+  if (res.error) return { ok: false, error: poolError(res.error.message) };
   refresh(pool.code as string);
-  return { ok: true, data: { pledgeId: data as string, status: v.paySource === 'wallet' ? 'paid' : 'pending' }, message: v.paySource === 'wallet' ? 'You joined the pool — deposit paid from your wallet.' : 'Pledge reserved — pay the deposit by bank transfer.' };
+  return {
+    ok: true,
+    data: { pledgeId: res.data as string, status: v.paySource === 'wallet' ? 'paid' : 'pending', code: pool.code as string },
+    message:
+      v.paySource === 'wallet'
+        ? 'You joined the pool — deposit reserved in your wallet.'
+        : 'Pledge reserved — pay the deposit by bank transfer.',
+  };
 }
 
 /** Withdraw before the pool fills — deposit refunded to the wallet. */
@@ -78,12 +109,33 @@ export async function startPool(input: StartInput): Promise<PoolResult<{ code: s
   const addr = await resolveAddress(c.sb, c.org.id, v.addressId, v.newAddress);
   if ('error' in addr) return { ok: false, error: addr.error };
   const deadline = new Date(Date.now() + v.days * 864e5).toISOString();
-  const { data: id, error } = await c.sb.rpc('open_pool', {
-    p_product: v.productId, p_target_qty: v.targetQty, p_deadline: deadline, p_min_pledge: v.minPledge,
-    p_address: addr.id, p_qty: v.qty, p_pay_source: v.paySource,
-  });
-  if (error) return { ok: false, error: poolError(error.message) };
-  const { data: pool } = await c.sb.from('pools').select('code').eq('id', id as string).maybeSingle();
+  const maxMinor = v.maxUnitPrice ? toCents(v.maxUnitPrice) : null;
+  const hasPrefs = Boolean(v.variant?.trim() || maxMinor != null || v.rolloverNext);
+  const baseParams = {
+    p_product: v.productId,
+    p_target_qty: v.targetQty,
+    p_deadline: deadline,
+    p_min_pledge: v.minPledge,
+    p_address: addr.id,
+    p_qty: v.qty,
+    p_pay_source: v.paySource,
+  };
+  let res = await c.sb.rpc(
+    'open_pool',
+    hasPrefs
+      ? {
+          ...baseParams,
+          p_variant: v.variant?.trim() || null,
+          p_max_unit_price_minor: maxMinor,
+          p_rollover_next: Boolean(v.rolloverNext),
+        }
+      : baseParams,
+  );
+  if (res.error && hasPrefs && /PGRST202|could not find the function/i.test(`${res.error.code ?? ''} ${res.error.message}`)) {
+    res = await c.sb.rpc('open_pool', baseParams);
+  }
+  if (res.error) return { ok: false, error: poolError(res.error.message) };
+  const { data: pool } = await c.sb.from('pools').select('code').eq('id', res.data as string).maybeSingle();
   refresh(pool?.code as string | undefined);
   return { ok: true, data: { code: (pool?.code as string) ?? '' }, message: 'Pool opened' };
 }

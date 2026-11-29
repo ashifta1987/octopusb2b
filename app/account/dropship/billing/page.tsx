@@ -14,7 +14,7 @@ export const metadata = { title: 'Plan and billing · Octopus Dropship' };
  * While plan fees are off: "Plans are free for now" and no billing call. Shopify stores: billed through Shopify (stub).
  */
 async function Billing() {
-  await requireDropshipV2Merchant('/account/dropship/billing');
+  const { session: s } = await requireDropshipV2Merchant('/account/dropship/billing');
   let data: BillingPageData | null = null;
   let error: string | null = null;
   try {
@@ -31,7 +31,7 @@ async function Billing() {
       </div>
     );
   }
-  return <BillingClient data={data} />;
+  return <BillingClient data={data} kycVerified={s.org?.kyc_status === 'verified'} />;
 }
 
 export default function Page() {

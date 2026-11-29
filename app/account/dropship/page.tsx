@@ -13,9 +13,9 @@ import {
   dropshipOn,
   dropshipPausedOrClosed,
   getAccountContext,
+  nowIso,
 } from '@/lib/core/account';
-import { getMyDropshipAccessState, isDropshipV2UiEnabled } from '@/lib/dropship';
-import { ActivateClient } from './activate-client';
+import { activateMyDropship, isDropshipV2UiEnabled } from '@/lib/dropship';
 import { EarlyAccessDashboard } from './ea-dashboard';
 import { getDropshipFeatures } from '@/lib/dropship-features';
 import { isEarlyAccess } from '@/lib/dropship-features-shared';
@@ -34,7 +34,7 @@ async function DropshipHome() {
     return <ServiceStart service="dropship" />;
   }
 
-  const [ctx, v2On] = await Promise.all([
+  const [initialCtx, v2On] = await Promise.all([
     getAccountContext(s.org.id),
     isDropshipV2UiEnabled(),
   ]);
@@ -44,17 +44,28 @@ async function DropshipHome() {
     return <ServiceStart service="dropship" />;
   }
 
-  const dsState = ctx.services.dropship;
-
-  // Never-enabled org with dropship_v2_ui ON -> Activate ("Start dropshipping")
-  if (!dropshipEverEnabled(dsState)) {
-    const accessState = await getMyDropshipAccessState();
-    if (!accessState) {
+  // Open access: any signed-in customer with a company activates Dropship self-serve on first visit.
+  // Existing paused ('paused') and closed ('off' with started_at) accounts stay paused/closed.
+  let ctx = initialCtx;
+  if (!dropshipEverEnabled(ctx.services.dropship)) {
+    const act = await activateMyDropship();
+    if (!act.ok && !act.paused) {
       return <ServiceStart service="dropship" />;
     }
-    return <ActivateClient state={accessState} />;
+    // Patch ctx in-memory instead of re-fetching getAccountContext() (Next.js memoizes GET fetches within a single render pass).
+    ctx = {
+      ...initialCtx,
+      onCount: act.ok ? initialCtx.onCount + 1 : initialCtx.onCount,
+      services: {
+        ...initialCtx.services,
+        dropship: act.ok
+          ? { status: 'on', plan: null, started_at: nowIso(), status_reason: 'Self-serve open access' }
+          : { status: 'paused', plan: null, started_at: nowIso(), status_reason: act.message || null },
+      },
+    };
   }
 
+  const dsState = ctx.services.dropship;
   const isActive = dropshipOn(dsState);
   const isPausedOrClosed = dropshipPausedOrClosed(dsState);
   const features = await getDropshipFeatures();
@@ -69,7 +80,7 @@ async function DropshipHome() {
   if (isActive) {
     return (
       <Suspense fallback={<div className="ds-card" data-testid="dashboard-loading"><DsSkeleton immediate /></div>}>
-        <MerchantDashboard features={features} />
+        <MerchantDashboard features={features} kycStatus={s.org.kyc_status} />
       </Suspense>
     );
   }
@@ -104,15 +115,9 @@ async function DropshipHome() {
           }
           testId="dropship-paused-banner"
           action={
-            dsState.status_reason === 'KYC no longer verified' ? (
-              <DsLinkButton href="/account/kyc" variant="primary" icon="shield">
-                Verify your company
-              </DsLinkButton>
-            ) : (
-              <DsLinkButton href="/account/dropship/support" variant="secondary" icon="help">
-                Contact support
-              </DsLinkButton>
-            )
+            <DsLinkButton href="/account/dropship/support" variant="secondary" icon="help">
+              Contact support
+            </DsLinkButton>
           }
         >
           {dsState.status_reason ? <strong>{dsState.status_reason}. </strong> : null}

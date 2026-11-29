@@ -1,6 +1,8 @@
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { hiddenColumnsByIds, portalProducts } from '@/components/backoffice/hidden-columns';
+import { getDivisionScope } from '@/lib/divisions/scope';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { Card, PageHeader, Table, StatusBadge, EmptyState, Notice, Stat } from '@/components/ui';
 import { RunButton } from '@/components/admin/client';
 import { confirmHsType, runBackfillPreview, applyBackfill } from './actions';
@@ -13,21 +15,32 @@ type T = { id: string; name: string; type_key: string; heading: string | null; c
 /** Admin → HS codes: product types with their 4-digit heading, how many products use them, Confirm / Change; backfill preview. */
 export default async function HsCodesPage() {
   const s = await requireStaff('products', 'approve', '/admin/hs-codes');
-  const sb = await createClient();
-  const [{ data: types }, { data: prods }, { data: props }] = await Promise.all([
+  const [scope, sb] = await Promise.all([getDivisionScope(s), createClient()]);
+  const propsBase = sb
+    .from('hs_backfill_proposals')
+    .select('product_id, heading, source, status, confidence, note, products!inner(title, division_id), hs_product_types(name)')
+    .order('status');
+  const propsQ = scope.all ? propsBase : propsBase.eq('products.division_id', scope.division.id);
+
+  const [{ data: types }, prodsRes, { data: props }] = await Promise.all([
     sb.from('hs_product_types').select('id, name, type_key, heading, confirmed, source, confidence, reason, keywords').order('name'),
     // HS columns are hidden from plain products reads (migration 195): portal_products() returns them for staff with products:view
-    portalProducts(sb).select('hs_product_type_id, hs_code_status, hs_code_source').is('archived_at', null).limit(10000),
-    sb.from('hs_backfill_proposals').select('product_id, heading, source, status, confidence, note, products(title), hs_product_types(name)').order('status'),
+    fetchAllRows<{ hs_product_type_id: string | null; hs_code_status: string | null; hs_code_source: string | null }>((from, to) => {
+      let pq = portalProducts(sb).select('hs_product_type_id, hs_code_status, hs_code_source').is('archived_at', null).neq('status', 'archived');
+      if (!scope.all) pq = pq.eq('division_id', scope.division.id);
+      return pq.order('id').range(from, to);
+    }),
+    propsQ,
   ]);
+  const prods = prodsRes.data;
   const skusById = await hiddenColumnsByIds<{ id: string; sku: string | null }>(
     'products',
     (props ?? []).map((p) => p.product_id as string),
     'sku',
   );
   const use = new Map<string, { total: number; suggested: number }>();
-  for (const p of prods ?? []) { if (!p.hs_product_type_id) continue; const u = use.get(p.hs_product_type_id as string) ?? { total: 0, suggested: 0 }; u.total++; if (p.hs_code_status === 'suggested') u.suggested++; use.set(p.hs_product_type_id as string, u); }
-  const count = (st: string) => (prods ?? []).filter((p) => p.hs_code_status === st).length;
+  for (const p of prods) { if (!p.hs_product_type_id) continue; const u = use.get(p.hs_product_type_id) ?? { total: 0, suggested: 0 }; u.total++; if (p.hs_code_status === 'suggested') u.suggested++; use.set(p.hs_product_type_id, u); }
+  const count = (st: string) => prods.filter((p) => p.hs_code_status === st).length;
   const isAdmin = s.isAdmin; const edit = can(s, 'products', 'approve');
   async function preview(typeId: string, h: string) {
     'use server';
@@ -95,4 +108,3 @@ export default async function HsCodesPage() {
     </>
   );
 }
-

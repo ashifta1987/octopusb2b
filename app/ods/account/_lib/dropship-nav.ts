@@ -4,13 +4,12 @@ import { ALL_ON, isEarlyAccess, type DropshipFeatureKey, type DropshipFeatures }
  * ODS T7 · the Dropshipping group of the My account sidebar (Part 6.6). Pure (server + client + tests). PUBLIC URLs.
  *
  * Same visibility rules as today's merchant shell (components/shell/dropship-merchant-shell.tsx + dropship-shell-switcher.tsx
- * + account-shell.tsx, left unchanged):
- *  - the group only has sub-items when today's merchant shell would be shown: dropship_v2_ui ON and a company
- *    (`v2`). OFF → no sub-items (today: AccountShell + "Coming soon");
+ * + account-shell.tsx):
+ *  - the group only has sub-items when dropship_v2_ui is ON and the user has a company (`v2`); OFF → no sub-items
+ *    (AccountShell + "Coming soon");
  *  - every item is hidden while its early-access feature is off (site_settings.dropship_features → getDropshipFeatures());
  *    "Product requests" only in early access (isEarlyAccess = stores off), like the EA_Dashboard menu;
- *  - company never enabled (dropshipEverEnabled false) → "Dashboard" reads "Start dropshipping" and every other item is
- *    shown locked (aria-disabled, "Activate dropshipping"), exactly like today's locked menu;
+ *  - Open access (29 Nov 2026): all visible Dropship items are ALWAYS unlocked straight away (no KYC / staff-approval lock).
  *  - no role filter in today's menu (each page checks the person's role itself), so none here.
  * Part 6.6 order: Dashboard · Find products · Import list · Pushed products · Orders · Pricing and sync · Packing and
  * shipping · Stores · Billing · Reports · Settings. Today's "Integrations" page belongs to Stores (same feature `stores`).
@@ -65,17 +64,12 @@ export type DropshipNavInput = {
   features?: DropshipFeatures;
 };
 
-export function buildDropshipChildren({ v2, enabled, features = ALL_ON }: DropshipNavInput): DropshipNavChild[] {
+export function buildDropshipChildren({ v2, features = ALL_ON }: DropshipNavInput): DropshipNavChild[] {
   if (!v2) return [];
   const ea = isEarlyAccess(features);
   return DROPSHIP_NAV.filter((d) => features[d.feature] && (!d.earlyAccessOnly || ea)).map((d) => {
-    const home = d.key === 'dashboard';
-    const child: DropshipNavChild = { id: `ds-${d.key}`, key: d.key, label: home && !enabled ? 'Start dropshipping' : d.label, href: d.href };
+    const child: DropshipNavChild = { id: `ds-${d.key}`, key: d.key, label: d.label, href: d.href };
     if (d.ariaLabel) child.ariaLabel = d.ariaLabel;
-    if (!enabled && !home) {
-      child.locked = true;
-      child.lockedReason = DROPSHIP_LOCKED_REASON;
-    }
     return child;
   });
 }

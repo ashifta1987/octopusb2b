@@ -44,7 +44,7 @@ function Kpi({ label, value, sub, testId }: { label: string; value: string; sub:
   );
 }
 
-export async function MerchantDashboard({ features }: { features: DropshipFeatures }) {
+export async function MerchantDashboard({ features, kycStatus = 'verified' }: { features: DropshipFeatures; kycStatus?: string }) {
   let d: DashboardData | null = null;
   let error: string | null = null;
   try {
@@ -73,9 +73,21 @@ export async function MerchantDashboard({ features }: { features: DropshipFeatur
   const c = d.current;
   const items = d.attention.map((a) => attention(a, features)).filter(Boolean) as { tag: string; text: string; action: string; href: string }[];
   const plan = d.plan;
+  const kycVerified = kycStatus === 'verified';
   return (
     <div className="flex flex-col gap-5" data-testid="ds-dashboard">
       {header}
+
+      {!kycVerified && (
+        <DsNotice
+          tone="info"
+          title="Verify your company before placing real orders or paying"
+          testId="dashboard-kyc-banner"
+          action={<DsLinkButton href="/account/kyc" variant="primary" icon="shield">Verify company</DsLinkButton>}
+        >
+          You can browse products, configure pricing, import and connect your store straight away. Complete company verification (KYC) when you are ready to accept real orders, order samples or add funds for Dropshipping.
+        </DsNotice>
+      )}
 
       {c.orders === 0 ? (
         <DsEmptyState icon="chart" testId="dashboard-empty" title="No paid orders in the last 30 days"

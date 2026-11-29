@@ -12,7 +12,7 @@ import { importOrdersCsvAction } from '../c0-actions';
 
 const rowsText = (rows: number[]) => (rows.length ? `Row${rows.length > 1 ? 's' : ''} ${rows.join(', ')}` : 'File');
 
-export function FileClient({ data }: { data: FilePage }) {
+export function FileClient({ data, kycVerified = true }: { data: FilePage; kycVerified?: boolean }) {
   const router = useRouter();
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [map, setMap] = useState<ColumnMap>({});
@@ -55,6 +55,16 @@ export function FileClient({ data }: { data: FilePage }) {
       <DsPageHeader title="File import" subtitle="Bring orders in and send products and tracking out with CSV files. Works with any store." icon="file"
         actions={<DsLinkButton href="/account/dropship/integrations" variant="secondary" icon="arrow">Back to integrations</DsLinkButton>} />
       {!data.orders_on && <DsNotice tone="info" title="Orders are not switched on yet" testId="file-orders-off">You can download files now. Importing orders opens when orders are switched on for your account.</DsNotice>}
+      {!kycVerified && (
+        <DsNotice
+          tone="warn"
+          title="Verify your company to import real orders"
+          testId="file-kyc-gate"
+          action={<DsLinkButton href="/account/kyc" variant="primary" icon="shield">Verify company</DsLinkButton>}
+        >
+          Downloading the product and tracking CSV files is already unlocked. Complete company verification (KYC) first to import real store orders.
+        </DsNotice>
+      )}
 
       <DsCard title="1. Upload orders" subtitle="One row per product. Rows with the same order ID form one order. Up to 200 orders and 1 MB per file." icon="upload" testId="file-orders">
         <div className="flex flex-wrap gap-2 items-center">
@@ -64,9 +74,9 @@ export function FileClient({ data }: { data: FilePage }) {
         <div className="mt-4">
           <label htmlFor="c0-orders-file" className="ds-label">Orders CSV file</label>
           <input id="c0-orders-file" type="file" accept=".csv,text/csv" className="block text-[14px] min-h-11" data-testid="file-input"
-            disabled={pending || !data.can_import} onChange={(e) => void pick(e.target.files?.[0])} aria-describedby="c0-orders-file-msg" />
+            disabled={pending || !data.can_import || !kycVerified} onChange={(e) => void pick(e.target.files?.[0])} aria-describedby="c0-orders-file-msg" />
           <p id="c0-orders-file-msg" className={`mt-1.5 mb-0 text-[12px] ${fileErr ? 'text-bad' : 'text-muted'}`}>
-            {fileErr ?? (data.can_import ? 'Choose a .csv file saved from a spreadsheet or your store.' : 'Your team role can\u2019t import orders. Ask the account owner.')}
+            {fileErr ?? (!kycVerified ? 'Verify your company (KYC) first to import real orders.' : data.can_import ? 'Choose a .csv file saved from a spreadsheet or your store.' : 'Your team role can\u2019t import orders. Ask the account owner.')}
           </p>
         </div>
 
@@ -105,8 +115,8 @@ export function FileClient({ data }: { data: FilePage }) {
             </DsTableCard>
             <div className="flex flex-wrap gap-2 items-center">
               <DsButton icon="upload" onClick={runImport} loading={pending} testId="file-import"
-                disabled={pending || !data.can_import || missing.length > 0 || preview.orders.length === 0}
-                disabledReason={!data.can_import ? 'Importing is not available for your account' : missing.length ? 'Match the required columns first' : preview.orders.length === 0 ? 'No orders to import' : undefined}>
+                disabled={pending || !data.can_import || !kycVerified || missing.length > 0 || preview.orders.length === 0}
+                disabledReason={!kycVerified ? 'Verify your company (KYC) first to import orders' : !data.can_import ? 'Importing is not available for your account' : missing.length ? 'Match the required columns first' : preview.orders.length === 0 ? 'No orders to import' : undefined}>
                 Import {preview.orders.length} order{preview.orders.length === 1 ? '' : 's'}
               </DsButton>
               <span className="text-[13px] text-muted">Orders already received are skipped. Orders are charged the same way as store orders.</span>

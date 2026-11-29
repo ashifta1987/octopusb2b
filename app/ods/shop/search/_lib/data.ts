@@ -53,7 +53,7 @@ export async function loadSearch(q: string, limit = 4): Promise<SearchResult> {
       return {
         total,
         items: items.slice(0, limit).map((p) => toDropshipCard({ id: p.id, title: p.title, image: p.image_url }, access)),
-        note: 'Prices and landed cost show after Dropship access is approved.',
+        note: 'Prices and landed cost show once you open Dropshipping.',
       };
     },
     '3pl': async () => {

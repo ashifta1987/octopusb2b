@@ -101,8 +101,6 @@ export function StaffMerchantsClient({
   const selectedMerchant =
     merchants.find((m) => m.org_id === selectedOrgId) ?? merchants[0] ?? null;
 
-  const pendingRequests = requests.filter((r) => r.status === 'pending');
-
   function runAction(fn: () => Promise<StaffActionResult>) {
     setError(null);
     setNotice(null);
@@ -137,17 +135,18 @@ export function StaffMerchantsClient({
         </DsNotice>
       )}
 
-      {/* 1. Access Requests Queue */}
+      {/* 1. Access Requests History (legacy reference — access is now self-serve) */}
       <DsCard
-        title={`Access requests (${pendingRequests.length})`}
+        title={`Access requests history (${requests.length})`}
+        subtitle="Dropshipping is open self-serve with no staff approval step; past and legacy requests stay here for history."
         icon="users"
         noPadding
       >
-        {pendingRequests.length === 0 ? (
+        {requests.length === 0 ? (
           <div className="p-5" data-testid="staff-access-requests-empty">
             <DsEmptyState
-              title="No pending access requests"
-              description="Requests submitted from Start dropshipping arrive here for review."
+              title="No access request history"
+              description="Dropshipping is self-serve — companies open Dropshipping straight away without an access request. KYC is still required before real orders or payments."
             />
           </div>
         ) : (
@@ -159,12 +158,12 @@ export function StaffMerchantsClient({
                   <th scope="col">KYC</th>
                   <th scope="col">Platform &amp; store</th>
                   <th scope="col">Countries</th>
-                  <th scope="col">Expected orders</th>
-                  <th scope="col">Decision (reason required)</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Decision / history</th>
                 </tr>
               </thead>
               <tbody>
-                {pendingRequests.map((req) => {
+                {requests.map((req) => {
                   const kycOk = req.kyc_status === 'verified';
                   return (
                     <tr key={req.id} data-testid={`access-request-row-${req.org_id}`}>
@@ -173,12 +172,12 @@ export function StaffMerchantsClient({
                           {req.org_name}
                         </strong>
                         <div className="ds-mut text-[12px]">
-                          Requested {fmtDate(req.created_at)}
+                          Requested {fmtDate(req.created_at)} · {req.expected_orders_band}
                         </div>
                       </td>
                       <td>
-                        <DsBadge tone={kycOk ? 'ok' : 'bad'}>
-                          {kycOk ? 'Verified' : 'Not verified'}
+                        <DsBadge tone={kycOk ? 'ok' : 'warn'}>
+                          {kycOk ? 'Verified' : req.kyc_status}
                         </DsBadge>
                       </td>
                       <td>
@@ -194,58 +193,61 @@ export function StaffMerchantsClient({
                           .map((c) => COUNTRY_NAMES[c] ?? c)
                           .join(', ')}
                       </td>
-                      <td>{req.expected_orders_band}</td>
                       <td>
-                        {!kycOk ? (
-                          <DsButton
-                            type="button"
-                            variant="primary"
-                            disabled
-                            disabledReason="Verify KYC before approving"
-                            data-testid={`request-kyc-needed-${req.org_id}`}
-                          >
-                            KYC needed first
-                          </DsButton>
-                        ) : canEdit ? (
-                          <form
-                            action={(fd) =>
-                              runAction(() => decideDropshipAccessRequestAction(fd))
-                            }
-                            className="flex flex-wrap items-center gap-2"
-                          >
-                            <input type="hidden" name="request_id" value={req.id} />
-                            <input
-                              name="reason"
-                              required
-                              aria-label={`Reason for ${req.org_name}`}
-                              placeholder="Reason (required)"
-                              disabled={pending}
-                              data-testid={`request-reason-${req.org_id}`}
-                              className="ds-inp min-w-[180px] text-[13px]"
-                            />
-                            <button
-                              type="submit"
-                              name="decision"
-                              value="approve"
-                              disabled={pending}
-                              data-testid={`approve-request-${req.org_id}`}
-                              className="ds-btn text-[13px]"
+                        <DsBadge tone={req.status === 'approved' ? 'ok' : req.status === 'rejected' ? 'bad' : 'info'}>
+                          {req.status === 'pending' ? 'Pending (legacy)' : req.status}
+                        </DsBadge>
+                      </td>
+                      <td>
+                        {req.status === 'pending' ? (
+                          canEdit ? (
+                            <form
+                              action={(fd) =>
+                                runAction(() => decideDropshipAccessRequestAction(fd))
+                              }
+                              className="flex flex-wrap items-center gap-2"
                             >
-                              Approve
-                            </button>
-                            <button
-                              type="submit"
-                              name="decision"
-                              value="reject"
-                              disabled={pending}
-                              data-testid={`reject-request-${req.org_id}`}
-                              className="ds-btn2 text-[13px]"
-                            >
-                              Reject
-                            </button>
-                          </form>
+                              <input type="hidden" name="request_id" value={req.id} />
+                              <input
+                                name="reason"
+                                required
+                                aria-label={`Reason for ${req.org_name}`}
+                                placeholder="Reason (required)"
+                                disabled={pending}
+                                data-testid={`request-reason-${req.org_id}`}
+                                className="ds-inp min-w-[180px] text-[13px]"
+                              />
+                              <button
+                                type="submit"
+                                name="decision"
+                                value="approve"
+                                disabled={pending}
+                                data-testid={`approve-request-${req.org_id}`}
+                                className="ds-btn text-[13px]"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="submit"
+                                name="decision"
+                                value="reject"
+                                disabled={pending}
+                                data-testid={`reject-request-${req.org_id}`}
+                                className="ds-btn2 text-[13px]"
+                              >
+                                Reject
+                              </button>
+                            </form>
+                          ) : (
+                            <span className="ds-mut text-[12px]">Read-only</span>
+                          )
                         ) : (
-                          <span className="ds-mut text-[12px]">Read-only</span>
+                          <div className="text-[13px]">
+                            <div>{req.decision_reason ?? '—'}</div>
+                            {req.decided_at ? (
+                              <div className="ds-mut text-[12px]">{fmtDate(req.decided_at)}</div>
+                            ) : null}
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -263,7 +265,7 @@ export function StaffMerchantsClient({
           <div className="p-5">
             <DsEmptyState
               title="No dropship merchants yet"
-              description="Approved merchants appear here with their wallet, return profile and order counts."
+              description="Merchants who have opened Dropshipping appear here with their wallet, return profile and order counts."
             />
           </div>
         ) : (
@@ -528,14 +530,7 @@ export function StaffMerchantsClient({
                           name="status"
                           value="on"
                           variant="primary"
-                          disabled={
-                            pending || selectedMerchant.kyc_status !== 'verified'
-                          }
-                          disabledReason={
-                            selectedMerchant.kyc_status !== 'verified'
-                              ? 'KYC verification required before reactivating'
-                              : undefined
-                          }
+                          disabled={pending}
                           data-testid="reactivate-merchant-btn"
                         >
                           Reactivate

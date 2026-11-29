@@ -34,9 +34,10 @@ const CHIPS: { key: Chip; label: (n: number) => string; count: boolean }[] = [
 
 const orderName = (r: OrderRow) => r.external_order_name ?? r.order_number;
 
-export function OrdersClient({ data, countryNames, paused }: {
+export function OrdersClient({ data, countryNames, kycVerified = true, paused }: {
   data: OrdersPageData;
   countryNames: Record<string, string>;
+  kycVerified?: boolean;
   paused: { status: 'paused' | 'off'; reason: string | null } | null;
 }) {
   const router = useRouter();
@@ -53,8 +54,12 @@ export function OrdersClient({ data, countryNames, paused }: {
   const plan = bulkPlan(data.rows, data.wallet.available_cents);
   const waitingShort = plan.due.length > 0 && plan.totalDue > data.wallet.available_cents;
   const lowWallet = waitingShort || data.rows.some((r) => r.last_charge_error === 'WALLET_INSUFFICIENT' && rowAction(r) === 'pay');
-  const canStart = !paused;
-  const pausedReason = 'Dropshipping is paused for your company, so new charges can\u2019t start. Orders already paid keep shipping.';
+  const canStart = !paused && kycVerified;
+  const pausedReason = paused
+    ? 'Dropshipping is paused for your company, so new charges can\u2019t start. Orders already paid keep shipping.'
+    : !kycVerified
+      ? 'Complete company verification (KYC) first to place or pay for real orders.'
+      : undefined;
   const selectable = rows.filter((r) => rowAction(r) === 'pay');
   const selRows = data.rows.filter((r) => selected.includes(r.id));
   const selTotal = selRows.reduce((s, r) => s + (r.total_cents ?? 0), 0);
@@ -104,6 +109,17 @@ export function OrdersClient({ data, countryNames, paused }: {
           : 'Orders with Octopus products from all your stores. Connect a store and new orders arrive here by themselves.'}
         actions={<DsLinkButton href="/account/invoices" variant="secondary" icon="file">Statements &amp; invoices</DsLinkButton>}
       />
+
+      {!kycVerified && (
+        <DsNotice
+          tone="warn"
+          title="Verify your company to place or pay for real orders"
+          testId="orders-kyc-gate"
+          action={<DsLinkButton href="/account/kyc" variant="primary" icon="shield">Verify company</DsLinkButton>}
+        >
+          You can view orders, fix addresses, track parcels and cancel orders. Real store orders and order payments require completed company verification (KYC).
+        </DsNotice>
+      )}
 
       {paused && (
         <DsNotice tone="info" title="Paid orders in progress continue shipping" testId="orders-paused-fulfilment-note">
@@ -225,7 +241,7 @@ export function OrdersClient({ data, countryNames, paused }: {
                         <td><DsBadge tone={st.tone} testId={`status-${r.order_number}`}>{st.label}</DsBadge></td>
                         <td>
                           {act === 'pay' && (
-                            <DsButton variant="secondary" disabled={!canStart || pending} disabledReason={!canStart ? 'Paused' : undefined}
+                            <DsButton variant="secondary" disabled={!canStart || pending} disabledReason={!canStart ? (paused ? 'Paused' : 'Verify company first') : undefined}
                               onClick={() => charge([r.id])} testId={`pay-${r.order_number}`}>{`Pay ${usd(r.total_cents)}`}</DsButton>
                           )}
                           {act === 'review' && <DsButton variant="secondary" onClick={() => setReview(r)} testId={`review-${r.order_number}`}>Review</DsButton>}

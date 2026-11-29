@@ -16,7 +16,7 @@ export const metadata = { title: 'Wallet · Octopus Dropship' };
  * off) the page is the plain top-up wallet, as before.
  */
 async function Guarded() {
-  await requireDropshipV2Merchant('/account/dropship/wallet');
+  const { session: s } = await requireDropshipV2Merchant('/account/dropship/wallet');
   let ds: WalletDsData | null = null;
   let error: string | null = null;
   try {
@@ -31,7 +31,13 @@ async function Guarded() {
       : null;
   return (
     <div className="ds-wallet" data-testid="ds-wallet-page">
-      <WalletView next="/account/dropship/wallet" subtitle="Your Octopus wallet, in US dollars. The same wallet as the rest of your Octopus account." slot={slot} />
+      <WalletView
+        next="/account/dropship/wallet"
+        subtitle="Your Octopus wallet, in US dollars. The same wallet as the rest of your Octopus account."
+        slot={slot}
+        dropship
+        kycVerified={s.org?.kyc_status === 'verified'}
+      />
     </div>
   );
 }

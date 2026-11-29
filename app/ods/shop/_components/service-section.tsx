@@ -47,9 +47,9 @@ export function ShopServiceSection({ service, status, items = [], total, categor
   if (service === 'dropship' && !dropshipAccess) {
     notes.push(
       <span key="ds">
-        Prices and landed cost show after Dropship access is approved.{' '}
+        Prices and landed cost show once you open Dropshipping.{' '}
         <Link href={dropshipRequestHref} className="font-semibold underline underline-offset-4" data-testid="dropship-request-access">
-          Request access
+          Start dropshipping
         </Link>
       </span>,
     );

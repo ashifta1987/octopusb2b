@@ -15,4 +15,6 @@ export async function setDivisionScope(fd: FormData) {
   else jar.set(DIVISION_COOKIE, code, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 365 });
   revalidatePath('/admin', 'layout');
   revalidatePath('/office', 'layout');
+  revalidatePath('/ods/admin', 'layout');
+  revalidatePath('/ods/office', 'layout');
 }

@@ -64,6 +64,7 @@ test.beforeAll(async () => {
   try {
     await assertStagingOrThrow(db);
 
+    await db.query(`update organizations set kyc_status = 'verified' where id = $1`, [merchant.orgId]);
     // Enable dropship='on' and selling countries AE, DE, SA for our temp merchant
     await db.query(
       `insert into company_services (org_id, service, status)

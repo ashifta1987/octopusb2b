@@ -66,6 +66,7 @@ export function SampleOrderClient({
   recentSamples,
   inImportList,
   statusLabels = {},
+  kycVerified = true,
 }: {
   products: SampleProductOption[];
   initialProductId: string;
@@ -83,6 +84,7 @@ export function SampleOrderClient({
   inImportList: boolean;
   /** merchant_status → label from status_mappings (Batch 3, F-09) */
   statusLabels?: Record<string, string>;
+  kycVerified?: boolean;
 }) {
   const router = useRouter();
   const [isQuoting, startQuote] = useTransition();
@@ -155,7 +157,8 @@ export function SampleOrderClient({
 
   const missingAddress = !fullName.trim() || !address.trim() || !city.trim();
   const canPay = Boolean(
-    quote?.ok &&
+    kycVerified &&
+      quote?.ok &&
       !ddpDutyUnknown &&
       totalCents != null &&
       !walletShort &&
@@ -165,6 +168,9 @@ export function SampleOrderClient({
   );
 
   const disabledReason = (() => {
+    if (!kycVerified) {
+      return 'Complete company verification (KYC) first to place sample orders.';
+    }
     if (ddpDutyUnknown) {
       return "Duties for this country aren't set yet, choose another country or method";
     }
@@ -264,6 +270,16 @@ export function SampleOrderClient({
 
   return (
     <div className="flex flex-col gap-5">
+      {!kycVerified && (
+        <DsNotice
+          tone="warn"
+          title="Verify your company to order samples"
+          testId="sample-kyc-gate"
+          action={<DsLinkButton href="/account/kyc" variant="primary" icon="shield">Verify company</DsLinkButton>}
+        >
+          You can calculate sample landed costs and add products to your import list straight away. Complete company verification (KYC) before ordering and paying for a sample.
+        </DsNotice>
+      )}
       {placedOrder && (
         <DsNotice tone="ok" title="Sample order paid" testId="sample-order-paid-notice">
           Order <strong className="mono">{placedOrder.orderNumber}</strong> ({usdShort(placedOrder.totalCents)} paid from your wallet) is queued for packing.

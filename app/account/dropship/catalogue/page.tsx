@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireCustomer } from '@/lib/auth';
 import { COUNTRY_NAMES, money } from '@/lib/format';
-import { getAccountContext, serviceOn } from '@/lib/core/account';
+import { dropshipEverEnabled, dropshipPausedOrClosed, getAccountContext, nowIso, serviceOn } from '@/lib/core/account';
 import {
+  activateMyDropship,
   getDropshipCatalogue,
   getDropshipCountries,
   dropshipSettings,
@@ -80,20 +81,56 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
   const s = await requireCustomer('/account/dropship/catalogue');
   if (!s.org) redirect('/account/dropship');
   const sp = await searchParams;
-  const [ctx, v2On] = await Promise.all([
+  const [initialCtx, v2On] = await Promise.all([
     getAccountContext(s.org.id),
     isDropshipV2UiEnabled(),
   ]);
+  let ctx = initialCtx;
+  if (v2On && !dropshipEverEnabled(ctx.services.dropship)) {
+    const act = await activateMyDropship();
+    // Patch ctx in-memory rather than calling memoized getAccountContext() in the same render pass.
+    if (act.ok) {
+      ctx = {
+        ...initialCtx,
+        onCount: initialCtx.onCount + 1,
+        services: {
+          ...initialCtx.services,
+          dropship: { status: 'on', plan: null, started_at: nowIso(), status_reason: 'Self-serve open access' },
+        },
+      };
+    } else if (act.paused) {
+      ctx = {
+        ...initialCtx,
+        services: {
+          ...initialCtx.services,
+          dropship: { status: 'paused', plan: null, started_at: nowIso(), status_reason: act.message || null },
+        },
+      };
+    }
+  }
   const on = serviceOn(ctx.services.dropship);
 
-  // States-Catalog.html: Account without dropshipping sees "Dropshipping is not switched on" & 0 cards
+  // States-Catalog.html: Account without dropshipping (live flag off or staff paused/closed) shows notice & 0 cards
   if (!on) {
+    const pausedOrClosed = v2On && dropshipPausedOrClosed(ctx.services.dropship);
+    if (pausedOrClosed) {
+      return (
+        <div className="max-w-[780px]" data-testid="dropship-not-switched-on">
+          <h1 className="text-[28px] font-bold text-ink m-0">Dropshipping is paused</h1>
+          <section className="card p-6 mt-4" data-testid="dropship-paused-banner">
+            <p className="m-0 text-[15px] text-muted">
+              Dropshipping is currently paused or closed for {s.org.name}. Paid orders in progress continue shipping; browse and new imports are paused.
+            </p>
+          </section>
+        </div>
+      );
+    }
     return (
       <div className="max-w-[780px]" data-testid="dropship-not-switched-on">
         <h1 className="text-[28px] font-bold text-ink m-0">Dropshipping is not switched on</h1>
         <section className="card p-6 mt-4" data-testid="dropship-coming-soon">
           <p className="m-0 text-[15px] text-muted">
-            Dropshipping is not switched on for {s.org.name} yet. Ask your account manager to switch it on, or leave your email to be notified. No products are shown until then.
+            Dropshipping is coming soon for {s.org.name}. Leave your email to be notified when it opens. No products are shown until then.
           </p>
           <div className="mt-4 max-w-[540px]">
             <LaunchNotifyForm

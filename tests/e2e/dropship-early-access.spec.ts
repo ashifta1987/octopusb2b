@@ -139,6 +139,7 @@ test('EA-2 public /request/dropship for signed-out visitors; signed-in customers
     await customerLogin(p2, merchant!, '/account');
     await p2.goto('/request/dropship');
     await expect(p2).toHaveURL(/\/account\/dropship$/);
+    await expect(p2.getByTestId('ea-step-access')).toContainText('Done');
   } finally {
     await ctx.close();
   }

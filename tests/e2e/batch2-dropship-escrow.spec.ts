@@ -53,6 +53,7 @@ test.beforeAll(async () => {
     await assertStagingDatabase(db);
     await db.query('begin');
 
+    await db.query(`update organizations set kyc_status = 'verified' where id = $1`, [merchant.orgId]);
     await db.query(
       `insert into company_services (org_id, service, status)
        values ($1, 'dropship', 'on')

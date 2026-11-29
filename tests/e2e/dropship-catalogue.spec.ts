@@ -151,11 +151,13 @@ test('product detail page: DS-XXXXXX-NN variant model number, 9-column landed co
   expect(html).not.toMatch(/OCT-113\d|OCT-DS-TEST|Boweijie|Bowijie|YunExpress|\b4PX\b|FACTORY-MDL-|unit_cost_cents|supplier_sku|legacy_sku|sourcing_product_id|\bSR-\d+/i);
 });
 
-test('merchant without dropshipping switched on sees "Not switched on yet" and zero catalogue cards', async ({ page }) => {
+// Owner 29 Nov (migration 267): Dropshipping is open to every company — a merchant who never switched it on gets the
+// catalogue straight away (self-serve activation), never the old "Not switched on yet" page.
+test('merchant who never switched dropshipping on gets the catalogue straight away (open access)', async ({ page }) => {
   await customerLogin(page, noDsBuyer!, '/account/dropship/catalogue');
   await page.goto('/account/dropship/catalogue');
-  await expect(page.getByTestId('dropship-not-switched-on')).toBeVisible();
-  await expect(page.getByTestId('catalogue-card')).toHaveCount(0);
+  await expect(page.locator('h1').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByTestId('dropship-not-switched-on')).toHaveCount(0);
 });
 
 test('staff /office/dropship: DS staff CSV import twice is idempotent, neutralises formulas & assigns DS-XXXXXX; Support hides cost & supplier', async ({ browser }) => {

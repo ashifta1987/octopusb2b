@@ -4,8 +4,9 @@ import { createClient } from '@/lib/supabase/server';
 import { isDropshipV2UiEnabled } from '@/lib/dropship';
 
 /**
- * Old "Start dropshipping" link. Dropshipping is Coming soon (21 Nov 2026): everyone goes to the launch sign-up on
- * /request/dropship#notify, except a company whose Dropshipping service staff already switched on (→ its catalogue).
+ * Legacy "Start dropshipping" link.
+ * When dropship_v2_ui is ON, sends visitors to /account/dropship (which opens and activates Dropshipping self-serve).
+ * When dropship_v2_ui is OFF, sends visitors to /request/dropship#notify (except already-on orgs → catalogue).
  */
 export async function GET(req: Request) {
   // Batch 3 (F-15): when Octopus Dropship is open (dropship_v2_ui ON) the old link opens the Dropship app itself

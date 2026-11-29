@@ -1,38 +1,94 @@
 // ODS T9 · Catalogue › Product moderation. Replaces the T8 re-export of app/office/products/page.tsx inside the ODS Back Office
-// frame. Same guard (requireStaff('products','approve')), the same reads as today (portal_products() for the hidden
-// moderation / HS columns, item_master, product_publish_blocker), today's moderateProduct unchanged. Supplier code / name
-// come from the same embed as today (RLS decides).
+// frame. Same guard (requireStaff('products','approve')), division-scoped via getDivisionScope, status tabs + supplier filter
+// filtered in the database query/RPC, portal_products() + item_master + product_publish_blocker, today's moderateProduct unchanged.
 import { Suspense } from 'react';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { portalProducts } from '@/components/backoffice/hidden-columns';
 import { getCurrencyContext, toPlatform } from '@/lib/currency';
+import { getDivisionScope } from '@/lib/divisions/scope';
+import { fetchAllRows } from '@/lib/supabase/paginate';
+import {
+  applyModerationTabFilter,
+  loadDropshipModerationSummary,
+  loadModerationCounts,
+  loadSuppliersInScope,
+} from '@/lib/catalogue/divisions';
+import { parseModerationTab } from '@/app/ods/admin/_catalogue/core';
 import { moderateProduct } from '@/app/office/actions';
 import { ModerationScreen, type ProductDetail, type QueueRow } from './_components/moderation-screen';
 
 export const metadata = { title: 'Product moderation' };
 
 const ACTIONS = { moderate: moderateProduct };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
-type SP = Promise<{ p?: string }>;
+type SP = Promise<{ p?: string; tab?: string; supplier?: string }>;
 
 async function ModerationContent({ searchParams }: { searchParams: SP }) {
-  await requireStaff('products', 'approve', '/office/products');
-  const { p: selId } = await searchParams;
-  const sb = await createClient();
-  const { data: queueRaw, error: queueError } = await portalProducts(sb)
-    .select('id, title, status, updated_at, image_url, moderation_hold, suppliers!products_supplier_id_fkey(code, country)')
-    .in('status', ['submitted', 'in_review'])
-    .order('updated_at')
-    .limit(100);
-  const queue: QueueRow[] | null = queueError
+  const s = await requireStaff('products', 'approve', '/office/products');
+  const [{ p: selId, tab: rawTab, supplier: rawSupplier }, scope, sb] = await Promise.all([
+    searchParams,
+    getDivisionScope(s),
+    createClient(),
+  ]);
+  const tab = parseModerationTab(rawTab);
+  const suppliers = await loadSuppliersInScope(sb, scope);
+  const matchedSup = rawSupplier
+    ? suppliers.find((x) => (UUID_RE.test(rawSupplier) ? x.id === rawSupplier : x.code.toLowerCase() === rawSupplier.toLowerCase())) ?? null
+    : null;
+  const supplierId = matchedSup?.id ?? null;
+
+  const divById = new Map(scope.options.map((d) => [d.id, d.code]));
+
+  const [countsRes, rowsRes, selected, dropshipSummary] = await Promise.all([
+    loadModerationCounts(sb, scope, supplierId),
+    fetchAllRows<Record<string, unknown>>((from, to) => {
+      let q = portalProducts(sb).select('id, supplier_id, division_id, title, status, updated_at, image_url, moderation_hold, archived_at, suppliers!products_supplier_id_fkey(code, country)');
+      if (!scope.all) q = q.eq('division_id', scope.division.id);
+      if (supplierId) q = q.eq('supplier_id', supplierId);
+      q = applyModerationTabFilter(q, tab);
+      return q.order('updated_at', { ascending: true }).order('id', { ascending: true }).range(from, to);
+    }),
+    selId ? loadDetail(sb, selId) : Promise.resolve(null),
+    !scope.all && scope.division.code === 'DS' ? loadDropshipModerationSummary(sb) : Promise.resolve(null),
+  ]);
+
+  const queueError = rowsRes.error?.message ?? countsRes.error ?? null;
+  const queue: QueueRow[] | null = rowsRes.error
     ? null
-    : ((queueRaw ?? []) as Record<string, unknown>[]).map((q) => {
-        const s = one(q.suppliers as { code: string; country: string } | null);
-        return { id: String(q.id), title: String(q.title ?? ''), status: String(q.status), updated_at: String(q.updated_at), image_url: (q.image_url as string | null) ?? null, moderation_hold: !!q.moderation_hold, supplier_code: s?.code ?? null, supplier_country: s?.country ?? null };
+    : rowsRes.data.map((q) => {
+        const sup = one(q.suppliers as { code: string; country: string } | null);
+        return {
+          id: String(q.id),
+          title: String(q.title ?? ''),
+          status: String(q.status),
+          updated_at: String(q.updated_at),
+          image_url: (q.image_url as string | null) ?? null,
+          moderation_hold: !!q.moderation_hold,
+          supplier_id: (q.supplier_id as string | null) ?? null,
+          supplier_code: sup?.code ?? null,
+          supplier_country: sup?.country ?? null,
+          division_code: divById.get(String(q.division_id ?? '')) ?? null,
+          archived_at: (q.archived_at as string | null) ?? null,
+        };
       });
-  const selected = selId ? await loadDetail(sb, selId) : null;
-  return <ModerationScreen state="ok" queue={queue} queueError={queueError?.message ?? null} selected={selected} actions={ACTIONS} />;
+
+  return (
+    <ModerationScreen
+      state="ok"
+      queue={queue}
+      queueError={queueError}
+      selected={selected}
+      actions={ACTIONS}
+      activeTab={tab}
+      tabCounts={countsRes.counts}
+      suppliers={suppliers}
+      selectedSupplier={supplierId}
+      division={{ code: scope.all ? null : scope.division.code, name: scope.all ? null : scope.division.name }}
+      dropshipSummary={dropshipSummary}
+    />
+  );
 }
 
 async function loadDetail(sb: Awaited<ReturnType<typeof createClient>>, id: string): Promise<ProductDetail | null> {

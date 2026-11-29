@@ -87,6 +87,8 @@ export function mapDbError(e: { message?: string } | null | undefined): string {
     DEPOSIT_NOT_PAID: 'The deposit has not been paid yet.',
     BALANCE_NOT_PAID: 'The balance has not been paid yet.',
     INVALID_AMOUNT: 'Invalid amount.',
+    KYC_NOT_VERIFIED: 'Complete company verification (KYC) first to top up for Dropshipping, order samples or place real orders.',
+    DROPSHIP_NOT_ENABLED: 'Open Dropshipping from your account first.',
     KYC_INVALID_TRANSITION: 'KYC cannot be changed from its current status.',
     USE_TRANSITION_PRODUCT: 'Publishing must go through moderation.',
     // ADDON-41 shared parts

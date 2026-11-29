@@ -22,12 +22,15 @@ const STATES = [
 type SP = Promise<Record<string, string | string[] | undefined>>;
 const EXAMPLE_ONLY = 'Example only: this preview page doesn’t send requests.';
 
-/* Fixture actions: never write anything. */
 async function fakeRfq(): Promise<{ ok: false; error: string }> {
   'use server';
   return { ok: false, error: EXAMPLE_ONLY };
 }
 async function fakeSample(): Promise<{ ok: false; error: string }> {
+  'use server';
+  return { ok: false, error: EXAMPLE_ONLY };
+}
+async function fakeDropship(): Promise<{ ok: false; error: string }> {
   'use server';
   return { ok: false, error: EXAMPLE_ONLY };
 }
@@ -40,7 +43,6 @@ async function fakeSimilar(): Promise<{ items: SourcingCardModel[] }> {
   return { items: SAMPLE_CARDS.slice(1, 4) };
 }
 
-/** /shop/products/[slug] in every state with SAMPLE props (?state=). Tabs keep ?tab= working here too. */
 export default function ShopProductFixture({ searchParams }: { searchParams: SP }) {
   return (
     <Suspense>
@@ -53,8 +55,8 @@ async function Fixture({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const current = STATES.some((s) => s.id === one(sp.state)) ? one(sp.state) : 'normal';
   let product: ProductPageVM = SAMPLE_PRODUCT;
-  if (current === 'no-samples') product = { ...product, samplesAvailable: false, sampleCents: null, customise: [], customisable: false, pool: null, questions: [] };
-  if (current === 'no-tiers') product = { ...product, tiers: [], pool: null, specs: [] };
+  if (current === 'no-samples') product = { ...product, samplesAvailable: false, sampleCents: null, customise: [], customisable: false, pool: null, openPools: [], questions: [] };
+  if (current === 'no-tiers') product = { ...product, tiers: [], pool: null, openPools: [], specs: [] };
   if (current === 'shipping') product = { ...product, shippingEstimate: { sea: 'Example: US$ 0.12 per set, 25–35 days', air: 'Example: US$ 0.48 per set, 7–10 days' } };
   return (
     <CatalogueFixtureFrame path={PATH} states={STATES} current={current}>
@@ -72,6 +74,7 @@ async function Fixture({ searchParams }: { searchParams: SP }) {
           actor={current === 'viewer' ? VIEWER : BUYER}
           submitRfq={fakeRfq}
           submitSample={fakeSample}
+          submitDropship={fakeDropship}
           addToCart={fakeCart}
           loadSimilar={fakeSimilar}
           initialQuantity={current === 'below-moq' ? 300 : 2000}

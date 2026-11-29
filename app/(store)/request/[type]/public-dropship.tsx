@@ -22,13 +22,13 @@ export async function PublicDropshipPage() {
     ...(feeText ? [['What does it cost?', `Plan fees: free while they’re off. Each order: product + processing (${feeText}) + shipping + duties.`] as [string, string]] : []),
     ...(countryText ? [['Which countries?', `${countryText} at launch.`] as [string, string]] : []),
     ['When can I connect Shopify?', 'In the next release. You can browse and request products now.'],
-    ['Who can join?', 'Companies that pass our verification (KYC).'],
+    ['Who can join?', 'Any company can open Dropshipping straight away. Company verification (KYC) is only required before placing real orders or paying.'],
   ];
 
   return (
     <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 flex flex-col gap-10" data-testid="public-dropship">
       <section className="flex flex-col gap-4 max-w-[760px]">
-        <span className="pill bg-tint text-ink self-start">Early access</span>
+        <span className="pill bg-tint text-ink self-start">Open to use</span>
         <h1 className="font-display text-[34px] sm:text-[42px] font-bold leading-tight text-ink m-0">
           Sell Octopus products in your store. We pack and ship every order under your brand.
         </h1>
@@ -37,15 +37,15 @@ export async function PublicDropshipPage() {
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href={signup} className="btn btn-primary min-h-11" data-testid="public-dropship-signup">Create an account</Link>
-          <Link href={login} className="btn btn-ghost min-h-11" data-testid="public-dropship-login">Log in to request access</Link>
+          <Link href={login} className="btn btn-ghost min-h-11" data-testid="public-dropship-login">Log in to start dropshipping</Link>
         </div>
-        <p className="text-[14px] text-black/75 m-0">Open to verified companies. Our team approves each request.</p>
+        <p className="text-[14px] text-black/75 m-0">Open to every company straight away. Verify your company (KYC) when ready for real orders and payments.</p>
       </section>
 
       <section aria-labelledby="how-h" className="flex flex-col gap-4">
         <h2 id="how-h" className="text-[22px] font-semibold text-ink m-0">How it works</h2>
         <ol className="list-none m-0 p-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {['Verify your company', 'Request access', 'Browse with landed costs', 'Connect your store (next release)'].map((t, i) => (
+          {['Open Dropshipping straight away', 'Browse with landed costs', 'Import & set pricing', 'Verify KYC for real orders'].map((t, i) => (
             <li key={t} className="card p-4 flex items-start gap-3">
               <span className="inline-flex w-8 h-8 rounded-full bg-ink text-white items-center justify-center font-bold shrink-0" aria-hidden="true">{i + 1}</span>
               <span className="text-[15px] font-medium text-ink">{t}</span>

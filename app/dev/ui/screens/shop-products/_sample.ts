@@ -1,6 +1,5 @@
 /**
- * SAMPLE data for the T4 catalogue fixtures only (staging). Not real products, prices or suppliers. No photos (the cards
- * show the neutral placeholder — no stock images). Rows go through the real white-label mappers.
+ * SAMPLE data for the T4 catalogue fixtures only (staging). Not real products, prices or suppliers.
  */
 import { toSourcingCard, toPoolCard, toTurnkeyCard, toBrandCard, toServiceCard, toDropshipCard, warehouseServicesFrom, type SourcingCardModel } from '@/app/ods/shop/_lib/cards';
 import type { CategoryOption, ProductPageVM, ShopActor } from '@/app/ods/shop/products/_lib/types';
@@ -38,8 +37,26 @@ export const SAMPLE_CATEGORIES: CategoryOption[] = [
 ];
 export const SAMPLE_CHIPS = SAMPLE_CATEGORIES.filter((c) => c.level === 1);
 
-export const BUYER: ShopActor = { canAct: true, reason: null, country: 'AE', cartCount: 8 };
-export const VIEWER: ShopActor = { canAct: false, reason: 'Your role can browse but not send requests. Ask your company owner to make you a buyer.', country: 'AE', cartCount: 0 };
+export const BUYER: ShopActor = {
+  signedIn: true,
+  orgId: id(999),
+  canAct: true,
+  reason: null,
+  country: 'AE',
+  cartCount: 8,
+  walletAvailableCents: 250000,
+  walletEnabled: true,
+  managerName: 'Staging Manager',
+  addresses: [{ id: id(777), label: 'Dubai Warehouse', line1: 'Jebel Ali Free Zone Plot 12', city: 'Dubai', country: 'AE' }],
+  termsId: id(888),
+  area: 'shop',
+};
+export const VIEWER: ShopActor = {
+  ...BUYER,
+  canAct: false,
+  reason: 'Your role can browse but not send requests. Ask your company owner to make you a buyer.',
+  cartCount: 0,
+};
 
 export const SAMPLE_PRODUCT: ProductPageVM = {
   id: id(1),
@@ -48,10 +65,37 @@ export const SAMPLE_PRODUCT: ProductPageVM = {
   summary: 'Set of 3 non-stick mats (half, quarter, round). Food-grade silicone with fibreglass mesh, oven-safe to 230 °C.',
   description:
     'Set of 3 non-stick mats (half, quarter, round). Food-grade silicone with fibreglass mesh, oven-safe to 230 °C.\n\nReusable, dishwasher-safe and cut to standard tray sizes. Example text for the staging fixture.',
+  sellingPoints: [
+    'Food-grade platinum silicone bonded over woven fibreglass mesh',
+    'Set includes half-sheet, quarter-sheet and round pizza liners',
+    'Temperature rated from −40 °C freezer storage to 230 °C oven baking',
+    'Custom Pantone edge colours and debossed logo tooling available',
+    'Export retail box packaging with barcode/EAN support',
+    'LFGB and FDA test documentation shared with RFQ quote',
+  ],
   images: [],
   verified: true,
+  factoryCode: 'OCT-0001',
+  factoryCountry: 'China',
+  factoryProvince: 'Guangdong',
+  factoryVideoUrl: null,
+  inTheBox: '3 non-stick silicone mats, kraft storage band, multilingual care card',
+  certifications: [
+    { name: 'LFGB', status: 'verified' },
+    { name: 'FDA', status: 'listed' },
+  ],
+  logistics: {
+    productSizeMm: '420 × 295 × 0.75 mm',
+    colourBoxMm: '310 × 55 × 55 mm',
+    cartonSizeMm: '520 × 380 × 340 mm',
+    qtyPerCarton: '100 sets/ctn',
+    netWeight: '0.32 kg',
+    grossWeight: '33.5 kg',
+  },
   customisable: true,
   samplesAvailable: true,
+  dropshipReady: true,
+  readyToShip: true,
   unit: 'set',
   unitPlural: 'sets',
   moq: 500,
@@ -62,8 +106,10 @@ export const SAMPLE_PRODUCT: ProductPageVM = {
     { minQty: 5000, unitCents: 145 },
   ],
   currency: 'US$',
+  currencyCode: 'USD',
+  rfqFeeCents: 500,
   sampleCents: 1800,
-  shipsFrom: 'China',
+  shipsFrom: 'China (Guangdong)',
   shippingEstimate: null,
   shippingNotes: ['Quotes include Incoterm, port and lead time.'],
   incoterm: 'FOB',
@@ -86,7 +132,24 @@ export const SAMPLE_PRODUCT: ProductPageVM = {
     { label: 'Example silicone baking mat set' },
   ],
   categoryId: id(900),
+  categoryName: 'Bakeware',
+  categorySlug: 'bakeware',
   pool: { code: 'POOL-EXAMPLE' },
+  poolMinPledge: 50,
+  openPools: [
+    {
+      id: id(50),
+      code: 'POOL-EXAMPLE',
+      targetQty: 1000,
+      filledQty: 640,
+      minPledge: 50,
+      poolPriceCents: 162,
+      depositPct: 10,
+      buyers: 4,
+      deadlineAt: '2026-12-10T10:00:00Z',
+    },
+  ],
+  poolRules: { enabled: true, depositPct: 10, minDays: 3, maxDays: 30, defaultDays: 7, minPledgeDefault: 100, maxBuyers: 25 },
   customise: [
     { value: 'Logo print', label: 'Logo print', minimum: 'Minimum confirmed in your quote', description: 'Your logo printed on the product.' },
     { value: 'Custom colour', label: 'Custom colour', minimum: 'Minimum confirmed in your quote', description: 'A colour matched to your sample or colour code.' },
@@ -97,6 +160,7 @@ export const SAMPLE_PRODUCT: ProductPageVM = {
     { q: 'How does quality control work?', a: 'Example answer: we check every order before it ships and send you the report.' },
     { q: 'Can you ship to my warehouse?', a: 'Example answer: yes, tell us the address in your quote request.' },
   ],
+  similar: SAMPLE_CARDS.slice(1, 7),
 };
 
 /* search groups */

@@ -175,6 +175,7 @@ async function SamplePage({ searchParams }: { searchParams: Promise<SP> }) {
         recentSamples={recentSamples}
         inImportList={impList.has(activeProd.productId)}
         statusLabels={statusLabels}
+        kycVerified={s.org?.kyc_status === 'verified'}
       />
     </div>
   );

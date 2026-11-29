@@ -255,9 +255,28 @@ export async function isDropshipV2UiEnabled(): Promise<boolean> {
 }
 
 /**
+ * Server-side self-serve activation for Dropshipping (open access, 29 Nov 2026).
+ * Switches company_services.dropship to 'on' immediately for any signed-in customer with a company,
+ * unless the service was already paused or closed by staff/merchant (returns paused=true / DROPSHIP_PAUSED).
+ */
+export async function activateMyDropship(): Promise<{ ok: true } | { ok: false; paused: boolean; message: string }> {
+  const sb = await createClient();
+  const { error } = await sb.rpc('activate_my_dropship');
+  if (error) {
+    return {
+      ok: false,
+      paused: /DROPSHIP_PAUSED/.test(error.message),
+      message: error.message.replace(/^DROPSHIP_PAUSED:\s*/, ''),
+    };
+  }
+  return { ok: true };
+}
+
+/**
  * Server-side guard for /account/dropship/* v2 sub-routes:
  *  · When dropship_v2_ui is OFF (Live today), redirects to /account/dropship ("Coming soon").
- *  · Any customer whose organization has NEVER had dropship enabled is redirected to /account/dropship (Activate).
+ *  · Open access: if a signed-in customer's organization has never started dropship, activates immediately via
+ *    activate_my_dropship() without requiring KYC or staff approval (KYC is enforced on real orders & payments only).
  *  · Active ('on'), paused ('paused'), and closed ('off' after started_at) merchants can open ongoing views
  *    (orders in progress, wallet, withdrawals, statements/invoices, support, onboarding, data export),
  *    while new-activity mutations enforce DROPSHIP_PAUSED in the DB & actions (Step 4 Correction 1).
@@ -270,12 +289,31 @@ export async function requireDropshipV2Merchant(
 ) {
   const s = await requireCustomer(next);
   if (!s.org) redirect('/account/dropship');
-  const [ctx, v2On] = await Promise.all([
+  const [initialCtx, v2On] = await Promise.all([
     getAccountContext(s.org.id),
     isDropshipV2UiEnabled(),
   ]);
-  if (!v2On || !dropshipEverEnabled(ctx.services.dropship)) {
+  if (!v2On) {
     redirect('/account/dropship');
+  }
+  let ctx = initialCtx;
+  if (!dropshipEverEnabled(ctx.services.dropship)) {
+    const act = await activateMyDropship();
+    if (!act.ok) redirect('/account/dropship');
+    // Update ctx in-memory instead of re-calling getAccountContext(): Next.js memoizes identical GET fetches within one render pass.
+    ctx = {
+      ...initialCtx,
+      onCount: initialCtx.onCount + 1,
+      services: {
+        ...initialCtx.services,
+        dropship: {
+          status: 'on',
+          plan: null,
+          started_at: new Date().toISOString(),
+          status_reason: 'Self-serve open access',
+        },
+      },
+    };
   }
   if (opts.requireActive && !dropshipOn(ctx.services.dropship)) {
     redirect('/account/dropship');

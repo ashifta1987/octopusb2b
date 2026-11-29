@@ -4,20 +4,28 @@ import { join } from 'node:path';
 import {
   MODERATION_TABS, REVIEW_DECISIONS, REVIEW_TABS, SUPPLIER_SWITCHES, TAG_KINDS,
   archiveConfirmText, catTree, decisionsFor, draftCount, firstOfMonth, hsSourceLabel, hsTypePill, hsUsage, isReviewTab, matchesModerationTab, mergeTargets,
-  moderationActions, moderationIssues, productPill, productStatusPill, runActions, runCounts, supplierMatches, supplierProductCounts, switchOn, tierRanges, usd4,
+  moderationActions, moderationIssues, parseModerationTab, productPill, productStatusPill, runActions, runCounts, supplierMatches, supplierProductCounts, switchOn, tierRanges, usd4,
   validHeading, validateImportUpload, validateSupplier, type CatRow,
 } from '@/app/ods/admin/_catalogue/core';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
 describe('ODS T9 catalogue · product moderation', () => {
-  it('pills, tabs, actions = today', () => {
+  it('pills, tabs, actions = today + all status tabs', () => {
     expect(productPill('submitted', true).label).toBe('On hold');
     expect(productPill('in_review').label).toBe('In review');
-    expect(MODERATION_TABS.map(([t]) => t)).toEqual(['all', 'submitted', 'in_review', 'hold']);
+    expect(MODERATION_TABS.map(([t]) => t)).toEqual(['all', 'submitted', 'in_review', 'hold', 'live', 'draft', 'rejected', 'paused', 'archived']);
+    expect(parseModerationTab('live')).toBe('live');
+    expect(parseModerationTab('archived')).toBe('archived');
+    expect(parseModerationTab('invalid')).toBe('all');
     expect(matchesModerationTab({ status: 'submitted', moderation_hold: true }, 'hold') && !matchesModerationTab({ status: 'submitted', moderation_hold: true }, 'submitted')).toBe(true);
+    expect(matchesModerationTab({ status: 'archived', moderation_hold: false }, 'all')).toBe(false);
+    expect(matchesModerationTab({ status: 'archived', moderation_hold: false }, 'archived')).toBe(true);
+    expect(matchesModerationTab({ status: 'live', moderation_hold: false }, 'live') && matchesModerationTab({ status: 'live', moderation_hold: false }, 'all')).toBe(true);
     expect(moderationActions({ status: 'submitted', moderation_hold: false })).toEqual({ startReview: true, approve: true, reject: true });
     expect(moderationActions({ status: 'in_review', moderation_hold: true })).toEqual({ startReview: false, approve: false, reject: true });
+    expect(moderationActions({ status: 'paused', moderation_hold: false })).toEqual({ startReview: false, approve: true, reject: false });
+    expect(moderationActions({ status: 'draft', moderation_hold: false })).toEqual({ startReview: false, approve: false, reject: false });
   });
   it('Check list wording and thresholds = today', () => {
     expect(moderationIssues({ description: 'x'.repeat(80), tiers: 1, photos: 1, hasImageUrl: false, hs_code: '6302', hs_code_status: 'confirmed', category: 'A' })).toEqual([]);

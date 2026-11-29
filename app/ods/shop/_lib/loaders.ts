@@ -6,13 +6,13 @@ import { getCardsByIds, listOpenPools, listProducts } from '@/components/store/d
 import { getTurnkeyCatalogue } from '@/lib/turnkey/catalogue';
 import { getDropshipCatalogue, pickRoute } from '@/lib/dropship';
 import { brandMethods } from '@/components/store/make-my-brand/content';
-import { dropshipOn, nowIso } from '@/lib/core/account';
+import { dropshipOn, dropshipPausedOrClosed, nowIso } from '@/lib/core/account';
 import { listWaiting, type WaitingItem } from '@/lib/core/waiting';
 import { getRecentlyViewedIds, getShopViewer } from '@/lib/shop/data';
 import { shopCan } from '@/lib/shop/shared';
 import {
   toBrandCard, toDropshipCard, toPoolCard, toServiceCard, toSourcingCard, toTurnkeyCard, warehouseServicesFrom,
-  type ShopCardModel, type SourcingCardModel, type WarehouseRatePlan,
+  type DropshipCardModel, type ShopCardModel, type SourcingCardModel, type WarehouseRatePlan,
 } from './cards';
 import { SHOP_SECTIONS, type ShopSectionKey } from './sections';
 
@@ -51,7 +51,9 @@ export type ShopViewerLite = {
   unread: number;
   /** owner / buyer may add to cart and send requests; viewer only browses. */
   canAct: boolean;
+  dropshipV2: boolean;
   dropshipAccess: boolean;
+  dropshipPausedOrClosed: boolean;
   dropshipRequestHref: string;
   /** ISO-2 country of the company, for dropship landed cost (default US). */
   country: string;
@@ -114,7 +116,9 @@ export const getShopFrameData = cache(async (): Promise<ShopFrameData> => {
       cartCount: v.quoteCount,
       unread: v.unread,
       canAct: shopCan(v.role),
+      dropshipV2: v.dropshipV2,
       dropshipAccess: access,
+      dropshipPausedOrClosed: dropshipPausedOrClosed(v.services.dropship),
       dropshipRequestHref: v.dropshipV2 ? '/account/dropship' : '/request/dropship',
       country: (v.org.country ?? 'US').toUpperCase(),
     },
@@ -124,6 +128,21 @@ export const getShopFrameData = cache(async (): Promise<ShopFrameData> => {
     legalName: company?.legal_name ?? null,
   };
 });
+
+/** Shared Dropship card loader used by both /shop sections and /shop/dropship after self-serve activation. */
+export async function loadDropshipCatalogCards(opts: {
+  country: string;
+  category?: string | null;
+  requestHref: string;
+  limit?: number;
+}): Promise<{ items: DropshipCardModel[]; total: number }> {
+  const limit = opts.limit ?? 48;
+  const { rows, totalCount } = await getDropshipCatalogue({ country: opts.country, category: opts.category ?? null });
+  const access = { hasAccess: true, requestHref: opts.requestHref, country: countryName(opts.country) };
+  // model_no / variants / specs are NOT passed on: only id, title, first image, stock and the best route
+  const items = rows.slice(0, limit).map((r) => toDropshipCard({ id: r.product_id, title: r.title, image: r.images[0] ?? null, stock_status: r.stock_status, route: pickRoute(r.routes) }, access));
+  return { items, total: totalCount };
+}
 
 async function warehousePlan(): Promise<WarehouseRatePlan> {
   const sb = await createClient();
@@ -154,11 +173,8 @@ async function load(service: ShopSectionKey, categorySlug: string | null, limit:
     case 'dropship': {
       const { viewer } = await getShopFrameData();
       if (viewer.dropshipAccess) {
-        const { rows, totalCount } = await getDropshipCatalogue({ country: viewer.country, category: cat?.name ?? null });
-        const access = { hasAccess: true, requestHref: viewer.dropshipRequestHref, country: countryName(viewer.country) };
-        // model_no / variants / specs are NOT passed on: only id, title, first image, stock and the best route
-        const items = rows.slice(0, limit).map((r) => toDropshipCard({ id: r.product_id, title: r.title, image: r.images[0] ?? null, stock_status: r.stock_status, route: pickRoute(r.routes) }, access));
-        return { service, items, total: totalCount, filtered };
+        const res = await loadDropshipCatalogCards({ country: viewer.country, category: cat?.name ?? null, requestHref: viewer.dropshipRequestHref, limit });
+        return { service, items: res.items, total: res.total, filtered };
       }
       const { items, total } = await listProducts({ dropship: true, sort: 'newest', categoryIds: cat?.ids });
       const access = { hasAccess: false, requestHref: viewer.dropshipRequestHref };

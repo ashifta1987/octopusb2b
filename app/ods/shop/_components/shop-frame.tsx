@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { LayoutGrid, ShoppingCart, Store, UserRound, Users, ChevronRight } from 'lucide-react';
+import { LayoutGrid, ShoppingCart, Store, UserRound, Users, ChevronRight, PhoneCall } from 'lucide-react';
 import { BottomNav, type BottomNavItem } from '@octopus/ui/components/bottom-nav';
 import { Icon } from '@octopus/ui/icon';
 import type { MegaMenuColumn } from '@octopus/ui/components/mega-menu';
@@ -16,35 +16,19 @@ import { bottomNavForPath, categoryProductsHref, sectionBarItems, sectionForPath
 import type { CartView } from '../_lib/cart-types';
 import { useMiniCart } from './mini-cart';
 
-/**
- * ODS T4 · Shop frame (Part 5.1), presentational (props only — the layout and the fixtures pass the data):
- *  - ShopTop: ShopHeader (68 px navy; search combobox with suggestions; Cart (n) = all cart lines (T5a: the cart's
- *    headerCount; the latest count from the mini-cart context after an add); a click on Cart opens the mini-cart on
- *    desktop (≥ 768 px) and goes to /shop/cart on phones; notifications →
- *    My account › Notifications in the account tab; My account ↗) + SectionBar (44 px white, All categories ▾ mega menu,
- *    sections with More ▾ overflow, wallet balance; selected by the PUBLIC path). The SectionBar is hidden on phones
- *    (the BottomNav + Categories sheet replace it there).
- *  - ShopBottomNav (phones < 768 px): Shop · Categories (bottom Sheet) · Pools · Cart (n) · My account.
- */
-
 export type FrameCategory = { slug: string; name: string; children?: { slug: string; name: string }[] };
 
 export type ShopTopProps = {
-  /** Fallback count when no cart is loaded (the quote-list count). */
   cartCount: number;
-  /** The company cart (T5a) for the header count and the mini-cart; null when it couldn't be loaded. */
   cart?: CartView | null;
   unread: number;
-  /** US$; null/undefined hides the wallet item. */
   walletAvailable?: number | null;
   categories: FrameCategory[];
   poolsOn: boolean;
   turnkeyOn: boolean;
   suggestUrl?: string;
   defaultQuery?: string;
-  /** Overrides the path used to pick the selected section (fixtures). */
   path?: string;
-  /** Sticky header (default true); false for fixtures/demos. */
   sticky?: boolean;
 };
 
@@ -68,20 +52,75 @@ export function megaMenuFrom(categories: FrameCategory[]): { columns: MegaMenuCo
   };
 }
 
+const isShopProductDetailPath = (p: string) => /^\/shop\/products\/[^/]+\/?$/.test(p);
+
 export function ShopTop({ cartCount, cart, unread, walletAvailable, categories, poolsOn, turnkeyOn, suggestUrl, defaultQuery, path, sticky = true }: ShopTopProps) {
   const pathname = usePathname();
   const router = useRouter();
   const mini = useMiniCart();
   const view = mini?.cart ?? cart ?? null;
-  const current = sectionForPath(path ?? pathname);
+  const activePath = path ?? pathname ?? '';
+  const current = sectionForPath(activePath);
+  const isProductDetail = isShopProductDetailPath(activePath);
+
   const onCartClick =
     mini && view
       ? () => {
-          // phones (and the cart page itself) go to /shop/cart; desktop opens the mini-cart drawer
-          if (window.matchMedia('(max-width: 767px)').matches || (path ?? pathname) === SHOP_PATHS.cart) router.push(SHOP_PATHS.cart);
+          if (window.matchMedia('(max-width: 767px)').matches || activePath === SHOP_PATHS.cart) router.push(SHOP_PATHS.cart);
           else mini.show(view);
         }
       : undefined;
+
+  if (isProductDetail) {
+    return (
+      <div className="pp-v2-chrome">
+        <div className="border-b border-white/15 bg-[#1A174A] text-[12px] text-white/90" data-testid="product-utility-bar">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-2 px-4 py-1.5 ods-tablet:px-10">
+            <p className="m-0 hidden ods-tablet:block">
+              One account for all six · Factory-direct sourcing · Verified suppliers only
+            </p>
+            <p className="m-0 ods-tablet:hidden">Verified suppliers only · China</p>
+            <div className="flex items-center gap-4 text-white/90">
+              <span>US$ · English</span>
+              <Link
+                href="/account/support"
+                className="inline-flex min-h-[44px] items-center gap-1.5 font-medium text-white underline decoration-[#7ED0C9] underline-offset-4 hover:text-[#7ED0C9] ods-tablet:min-h-0"
+              >
+                <Icon icon={PhoneCall} size="xs" />
+                Talk to a sourcing manager
+              </Link>
+            </div>
+          </div>
+        </div>
+        <ShopHeader
+          sticky={sticky}
+          cartCount={view?.summary.headerCount ?? cartCount}
+          cartHref={SHOP_PATHS.cart}
+          onCartClick={onCartClick}
+          notificationsCount={unread}
+          notificationsHref={SHOP_PATHS.notifications}
+          accountHref={SHOP_PATHS.account}
+          searchAction={SHOP_PATHS.search}
+          suggestUrl={suggestUrl}
+          defaultQuery={defaultQuery}
+          className="bg-[#1A174A] [&>div]:min-h-[74px] [&>div]:max-w-[1240px] [&>div]:ods-tablet:px-10"
+        />
+        <nav aria-label="Service" className="bg-[#2C2870] text-white" data-testid="product-service-strip">
+          <div className="mx-auto flex h-[46px] max-w-[1240px] items-stretch px-4 ods-tablet:px-10">
+            <Link
+              href="/shop/products"
+              aria-current="page"
+              data-testid="rail-sourcing"
+              className="relative inline-flex items-center gap-2 text-[14px] font-semibold text-white after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[#7ED0C9]"
+            >
+              Sourcing
+            </Link>
+          </div>
+        </nav>
+      </div>
+    );
+  }
+
   return (
     <>
       <ShopHeader
@@ -146,7 +185,7 @@ export function ShopBottomNav({ cartCount: countProp, categories, poolsOn, path,
         label="Shop"
         testId="shop-bottom-nav"
       />
-            <Sheet open={open} onClose={() => setOpen(false)} title="Categories" testId="categories-sheet">
+      <Sheet open={open} onClose={() => setOpen(false)} title="Categories" testId="categories-sheet">
         <ul className="m-0 grid list-none p-0">
           <li>
             <Link href="/shop/products" onClick={() => setOpen(false)} className="flex min-h-ods-control items-center justify-between border-b border-ods-line px-1 text-ods-body font-semibold text-ods-navy">

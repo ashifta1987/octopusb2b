@@ -23,15 +23,23 @@ export type CatalogActions = {
   saveTag: (id: string | null, name: string, kind: string) => Promise<Res>;
   deleteTag: (id: string) => Promise<Res>;
 };
-export type CatalogScreenProps = { state: 'ok' | 'loading' | 'forbidden'; categories: CatRow[]; tags: TagRow[]; canEdit: boolean; actions: CatalogActions; fixture?: boolean };
+export type CatalogScreenProps = {
+  state: 'ok' | 'loading' | 'forbidden';
+  categories: CatRow[];
+  tags: TagRow[];
+  canEdit: boolean;
+  actions: CatalogActions;
+  division?: { code: string | null; name: string | null };
+  uncategorizedCount?: number;
+  fixture?: boolean;
+};
 const CRUMBS = [{ label: 'Catalogue', href: '/office/products' }, { label: 'Categories & tags' }];
 
 /**
- * ODS T9 · Catalogue › Categories & tags. Category tree (4 levels, rolled-up product counts, hidden toggle) + category
- * record (rename, default HS code, move, hide/show, add subcategory, merge) + tags by group. Today's catalog actions
- * unchanged; editing with catalog:edit.
+ * ODS T9 · Catalogue › Categories & tags. Division-scoped category counts (rolled up), "Products in the tree", tag counts
+ * and category/tag maintenance (today's catalog actions unchanged; editing with catalog:edit).
  */
-export function CatalogScreen({ state, categories, tags, canEdit, actions, fixture }: CatalogScreenProps) {
+export function CatalogScreen({ state, categories, tags, canEdit, actions, division, uncategorizedCount = 0, fixture }: CatalogScreenProps) {
   const router = useRouter();
   const q = useRun(() => !fixture && router.refresh());
   const c = useConfirm();
@@ -75,10 +83,17 @@ export function CatalogScreen({ state, categories, tags, canEdit, actions, fixtu
   };
   const byKind = new Map<string, TagRow[]>();
   for (const tg of tags) byKind.set(tg.kind, [...(byKind.get(tg.kind) ?? []), tg]);
+  const treeTotal = [...(t.children.get(null) ?? [])].reduce((a, x) => a + (t.totals.get(x.id) ?? 0), 0);
+  const scopeLabel = division?.name ?? 'All divisions';
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="catalog-page">
       <PageHead crumbs={CRUMBS} title="Categories & tags" subtitle="Build the catalogue structure up to 4 levels deep and manage the tags buyers filter by. Distributors manage the same tree in their panel." />
+      {division?.code ? (
+        <Note tone="info" testId="catalog-division-note">
+          Category and tag product counts show non-archived products in <b>{scopeLabel}</b> only.
+        </Note>
+      ) : null}
       <KpiStrip
         label="Catalogue figures"
         variant="strip"
@@ -87,7 +102,7 @@ export function CatalogScreen({ state, categories, tags, canEdit, actions, fixtu
           { label: 'Active categories', value: String(categories.filter((x) => x.active).length) },
           { label: 'Hidden', value: String(categories.filter((x) => !x.active).length) },
           { label: 'Tags', value: String(tags.length) },
-          { label: 'Products in the tree', value: String([...(t.children.get(null) ?? [])].reduce((a, x) => a + (t.totals.get(x.id) ?? 0), 0)) },
+          { label: 'Products in the tree', value: String(treeTotal), hint: uncategorizedCount > 0 ? `${scopeLabel} · +${uncategorizedCount} uncategorized` : `${scopeLabel} · non-archived` },
         ]}
       />
       <RunMsg msg={q.msg} testId="catalog-msg" />

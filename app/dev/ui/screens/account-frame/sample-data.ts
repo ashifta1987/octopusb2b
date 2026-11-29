@@ -37,7 +37,7 @@ export const SAMPLE_TILES: ServiceTileView[] = [
   { id: 'warehouse', name: 'Warehouse (3PL)', status: 'on', summary: 'Switched on', href: '/account/warehouse' },
   { id: 'shipping', name: 'Shipping', status: 'on', summary: 'Parcels and tracking from your warehouse', href: '/account/shipping' },
   { id: 'brand', name: 'Make My Brand', status: 'on', summary: 'Switched on', href: '/account/brand' },
-  { id: 'dropship', name: 'Dropshipping', status: 'not-started', summary: 'Not started · Request access', href: '/account/dropship' },
+  { id: 'dropship', name: 'Dropshipping', status: 'not-started', summary: 'Open to use · Start straight away', href: '/account/dropship' },
 ];
 
 export const SAMPLE_IN_PROGRESS: InProgressRow[] = [

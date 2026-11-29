@@ -8,6 +8,8 @@ const SWITCHES = ['portal_login', 'product_upload', 'rfq_replies', 'listings_liv
 
 function refresh() {
   revalidatePath('/admin/suppliers');
+  revalidatePath('/office/products');
+  revalidatePath('/admin/catalog');
   revalidateTag('suppliers', 'max');
   revalidateTag('products', 'max');
 }
@@ -21,10 +23,11 @@ const Supplier = z.object({
   contact_email: z.string().trim().email().optional().or(z.literal('')),
   contact_phone: z.string().trim().max(40).optional(),
   main_categories: z.string().trim().max(200).optional(),
+  division_id: z.string().uuid().optional(),
 });
 
 function parse(fd: FormData) {
-  return Supplier.safeParse(Object.fromEntries(['legal_name', 'country', 'city', 'supplier_type', 'contact_name', 'contact_email', 'contact_phone', 'main_categories'].map((k) => [k, str(fd, k) || undefined])));
+  return Supplier.safeParse(Object.fromEntries(['legal_name', 'country', 'city', 'supplier_type', 'contact_name', 'contact_email', 'contact_phone', 'main_categories', 'division_id'].map((k) => [k, str(fd, k) || undefined])));
 }
 
 export async function createSupplier(_prev: Result | null, fd: FormData): Promise<Result> {
@@ -32,7 +35,14 @@ export async function createSupplier(_prev: Result | null, fd: FormData): Promis
   if ('error' in g) return g.error;
   const p = parse(fd);
   if (!p.success) return fail(`${p.error.issues[0]?.path.join('.')}: ${p.error.issues[0]?.message}`);
-  const { data, error } = await g.sb.from('suppliers').insert({ ...p.data, country: p.data.country.toUpperCase(), contact_email: p.data.contact_email || null, verified: bool(fd, 'verified') }).select('code').maybeSingle();
+  const { division_id, ...rest } = p.data;
+  const { data, error } = await g.sb.from('suppliers').insert({
+    ...rest,
+    ...(division_id ? { division_id } : {}),
+    country: rest.country.toUpperCase(),
+    contact_email: rest.contact_email || null,
+    verified: bool(fd, 'verified'),
+  }).select('code').maybeSingle();
   if (error) return fail(error);
   refresh();
   return ok(`Supplier ${data?.code ?? ''} created`);
@@ -45,8 +55,13 @@ export async function updateSupplier(_prev: Result | null, fd: FormData): Promis
   const p = parse(fd);
   if (!id) return fail('NOT_FOUND');
   if (!p.success) return fail(`${p.error.issues[0]?.path.join('.')}: ${p.error.issues[0]?.message}`);
-  const row = Object.fromEntries(Object.entries({ ...p.data, country: p.data.country.toUpperCase() }).map(([k, v]) => [k, v === '' || v === undefined ? null : v]));
-  const { data, error } = await g.sb.from('suppliers').update({ ...row, verified: bool(fd, 'verified') }).eq('id', id).select('id');
+  const { division_id, ...rest } = p.data;
+  const row = Object.fromEntries(Object.entries({ ...rest, country: rest.country.toUpperCase() }).map(([k, v]) => [k, v === '' || v === undefined ? null : v]));
+  const { data, error } = await g.sb.from('suppliers').update({
+    ...row,
+    ...(division_id ? { division_id } : {}),
+    verified: bool(fd, 'verified'),
+  }).eq('id', id).select('id');
   if (error) return fail(error);
   if (!data?.length) return fail('FORBIDDEN');
   refresh();
@@ -76,7 +91,7 @@ export async function setArchived(id: string, archived: boolean): Promise<Result
   const r = data as { code: string; products: number; by_status: Record<string, number> };
   const parts = Object.entries(r.by_status ?? {}).map(([k, n]) => `${n} ${k.replace('_', ' ')}`).join(', ');
   refresh();
-  revalidatePath('/office/products'); revalidatePath('/office'); revalidatePath('/distributor/products');
+  revalidatePath('/office'); revalidatePath('/distributor/products');
   return ok(archived
     ? `Supplier ${r.code} archived${r.products ? ` with its ${r.products} product${r.products === 1 ? '' : 's'} (${parts})` : ''}`
     : `Supplier ${r.code} restored${r.products ? ` — ${r.products} product${r.products === 1 ? '' : 's'} back as ${parts}` : ''}`);
@@ -112,6 +127,6 @@ export async function deleteSupplier(_prev: Result | null, fd: FormData): Promis
     }
   }
   refresh();
-  revalidatePath('/office/products'); revalidatePath('/office'); revalidatePath('/distributor'); revalidatePath('/distributor/products');
+  revalidatePath('/office'); revalidatePath('/distributor'); revalidatePath('/distributor/products');
   return ok(`Supplier ${r.code} deleted with its ${r.products} product${r.products === 1 ? '' : 's'}; ${r.skus_released} product IDs released. The code ${r.code} will be given to the next new supplier.${filesLeft ? ` ${filesLeft} file(s) could not be removed from storage — retry later.` : ''}`);
 }

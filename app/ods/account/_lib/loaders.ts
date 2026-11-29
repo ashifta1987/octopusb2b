@@ -221,7 +221,7 @@ export async function loadServices(): Promise<{ tiles: ServiceTileView[]; newCus
       : dropshipEverEnabled(svc.dropship)
         ? tile('dropship', 'paused', 'Paused')
         : v2Ui
-          ? tile('dropship', 'not-started', 'Not started · Request access')
+          ? tile('dropship', 'not-started', 'Open to use · Start straight away')
           : tile('dropship', 'soon', 'Opening soon · Get notified'),
   ];
   const brandNew = ctx.onCount === 0 && counts.rfqs === 0 && counts.turnkey === 0 && counts.ordersAll === 0;

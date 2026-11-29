@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { Notice } from '@/components/ui';
 import { fmtDate, money } from '@/lib/format';
 import { getAccountContext, SERVICES, serviceOn, nowIso, withinDays, type ServiceKey } from '@/lib/core/account';
+import { isDropshipV2UiEnabled } from '@/lib/dropship';
 import { getCompanyBankAccount } from '@/components/account/bank-data';
 import { KYC_CONTACT_FALLBACK } from '@/lib/kyc-message';
 import { LaunchNotifyForm } from '@/components/store/launch-notify-form';
@@ -30,8 +31,9 @@ async function AccountHomeContent({ searchParams }: { searchParams: Promise<{ no
   const org = s.org!;
   const sb = await createClient();
   const now = nowIso();
-  const [ctx, bank, rfqs, quotes, orders, transfers, kyc, docs, holds] = await Promise.all([
+  const [ctx, v2On, bank, rfqs, quotes, orders, transfers, kyc, docs, holds] = await Promise.all([
     getAccountContext(org.id),
+    isDropshipV2UiEnabled(),
     getCompanyBankAccount('USD'),
     sb.from('rfqs').select('id, code, title, status, created_at').eq('org_id', org.id).order('created_at', { ascending: false }).limit(200),
     sb.from('quotes').select('id, rfq_id, valid_until, rfqs!inner(code, title, quantity, unit, org_id)').in('status', ['sent', 'viewed']).eq('rfqs.org_id', org.id).gt('valid_until', now),
@@ -185,15 +187,17 @@ async function AccountHomeContent({ searchParams }: { searchParams: Promise<{ no
           {SERVICES.map((svc) => {
             const st = ctx.services[svc.key];
             const on = serviceOn(st);
-            // Dropshipping is not open yet: an off tile says Coming soon with the launch sign-up instead of "Start"
-            const soon = svc.key === 'dropship' && !on;
+            // When dropship_v2_ui is OFF (Live launch gate): an off tile says Coming soon with LaunchNotifyForm.
+            // When dropship_v2_ui is ON (open access): Dropshipping opens straight away on click.
+            const soon = !v2On && svc.key === 'dropship' && !on;
+            const openDs = v2On && svc.key === 'dropship' && !on && st.status !== 'paused' && !st.started_at;
             return (
               <li key={svc.key} className="card p-5 flex flex-col" data-testid={`service-${svc.key}`}>
                 <div className="flex flex-col items-start gap-1.5">
                   <h3 className="text-[17px] font-bold">{svc.label}</h3>
                   {soon
                     ? <span className="mono text-[10.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-warn-bg text-warn">Coming soon</span>
-                    : <span className={`mono text-[10.5px] font-bold uppercase px-2 py-0.5 rounded-full ${on ? 'bg-ok-bg text-ok' : 'bg-pearl text-muted'}`}>{on ? `On${st.plan ? ` · ${st.plan}` : ''}` : st.status === 'paused' ? 'Paused' : 'Off'}</span>}
+                    : <span className={`mono text-[10.5px] font-bold uppercase px-2 py-0.5 rounded-full ${on ? 'bg-ok-bg text-ok' : openDs ? 'bg-tint text-ink' : 'bg-pearl text-muted'}`}>{on ? `On${st.plan ? ` · ${st.plan}` : ''}` : openDs ? 'Open' : st.status === 'paused' ? 'Paused' : 'Off'}</span>}
                 </div>
                 {svc.key === 'sourcing' && on ? (
                   <div data-testid="dashboard-sourcing">
@@ -220,12 +224,12 @@ async function AccountHomeContent({ searchParams }: { searchParams: Promise<{ no
                 ) : (
                   <p className="text-[14px] text-muted mt-3">{ABOUT[svc.key]}</p>
                 )}
-                {!soon && <Link href={svc.href} className="mt-auto pt-4 text-coral-text font-semibold text-[15px]">{on ? `Open ${svc.label}` : 'Start'} →</Link>}
+                {!soon && <Link href={svc.href} className="mt-auto pt-4 text-coral-text font-semibold text-[15px]">{on || svc.key === 'dropship' ? `Open ${svc.label}` : 'Start'} →</Link>}
               </li>
             );
           })}
         </ul>
-        <p className="text-[13px] text-muted mt-2">A service that is not switched on shows a short explanation and a Start button. Dropshipping is coming soon: leave your email to hear when it opens.</p>
+        <p className="text-[13px] text-muted mt-2">A service that is not switched on shows a short explanation and a Start button.{!v2On ? ' Dropshipping is coming soon: leave your email to hear when it opens.' : ''}</p>
       </section>
 
       <section aria-labelledby="activity-h" className="card mt-8 overflow-hidden">

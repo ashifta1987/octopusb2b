@@ -1,26 +1,59 @@
 /**
- * View models for the ODS Shop catalogue (client-safe; what the presentational components get as props).
- * Money is in MINOR units (cents) of `currency`; components divide by 100 for <Money>. Nothing here can carry a
- * supplier/factory name or code, a model number, cost or margin (Part 1 rule 7).
+ * View models for the ODS Shop & Public Product Page (client-safe; what the presentational components receive as props).
+ * Money is in MINOR units (cents) of `currency`; components divide by 100 cleanly.
+ * White-label guarantee: ZERO supplier legal name, address, street city, supplier_id, factory_model, cost, or margin
+ * may ever enter this type or props. On Sourcing product pages ONLY, `factoryCode` carries suppliers.code (e.g. OCT-1132).
  */
 import type { ProductCardImage } from '@octopus/ui/components/product-card';
 import type { SourcingCardModel } from '../../_lib/cards';
 import type { PriceTier } from './price';
+import type { CertEntry } from './white-label';
 
 export type CategoryOption = { slug: string; name: string; level: number; count: number };
 
 export type ProductListVM = {
-  /** FRAME builder's card models (app/ods/shop/_lib/cards toSourcingCard), rendered with <ShopCard>. */
   items: SourcingCardModel[];
   total: number;
   page: number;
   pages: number;
-  /** Platform currency label for <Money>, e.g. "US$". */
   currency: string;
 };
 
 export type CustomiseOption = { value: string; label: string; minimum: string; description: string };
 export type ProductQuestion = { q: string; a: string };
+
+export type OpenPoolSummary = {
+  id: string;
+  code: string;
+  targetQty: number;
+  filledQty: number;
+  minPledge: number;
+  poolPriceCents: number | null;
+  depositPct: number;
+  buyers: number;
+  deadlineAt: string;
+};
+
+export type PoolRuleConfig = {
+  enabled: boolean;
+  depositPct: number;
+  minDays: number;
+  maxDays: number;
+  defaultDays: number;
+  minPledgeDefault: number;
+  maxBuyers: number;
+};
+
+export type ProductLogisticsVM = {
+  productSizeMm: string | null;
+  colourBoxMm: string | null;
+  cartonSizeMm: string | null;
+  qtyPerCarton: string | null;
+  netWeight: string | null;
+  grossWeight: string | null;
+};
+
+export type RequestPathKind = 'rfq' | 'pool' | 'sample' | 'brand' | 'dropship';
 
 export type ProductPageVM = {
   id: string;
@@ -28,21 +61,31 @@ export type ProductPageVM = {
   title: string;
   summary: string | null;
   description: string | null;
+  sellingPoints: string[];
   images: ProductCardImage[];
   verified: boolean;
+  /** Octopus Factory No. (suppliers.code e.g. OCT-1132), surfaced ONLY on Sourcing product pages. */
+  factoryCode: string | null;
+  factoryCountry: string;
+  factoryProvince: string | null;
+  factoryVideoUrl: string | null;
+  inTheBox: string | null;
+  certifications: CertEntry[];
+  logistics: ProductLogisticsVM;
   customisable: boolean;
-  /** The sample service is on and the product isn't tagged `no-samples` (samplesAvailableFor, owner decision 4). */
   samplesAvailable: boolean;
+  dropshipReady: boolean;
+  readyToShip: boolean;
   unit: string;
   unitPlural: string;
   moq: number;
   leadDays: number | null;
   tiers: PriceTier[];
   currency: string;
-  /** Sample fee in cents (0 = free); null = not set / sample service off. */
+  currencyCode: string;
+  rfqFeeCents: number | null;
   sampleCents: number | null;
   shipsFrom: string;
-  /** Sea / air estimate text from rate cards; null = "Quoted at order". */
   shippingEstimate: { sea: string | null; air: string | null } | null;
   shippingNotes: string[];
   incoterm: string | null;
@@ -52,33 +95,77 @@ export type ProductPageVM = {
   specs: { name: string; value: string }[];
   breadcrumbs: { label: string; href?: string }[];
   categoryId: string | null;
+  categoryName: string | null;
+  categorySlug: string | null;
   pool: { code: string } | null;
+  poolMinPledge: number | null;
+  openPools: OpenPoolSummary[];
+  poolRules: PoolRuleConfig;
   customise: CustomiseOption[];
   questions: ProductQuestion[];
+  similar: SourcingCardModel[];
 };
 
-/** What the signed-in member may do + defaults for the forms. */
-export type ShopActor = { canAct: boolean; reason: string | null; country: string | null; cartCount: number };
+export type ActorAddress = { id: string; label: string | null; line1: string; city: string; country: string };
+
+/** Viewer context + form defaults (safe for both signed-in shop and public /p/[slug]). */
+export type ShopActor = {
+  signedIn?: boolean;
+  orgId?: string | null;
+  canAct: boolean;
+  reason: string | null;
+  country: string | null;
+  cartCount: number;
+  walletAvailableCents?: number | null;
+  walletEnabled?: boolean;
+  managerName?: string | null;
+  addresses?: ActorAddress[];
+  termsId?: string | null;
+  area?: 'shop' | 'public';
+};
 
 export type ActionFail = { ok: false; error: string; field?: string };
 export type AddToCartFn = (productId: string, quantity?: number) => Promise<{ ok: true; count: number } | ActionFail>;
+
 export type SubmitRfqFn = (input: {
   productId: string;
   quantity: number;
   targetPrice: string;
+  incoterm?: 'EXW' | 'FOB' | 'CIF' | 'DDP';
   country: string;
   city: string;
+  certifications?: string[];
   customisation: string[];
   notes: string;
   idem: string;
-}) => Promise<{ ok: true; id: string; code: string } | ActionFail>;
+}) => Promise<{ ok: true; id: string; code: string; managerName?: string | null } | ActionFail>;
+
 export type SubmitSampleFn = (input: {
   productId: string;
   productTitle: string;
   quantity: number;
+  sampleType?: 'standard' | 'branded';
+  courier?: string;
+  courierBilling?: 'wallet' | 'buyer_account';
+  courierAccount?: string;
+  addressLine?: string;
   country: string;
   city: string;
   notes: string;
   idem: string;
-}) => Promise<{ ok: true; id: string; code: string | null } | ActionFail>;
+}) => Promise<{ ok: true; id: string; code: string | null; managerName?: string | null } | ActionFail>;
+
+export type SubmitDropshipFn = (input: {
+  productId: string;
+  productTitle: string;
+  salesChannel: 'shopify' | 'woocommerce' | 'wix' | 'amazon' | 'ebay' | 'tiktok' | 'other';
+  storeUrl: string;
+  ordersPerMonth: string;
+  parcelBranding: 'neutral' | 'brand_label_insert' | 'make_my_brand';
+  retailPriceRule?: string;
+  carrierPreference: 'cheapest' | 'yunexpress' | '4px' | 'express';
+  notes?: string;
+  idem: string;
+}) => Promise<{ ok: true; id: string; code: string | null; managerName?: string | null } | ActionFail>;
+
 export type LoadSimilarFn = (productId: string, categoryId: string | null) => Promise<{ items: SourcingCardModel[] } | { error: string }>;

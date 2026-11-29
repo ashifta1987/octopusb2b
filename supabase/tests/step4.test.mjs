@@ -180,118 +180,72 @@ try {
     `Correction 3: saas_billing_settings is the ONLY one, enabled=false, readable by merchants, and 100% write-locked until Step 12b`,
   );
 
-  // ── 3. KYC gate & Access Request -> Staff Approve / Reject (no auto-approve, reason required, in-app notification) ──
+  // ── 3. Open self-serve activation (unverified org succeeds; no staff approval; 0 auto SaaS trials) ──
   await as(unverifiedCust.uid, 'aal1');
-  const unvReq = await tryq(
-    `select public.request_dropship_access('shopify', 'unv.myshopify.com', 'Under 100', array['AE'])`,
-  );
-  ok(
-    /KYC_NOT_VERIFIED/.test(unvReq.err ?? ''),
-    `Unverified org cannot request dropship access (${unvReq.err})`,
-  );
-
-  await as(verifiedCust.uid, 'aal1');
-  const reqRes = (
-    await one(
-      `select public.request_dropship_access('shopify', 'verified-home.myshopify.com', '100 to 500', array['AE', 'SA']) as r`,
-    )
-  ).r;
-  // Still NOT auto-approved: merchant catalogue MUST still refuse with DROPSHIP_NOT_ENABLED!
-  const catBeforeApprove = await tryq(`select * from public.get_dropship_catalogue('AE', null, null, 1)`);
+  const selfAct = (await one(`select public.activate_my_dropship() as r`)).r;
+  const unvCat = await tryq(`select * from public.get_dropship_catalogue('AE', null, null, 1)`);
   await owner();
 
-  const amNotif = await all(
-    `select id, link from notifications where user_id = $1 and link = '/office/dropship/merchants'`,
-    [dsStaff.user_id],
+  const csSelf = await one(
+    `select status, started_at from company_services where org_id = $1 and service = 'dropship'`,
+    [unverifiedCust.orgId],
+  );
+  const mktsSelf = await all(
+    `select country::text as c from dropship_markets where org_id = $1 order by country`,
+    [unverifiedCust.orgId],
+  );
+  const subCountSelf = await one(
+    `select count(*)::int as n from saas_subscriptions where org_id = $1`,
+    [unverifiedCust.orgId],
+  );
+  const actAudit = await one(
+    `select action from audit_log where org_id = $1 and entity = 'company_services' and action = 'dropship.self_serve_activated'`,
+    [unverifiedCust.orgId],
   );
   ok(
-    reqRes.ok === true &&
-      reqRes.status === 'pending' &&
-      /DROPSHIP_NOT_ENABLED/.test(catBeforeApprove.err ?? '') &&
-      amNotif.length >= 1,
-    `Access request stays 'pending' (never auto-approves), catalogue still refuses DROPSHIP_NOT_ENABLED, and AM gets in-app notification`,
+    selfAct.ok === true &&
+      selfAct.status === 'on' &&
+      csSelf.status === 'on' &&
+      csSelf.started_at !== null &&
+      !unvCat.err &&
+      mktsSelf.length >= 1 &&
+      subCountSelf.n === 0 &&
+      !!actAudit,
+    `Open access: unverified org self-activates dropship immediately (${mktsSelf.map((x) => x.c).join(',')}), catalogue opens, 0 SaaS trials started, audit logged`,
   );
 
-  // Staff decision without reason fails; approving if KYC becomes unverified fails
+  // Activate verifiedCust and rejectedCust directly (staff decide_dropship_access_request kept compatible for legacy rows)
+  await as(verifiedCust.uid, 'aal1');
+  await db.query(`select public.activate_my_dropship()`);
+  await db.query(`select public.set_dropship_markets(array['AE','SA'])`);
+  await owner();
+
+  await db.query(
+    `insert into dropship_access_requests (org_id, requested_by, store_platform, store_address, expected_orders_band, countries, status)
+     values ($1, $2, 'shopify', 'legacy.myshopify.com', 'Under 100', array['AE'], 'pending')`,
+    [rejectedCust.orgId, rejectedCust.uid],
+  );
+  const legReq = await one(`select id from dropship_access_requests where org_id = $1`, [rejectedCust.orgId]);
   await as(dsStaff.user_id, 'aal2');
   const noReasonApprove = await tryq(
     `select public.decide_dropship_access_request($1, 'approve', '   ')`,
-    [reqRes.request_id],
+    [legReq.id],
   );
-  await owner();
-  await db.query(`update organizations set kyc_status = 'in_review' where id = $1`, [verifiedCust.orgId]);
-  await as(dsStaff.user_id, 'aal2');
-  const unvStaffApprove = await tryq(
-    `select public.decide_dropship_access_request($1, 'approve', 'Try approve while unverified')`,
-    [reqRes.request_id],
-  );
-  await owner();
-  await db.query(`update organizations set kyc_status = 'verified' where id = $1`, [verifiedCust.orgId]);
-
-  await as(dsStaff.user_id, 'aal2');
-  const approveRes = (
-    await one(
-      `select public.decide_dropship_access_request($1, 'approve', 'KYC & Shopify store verified') as r`,
-      [reqRes.request_id],
-    )
-  ).r;
-  await owner();
-
-  const csAfterApprove = await one(
-    `select status, status_reason, started_at from company_services where org_id = $1 and service = 'dropship'`,
-    [verifiedCust.orgId],
-  );
-  const mktsAfterApprove = await all(
-    `select country::text as c from dropship_markets where org_id = $1 order by country`,
-    [verifiedCust.orgId],
-  );
-  const subCount = await one(
-    `select count(*)::int as n from saas_subscriptions where org_id = $1`,
-    [verifiedCust.orgId],
-  );
-  const approveAudit = await one(
-    `select action from audit_log where entity = 'dropship_access_requests' and entity_id = $1 and action = 'dropship.access_approved'`,
-    [reqRes.request_id],
-  );
-  const approveNotif = await all(
-    `select title, link from notifications where org_id = $1 and link = '/account/dropship/onboarding'`,
-    [verifiedCust.orgId],
-  );
-  ok(
-    /REASON_REQUIRED/.test(noReasonApprove.err ?? '') &&
-      /KYC_NOT_VERIFIED/.test(unvStaffApprove.err ?? '') &&
-      approveRes.service_status === 'on' &&
-      csAfterApprove.status === 'on' &&
-      csAfterApprove.started_at !== null &&
-      JSON.stringify(mktsAfterApprove.map((x) => x.c)) === JSON.stringify(['AE', 'SA']) &&
-      subCount.n === 0 &&
-      !!approveAudit &&
-      approveNotif.length === 1,
-    `Staff approval requires reason + verified KYC, sets dropship='on', seeds ['AE','SA'], starts 0 trials ($0), logs audit, and sends in-app notification`,
-  );
-
-  // Reject flow on rejectedCust
-  await as(rejectedCust.uid, 'aal1');
-  const rejReq = (
-    await one(
-      `select public.request_dropship_access('shopify', 'rej.myshopify.com', 'Under 100', array['AE']) as r`,
-    )
-  ).r;
-  await as(dsStaff.user_id, 'aal2');
   const rejDecide = (
     await one(
       `select public.decide_dropship_access_request($1, 'reject', 'Store domain does not resolve') as r`,
-      [rejReq.request_id],
+      [legReq.id],
     )
   ).r;
-  await as(rejectedCust.uid, 'aal1');
-  const rejCat = await tryq(`select * from public.get_dropship_catalogue('AE', null, null, 1)`);
+  await as(neverEnabledCust.uid, 'aal1');
+  const neverBefore = await tryq(`select * from public.get_dropship_catalogue('AE', null, null, 1)`);
   await owner();
   ok(
-    rejDecide.status === 'rejected' &&
+    /REASON_REQUIRED/.test(noReasonApprove.err ?? '') &&
+      rejDecide.status === 'rejected' &&
       rejDecide.service_status === 'off' &&
-      /DROPSHIP_NOT_ENABLED/.test(rejCat.err ?? ''),
-    `Rejected org stays 'off' and still gets DROPSHIP_NOT_ENABLED (never DROPSHIP_PAUSED since never enabled)`,
+      /DROPSHIP_NOT_ENABLED/.test(neverBefore.err ?? ''),
+    `Legacy decide_dropship_access_request still requires reason & supports reject; never-activated org still gets DROPSHIP_NOT_ENABLED`,
   );
 
   // ── 4. Onboarding Seller Profile & Label Block (SELLER_PROFILE_NOT_APPROVED) ──
@@ -455,44 +409,38 @@ try {
     [verifiedCust.orgId, verifiedCust.uid],
   );
 
-  // ── 5. Correction 4: KYC leaving 'verified' auto-pauses dropship ('KYC no longer verified', audit + in-app notification) ──
+  // ── 5. Open access: KYC leaving 'verified' does NOT pause Dropship; blocks ONLY money & real orders ──
   await db.query(`update organizations set kyc_status = 'more_info' where id = $1`, [verifiedCust.orgId]);
-  const csAutoPaused = await one(
+  const csAfterKycLoss = await one(
     `select status, status_reason from company_services where org_id = $1 and service = 'dropship'`,
     [verifiedCust.orgId],
   );
-  const kycPauseAudit = await one(
-    `select action, details from audit_log where org_id = $1 and action = 'dropship.auto_paused_kyc' order by id desc limit 1`,
+  const kycAutoPauseAudits = await all(
+    `select action from audit_log where org_id = $1 and action = 'dropship.auto_paused_kyc'`,
     [verifiedCust.orgId],
   );
-  const kycPauseNotif = await all(
-    `select title, link from notifications where org_id = $1 and link = '/account/kyc'`,
-    [verifiedCust.orgId],
-  );
-
-  // Staff cannot reactivate before KYC is re-verified
-  await as(dsStaff.user_id, 'aal2');
-  const prematureReactivate = await tryq(
-    `select public.set_dropship_merchant_status($1, 'on', 'Try reactivate before KYC')`,
-    [verifiedCust.orgId],
+  await as(verifiedCust.uid, 'aal1');
+  const catWhileUnverified = await tryq(`select * from public.get_dropship_catalogue('AE', null, null, 1)`);
+  const unpaidBlocked = await tryq(`select public.mark_store_order_paid($1)`, [orderUnpaid.store_order_id]);
+  const smpBlocked = await tryq(
+    `select public.create_dropship_sample_order($1, 1, 'AE', 'standard', 'Founder', '+971500000', '{"line1":"1 St","city":"Dubai"}'::jsonb, 's4_kyc_smp')`,
+    [var1.id],
   );
   await owner();
-
-  // Re-verifying KYC does NOT auto-reactivate; stays 'paused' until staff reactivate!
-  await db.query(`update organizations set kyc_status = 'verified' where id = $1`, [verifiedCust.orgId]);
-  const csStillPausedAfterKyc = await one(
-    `select status from company_services where org_id = $1 and service = 'dropship'`,
-    [verifiedCust.orgId],
-  );
   ok(
-    csAutoPaused.status === 'paused' &&
-      csAutoPaused.status_reason === 'KYC no longer verified' &&
-      kycPauseAudit?.details?.reason === 'KYC no longer verified' &&
-      kycPauseNotif.length >= 1 &&
-      /KYC_NOT_VERIFIED/.test(prematureReactivate.err ?? '') &&
-      csStillPausedAfterKyc.status === 'paused',
-    `Correction 4: KYC leaving 'verified' auto-pauses dropship ('KYC no longer verified', audit + in-app notification), blocks premature reactivation, and waits for staff after re-verification`,
+    csAfterKycLoss.status === 'on' &&
+      kycAutoPauseAudits.length === 0 &&
+      !catWhileUnverified.err &&
+      /KYC_NOT_VERIFIED/.test(unpaidBlocked.err ?? '') &&
+      /KYC_NOT_VERIFIED/.test(smpBlocked.err ?? ''),
+    `KYC leaving 'verified' does NOT pause dropship (status=${csAfterKycLoss.status}); catalogue stays open while charges/samples fail with KYC_NOT_VERIFIED`,
   );
+
+  // Staff manual Pause still works (even while KYC is unverified), and triggers DROPSHIP_PAUSED
+  await as(dsStaff.user_id, 'aal2');
+  await db.query(`select public.set_dropship_merchant_status($1, 'paused', 'Staff manual pause check')`, [verifiedCust.orgId]);
+  await owner();
+  await db.query(`update organizations set kyc_status = 'verified' where id = $1`, [verifiedCust.orgId]);
 
   // ── 6. Correction 1a: Test PAUSED state — blocks new activity with DROPSHIP_PAUSED; allows ongoing orders, fulfilment, wallet, statements, support ──
   await as(verifiedCust.uid, 'aal1');

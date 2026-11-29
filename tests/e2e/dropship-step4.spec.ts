@@ -17,9 +17,9 @@ import {
 import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
 
 /**
- * Step 4 E2E — Access request (Activate), StaffMerchants approval/pause/close,
- * Onboarding wizard (4 steps incl. Step 5 store placeholder & Free while plan fees are off),
- * seller return-profile review, KYC auto-pause, and paused/closed ongoing access.
+ * Step 4 E2E (Open Access, 29 Nov 2026) — Self-serve immediate activation without KYC or staff approval,
+ * unlocked Dropship pages (catalogue, landed cost, requests, pricing, packing, integrations),
+ * KYC gates on real orders/payments/samples/top-ups only, StaffMerchants history & pause/close.
  */
 const SHOTS = process.env.SHOTS_DIR;
 
@@ -98,123 +98,69 @@ test.afterAll(async () => {
   await deleteTempStaff(dsStaff);
 });
 
-test('Unverified org sees "Verify your company first" + /account/kyc link on Activate (1280px & 390px axe clean)', async ({
+test('Unverified org opens Dropshipping straight away, configures non-money pages, and sees KYC gates on money/real orders (1280px & 390px axe clean)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await customerLogin(page, unverifiedBuyer!, '/account/dropship');
   await page.goto('/account/dropship');
 
-  await expect(page.getByTestId('dropship-activate')).toBeVisible();
-  await expect(page.locator('h1')).toContainText('Start dropshipping');
-  await expect(page.getByTestId('activate-kyc-gate')).toContainText(
-    'Verify your company first',
-  );
-  await expect(
-    page.getByTestId('activate-kyc-gate').getByRole('link', { name: 'Verify your company first' }),
-  ).toHaveAttribute('href', '/account/kyc');
-  await expect(page.getByTestId('send-access-request-btn')).toBeDisabled();
-  await expect(page.getByTestId('activate-plan-fee-note')).toContainText(
-    'Free while plan fees are off',
-  );
-
-  // Locked sidebar nav & store switcher when dropship is not enabled yet
-  const lockedNavItems = page.getByTestId('locked-nav-item');
-  // 12 since DS14 (Release 6) added "Integrations" to the merchant menu
-  await expect(lockedNavItems).toHaveCount(12);
-  await expect(lockedNavItems.first()).toHaveAttribute('aria-disabled', 'true');
-  await expect(lockedNavItems.first()).toHaveAttribute('title', 'Activate dropshipping');
-  await expect(page.getByTestId('dropship-store-switcher')).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
-  await expect(page.getByTestId('dropship-sidebar').getByRole('link', { name: 'Start dropshipping' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  // Self-activated on first visit: no Activate gate, zero locked nav items, zero locked phone tabs
+  await expect(page.getByTestId('dropship-activate')).toHaveCount(0);
+  await expect(page.getByTestId('locked-nav-item')).toHaveCount(0);
   await expect(page.getByTestId('back-to-octopus-account')).toHaveAttribute('href', '/account');
 
-  await checkAxe(page, 'activate-unverified-1280');
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-  ).toBe(true);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/step4-activate-1280.png`, fullPage: true });
+  // Verify KYC prompt links to /account/kyc (works on both full and EA dashboard)
+  const kycGate = page.locator('[data-testid="dashboard-kyc-banner"], [data-testid="ea-step-kyc"]');
+  await expect(kycGate.first()).toBeVisible();
+  await expect(kycGate.first().getByRole('link', { name: /Verify/i })).toHaveAttribute('href', '/account/kyc');
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByTestId('dropship-phone-tabs').getByRole('link', { name: 'Home' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  const lockedPhoneTabs = page.getByTestId('locked-phone-tab');
-  await expect(lockedPhoneTabs).toHaveCount(4);
-  await expect(lockedPhoneTabs.first()).toHaveAttribute('aria-disabled', 'true');
-  await expect(lockedPhoneTabs.first()).toHaveAttribute('title', 'Activate dropshipping');
-  await checkAxe(page, 'activate-unverified-390');
+  await checkAxe(page, 'dropship-open-unverified-1280');
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/step4-activate-390.png`, fullPage: true });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/step4-open-unverified-1280.png`, fullPage: true });
+
+  // Phone: 0 locked phone tabs
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId('locked-phone-tab')).toHaveCount(0);
+  await checkAxe(page, 'dropship-open-unverified-390');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/step4-open-unverified-390.png`, fullPage: true });
+
+  // Non-money Dropship pages open without KYC
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const [route, tid] of [
+    ['/account/dropship/catalogue', 'dropship-catalogue-v2'],
+    ['/account/dropship/landed-cost', 'dropship-landed-cost-page'],
+    ['/account/dropship/requests', 'dropship-requests-page'],
+  ] as const) {
+    await page.goto(route);
+    await expect(page.getByTestId(tid)).toBeVisible();
+  }
+
+  // Dropship wallet top-up is KYC-gated while general /account/wallet top-up remains unlocked
+  await page.goto('/account/dropship/wallet');
+  await expect(page.getByTestId('dropship-wallet-kyc-gate')).toBeVisible();
+  await expect(page.getByTestId('dropship-wallet-kyc-gate').getByRole('link', { name: /KYC/i })).toHaveAttribute('href', '/account/kyc');
+  await expect(page.getByTestId('transfer-submit-btn')).toBeDisabled();
+
+  await page.goto('/account/wallet');
+  await expect(page.getByTestId('dropship-wallet-kyc-gate')).toHaveCount(0);
+  await expect(page.getByTestId('transfer-submit-btn')).toBeEnabled();
 });
 
-test('Verified org requests access -> Staff approves in StaffMerchants -> Onboarding 4 steps -> KYC auto-pause & close keep orders/wallet/support accessible', async ({
+test('Verified org goes straight to Onboarding (no access request), seller profile review, KYC loss blocks orders/payments only, staff close preserves read history', async ({
   page,
   browser,
 }) => {
-  // 1. Verified merchant submits access request on /account/dropship
+  // 1. Verified merchant completes Onboarding (/account/dropship/onboarding at 1280px & 390px) with no staff approval step
   await page.setViewportSize({ width: 1280, height: 900 });
-  await customerLogin(page, verifiedMerchant!, '/account/dropship');
-  await page.goto('/account/dropship');
-
-  await expect(page.getByTestId('dropship-activate')).toBeVisible();
-  await expect(page.getByTestId('activate-kyc-gate')).toHaveCount(0);
-  await page.getByLabel('Store address').fill('step4-home.myshopify.com');
-  await page.getByLabel('Orders you expect per month').selectOption('100 to 500');
-  await expect(page.getByTestId('send-access-request-btn')).toBeEnabled();
-  await page.getByTestId('send-access-request-btn').click();
-
-  await expect(page.getByTestId('activate-pending-banner')).toBeVisible();
-
-  // Verify NOT auto-approved: /account/dropship/onboarding still redirects to /account/dropship
+  await customerLogin(page, verifiedMerchant!, '/account/dropship/onboarding');
   await page.goto('/account/dropship/onboarding');
-  await expect(page).toHaveURL(/\/account\/dropship$/);
 
-  // 2. Staff opens /office/dropship/merchants (1280px & 390px axe clean) and approves with reason
-  const staffCtx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
-  const staffPage = await staffCtx.newPage();
-  await staffLogin(staffPage, dsStaff!, '/office/dropship/merchants');
-  await staffPage.goto('/office/dropship/merchants');
-
-  await expect(staffPage.getByTestId('staff-merchants-page')).toBeVisible();
-  await expect(
-    staffPage.getByTestId(`access-request-row-${verifiedMerchant!.orgId}`),
-  ).toBeVisible();
-
-  await checkAxe(staffPage, 'staff-merchants-1280');
-  expect(
-    await staffPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-  ).toBe(true);
-  if (SHOTS) {
-    await staffPage.screenshot({ path: `${SHOTS}/step4-staff-merchants-1280.png`, fullPage: true });
-  }
-
-  await staffPage.setViewportSize({ width: 390, height: 844 });
-  await checkAxe(staffPage, 'staff-merchants-390');
-  expect(
-    await staffPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-  ).toBe(true);
-
-  await staffPage.setViewportSize({ width: 1280, height: 1000 });
-  await staffPage
-    .getByTestId(`request-reason-${verifiedMerchant!.orgId}`)
-    .fill('Verified UAE trade licence & Shopify domain');
-  await staffPage.getByTestId(`approve-request-${verifiedMerchant!.orgId}`).click();
-  await expect(staffPage.getByTestId('staff-merchants-notice')).toContainText('approved');
-  await expect(
-    staffPage.getByTestId(`merchant-row-${verifiedMerchant!.orgId}`),
-  ).toContainText('Free while plan fees are off');
-
-  // 3. Merchant completes Onboarding (/account/dropship/onboarding at 1280px & 390px)
-  await page.goto('/account/dropship/onboarding');
   await expect(page.getByTestId('dropship-onboarding')).toBeVisible();
   await expect(page.locator('h1')).toContainText('Set up Octopus Dropship');
   await expect(page.getByTestId('onboarding-duty-note')).toContainText('DDP');
@@ -262,8 +208,33 @@ test('Verified org requests access -> Staff approves in StaffMerchants -> Onboar
     'Coming in Step 5',
   );
 
-  // Staff approves seller profile in StaffMerchants
-  await staffPage.reload();
+  // 2. Staff opens /office/dropship/merchants (1280px & 390px axe clean) & approves seller profile
+  const staffCtx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const staffPage = await staffCtx.newPage();
+  await staffLogin(staffPage, dsStaff!, '/office/dropship/merchants');
+  await staffPage.goto('/office/dropship/merchants');
+
+  await expect(staffPage.getByTestId('staff-merchants-page')).toBeVisible();
+  await expect(staffPage.getByText(/Access requests history/)).toBeVisible();
+  await expect(
+    staffPage.getByTestId(`merchant-row-${verifiedMerchant!.orgId}`),
+  ).toContainText('Free while plan fees are off');
+
+  await checkAxe(staffPage, 'staff-merchants-1280');
+  expect(
+    await staffPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  if (SHOTS) {
+    await staffPage.screenshot({ path: `${SHOTS}/step4-staff-merchants-1280.png`, fullPage: true });
+  }
+
+  await staffPage.setViewportSize({ width: 390, height: 844 });
+  await checkAxe(staffPage, 'staff-merchants-390');
+  expect(
+    await staffPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+
+  await staffPage.setViewportSize({ width: 1280, height: 1000 });
   const selectBtn = staffPage.getByTestId(`select-merchant-${verifiedMerchant!.orgId}`);
   if ((await selectBtn.innerText()).trim() !== 'Selected') {
     await selectBtn.click();
@@ -274,10 +245,11 @@ test('Verified org requests access -> Staff approves in StaffMerchants -> Onboar
     'Brand & return address approved',
   );
 
-  // Create an in-progress paid store_order for verifiedMerchant so we can verify pause/close order visibility
+  // Create an in-progress paid store_order and an unpaid order for verifiedMerchant
   const db = pgClient();
   await db.connect();
   let orderNumber = '';
+  let unpaidNumber = '';
   try {
     const ins = (
       await db.query(
@@ -295,38 +267,51 @@ test('Verified org requests access -> Staff approves in StaffMerchants -> Onboar
       )
     ).rows[0];
     orderNumber = ins.order_number as string;
+
+    const unp = (
+      await db.query(
+        `insert into store_orders (
+           org_id, kind, channel, external_order_id, buyer_name, shipping_address,
+           destination_country, buyer_currency, shipping_method, incoterm,
+           product_cents, processing_cents, shipping_cents, duties_cents, total_cents,
+           payment_state, merchant_status, staff_stage, is_test
+         ) values (
+           $1, 'store', 'manual', 'S4-E2E-UNPAID', 'E2E Buyer 2', '{"line1":"2 Marina","city":"Dubai"}'::jsonb,
+           'AE', 'USD', 'standard', 'DDP', 1200, 120, 420, 60, 1800,
+           'unpaid', 'awaiting_payment', 'unpaid', true
+         ) returning order_number`,
+        [verifiedMerchant!.orgId],
+      )
+    ).rows[0];
+    unpaidNumber = unp.order_number as string;
   } finally {
     await db.end();
   }
 
-  // 4. Correction 4: KYC leaves 'verified' -> auto-pauses dropship ('KYC no longer verified')
+  // 3. KYC leaves 'verified' -> Dropshipping stays OPEN (NOT paused); only paying/placing real orders & top-ups are blocked
   await adminClient()
     .from('organizations')
     .update({ kyc_status: 'more_info' })
     .eq('id', verifiedMerchant!.orgId);
 
   await page.goto('/account/dropship');
-  await expect(page.getByTestId('dropship-paused-banner')).toContainText(
-    'KYC no longer verified',
-  );
+  await expect(page.getByTestId('dropship-paused-banner')).toHaveCount(0);
 
-  // Paused merchant still sees Orders in progress, Wallet, Settings (Data export), and Support
   await page.goto('/account/dropship/orders');
-  await expect(page.getByTestId('orders-paused-fulfilment-note')).toBeVisible();
+  await expect(page.getByTestId('orders-kyc-gate')).toBeVisible();
+  await expect(page.getByTestId('orders-kyc-gate').getByRole('link', { name: /Verify/i })).toHaveAttribute('href', '/account/kyc');
   await expect(page.getByTestId(`merchant-order-row-${orderNumber}`)).toBeVisible();
-
-  await page.goto('/account/dropship/wallet');
-  await expect(page.getByTestId('wallet-balance')).toBeVisible();
+  await expect(page.getByTestId(`pay-${unpaidNumber}`)).toBeDisabled();
 
   await page.goto('/account/dropship/settings');
   await expect(page.getByTestId('dropship-data-export-link')).toHaveAttribute(
     'href',
     '/account/dropship/export',
   );
-  const pausedExportRes = await page.request.get('/account/dropship/export');
-  expect(pausedExportRes.status()).toBe(200);
-  const pausedExportJson = await pausedExportRes.json();
-  expect(pausedExportJson?.service?.status).toBe('paused');
+  const kycLostExportRes = await page.request.get('/account/dropship/export');
+  expect(kycLostExportRes.status()).toBe(200);
+  const kycLostExportJson = await kycLostExportRes.json();
+  expect(kycLostExportJson?.service?.status).toBe('on');
 
   // Re-verify KYC, staff closes ('off') merchant in StaffMerchants -> closed merchant STILL sees orders in progress!
   await adminClient()
@@ -342,7 +327,11 @@ test('Verified org requests access -> Staff approves in StaffMerchants -> Onboar
   await staffPage.getByTestId('close-merchant-btn').click();
   await expect(staffPage.getByTestId('staff-merchants-notice')).toContainText('"off"');
 
+  await page.goto('/account/dropship');
+  await expect(page.getByTestId('dropship-paused-banner')).toBeVisible();
+
   await page.goto('/account/dropship/orders');
+  await expect(page.getByTestId('orders-paused-fulfilment-note')).toBeVisible();
   await expect(page.getByTestId(`merchant-order-row-${orderNumber}`)).toBeVisible();
 
   await staffCtx.close();

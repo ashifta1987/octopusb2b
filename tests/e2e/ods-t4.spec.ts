@@ -7,9 +7,6 @@ import { assertStagingDatabase } from '../../scripts/lib-staging-guard.mjs';
 
 /**
  * ODS 1.0 · T4 (Shop), master prompt Part 5.1–5.7. STAGING / LOCAL ONLY.
- * The Shop needs a session, so the read-only part runs on the staging-only fixtures (/dev/ui/screens/shop-*: the real
- * presentational components with labelled sample props, every state). Tests tagged @writes sign in a temporary staging
- * customer (created and purged here) and check the REAL /shop pages on the new theme (preview cookie, per browser).
  */
 const SHOTS = process.env.ODS_SHOTS;
 const ORDER = ['sourcing', 'pools', 'dropship', '3pl', 'turnkey', 'brand'];
@@ -135,13 +132,25 @@ test.describe('ODS T4 · Part 5.1–5.2 frame and main page (fixture)', () => {
 });
 
 test.describe('ODS T4 · Part 5.3–5.7 (fixtures)', () => {
-  test('product page: calculator, below-MOQ reason, tabs in the URL', async ({ page }) => {
+  test('product page: calculator, below-MOQ reason + inline pool offer, tabs in the URL', async ({ page }) => {
     await open(page, '/dev/ui/screens/shop-product');
     await expect(page.getByTestId('product-page')).toBeVisible();
     await expect(page.getByTestId('ships-from')).toContainText('China');
+    await expect(page.getByTestId('verified-factory-panel')).toContainText('Seller: Octopus (principal)');
+    await expect(page.getByTestId('how-order-structured')).toContainText('Octopus is the seller on every order');
+    await expect(page.getByTestId('buyer-guide')).toContainText('Octopus as principal seller');
+    const mainText = await page.locator('main').innerText();
+    expect(mainText).not.toMatch(/collection agent|not the seller|factory-to-buyer|factory to buyer|logistics agent|sourcing agent/i);
+    await page.getByTestId('request-quote').click();
+    const drawer = page.getByTestId('drawer-rfq');
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText('Quote from Octopus');
+    await expect(drawer).toContainText('Octopus is the seller');
+    expect(await drawer.innerText()).not.toMatch(/factory-to-buyer|factory to buyer|collection agent/i);
+    await page.keyboard.press('Escape');
     await open(page, '/dev/ui/screens/shop-product?state=below-moq');
-    await expect(page.getByTestId('calc-reason')).toContainText(/Minimum order/);
-    await expect(page.getByTestId('request-quote')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('calc-reason')).toContainText(/Below the .* minimum/i);
+    await expect(page.getByTestId('add-to-cart')).toHaveAttribute('aria-disabled', 'true');
     const tab = page.getByTestId('product-tabs').getByRole('tab').nth(1);
     await tab.click();
     await expect(page).toHaveURL(/[?&]tab=/);
@@ -154,7 +163,6 @@ test.describe('ODS T4 · Part 5.3–5.7 (fixtures)', () => {
     expect(await page.locator('[data-testid="search-results"] [data-group]').count()).toBeGreaterThan(0);
   });
   test('pool page: progress values, buyer count only, join form; full pool', async ({ page }) => {
-    // the pool fixture shows every state on one page, each in its own region (data-testid="fixture-<state>")
     await open(page, '/dev/ui/screens/shop-pool');
     const openPool = page.getByTestId('fixture-open');
     const bar = openPool.getByTestId('pool-progress');
@@ -194,27 +202,46 @@ test.describe('ODS T4 · real Shop on the new theme (@writes: temporary staging 
     await expect(page.getByTestId('service-section')).toHaveCount(6);
     expect(await page.getByTestId('service-section').evaluateAll((els) => els.map((e) => e.getAttribute('data-service')))).toEqual(ORDER);
     await axe(page, '/shop');
-    const html: string[] = [await page.content()];
+    const listHtml: string[] = [await page.content()];
     const productHref = await page.locator('a[href^="/shop/products/"]').first().getAttribute('href').catch(() => null);
-    for (const p of ['/shop/products', '/shop/pools', '/shop/turnkey', '/shop/dropship', '/shop/warehouse', '/shop/brand', '/shop/search?q=a', ...(productHref ? [productHref] : [])]) {
+    for (const p of ['/shop/products', '/shop/pools', '/shop/turnkey', '/shop/dropship', '/shop/warehouse', '/shop/brand', '/shop/search?q=a']) {
       await open(page, p);
       await expect(page.locator('[data-theme="ods"]').first()).toBeVisible();
       await axe(page, p);
-      html.push(await page.content());
+      listHtml.push(await page.content());
     }
-    const all = html.join('\n');
-    const hit = all.match(/.{0,80}("supplier_id"|"cost_cents"|"margin_(?:cents|pct|bps|percent)"|"factory_model"|"purchase_price"|"model_no").{0,80}/);
+    let prodHtml = '';
+    let prodOwnCode: string | null = null;
+    if (productHref) {
+      await open(page, productHref);
+      await expect(page.locator('[data-theme="ods"]').first()).toBeVisible();
+      await axe(page, productHref);
+      prodHtml = await page.content();
+    }
+    const allList = listHtml.join('\n');
+    const allWithProd = `${allList}\n${prodHtml}`;
+    const hit = allWithProd.match(/.{0,80}("supplier_id"|"cost_cents"|"margin_(?:cents|pct|bps|percent)"|"factory_model"|"purchase_price"|"model_no").{0,80}/);
     expect(hit?.[0] ?? null, 'supplier / cost field names in the pages or payloads').toBeNull();
     const db = pgClient();
     await db.connect();
     try {
       await assertStagingDatabase(db);
+      if (productHref) {
+        const slug = productHref.replace(/^\/shop\/products\//, '').split(/[?#]/)[0];
+        const own = (await db.query(`select s.code from products p join suppliers s on s.id = p.supplier_id where p.slug = $1 limit 1`, [slug])).rows[0] as { code?: string } | undefined;
+        prodOwnCode = own?.code ?? null;
+      }
       const names = (await db.query(`select legal_name as name, code from suppliers limit 1000`)).rows as { name: string | null; code: string | null }[];
-      for (const r of names) for (const s of [r.name, r.code]) if (s && s.length > 3) expect(all.includes(s), `supplier leak: ${s}`).toBe(false);
+      for (const r of names) {
+        if (r.name && r.name.length > 3) expect(allWithProd.includes(r.name), `supplier name leak: ${r.name}`).toBe(false);
+        if (r.code && r.code.length > 3) {
+          expect(allList.includes(r.code), `supplier code leak on list page: ${r.code}`).toBe(false);
+          if (r.code !== prodOwnCode) expect(prodHtml.includes(r.code), `other supplier code leak on product page: ${r.code}`).toBe(false);
+        }
+      }
     } finally {
       await db.end();
     }
-    // /shop/all → /shop; T5a: the CH-1 quote list moved into the cart's Get a quote tab
     await page.goto('/shop/all');
     expect(new URL(page.url()).pathname).toBe('/shop');
     await page.goto('/shop/quote-list');

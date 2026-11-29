@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWaitingItems } from '@/lib/core/waiting-items';
 import { ACCOUNT_SERVICES, accountNavCurrent, bottomNavCurrent, buildAccountNav } from '@/app/ods/account/_lib/nav';
+import { buildDropshipChildren, dropshipNavCurrent } from '@/app/ods/account/_lib/dropship-nav';
 import { companyStatusName, dueText, greetingFor, kycState, orderStatusName, requestStatusName } from '@/app/ods/account/_lib/status';
 import { STATUS_NAMES } from '@octopus/ui/status';
 
@@ -47,6 +48,16 @@ describe('ODS T6 · account nav', () => {
     expect(ACCOUNT_SERVICES.sourcing.start).toBe('/request/sourcing');
     expect(ACCOUNT_SERVICES.warehouse.start).toBe('/3pl/apply');
     expect(ACCOUNT_SERVICES.brand.start).toBe('/request/brand');
+    expect(ACCOUNT_SERVICES.dropship.start).toBe('/account/dropship');
+  });
+  it('Dropshipping sub-items are unlocked immediately when dropship_v2_ui is on', () => {
+    expect(buildDropshipChildren({ v2: false, enabled: false })).toEqual([]);
+    const children = buildDropshipChildren({ v2: true, enabled: false });
+    expect(children.length).toBeGreaterThanOrEqual(10);
+    expect(children.every((c) => !c.locked)).toBe(true);
+    expect(children[0]?.label).toBe('Dashboard');
+    expect(dropshipNavCurrent('/account/dropship/orders', '', children)).toBe('ds-orders');
+    expect(dropshipNavCurrent('/account/dropship/catalogue', 'list=1', children)).toBe('ds-import_list');
   });
 });
 

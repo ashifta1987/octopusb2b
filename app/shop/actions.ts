@@ -1,19 +1,20 @@
 'use server';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { getSession } from '@/lib/auth';
 import { toCents } from '@/lib/format';
 import { shopError, shopCan, type ShopRole } from '@/lib/shop/shared';
 
 /**
- * CH-1 Shop actions. Every rule is enforced again in the database (shop_guard: signed-in customer, live company, owner/buyer;
- * MOQ; ship-to; fee from settings) — these only validate shape and translate errors into plain language.
+ * CH-1 + Product Page v2 Shop actions. Every rule is enforced again in Postgres (shop_guard: signed-in customer,
+ * live company, owner/buyer; MOQ; ship-to; fee from settings) — these validate shape and translate errors into plain language.
  */
 type Fail = { ok: false; error: string; field?: string };
 const uuid = z.string().uuid();
 const idem = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 const country = z.string().trim().regex(/^[A-Z]{2}$/, 'Ship to: choose a country.');
 const money = z.string().trim().regex(/^(\d+(\.\d{1,2})?)?$/, 'Target price: enter an amount like 1.85, or leave it empty.');
+const incotermEnum = z.enum(['EXW', 'FOB', 'CIF', 'DDP']);
 
 async function signedIn() {
   const s = await getSession();
@@ -27,6 +28,27 @@ async function memberCanAct(): Promise<boolean> {
   const sb = await createClient();
   const { data } = await sb.from('org_members').select('member_role').eq('org_id', s.org.id).eq('user_id', s.userId).maybeSingle();
   return shopCan((data?.member_role as ShopRole | undefined) ?? null);
+}
+
+/** Primary sourcing account manager display name (server-side only; never leaks IDs/emails). */
+async function resolveManagerName(orgId: string | null | undefined): Promise<string | null> {
+  if (!orgId) return null;
+  try {
+    const admin = createAdminClient();
+    const { data: am } = await admin
+      .from('account_managers')
+      .select('staff_user_id')
+      .eq('org_id', orgId)
+      .order('is_primary', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!am?.staff_user_id) return null;
+    const { data: prof } = await admin.from('profiles').select('full_name').eq('id', am.staff_user_id as string).maybeSingle();
+    const name = typeof prof?.full_name === 'string' ? prof.full_name.trim() : '';
+    return name || null;
+  } catch {
+    return null;
+  }
 }
 
 export async function addToQuoteList(productId: string, quantity?: number): Promise<{ ok: true; count: number } | Fail> {
@@ -69,47 +91,169 @@ export async function sendQuoteList(input: z.input<typeof ListSend>): Promise<{ 
 }
 
 const Rfq = z.object({
-  productId: uuid, quantity: z.coerce.number().int('Quantity: enter a whole number.').positive('Quantity: enter a whole number above 0.'),
-  targetPrice: money, country, city: z.string().trim().max(80), customisation: z.array(z.string().trim().max(60)).max(8),
-  notes: z.string().trim().max(2000), idem,
+  productId: uuid,
+  quantity: z.coerce.number().int('Quantity: enter a whole number.').positive('Quantity: enter a whole number above 0.'),
+  targetPrice: money,
+  incoterm: incotermEnum.optional(),
+  country,
+  city: z.string().trim().max(80),
+  certifications: z.array(z.string().trim().max(40)).max(10).optional(),
+  customisation: z.array(z.string().trim().max(60)).max(8),
+  notes: z.string().trim().max(2000),
+  idem,
 });
-export async function submitShopRfq(input: z.input<typeof Rfq>): Promise<{ ok: true; id: string; code: string } | Fail> {
+export async function submitShopRfq(input: z.input<typeof Rfq>): Promise<{ ok: true; id: string; code: string; managerName: string | null } | Fail> {
   const p = Rfq.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? 'Please check the form.', field: String(p.error.issues[0]?.path[0] ?? '') };
+  const s = await getSession();
   const v = p.data;
   const sb = await createClient();
-  const { data, error } = await sb.rpc('shop_submit_rfq', {
-    p_product: v.productId, p_quantity: v.quantity, p_destination_country: v.country, p_destination_city: v.city || null,
-    p_target_price_cents: v.targetPrice ? toCents(v.targetPrice) : null, p_customisation: v.customisation, p_notes: v.notes || null, p_idem: v.idem,
-  });
-  if (error) {
-    const msg = shopError(error);
-    return { ok: false, error: msg, field: /BELOW_MOQ|INVALID_QUANTITY/.test(error.message) ? 'quantity' : /SHIP_TO/.test(error.message) ? 'country' : undefined };
+  const certLine = v.certifications?.length ? `Certifications required: ${v.certifications.join(', ')}` : '';
+  const mergedNotes = [certLine, v.notes].filter(Boolean).join('\n\n').slice(0, 2000) || null;
+  const baseArgs = {
+    p_product: v.productId,
+    p_quantity: v.quantity,
+    p_destination_country: v.country,
+    p_destination_city: v.city || null,
+    p_target_price_cents: v.targetPrice ? toCents(v.targetPrice) : null,
+    p_customisation: v.customisation,
+    p_notes: mergedNotes,
+    p_idem: v.idem,
+  };
+  let res = await sb.rpc('shop_submit_rfq', v.incoterm ? { ...baseArgs, p_incoterm: v.incoterm } : baseArgs);
+  if (res.error && v.incoterm && /PGRST202|could not find the function/i.test(`${res.error.code ?? ''} ${res.error.message}`)) {
+    const withTermNotes = [`Incoterm: ${v.incoterm}`, mergedNotes].filter(Boolean).join('\n\n').slice(0, 2000) || null;
+    res = await sb.rpc('shop_submit_rfq', { ...baseArgs, p_notes: withTermNotes });
   }
-  const d = data as { id: string; code: string };
-  return { ok: true, id: d.id, code: d.code };
+  if (res.error) {
+    const msg = shopError(res.error);
+    return {
+      ok: false,
+      error: msg,
+      field: /BELOW_MOQ|INVALID_QUANTITY/.test(res.error.message) ? 'quantity' : /SHIP_TO/.test(res.error.message) ? 'country' : undefined,
+    };
+  }
+  const d = res.data as { id: string; code: string };
+  const managerName = await resolveManagerName(s?.org?.id);
+  return { ok: true, id: d.id, code: d.code, managerName };
 }
 
 const Sample = z.object({
-  productId: uuid, productTitle: z.string().trim().min(1).max(300),
+  productId: uuid,
+  productTitle: z.string().trim().min(1).max(300),
   quantity: z.coerce.number().int().min(1, 'Number of samples: 1 to 5.').max(5, 'Number of samples: 1 to 5.'),
-  country, city: z.string().trim().max(80), notes: z.string().trim().max(2000), idem,
+  sampleType: z.enum(['standard', 'branded']).optional(),
+  courier: z.string().trim().max(40).optional(),
+  courierBilling: z.enum(['wallet', 'buyer_account']).optional(),
+  courierAccount: z.string().trim().max(80).optional(),
+  addressLine: z.string().trim().max(240).optional(),
+  country,
+  city: z.string().trim().max(80),
+  notes: z.string().trim().max(2000),
+  idem,
 });
-/** "Order a sample" → the existing sample service request (code SRV-<n>, sample fee from settings, charged in the RPC). */
-export async function submitSample(input: z.input<typeof Sample>): Promise<{ ok: true; id: string; code: string | null } | Fail> {
+/** "Order a sample" → existing sample service request (code SRV-<n>, sample fee from settings, charged in RPC). */
+export async function submitSample(input: z.input<typeof Sample>): Promise<{ ok: true; id: string; code: string | null; managerName: string | null } | Fail> {
   const p = Sample.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? 'Please check the form.', field: String(p.error.issues[0]?.path[0] ?? '') };
   if (!(await signedIn())) return { ok: false, error: 'Please sign in again.' };
   if (!(await memberCanAct())) return { ok: false, error: shopError({ message: 'ROLE_NOT_ALLOWED' }) };
+  const s = await getSession();
   const v = p.data;
   const sb = await createClient();
-  const details = Object.fromEntries(Object.entries({
-    product: v.productTitle, quantity: String(v.quantity), destination_country: v.country, destination_city: v.city, notes: v.notes, source: 'shop',
-  }).filter(([, x]) => x !== ''));
-  const { data: id, error } = await sb.rpc('request_service', { p_service: 'sample', p_details: details, p_product: v.productId, p_idem: `svc:${v.idem}` });
+  const details = Object.fromEntries(
+    Object.entries({
+      product: v.productTitle,
+      quantity: String(v.quantity),
+      sample_type: v.sampleType ?? 'standard',
+      courier: v.courier ?? '',
+      courier_billing: v.courierBilling ?? 'wallet',
+      courier_account: v.courierBilling === 'buyer_account' ? (v.courierAccount ?? '') : '',
+      delivery_address: v.addressLine ?? '',
+      destination_country: v.country,
+      destination_city: v.city,
+      notes: v.notes,
+      source: 'shop',
+    }).filter(([, x]) => x !== ''),
+  );
+  const { data: id, error } = await sb.rpc('request_service', {
+    p_service: 'sample',
+    p_details: details,
+    p_product: v.productId,
+    p_idem: `svc:${v.idem}`,
+  });
   if (error) return { ok: false, error: shopError(error) };
-  const { data: row } = await sb.from('service_requests').select('code').eq('id', id as string).maybeSingle();
-  return { ok: true, id: id as string, code: (row?.code as string | undefined) ?? null };
+  const [{ data: row }, managerName] = await Promise.all([
+    sb.from('service_requests').select('code').eq('id', id as string).maybeSingle(),
+    resolveManagerName(s?.org?.id),
+  ]);
+  return { ok: true, id: id as string, code: (row?.code as string | undefined) ?? null, managerName };
+}
+
+const DropshipReq = z.object({
+  productId: uuid,
+  productTitle: z.string().trim().min(1).max(300),
+  salesChannel: z.enum(['shopify', 'woocommerce', 'wix', 'amazon', 'ebay', 'tiktok', 'other']),
+  storeUrl: z
+    .string()
+    .trim()
+    .min(3, 'Enter your store URL.')
+    .max(300, 'Store URL is too long.')
+    .refine((u) => /^(https?:\/\/)?[a-z0-9][a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(u), 'Enter a valid store URL (e.g. https://mystore.com).'),
+  ordersPerMonth: z.string().trim().min(1, 'Choose or enter estimated monthly orders.').max(40),
+  parcelBranding: z.enum(['neutral', 'brand_label_insert', 'make_my_brand']),
+  retailPriceRule: z.string().trim().max(120).optional(),
+  carrierPreference: z.enum(['cheapest', 'yunexpress', '4px', 'express']),
+  notes: z.string().trim().max(1500).optional(),
+  idem,
+});
+/**
+ * "Request dropshipping" (Open Access 267 + service_requests): ensures self-serve Dropship activation
+ * via activate_my_dropship() (never calls deprecated dropship access approval queues), and writes
+ * a tracked dropship service request (SRV-xxxx) with channel/store/carrier preferences.
+ */
+export async function submitDropshipProductRequest(
+  input: z.input<typeof DropshipReq>,
+): Promise<{ ok: true; id: string; code: string | null; managerName: string | null } | Fail> {
+  const p = DropshipReq.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? 'Please check the form.', field: String(p.error.issues[0]?.path[0] ?? '') };
+  if (!(await signedIn())) return { ok: false, error: 'Please sign in again.' };
+  if (!(await memberCanAct())) return { ok: false, error: shopError({ message: 'ROLE_NOT_ALLOWED' }) };
+  const s = await getSession();
+  const sb = await createClient();
+  const act = await sb.rpc('activate_my_dropship');
+  if (act.error && !/PGRST202/i.test(`${act.error.code ?? ''} ${act.error.message}`)) {
+    if (/DROPSHIP_PAUSED/i.test(act.error.message)) {
+      return { ok: false, error: 'Dropshipping is currently paused or closed for your company. Contact support to reopen.' };
+    }
+    return { ok: false, error: shopError(act.error) };
+  }
+  const v = p.data;
+  const details = Object.fromEntries(
+    Object.entries({
+      product: v.productTitle,
+      sales_channel: v.salesChannel,
+      store_url: /^https?:\/\//i.test(v.storeUrl) ? v.storeUrl : `https://${v.storeUrl}`,
+      orders_per_month: v.ordersPerMonth,
+      parcel_branding: v.parcelBranding,
+      retail_price_rule: v.retailPriceRule ?? '',
+      carrier_preference: v.carrierPreference,
+      notes: v.notes ?? '',
+      source: 'product_page',
+    }).filter(([, x]) => x !== ''),
+  );
+  const { data: id, error } = await sb.rpc('request_service', {
+    p_service: 'dropship',
+    p_details: details,
+    p_product: v.productId,
+    p_idem: `svc:${v.idem}`,
+  });
+  if (error) return { ok: false, error: shopError(error) };
+  const [{ data: row }, managerName] = await Promise.all([
+    sb.from('service_requests').select('code').eq('id', id as string).maybeSingle(),
+    resolveManagerName(s?.org?.id),
+  ]);
+  return { ok: true, id: id as string, code: (row?.code as string | undefined) ?? null, managerName };
 }
 
 /** Recently viewed: called from the product page after it is shown (never during render or prefetch). */

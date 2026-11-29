@@ -4,7 +4,6 @@ import { COUNTRY_NAMES, fmtDate, money } from '@/lib/format';
 import { createClient } from '@/lib/supabase/server';
 import {
   getDropshipCatalogue,
-  getMyDropshipAccessState,
   getMyDropshipOnboardingState,
   listMyDropshipRequests,
   pickRoute,
@@ -28,14 +27,13 @@ type Step = { key: string; title: string; detail: string; state: 'done' | 'waiti
 
 /**
  * Release 1 · EA-2 — screens/EA_Dashboard.html + mobile/M_EA_Dashboard.html.
- * Everything shown is real state: KYC, access approval, selling countries, seller profile, wallet, requests and
- * the newest catalogue products with landed cost to the merchant's first country. No sample orders in early access.
+ * Everything shown is real state: KYC, self-serve Dropshipping activation, selling countries, seller profile, wallet,
+ * requests and the newest catalogue products with landed cost to the merchant's first country.
  */
 export async function EarlyAccessDashboard({ orgId, orgName, features }: { orgId: string; orgName: string; features: DropshipFeatures }) {
   const sb = await createClient();
-  const [onb, access, requests, wallet, kyc] = await Promise.all([
+  const [onb, requests, wallet, kyc] = await Promise.all([
     getMyDropshipOnboardingState(),
-    getMyDropshipAccessState(),
     features.requests ? listMyDropshipRequests() : Promise.resolve([]),
     sb.rpc('my_wallet_summary'),
     sb.from('kyc_submissions').select('reviewed_at').eq('org_id', orgId).eq('status', 'verified').order('reviewed_at', { ascending: false }).limit(1).maybeSingle(),
@@ -50,17 +48,16 @@ export async function EarlyAccessDashboard({ orgId, orgName, features }: { orgId
     .filter((x) => x.route && x.route.landed_price_cents != null)
     .slice(0, 4);
   const sp = onb.seller_profile;
-  const approved = access?.latest_request?.status === 'approved' ? access.latest_request : null;
 
   const steps: Step[] = [
     {
       key: 'kyc', title: 'Company verified',
-      detail: onb.kyc_status === 'verified' ? (kyc.data?.reviewed_at ? `KYC approved ${fmtDate(kyc.data.reviewed_at)}` : 'KYC approved') : 'Verify your company to keep Dropshipping on',
+      detail: onb.kyc_status === 'verified' ? (kyc.data?.reviewed_at ? `KYC approved ${fmtDate(kyc.data.reviewed_at)}` : 'KYC approved') : 'Verify your company before placing real orders, ordering samples or adding funds for Dropshipping',
       state: onb.kyc_status === 'verified' ? 'done' : 'todo', href: onb.kyc_status === 'verified' ? undefined : '/account/kyc',
     },
     {
-      key: 'access', title: 'Dropshipping access approved',
-      detail: approved?.decided_at ? `By your account manager, ${fmtDate(approved.decided_at)}` : 'By your account manager',
+      key: 'access', title: 'Dropshipping active',
+      detail: 'Open self-serve access — browse, configure and connect straight away',
       state: 'done',
     },
     {

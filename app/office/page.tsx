@@ -37,7 +37,12 @@ export default async function OfficeQueues() {
   const [kyc, prods, rfqs, srv, ships, tickets] = await Promise.all([
     can(s, 'customers') ? sb.from('kyc_submissions').select('id, company_name, status, submitted_at, organizations(name, country)', { count: 'exact' }).in('status', ['submitted', 'in_review']).order('submitted_at').limit(6) : null,
     // supplier embed goes through products.supplier_id (hidden, migration 195): portal_products() keeps it readable for staff
-    can(s, 'products', 'approve') ? portalProducts(sb, { count: 'exact' }).select('id, title, status, updated_at, suppliers!products_supplier_id_fkey(code)').in('status', ['submitted', 'in_review']).order('updated_at').limit(6) : null,
+    can(s, 'products', 'approve')
+      ? (scope.all
+          ? portalProducts(sb, { count: 'exact' }).select('id, title, status, updated_at, suppliers!products_supplier_id_fkey(code)')
+          : portalProducts(sb, { count: 'exact' }).select('id, title, status, updated_at, suppliers!products_supplier_id_fkey(code)').eq('division_id', scope.division.id)
+        ).in('status', ['submitted', 'in_review']).is('archived_at', null).order('updated_at').limit(6)
+      : null,
     can(s, 'requests') ? (scope.all ? sb.from('rfqs').select(RFQ_COLS, { count: 'exact' }) : sb.from('rfqs').select(RFQ_COLS, { count: 'exact' }).eq('division_id', scope.division.id)).eq('status', 'submitted').order('created_at').limit(6) : null,
     can(s, 'requests') ? (scope.all ? sb.from('service_requests').select(SR_COLS, { count: 'exact' }) : sb.from('service_requests').select(SR_COLS, { count: 'exact' }).eq('division_id', scope.division.id)).in('status', ['requested', 'paid']).order('created_at').limit(6) : null,
     can(s, 'orders', 'view') ? (scope.all ? sb.from('shipments').select(SHIP_COLS, { count: 'exact' }) : sb.from('shipments').select(SHIP_COLS, { count: 'exact' }).eq('division_id', scope.division.id)).eq('status', 'exception').order('last_event_at').limit(6) : null,

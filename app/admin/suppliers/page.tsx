@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { withHiddenColumns } from '@/components/backoffice/hidden-columns';
+import { getDivisionScope } from '@/lib/divisions/scope';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { Card, PageHeader, EmptyState, StatusBadge, Table } from '@/components/ui';
 import { Field, CountryTag } from '@/components/admin/ui';
 import { ActionForm, RunButton, ToggleSetting } from '@/components/admin/client';
@@ -10,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { createSupplier, updateSupplier, setSwitch, setArchived, deleteSupplier } from './actions';
 import { setCanonicalName } from '../import/actions';
 import { Notice } from '@/components/ui';
+import { supplierProductCounts } from '@/app/ods/admin/_catalogue/core';
 
 export const metadata = { title: 'Suppliers' };
 
@@ -17,32 +20,39 @@ const SWITCHES: { key: string; label: string }[] = [
   { key: 'portal_login', label: 'Portal login' }, { key: 'product_upload', label: 'Product upload' }, { key: 'rfq_replies', label: 'RFQ replies' },
   { key: 'listings_live', label: 'Listings live' }, { key: 'ai_tools', label: 'AI tools' },
 ];
-type Sup = Record<string, unknown> & { id: string; code: string; legal_name: string; country: string; verified: boolean; archived_at: string | null; created_at: string };
+type Sup = Record<string, unknown> & { id: string; code: string; legal_name: string; country: string; verified: boolean; archived_at: string | null; created_at: string; division_id?: string };
 
 /** Admin → Suppliers: legal details, contacts, verification and on/off switches (staff only — buyers never see these). */
 export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ id?: string; new?: string; q?: string; archived?: string }> }) {
   const s = await requireStaff('suppliers', 'view', '/admin/suppliers');
-  const sp = await searchParams;
-  const sb = await createClient();
+  const [sp, scope, sb] = await Promise.all([searchParams, getDivisionScope(s), createClient()]);
   let q = sb.from('suppliers').select('*, supplier_switches(*)').order('code');
+  if (!scope.all) q = q.eq('division_id', scope.division.id);
   if (!sp.archived) q = q.is('archived_at', null);
-  const [{ data }, { data: countRows }] = await Promise.all([q, sb.from('products').select('id, status').limit(20000)]);
-  // products.supplier_id is hidden from session reads (migration 195): added with the service role for the rows RLS returned.
-  const counts = await withHiddenColumns<{ id: string; status: string }, { supplier_id: string }>('products', countRows, 'supplier_id');
+  const [{ data }, countRes, { data: divs }] = await Promise.all([
+    q,
+    fetchAllRows<{ id: string; status: string }>((from, to) => {
+      let pq = sb.from('products').select('id, status').neq('status', 'archived').is('archived_at', null);
+      if (!scope.all) pq = pq.eq('division_id', scope.division.id);
+      return pq.order('id').range(from, to);
+    }),
+    sb.from('divisions').select('id, code, name').eq('status', 'active').order('sort_order'),
+  ]);
+  const counts = await withHiddenColumns<{ id: string; status: string }, { supplier_id: string }>('products', countRes.data, 'supplier_id');
+  const divList = (divs ?? []) as { id: string; code: string; name: string }[];
+  const divMap = new Map(divList.map((d) => [d.id, d]));
   let list = (data ?? []) as (Sup & { supplier_switches: Record<string, boolean> | Record<string, boolean>[] | null })[];
   if (sp.q) { const t = sp.q.toLowerCase(); list = list.filter((x) => `${x.code} ${x.legal_name} ${x.country} ${x.city ?? ''}`.toLowerCase().includes(t)); }
-  const prodCount = new Map<string, { live: number; total: number; review: number }>();
-  (counts ?? []).forEach((p) => { const a = prodCount.get(p.supplier_id ?? '') ?? { live: 0, total: 0, review: 0 }; if (p.status !== 'archived') a.total++; if (p.status === 'live') a.live++; if (p.status === 'submitted' || p.status === 'in_review') a.review++; prodCount.set(p.supplier_id ?? '', a); });
+  const prodCount = supplierProductCounts(counts);
   const sel = sp.new ? null : list.find((x) => x.id === sp.id) ?? null;
-  // ADDON-27: legal-name variants collected by bulk imports — one must be chosen before the supplier's products can be published
   const { data: variants } = sel ? await sb.from('supplier_name_variants').select('id, variant_name, variant_address, seen_in, is_canonical').eq('supplier_id', sel.id).order('created_at') : { data: [] };
   const needsIdentity = sel?.identity_status === 'needs_identity_review';
-  // delete-for-good preview (Admin only): what would be erased and what blocks it (supplier_delete_preview, migration 170)
   type DelPreview = { code: string; products: number; products_by_status: Record<string, number>; in_moderation: number; photos: number; skus_released: number; contacts: number; name_variants: number; certificates: number; import_jobs: number; import_runs: number; distributors: number; blockers: string[]; can_delete: boolean };
   const delPreview = sel && s.isAdmin ? ((await sb.rpc('supplier_delete_preview', { p_supplier: sel.id })).data as DelPreview | null) : null;
   const edit = can(s, 'suppliers', 'edit');
   const countries = Object.entries(COUNTRY_NAMES).sort((a, b) => a[1].localeCompare(b[1]));
   const sw = (x: (typeof list)[number]) => (Array.isArray(x.supplier_switches) ? x.supplier_switches[0] : x.supplier_switches) ?? {};
+  const srcId = divList.find((d) => d.code === 'SRC')?.id;
 
   return (
     <>
@@ -85,6 +95,13 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
               </select>
             </Field>
             <Field label="City" htmlFor="su-city"><input id="su-city" name="city" className="input" defaultValue={String(sel?.city ?? '')} /></Field>
+            {divList.length > 0 && (
+              <Field label="Division" htmlFor="su-div">
+                <select id="su-div" name="division_id" className="input" defaultValue={String(sel?.division_id ?? (scope.all ? srcId : scope.division.id) ?? '')}>
+                  {divList.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}
+                </select>
+              </Field>
+            )}
             <Field label="Type" htmlFor="su-type">
               <select id="su-type" name="supplier_type" className="input" defaultValue={String(sel?.supplier_type ?? 'Manufacturer')}>
                 {['Manufacturer', 'Wholesaler', 'Trading company', '3PL partner', 'Service partner'].map((t) => <option key={t}>{t}</option>)}
@@ -133,13 +150,15 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       )}
 
       <Card title="All suppliers" action={<span className="mono text-xs text-muted">{list.length} suppliers</span>}>
-        <Table head={['Supplier', 'Contact', 'Products', 'Verified', ...SWITCHES.map((x) => x.label), '']} empty={<EmptyState title="No suppliers match" />}>
+        <Table head={['Supplier', 'Division', 'Contact', 'Products', 'Verified', ...SWITCHES.map((x) => x.label), '']} empty={<EmptyState title="No suppliers match" />}>
           {list.map((x) => {
             const swv = sw(x);
             const pc = prodCount.get(x.id) ?? { live: 0, total: 0 };
+            const divCode = x.division_id ? divMap.get(x.division_id)?.code ?? 'SRC' : 'SRC';
             return (
               <tr key={x.id} className={cn(sel?.id === x.id && 'bg-tint', x.archived_at && 'opacity-60')}>
                 <td className="td"><div className="font-semibold">{x.legal_name}</div><div className="flex items-center gap-2 text-xs text-muted"><span className="mono">{x.code}</span><CountryTag code={x.country} />{String(x.city ?? '')}{x.archived_at && <StatusBadge status="archived" />}</div></td>
+                <td className="td mono text-xs">{divCode}</td>
                 <td className="td text-sm">{String(x.contact_name ?? '—')}<div className="mono text-xs text-muted">{String(x.contact_email ?? '')}</div></td>
                 <td className="td text-sm">{pc.live} live / {pc.total}</td>
                 <td className="td"><StatusBadge status={x.verified ? 'verified' : 'pending'} label={x.verified ? 'Verified' : 'Not verified'} /></td>

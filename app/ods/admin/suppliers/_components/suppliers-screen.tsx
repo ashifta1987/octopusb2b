@@ -14,10 +14,12 @@ import { formatDate } from '@octopus/ui/format';
 import { SUPPLIER_SWITCHES, SUPPLIER_TYPES, archiveConfirmText, human, supplierMatches, switchOn, validateSupplier } from '../../_catalogue/core';
 import { KV, Note, NoPermission, PageHead, PillView, RunMsg, useConfirm, useRun } from '../../_catalogue/kit';
 
+export type SupplierDivisionOption = { id: string; code: string; name: string };
 export type SupplierRow = {
   id: string; code: string; legal_name: string; country: string; city: string | null; supplier_type: string | null; main_categories: string | null;
   contact_name: string | null; contact_email: string | null; contact_phone: string | null; verified: boolean; archived_at: string | null; created_at: string;
-  identity_status: string | null; switches: Record<string, boolean>; counts: { live: number; total: number; review: number };
+  identity_status: string | null; division_id?: string; division_code?: string | null; division_name?: string | null;
+  switches: Record<string, boolean>; counts: { live: number; total: number; review: number };
 };
 export type Variant = { id: string; variant_name: string; variant_address: string | null; seen_in: string | null; is_canonical: boolean };
 export type DelPreview = { code: string; products: number; products_by_status: Record<string, number>; in_moderation: number; photos: number; skus_released: number; contacts: number; name_variants: number; certificates: number; import_jobs: number; import_runs: number; distributors: number; blockers: string[]; can_delete: boolean };
@@ -41,6 +43,9 @@ export type SuppliersScreenProps = {
   countries: [string, string][];
   perms: SuppliersPerms;
   actions: SuppliersActions;
+  division?: { code: string | null; name: string | null };
+  divisionOptions?: SupplierDivisionOption[];
+  defaultDivisionId?: string;
   basePath?: string;
   extraParams?: Record<string, string>;
   fixture?: boolean;
@@ -48,11 +53,14 @@ export type SuppliersScreenProps = {
 const CRUMBS = [{ label: 'Catalogue', href: '/office/products' }, { label: 'Suppliers' }];
 
 /**
- * ODS T9 · Catalogue › Suppliers. Grid (code frozen, contact, products, verified, the five switches) + supplier drawer:
- * Details (today's createSupplier / updateSupplier), Switches (setSwitch), Legal names (setCanonicalName), Archive /
- * restore (setArchived) and Admin-only delete (deleteSupplier with the typed code). Staff only, as today.
+ * ODS T9 · Catalogue › Suppliers. Division-scoped grid (code frozen, division, contact, products, verified, the five
+ * switches) + supplier drawer: Details (createSupplier / updateSupplier with division_id), Switches, Legal names, Archive /
+ * restore and Admin-only delete. Staff only.
  */
-export function SuppliersScreen({ state, rows, includeArchived, q: q0, selected, creating, countries, perms, actions, basePath = '/admin/suppliers', extraParams, fixture }: SuppliersScreenProps) {
+export function SuppliersScreen({
+  state, rows, includeArchived, q: q0, selected, creating, countries, perms, actions,
+  division, divisionOptions, defaultDivisionId, basePath = '/admin/suppliers', extraParams, fixture,
+}: SuppliersScreenProps) {
   const router = useRouter();
   const [nav, startNav] = useTransition();
   const [search, setSearch] = useState(q0);
@@ -70,6 +78,7 @@ export function SuppliersScreen({ state, rows, includeArchived, q: q0, selected,
   const columns: GridColumn<SupplierRow>[] = [
     { id: 'code', header: 'Code', width: 110, accessor: (x) => x.code, cell: (x) => <button type="button" onClick={() => go({ id: x.id })} className="font-mono font-semibold text-ods-navy hover:underline">{x.code}</button> },
     { id: 'name', header: 'Legal name', width: 240, accessor: (x) => x.legal_name, cell: (x) => <span className="truncate">{x.legal_name}{x.archived_at ? <span className="ms-2"><PillView p={{ label: 'Archived', tone: 'neutral' }} /></span> : null}</span> },
+    { id: 'division', header: 'Division', width: 95, accessor: (x) => x.division_code ?? 'SRC', cell: (x) => <span className="font-mono text-ods-small">{x.division_code ?? 'SRC'}</span> },
     { id: 'where', header: 'Country · city', width: 140, accessor: (x) => `${x.country} ${x.city ?? ''}`, cell: (x) => <span>{x.country}{x.city ? ` · ${x.city}` : ''}</span> },
     { id: 'contact', header: 'Contact', width: 200, accessor: (x) => x.contact_name ?? '', cell: (x) => <span className="truncate" title={x.contact_email ?? undefined}>{x.contact_name ?? '—'}{x.contact_email ? <span className="block truncate font-mono text-ods-small text-ods-slate">{x.contact_email}</span> : null}</span> },
     { id: 'products', header: 'Products', width: 110, accessor: (x) => x.counts.live, cell: (x) => `${x.counts.live} live / ${x.counts.total}` },
@@ -78,6 +87,9 @@ export function SuppliersScreen({ state, rows, includeArchived, q: q0, selected,
     { id: 'since', header: 'Since', width: 100, accessor: (x) => x.created_at, cell: (x) => formatDate(x.created_at, { short: true }) },
   ];
   const active = (rows ?? []).filter((x) => !x.archived_at);
+  const totalProducts = (rows ?? []).reduce((a, x) => a + x.counts.total, 0);
+  const totalLive = (rows ?? []).reduce((a, x) => a + x.counts.live, 0);
+  const scopeLabel = division?.name ?? 'All divisions';
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="suppliers-page">
@@ -93,7 +105,8 @@ export function SuppliersScreen({ state, rows, includeArchived, q: q0, selected,
         variant="strip"
         loading={state === 'loading'}
         items={[
-          { label: 'Active suppliers', value: String(active.length) },
+          { label: 'Active suppliers', value: String(active.length), hint: scopeLabel },
+          { label: 'Products', value: String(totalProducts), hint: `${totalLive} live · non-archived` },
           { label: 'Verified', value: String(active.filter((x) => x.verified).length) },
           { label: 'Listings switched off', value: String(active.filter((x) => !switchOn(x.switches, 'listings_live')).length), hint: 'approval fails while off' },
           { label: 'Legal name to resolve', value: String(active.filter((x) => x.identity_status === 'needs_identity_review').length), hint: 'blocks publishing' },
@@ -124,19 +137,54 @@ export function SuppliersScreen({ state, rows, includeArchived, q: q0, selected,
         pagination
         densityToggle
       />
-      {sel && selected ? <SupplierDrawer key={sel.id} x={sel} variants={selected.variants} delPreview={selected.delPreview} countries={countries} perms={perms} actions={actions} onClose={() => go({})} onDone={() => !fixture && router.refresh()} /> : null}
-      {creating && perms.canCreate ? <SupplierDrawer key="new" x={null} variants={[]} delPreview={null} countries={countries} perms={perms} actions={actions} onClose={() => go({})} onDone={() => !fixture && router.refresh()} /> : null}
+      {sel && selected ? (
+        <SupplierDrawer
+          key={sel.id}
+          x={sel}
+          variants={selected.variants}
+          delPreview={selected.delPreview}
+          countries={countries}
+          divisionOptions={divisionOptions}
+          defaultDivisionId={defaultDivisionId}
+          perms={perms}
+          actions={actions}
+          onClose={() => go({})}
+          onDone={() => !fixture && router.refresh()}
+        />
+      ) : null}
+      {creating && perms.canCreate ? (
+        <SupplierDrawer
+          key="new"
+          x={null}
+          variants={[]}
+          delPreview={null}
+          countries={countries}
+          divisionOptions={divisionOptions}
+          defaultDivisionId={defaultDivisionId}
+          perms={perms}
+          actions={actions}
+          onClose={() => go({})}
+          onDone={() => !fixture && router.refresh()}
+        />
+      ) : null}
     </div>
   );
 }
 
-function SupplierDrawer({ x, variants, delPreview, countries, perms, actions, onClose, onDone }: { x: SupplierRow | null; variants: Variant[]; delPreview: DelPreview | null; countries: [string, string][]; perms: SuppliersPerms; actions: SuppliersActions; onClose: () => void; onDone: () => void }) {
+function SupplierDrawer({
+  x, variants, delPreview, countries, divisionOptions, defaultDivisionId, perms, actions, onClose, onDone,
+}: {
+  x: SupplierRow | null; variants: Variant[]; delPreview: DelPreview | null; countries: [string, string][];
+  divisionOptions?: SupplierDivisionOption[]; defaultDivisionId?: string;
+  perms: SuppliersPerms; actions: SuppliersActions; onClose: () => void; onDone: () => void;
+}) {
   const isNew = !x;
   const canSave = isNew ? perms.canCreate : perms.canEdit;
   const [tab, setTab] = useState('details');
   const [f, setF] = useState({
     legal_name: x?.legal_name ?? '', country: x?.country ?? '', city: x?.city ?? '', supplier_type: x?.supplier_type ?? 'Manufacturer', main_categories: x?.main_categories ?? '',
     contact_name: x?.contact_name ?? '', contact_email: x?.contact_email ?? '', contact_phone: x?.contact_phone ?? '', verified: !!x?.verified,
+    division_id: x?.division_id ?? defaultDivisionId ?? divisionOptions?.find((d) => d.code === 'SRC')?.id ?? divisionOptions?.[0]?.id ?? '',
   });
   const [err, setErr] = useState<string | null>(null);
   const [confirmCode, setConfirmCode] = useState('');
@@ -152,6 +200,7 @@ function SupplierDrawer({ x, variants, delPreview, countries, perms, actions, on
     const fd = new FormData();
     if (x) fd.set('id', x.id);
     (['legal_name', 'country', 'city', 'supplier_type', 'main_categories', 'contact_name', 'contact_email', 'contact_phone'] as const).forEach((k) => fd.set(k, String(f[k])));
+    if (f.division_id) fd.set('division_id', f.division_id);
     if (f.verified) fd.set('verified', 'on');
     save.run(() => (x ? actions.update(null, fd) : actions.create(null, fd)), x ? 'Supplier saved' : 'Supplier created');
   };
@@ -167,6 +216,13 @@ function SupplierDrawer({ x, variants, delPreview, countries, perms, actions, on
           </Select>
         </Field>
         <Field label="City"><Input value={f.city} onChange={(e) => set('city', e.target.value)} disabled={ro} maxLength={80} /></Field>
+        {divisionOptions?.length ? (
+          <Field label="Division">
+            <Select value={f.division_id} onChange={(e) => set('division_id', e.target.value)} disabled={ro} data-testid="supplier-division-select">
+              {divisionOptions.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}
+            </Select>
+          </Field>
+        ) : null}
         <Field label="Type">
           <Select value={f.supplier_type} onChange={(e) => set('supplier_type', e.target.value)} disabled={ro}>{SUPPLIER_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
         </Field>
@@ -262,8 +318,8 @@ function SupplierDrawer({ x, variants, delPreview, countries, perms, actions, on
       width={460}
       data-testid="supplier-drawer"
       title={x ? `${x.code} · ${x.legal_name}` : 'New supplier'}
-      description={x ? <span className="inline-flex flex-wrap items-center gap-2">{x.country}{x.city ? ` · ${x.city}` : ''} · {x.counts.live} live / {x.counts.total} products <PillView p={x.verified ? { label: 'Verified', tone: 'success' } : { label: 'Not verified', tone: 'warning' }} /></span> : 'Staff only — buyers never see these details.'}
-      dirty={!save.msg?.ok && canSave && tab === 'details' && (isNew ? f.legal_name !== '' : f.legal_name !== x?.legal_name)}
+      description={x ? <span className="inline-flex flex-wrap items-center gap-2">{x.division_name ?? 'Product Sourcing'} · {x.country}{x.city ? ` · ${x.city}` : ''} · {x.counts.live} live / {x.counts.total} products <PillView p={x.verified ? { label: 'Verified', tone: 'success' } : { label: 'Not verified', tone: 'warning' }} /></span> : 'Staff only — buyers never see these details.'}
+      dirty={!save.msg?.ok && canSave && tab === 'details' && (isNew ? f.legal_name !== '' : f.legal_name !== x?.legal_name || f.division_id !== (x?.division_id ?? f.division_id))}
       onSave={canSave && tab === 'details' ? submit : undefined}
       footer={tab === 'details' && canSave ? <div className="flex gap-2"><Button onClick={submit} loading={save.pending} data-testid="save-supplier">{x ? 'Save supplier' : 'Create supplier'}</Button><Button variant="secondary" onClick={onClose}>Close</Button></div> : undefined}
     >

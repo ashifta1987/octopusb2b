@@ -21,9 +21,22 @@ const TRANSFER_STATUS: Record<string, [string, 'amber' | 'green' | 'red' | 'gray
  * Shared by /account/wallet and the Dropship shell (/account/dropship/wallet, Step U1 rule 2: the SAME wallet). Dropship
  * Step 8 passes `slot` (Held for protected orders + How new orders are paid) which renders right under the balance.
  */
-export async function WalletView({ next = '/account/wallet', subtitle, slot }: { next?: string; subtitle?: string; slot?: ReactNode }) {
+export async function WalletView({
+  next = '/account/wallet',
+  subtitle,
+  slot,
+  dropship = false,
+  kycVerified = true,
+}: {
+  next?: string;
+  subtitle?: string;
+  slot?: ReactNode;
+  dropship?: boolean;
+  kycVerified?: boolean;
+}) {
   const s = await requireCustomer(next);
   const org = s.org!;
+  const kycBlocked = Boolean(dropship && !kycVerified);
   const sb = await createClient();
   const [settings, bank, summary, { data: transfers }, { data: holds }, ledger] = await Promise.all([
     getSettings(),
@@ -81,7 +94,14 @@ export async function WalletView({ next = '/account/wallet', subtitle, slot }: {
         <Card title="I have sent a transfer">
           <div id="add-funds" className="px-6 pb-6 scroll-mt-24">
             <div id="slip" className="scroll-mt-24" />
-            {settings.wallet_enabled && bank ? <TransferForm orgId={org.id} reference={w?.reference ?? ''} /> : <p className="text-[14px] text-muted">Top-ups are not available right now.</p>}
+            {kycBlocked && (
+              <div className="mb-4" data-testid="dropship-wallet-kyc-gate">
+                <Notice tone="amber">
+                  Complete <Link href="/account/kyc" className="underline font-semibold">company verification (KYC)</Link> first to top up your wallet for Dropshipping.
+                </Notice>
+              </div>
+            )}
+            {settings.wallet_enabled && bank ? <TransferForm orgId={org.id} reference={w?.reference ?? ''} service={dropship ? 'dropship' : 'general'} kycBlocked={kycBlocked} /> : <p className="text-[14px] text-muted">Top-ups are not available right now.</p>}
           </div>
         </Card>
       </div>

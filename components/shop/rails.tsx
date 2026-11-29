@@ -93,7 +93,7 @@ export async function ServicesStrip() {
     { key: 'brand', on: s.brand.status === 'on', panel: '/account/brand', request: '/request/brand', requestLabel: 'Start a brand' },
     { key: 'pools', on: false, panel: '/account/pools', request: '/shop/pools', requestLabel: 'See open pools', hidden: settings.pool_enabled === false },
     { key: 'turnkey', on: false, panel: '/account/turnkey', request: '/shop/turnkey', requestLabel: 'See projects', hidden: settings['turnkey.enabled'] === false },
-    { key: 'dropship', on: dsOn, panel: '/account/dropship', request: v.dropshipV2 ? '/account/dropship' : '/request/dropship', requestLabel: v.dropshipV2 ? 'Request access' : 'Join the launch list' },
+    { key: 'dropship', on: dsOn, panel: '/account/dropship', request: v.dropshipV2 ? '/account/dropship' : '/request/dropship', requestLabel: v.dropshipV2 ? 'Start dropshipping' : 'Join the launch list' },
     { key: '3pl', on: s.warehouse.status === 'on', panel: '/account/warehouse', request: '/3pl/apply', requestLabel: 'Apply in one step' },
   ];
   return <ServicesStripView items={items.filter((i) => !i.hidden)} />;
@@ -283,11 +283,11 @@ export async function DropshipRail() {
       <div className="rounded-[14px] bg-tint px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3" data-testid="dropship-gate">
         <p className="m-0 text-[15px] text-black max-w-[720px]">
           {v.dropshipV2
-            ? 'Sell these in your store. We pack and ship every order under your brand. Request access to see landed costs to your countries.'
+            ? 'Sell these in your store. We pack and ship every order under your brand. Open Dropshipping to see landed costs to your countries straight away.'
             : 'Octopus Dropship is coming soon. Join the launch list and we tell you when it opens.'}
         </p>
         <Link href={v.dropshipV2 ? '/account/dropship' : '/request/dropship'} className="btn btn-primary btn-sm" data-testid="dropship-request-access">
-          {v.dropshipV2 ? 'Request access' : 'Join the launch list'}
+          {v.dropshipV2 ? 'Start dropshipping' : 'Join the launch list'}
         </Link>
       </div>
       {list.length === 0 ? <Empty title="No dropshipping products listed yet" body="Products ready to dropship appear here." /> : (

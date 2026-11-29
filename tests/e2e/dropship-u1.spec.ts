@@ -261,12 +261,14 @@ test('Merchant shell gating, /account/dropship/wallet inside shell, 1280px & 390
   await offPage.goto('/account/dropship/orders');
   await expect(offPage).toHaveURL(/\/account\/dropship$/);
 
-  // 1b. When dropship_v2_ui is ON (Staging mode), non-enabled customer sees Activate ("Start dropshipping") and is redirected from sub-routes
+  // 1b. When dropship_v2_ui is ON (open access), non-enabled customer activates straight away and opens sub-routes
   await adminClient().from('site_settings').delete().eq('key', 'dropship_v2_ui');
   await offPage.goto('/account/dropship');
-  await expect(offPage.getByTestId('dropship-activate')).toBeVisible();
+  await expect(offPage.getByTestId('dropship-merchant-shell')).toBeVisible();
+  await expect(offPage.getByTestId('dropship-activate')).toHaveCount(0);
   await offPage.goto('/account/dropship/orders');
-  await expect(offPage).toHaveURL(/\/account\/dropship$/);
+  await expect(offPage).toHaveURL(/\/account\/dropship\/orders$/);
+  await expect(offPage.getByTestId('dropship-orders-page')).toBeVisible();
   await offCtx.close();
 
   // 2. Enabled customer sees DropshipMerchantShell

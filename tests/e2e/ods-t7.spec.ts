@@ -56,13 +56,12 @@ test.describe('ODS T7 · Dropshipping group (fixture)', () => {
     }
     await expect(group.locator('[aria-current="page"]')).toHaveCount(1);
   });
-  test('never-activated company: items locked with the reason', async ({ page }) => {
+  test('open Dropshipping access: every item unlocked straight away even before first activation', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await open(page, '/dev/ui/screens/account-dropship?state=locked');
-    const locked = page.getByTestId('locked-nav-item');
-    expect(await locked.count()).toBeGreaterThan(0);
-    for (const l of await locked.all()) await expect(l).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByText('Activate dropshipping to open these pages.')).toBeVisible();
+    await expect(page.getByTestId('locked-nav-item')).toHaveCount(0);
+    expect(await page.getByTestId('dropship-nav-item').count()).toBeGreaterThan(0);
+    await expect(page.getByText('Activate dropshipping to open these pages.')).toHaveCount(0);
   });
   test('phones: the group opens from More', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

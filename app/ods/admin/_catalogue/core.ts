@@ -9,7 +9,7 @@ export const human = (s: string | null | undefined) => (s ? s.replace(/_/g, ' ')
 
 /* ───────── Product moderation ───────── */
 
-/** Queue = today's statuses (submitted, in review). A held product shows "On hold". */
+/** Queue = today's active moderation statuses (submitted, in review). A held product shows "On hold". */
 export const MODERATION_STATUSES = ['submitted', 'in_review'] as const;
 export function productPill(status: string, hold = false): Pill {
   if (hold) return { label: 'On hold', tone: 'warning' };
@@ -22,15 +22,36 @@ export function productStatusPill(status: string | null | undefined, listingStat
   if (s === 'draft' && listingStatus === 'in_development') return { label: 'In development', tone: 'neutral' };
   return productPill(s);
 }
-export type ModerationTab = 'all' | 'submitted' | 'in_review' | 'hold';
+export type ModerationTab = 'all' | 'submitted' | 'in_review' | 'hold' | 'live' | 'draft' | 'rejected' | 'paused' | 'archived';
 export const MODERATION_TABS: readonly [ModerationTab, string][] = [
   ['all', 'All'],
   ['submitted', 'Submitted'],
   ['in_review', 'In review'],
   ['hold', 'On hold'],
+  ['live', 'Approved / Live'],
+  ['draft', 'Draft'],
+  ['rejected', 'Rejected'],
+  ['paused', 'Paused'],
+  ['archived', 'Archived'],
 ];
-export const matchesModerationTab = (q: { status: string; moderation_hold: boolean }, tab: ModerationTab) =>
-  tab === 'all' ? true : tab === 'hold' ? q.moderation_hold : q.status === tab && !q.moderation_hold;
+export type ModerationCounts = Record<ModerationTab, number>;
+export const emptyModerationCounts = (): ModerationCounts => ({
+  all: 0, submitted: 0, in_review: 0, hold: 0, live: 0, draft: 0, rejected: 0, paused: 0, archived: 0,
+});
+export const parseModerationTab = (raw: string | null | undefined): ModerationTab =>
+  MODERATION_TABS.some(([t]) => t === raw) ? (raw as ModerationTab) : 'all';
+
+export function matchesModerationTab(
+  q: { status: string; moderation_hold: boolean; archived_at?: string | null },
+  tab: ModerationTab,
+): boolean {
+  const isArchived = q.status === 'archived' || q.archived_at != null;
+  if (tab === 'archived') return isArchived;
+  if (isArchived) return false;
+  if (tab === 'all') return true;
+  if (tab === 'hold') return q.moderation_hold;
+  return q.status === tab && !q.moderation_hold;
+}
 
 /** Today's "Check:" list (same wording and thresholds). */
 export function moderationIssues(p: { description: string | null; tiers: number; photos: number; hasImageUrl: boolean; hs_code: string | null; hs_code_status: string | null; category: string | null }): string[] {
@@ -43,9 +64,13 @@ export function moderationIssues(p: { description: string | null; tiers: number;
     !p.category ? 'No category' : null,
   ].filter(Boolean) as string[];
 }
-/** Today's buttons: Start review only from submitted; Approve & publish hidden while on hold; Reject always (reason required). */
+/** Moderation drawer actions: Start review only from submitted; Approve/publish on submitted, in_review, or paused (unless held); Reject on submitted or in_review. */
 export function moderationActions(p: { status: string; moderation_hold: boolean }) {
-  return { startReview: p.status === 'submitted', approve: !p.moderation_hold, reject: true };
+  return {
+    startReview: p.status === 'submitted',
+    approve: !p.moderation_hold && (p.status === 'submitted' || p.status === 'in_review' || p.status === 'paused'),
+    reject: p.status === 'submitted' || p.status === 'in_review',
+  };
 }
 /** Tier ranges as today: "100–499 pcs", last tier "1,000+ pcs". */
 export function tierRanges(tiers: readonly { min_qty: number }[], unit: string): string[] {
@@ -65,14 +90,17 @@ export const SUPPLIER_SWITCHES: readonly { key: string; label: string }[] = [
 export const SUPPLIER_TYPES = ['Manufacturer', 'Wholesaler', 'Trading company', '3PL partner', 'Service partner'] as const;
 /** Switch is on unless explicitly false (today's `swv[k] !== false`). */
 export const switchOn = (sw: Record<string, unknown> | null | undefined, key: string) => (sw ?? {})[key] !== false;
-/** Product counts per supplier, exactly as today (total excludes archived; review = submitted + in review). */
-export function supplierProductCounts(rows: readonly { supplier_id: string | null; status: string }[]) {
+/** Product counts per supplier, excluding archived rows (total = non-archived; live = live non-archived; review = submitted + in review non-archived). */
+export function supplierProductCounts(rows: readonly { supplier_id: string | null; status: string; archived_at?: string | null }[]) {
   const m = new Map<string, { live: number; total: number; review: number }>();
   for (const p of rows) {
     const a = m.get(p.supplier_id ?? '') ?? { live: 0, total: 0, review: 0 };
-    if (p.status !== 'archived') a.total++;
-    if (p.status === 'live') a.live++;
-    if (p.status === 'submitted' || p.status === 'in_review') a.review++;
+    const isArchived = p.status === 'archived' || p.archived_at != null;
+    if (!isArchived) {
+      a.total++;
+      if (p.status === 'live') a.live++;
+      if (p.status === 'submitted' || p.status === 'in_review') a.review++;
+    }
     m.set(p.supplier_id ?? '', a);
   }
   return m;

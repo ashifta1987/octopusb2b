@@ -374,6 +374,17 @@ try {
     on conflict (product_id, destination_country, shipping_method) do update set incoterm = 'DDP', is_active = true
   `, [prod1.id]);
 
+  // 6.0 DS open access (267): unverified org is refused with KYC_NOT_VERIFIED on sample orders
+  await as(merchA.user_id);
+  const unverifiedSample = await tryq(
+    `select public.create_dropship_sample_order($1, 1, 'AE', 'express', 'Anna K.', '+971500000000', '{"line1":"1 Marina","city":"Dubai"}'::jsonb, 's3_unverified') as r`,
+    [var1.id],
+  );
+  ok(/KYC_NOT_VERIFIED/.test(unverifiedSample.err ?? ''),
+    `DS open access (267): sample order refuses unverified org (${unverifiedSample.err ?? 'NO_ERROR'})`);
+  await owner();
+  await db.query(`update organizations set kyc_status = 'verified' where id = $1`, [merchA.org_id]);
+
   // 6a. Reject qty = 4
   await as(merchA.user_id);
   const badQtyRes = (await one(

@@ -65,17 +65,17 @@ export function DropshipView({ hasAccess, requestHref, countryName, items, total
             <Icon icon={KeyRound} size="md" className="mt-0.5 shrink-0 text-ods-blue" />
             <div className="flex flex-col gap-1">
               <S id="ds-gate" className="m-0 text-ods-h2 text-ods-navy">
-                {launchList ? 'Octopus Dropship opens soon' : 'Request access to see prices'}
+                {launchList ? 'Octopus Dropship opens soon' : 'Start dropshipping to see prices'}
               </S>
               <p className="m-0 text-ods-body">
                 {launchList
-                  ? 'Join the launch list and we tell you when it opens. Prices and landed costs show after your access is approved.'
-                  : 'Your price and the landed cost to your countries show after your dropship access is approved.'}
+                  ? 'Join the launch list and we tell you when it opens. Prices and landed costs show once it opens.'
+                  : 'Your price and the landed cost to your countries show right away once you open Dropshipping.'}
               </p>
             </div>
           </div>
           <NamedTabLink href={requestHref} tab="account" className={buttonClass('primary', 'md')} data-testid="dropship-request-access">
-            {launchList ? 'Join the launch list' : 'Request access'}
+            {launchList ? 'Join the launch list' : 'Start dropshipping'}
           </NamedTabLink>
         </section>
       ) : null}

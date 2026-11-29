@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Skeleton } from '@octopus/ui/components/states';
-import { countryName, getShopFrameData, loadSectionItems } from '../_lib/loaders';
+import { activateMyDropship } from '@/lib/dropship';
+import { countryName, getShopFrameData, loadDropshipCatalogCards, loadSectionItems, resolveCategory } from '../_lib/loaders';
 import type { DropshipCardModel } from '../_lib/cards';
 import { DropshipView } from './_components/dropship-view';
 
@@ -10,10 +11,10 @@ export const metadata: Metadata = { title: 'Dropshipping products', robots: { in
 type SP = Promise<{ category?: string }>;
 
 /**
- * ODS T4 · /shop/dropship. Access = Dropship v2 UI on AND company_services.dropship = on (getShopFrameData →
- * viewer.dropshipAccess, same rule as today's DropshipRail). Data = loadSectionItems('dropship'): with access
- * get_dropship_catalogue(country) (allowlisted columns; only id, title, first image, stock and the best route reach the
- * card), without access the public products list (octopus_dropship) with NO price fields.
+ * ODS T4 · /shop/dropship.
+ * Open access: when Dropship v2 UI is ON and the customer has not yet visited Dropshipping (and isn't paused/closed),
+ * visiting /shop/dropship activates Dropship self-serve immediately and displays the catalogue with landed costs.
+ * Without v2 UI (Live flag off) or when paused/closed, only public dropship titles/images are shown (no prices).
  */
 export default function ShopDropshipPage({ searchParams }: { searchParams: SP }) {
   return (
@@ -27,21 +28,33 @@ export default function ShopDropshipPage({ searchParams }: { searchParams: SP })
 
 async function Content({ searchParams }: { searchParams: SP }) {
   const [sp, { viewer }] = await Promise.all([searchParams, getShopFrameData()]);
+  let hasAccess = viewer.dropshipAccess;
+  if (viewer.dropshipV2 && !hasAccess && !viewer.dropshipPausedOrClosed) {
+    const act = await activateMyDropship();
+    if (act.ok) hasAccess = true;
+  }
   let items: DropshipCardModel[] = [];
   let total = 0;
   let error = false;
   try {
-    const r = await loadSectionItems('dropship', { category: sp.category ?? null, limit: 48 });
-    items = r.items.filter((m): m is DropshipCardModel => m.kind === 'dropship');
-    total = r.total;
+    if (hasAccess && !viewer.dropshipAccess) {
+      const cat = sp.category ? await resolveCategory(sp.category) : null;
+      const r = await loadDropshipCatalogCards({ country: viewer.country, category: cat?.name ?? null, requestHref: viewer.dropshipRequestHref, limit: 48 });
+      items = r.items;
+      total = r.total;
+    } else {
+      const r = await loadSectionItems('dropship', { category: sp.category ?? null, limit: 48 });
+      items = r.items.filter((m): m is DropshipCardModel => m.kind === 'dropship');
+      total = r.total;
+    }
   } catch {
     error = true;
   }
   return (
     <DropshipView
-      hasAccess={viewer.dropshipAccess}
+      hasAccess={hasAccess}
       requestHref={viewer.dropshipRequestHref}
-      countryName={viewer.dropshipAccess ? countryName(viewer.country) : undefined}
+      countryName={hasAccess ? countryName(viewer.country) : undefined}
       items={items}
       total={total}
       error={error}

@@ -44,7 +44,6 @@ export function MerchantsScreen({
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(merchants[0]?.org_id ?? null);
 
   const selectedMerchant = merchants.find((m) => m.org_id === selectedOrgId) ?? merchants[0] ?? null;
-  const pendingRequests = requests.filter((r) => r.status === 'pending');
 
   function runAction(fn: () => Promise<StaffActionResult>) {
     setError(null);
@@ -69,7 +68,7 @@ export function MerchantsScreen({
       <SalesPageHead
         crumbs={[{ label: 'Dropshipping', href: '/office/dropship' }, { label: 'Merchants' }]}
         title="Merchants"
-        subtitle="Dropship merchants, their stores, wallets, plans and access requests."
+        subtitle="Dropship merchants, their stores, wallets, plans and access history."
         meta={!canEdit ? <StatusPill tone="neutral">Read-only</StatusPill> : undefined}
       />
 
@@ -77,9 +76,9 @@ export function MerchantsScreen({
         variant="strip"
         label="Dropship merchants summary"
         items={[
-          { label: 'Pending access requests', value: pendingRequests.length },
           { label: 'Total merchants', value: merchants.length },
           { label: 'Active', value: merchants.filter((m) => m.dropship_status === 'on').length },
+          { label: 'Verified KYC', value: merchants.filter((m) => m.kyc_status === 'verified').length },
           { label: 'Low wallet', value: merchants.filter((m) => m.dropship_status === 'on' && m.wallet_cash_cents < 2000).length },
         ]}
       />
@@ -96,17 +95,22 @@ export function MerchantsScreen({
         </InlineNotice>
       ) : null}
 
-      <Panel title={`Access requests (${pendingRequests.length})`} headingLevel={2} bodyClassName="p-0">
-        {pendingRequests.length === 0 ? (
+      <Panel
+        title={`Access requests history (${requests.length})`}
+        description="Dropshipping is open self-serve with no staff approval step; past and legacy requests stay here for history."
+        headingLevel={2}
+        bodyClassName="p-0"
+      >
+        {requests.length === 0 ? (
           <div data-testid="staff-access-requests-empty">
             <EmptyState
-              title="No pending access requests"
-              description="Requests submitted from Start dropshipping arrive here for review."
+              title="No access request history"
+              description="Dropshipping is self-serve — companies open Dropshipping straight away without an access request. KYC is still required before real orders or payments."
               headingLevel={3}
             />
           </div>
         ) : (
-          <DsScrollRegion label="Pending access requests" testId="staff-access-requests">
+          <DsScrollRegion label="Access requests history" testId="staff-access-requests">
             <table className="ds-tbl min-w-[860px]">
               <thead>
                 <tr>
@@ -114,77 +118,78 @@ export function MerchantsScreen({
                   <th scope="col">KYC</th>
                   <th scope="col">Platform &amp; store</th>
                   <th scope="col">Countries</th>
-                  <th scope="col">Expected orders</th>
-                  <th scope="col">Decision (reason required)</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Decision / history</th>
                 </tr>
               </thead>
               <tbody>
-                {pendingRequests.map((req) => {
+                {requests.map((req) => {
                   const kycOk = req.kyc_status === 'verified';
                   return (
                     <tr key={req.id} data-testid={`access-request-row-${req.org_id}`}>
                       <td>
                         <strong className="font-semibold text-ods-navy">{req.org_name}</strong>
-                        <div className="text-ods-small text-ods-slate">Requested {fmtDate(req.created_at)}</div>
+                        <div className="text-ods-small text-ods-slate">Requested {fmtDate(req.created_at)} · {req.expected_orders_band}</div>
                       </td>
                       <td>
-                        <StatusPill tone={kycOk ? 'success' : 'danger'}>{kycOk ? 'Verified' : 'Not verified'}</StatusPill>
+                        <StatusPill tone={kycOk ? 'success' : 'warning'}>{kycOk ? 'Verified' : req.kyc_status}</StatusPill>
                       </td>
                       <td>
                         <span className="capitalize">{req.store_platform}</span>
                         {req.store_address ? <div className="font-mono text-ods-small text-ods-slate">{req.store_address}</div> : null}
                       </td>
                       <td>{req.countries.map((c) => COUNTRY_NAMES[c] ?? c).join(', ')}</td>
-                      <td>{req.expected_orders_band}</td>
                       <td>
-                        {!kycOk ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled
-                            disabledReason="Verify KYC before approving"
-                            data-testid={`request-kyc-needed-${req.org_id}`}
-                          >
-                            KYC needed first
-                          </Button>
-                        ) : canEdit ? (
-                          <form
-                            action={(fd) => runAction(() => decideDropshipAccessRequestAction(fd))}
-                            className="flex flex-wrap items-center gap-2"
-                          >
-                            <input type="hidden" name="request_id" value={req.id} />
-                            <input
-                              name="reason"
-                              required
-                              aria-label={`Reason for ${req.org_name}`}
-                              placeholder="Reason (required)"
-                              disabled={pending}
-                              data-testid={`request-reason-${req.org_id}`}
-                              className={`${ODS_INPUT_CLS} min-w-[180px] flex-1`}
-                            />
-                            <button
-                              type="submit"
-                              name="decision"
-                              value="approve"
-                              disabled={pending}
-                              data-testid={`approve-request-${req.org_id}`}
-                              className={buttonClass('primary', 'sm')}
+                        <StatusPill tone={req.status === 'approved' ? 'success' : req.status === 'rejected' ? 'danger' : 'info'}>
+                          {req.status === 'pending' ? 'Pending (legacy)' : req.status}
+                        </StatusPill>
+                      </td>
+                      <td>
+                        {req.status === 'pending' ? (
+                          canEdit ? (
+                            <form
+                              action={(fd) => runAction(() => decideDropshipAccessRequestAction(fd))}
+                              className="flex flex-wrap items-center gap-2"
                             >
-                              Approve
-                            </button>
-                            <button
-                              type="submit"
-                              name="decision"
-                              value="reject"
-                              disabled={pending}
-                              data-testid={`reject-request-${req.org_id}`}
-                              className={buttonClass('secondary', 'sm')}
-                            >
-                              Reject
-                            </button>
-                          </form>
+                              <input type="hidden" name="request_id" value={req.id} />
+                              <input
+                                name="reason"
+                                required
+                                aria-label={`Reason for ${req.org_name}`}
+                                placeholder="Reason (required)"
+                                disabled={pending}
+                                data-testid={`request-reason-${req.org_id}`}
+                                className={`${ODS_INPUT_CLS} min-w-[180px] flex-1`}
+                              />
+                              <button
+                                type="submit"
+                                name="decision"
+                                value="approve"
+                                disabled={pending}
+                                data-testid={`approve-request-${req.org_id}`}
+                                className={buttonClass('primary', 'sm')}
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="submit"
+                                name="decision"
+                                value="reject"
+                                disabled={pending}
+                                data-testid={`reject-request-${req.org_id}`}
+                                className={buttonClass('secondary', 'sm')}
+                              >
+                                Reject
+                              </button>
+                            </form>
+                          ) : (
+                            <span className="text-ods-small text-ods-slate">Read-only</span>
+                          )
                         ) : (
-                          <span className="text-ods-small text-ods-slate">Read-only</span>
+                          <div className="text-ods-small">
+                            <div className="text-ods-navy">{req.decision_reason ?? '—'}</div>
+                            {req.decided_at ? <div className="text-ods-slate">{fmtDate(req.decided_at)}</div> : null}
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -200,7 +205,7 @@ export function MerchantsScreen({
         {merchants.length === 0 ? (
           <EmptyState
             title="No dropship merchants yet"
-            description="Approved merchants appear here with their wallet, return profile and order counts."
+            description="Merchants who have opened Dropshipping appear here with their wallet, return profile and order counts."
             headingLevel={3}
           />
         ) : (
@@ -352,8 +357,7 @@ export function MerchantsScreen({
                           name="status"
                           value="on"
                           size="sm"
-                          disabled={pending || selectedMerchant.kyc_status !== 'verified'}
-                          disabledReason={selectedMerchant.kyc_status !== 'verified' ? 'KYC verification required before reactivating' : undefined}
+                          disabled={pending}
                           data-testid="reactivate-merchant-btn"
                         >
                           Reactivate

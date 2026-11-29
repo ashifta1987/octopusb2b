@@ -29,7 +29,7 @@ export async function OdsPublicDropshipPage() {
     ...(feeText ? [['What does it cost?', `Plan fees: free while they’re off. Each order: product + processing (${feeText}) + shipping + duties.`] as [string, string]] : []),
     ...(countryText ? [['Which countries?', `${countryText} at launch.`] as [string, string]] : []),
     ['When can I connect Shopify?', 'In the next release. You can browse and request products now.'],
-    ['Who can join?', 'Companies that pass our verification (KYC).'],
+    ['Who can join?', 'Any company can open Dropshipping and browse with landed costs straight away. Company verification (KYC) is only required before placing real orders or paying.'],
   ];
 
   return (
@@ -38,7 +38,7 @@ export async function OdsPublicDropshipPage() {
         <Container className="py-12 ods-tablet:py-16">
           <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Services', href: '/#services' }, { label: 'Dropshipping' }]} />
           <div className="mt-5 max-w-[780px]">
-            <StatusPill tone="info">Early access</StatusPill>
+            <StatusPill tone="info">Open to use</StatusPill>
             <h1 id="ea-ds-h" className="mt-3 text-ods-display leading-[var(--ods-leading-display)] font-bold tracking-tight text-ods-navy">
               Sell Octopus products in your store. We pack and ship every order under your brand.
             </h1>
@@ -50,10 +50,10 @@ export async function OdsPublicDropshipPage() {
                 Create an account
               </Link>
               <Link href={login} className={buttonClass('secondary')} data-testid="public-dropship-login">
-                Log in to request access
+                Log in to start dropshipping
               </Link>
             </div>
-            <p className="mt-3 text-ods-small text-ods-slate">Open to verified companies. Our team approves each request.</p>
+            <p className="mt-3 text-ods-small text-ods-slate">Open to every company straight away. Verify your company (KYC) when ready for real orders and payments.</p>
           </div>
         </Container>
       </section>
@@ -61,10 +61,10 @@ export async function OdsPublicDropshipPage() {
       <Section id="how" title="How it works">
         <Steps
           steps={[
-            { title: 'Verify your company', body: 'Complete quick business verification once.' },
-            { title: 'Request access', body: 'Activate Dropshipping from your Octopus account.' },
+            { title: 'Open Dropshipping', body: 'Start straight away from your Octopus account — no approval wait.' },
             { title: 'Browse with landed costs', body: 'Check product, processing, shipping and duties per country.' },
-            { title: 'Connect your store (next release)', body: 'Browse and request products now; store sync opens next.' },
+            { title: 'Import & configure', body: 'Build your import list, set pricing rules and connect your store.' },
+            { title: 'Verify for real orders', body: 'Complete quick verification (KYC) before placing real orders or paying.' },
           ]}
         />
       </Section>

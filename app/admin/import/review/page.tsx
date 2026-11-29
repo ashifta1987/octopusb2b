@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { portalProducts } from '@/components/backoffice/hidden-columns';
+import { getDivisionScope } from '@/lib/divisions/scope';
 import { Card, PageHeader, EmptyState, StatusBadge, Table, Notice } from '@/components/ui';
 import { Tabs } from '@/components/admin/ui';
 import { ActionForm, RunButton } from '@/components/admin/client';
@@ -19,25 +20,24 @@ const TAB_STATUS: Record<string, string[]> = { open: ['open'], held: ['held'], d
 /** Review queue (ADDON-27 §7): each flagged row with its evidence and a one-click decision; plus buyer pricing per product. */
 export default async function ImportReviewPage({ searchParams }: { searchParams: Promise<{ tab?: string; run?: string }> }) {
   const s = await requireStaff('products', 'view', '/admin/import/review');
-  const sp = await searchParams;
+  const [sp, scope, sb] = await Promise.all([searchParams, getDivisionScope(s), createClient()]);
   const tab = sp.tab && TAB_STATUS[sp.tab] ? sp.tab : 'open';
-  const sb = await createClient();
   let q = sb.from('import_review_items').select('*').order('external_id').order('created_at').limit(500);
   if (sp.run) q = q.eq('run_id', sp.run);
   const [{ data: all }, { data: markup }] = await Promise.all([q, sb.from('site_settings').select('value').eq('key', 'pricing.default_markup_pct').maybeSingle()]);
-  const items = (all ?? []) as Item[];
+  const rawItems = (all ?? []) as Item[];
+  const pids = [...new Set(rawItems.map((i) => i.product_id).filter(Boolean))] as string[];
+  let prodQ = portalProducts(sb)
+    .select('id, external_id, title, status, listing_status, markup_pct, sell_price_mode, min_price_cents, currency, moq, price_tiers(min_qty, unit_price_cents), product_costs(supplier_cost_cents)')
+    .in('id', pids);
+  if (!scope.all) prodQ = prodQ.eq('division_id', scope.division.id);
+  const { data: prods } = pids.length ? await prodQ.order('external_id') : { data: [] };
+  const prodBy = new Map(((prods ?? []) as Prod[]).map((p) => [p.id, p]));
+  const items = scope.all ? rawItems : rawItems.filter((i) => !!i.product_id && prodBy.has(i.product_id));
   const shown = items.filter((i) => TAB_STATUS[tab].includes(i.status));
   const count = (t: string) => items.filter((i) => TAB_STATUS[t].includes(i.status)).length;
   const edit = can(s, 'products', 'edit');
   const defMarkup = Number(markup?.value ?? 25);
-
-  const pids = [...new Set(items.map((i) => i.product_id).filter(Boolean))] as string[];
-  // external_id / listing_status / markup_pct / sell_price_mode are hidden from plain products reads (migration 195):
-  // portal_products() returns them to staff with products:view (same rows the products_staff policy gives).
-  const { data: prods } = pids.length
-    ? await portalProducts(sb).select('id, external_id, title, status, listing_status, markup_pct, sell_price_mode, min_price_cents, currency, moq, price_tiers(min_qty, unit_price_cents), product_costs(supplier_cost_cents)').in('id', pids).order('external_id')
-    : { data: [] };
-  const prodBy = new Map(((prods ?? []) as Prod[]).map((p) => [p.id, p]));
 
   return (
     <>

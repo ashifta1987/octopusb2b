@@ -27,7 +27,7 @@ try {
   await db.query(`insert into account_managers(org_id, staff_user_id, is_primary) values ($1, $2, true)`, [o1, mgr]);
   const verifiedP = (await one(`select p.id from products p join suppliers s on s.id = p.supplier_id where s.verified and s.archived_at is null and p.status = 'live' limit 1`)).id;
   // an unverified supplier's product (temporarily, inside the rolled-back transaction)
-  const victim = await one(`select p.id, p.supplier_id from products p join suppliers s on s.id = p.supplier_id where p.status = 'live' and p.id <> $1 limit 1`, [verifiedP]);
+  const victim = await one(`select p.id, p.supplier_id from products p join suppliers s on s.id = p.supplier_id where p.status = 'live' and p.id <> $1 and p.supplier_id <> (select supplier_id from products where id = $1) limit 1`, [verifiedP]);
   await db.query(`update suppliers set verified = false where id = $1`, [victim.supplier_id]);
   const unverifiedP = (await one(`select id from products where supplier_id = $1 and status = 'live' limit 1`, [victim.supplier_id])).id;
 

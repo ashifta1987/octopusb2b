@@ -37,7 +37,7 @@ try {
   }
   // ── no child table got its own column ──
   const kids = (await db.query(`select table_name from information_schema.columns where column_name = 'division_id' and table_schema = 'public'
-    and table_name in ('price_tiers','product_media','product_specs','order_events','pool_events','tracking_events','invoice_lines','request_messages','request_files','turnkey_packages','turnkey_project_sources','dropship_variants','products')`)).rows;
+    and table_name in ('price_tiers','product_media','product_specs','order_events','pool_events','tracking_events','invoice_lines','request_messages','request_files','turnkey_packages','turnkey_project_sources','dropship_variants')`)).rows;
   ok(!kids.length, `child tables and the product catalogue have no own column (${kids.map((k) => k.table_name).join(',') || 'none'})`);
 
   // ── new rows keep a division (BEFORE INSERT), through the existing paths ──

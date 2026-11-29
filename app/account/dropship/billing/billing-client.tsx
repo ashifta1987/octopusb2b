@@ -16,7 +16,7 @@ import { choosePlanAction } from '../ds12-actions';
 const DOC_TYPE: Record<string, string> = { commercial_invoice: 'Tax invoice', statement: 'Weekly statement', credit_note: 'Credit note' };
 const limitText = (n: number | null, what: string) => (n == null ? `Unlimited ${what}` : `${n.toLocaleString('en-US')} ${what}`);
 
-export function BillingClient({ data }: { data: BillingPageData }) {
+export function BillingClient({ data, kycVerified = true }: { data: BillingPageData; kycVerified?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<{ tone: 'ok' | 'bad' | 'warn'; title: string; text?: string } | null>(null);
@@ -51,6 +51,16 @@ export function BillingClient({ data }: { data: BillingPageData }) {
       <DsPageHeader title="Plan and billing" icon="card" subtitle="Your plan, its limits, and every Octopus invoice and statement." />
 
       <DsNotice tone={n.tone} title={n.title} testId="billing-plan-notice">{n.text}</DsNotice>
+      {!kycVerified && data.billing_enabled && !data.free_forever && (
+        <DsNotice
+          tone="warn"
+          title="Verify your company before plan charges apply"
+          testId="billing-kyc-gate"
+          action={<DsLinkButton href="/account/kyc" variant="primary" icon="shield">Verify company</DsLinkButton>}
+        >
+          Complete company verification (KYC) before your plan payment can be charged from your wallet.
+        </DsNotice>
+      )}
       {notice && <DsNotice tone={notice.tone} title={notice.title} testId="billing-action-notice">{notice.text}</DsNotice>}
 
       <section aria-labelledby="plans-h" className="flex flex-col gap-3">
