@@ -3,6 +3,7 @@ import { getEmail } from '@/lib/adapters';
 import { createAdminClient } from '@/lib/supabase/server';
 import { BRAND } from '@/lib/brand';
 import { BRAND_METHOD, BRAND_PACK, brandDestination } from '@/lib/brand-projects';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -19,7 +20,7 @@ export async function sendBrandProjectAdminEmail(projectId: string): Promise<'se
     if (!claimed) return 'skipped';
     const [{ data: bs }, { data: company }, { data: org }, { data: mgr }, { data: prod }] = await Promise.all([
       sb.from('site_settings').select('value').eq('key', 'backup_settings').maybeSingle(),
-      sb.from('company_profile').select('email').limit(1).maybeSingle(),
+      sb.from('company_profile').select('email, legal_name, brand, registration_no, tax_id, address, phone').limit(1).maybeSingle(),
       sb.from('organizations').select('name').eq('id', claimed.org_id).maybeSingle(),
       sb.from('account_managers').select('staff_user_id').eq('org_id', claimed.org_id).eq('is_primary', true).maybeSingle(),
       claimed.product_id ? sb.from('products').select('title').eq('id', claimed.product_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -35,6 +36,7 @@ export async function sendBrandProjectAdminEmail(projectId: string): Promise<'se
       ['Branding · packaging', [BRAND_METHOD[claimed.method ?? ''], BRAND_PACK[claimed.packaging ?? '']].filter(Boolean).join(' · ')],
       ['Stock goes to', brandDestination(claimed)],
     ];
+    const footerLine = formatCompanyEmailFooter(company ?? UAE_ENTITY);
     await getEmail().send({
       to,
       subject: `[Octopus B2B] ${title}`,
@@ -42,6 +44,7 @@ export async function sendBrandProjectAdminEmail(projectId: string): Promise<'se
   <h2 style="color:${BRAND.ink};font-size:18px;margin:16px 0 8px">${esc(title)}</h2>
   <table style="font-size:14px;border-collapse:collapse">${lines.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:${BRAND.muted}">${esc(k)}</td><td style="padding:4px 0">${esc(v || '—')}</td></tr>`).join('')}</table>
   <p><a href="${esc(`${site}/admin/brand-projects/${claimed.id}`)}" style="display:inline-block;background:${BRAND.coral};color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Open in Admin</a></p>
+  <p style="font-size:12px;color:${BRAND.muted};margin-top:20px">${esc(footerLine)}</p>
 </div>`,
     }, { template: 'brand_project.submitted' });
     return 'sent';
@@ -50,4 +53,3 @@ export async function sendBrandProjectAdminEmail(projectId: string): Promise<'se
     return 'failed';
   }
 }
-

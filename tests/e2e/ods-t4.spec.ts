@@ -10,6 +10,8 @@ import { assertStagingDatabase } from '../../scripts/lib-staging-guard.mjs';
  */
 const SHOTS = process.env.ODS_SHOTS;
 const ORDER = ['sourcing', 'pools', 'dropship', '3pl', 'turnkey', 'brand'];
+// owner shop-home brief (29 Nov): everything a buyer can put in a cart first, the two add-on services together at the bottom
+const ORDER_V2 = ['sourcing', 'pools', 'dropship', 'turnkey', 'brand', '3pl'];
 
 async function axe(page: Page, label: string) {
   await page.mouse.move(0, 0);
@@ -200,7 +202,7 @@ test.describe('ODS T4 · real Shop on the new theme (@writes: temporary staging 
     await open(page, '/shop');
     await expect(page.getByTestId('shop-main')).toBeVisible();
     await expect(page.getByTestId('service-section')).toHaveCount(6);
-    expect(await page.getByTestId('service-section').evaluateAll((els) => els.map((e) => e.getAttribute('data-service')))).toEqual(ORDER);
+    expect(await page.getByTestId('service-section').evaluateAll((els) => els.map((e) => e.getAttribute('data-service')))).toEqual(ORDER_V2);
     await axe(page, '/shop');
     const listHtml: string[] = [await page.content()];
     const productHref = await page.locator('a[href^="/shop/products/"]').first().getAttribute('href').catch(() => null);

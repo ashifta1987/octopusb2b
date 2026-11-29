@@ -30,6 +30,13 @@ export type ShipmentRow = {
   dropshipOrder: string | null;
   isDropship: boolean;
   events: ShipEvent[];
+  blType?: string | null;
+  blNumber?: string | null;
+  blConsignee?: string | null;
+  blReleaseState?: string | null;
+  blReleasedAt?: string | null;
+  orderBalanceCleared?: boolean;
+  orderIncoterm?: string | null;
 };
 
 export type ReadyRow = {
@@ -43,6 +50,8 @@ export type ReadyRow = {
   currency: string;
   incoterm: string | null;
   readySince: string;
+  balanceCleared?: boolean;
+  defectOpen?: boolean;
 };
 
 /**

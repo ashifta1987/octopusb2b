@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { money } from '@/lib/format';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { createClient } from '@/lib/supabase/server';
 import { MockCheckoutClient } from './client';
 
@@ -59,7 +60,7 @@ async function MockCheckoutContent({ params }: { params: Promise<{ id: string }>
             </span>
             <h1 className="mt-1 font-serif text-xl text-ink">Octopus B2B Secure Checkout</h1>
             <p className="text-xs text-muted">
-              Merchant of record: {entity?.legal_name ?? 'Shenzhen Octopus Trading Co., Ltd.'}
+              Merchant of record: {entity?.legal_name ?? UAE_ENTITY.legal_name}
             </p>
           </div>
           <div className="text-right font-mono text-xs text-muted">

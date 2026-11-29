@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { formatDate } from '@octopus/ui/format';
 import { getPage, getPublishedTerms } from '@/components/store/data';
 import { getSiteData } from '@/lib/ods-site';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 import { Container } from '../../_components/blocks';
 import { PageHeader } from '../../_components/page-header';
 
@@ -46,6 +47,15 @@ function Prose({ text }: { text: string }) {
   );
 }
 
+function OperatorNotice({ company }: { company: Parameters<typeof formatCompanyEmailFooter>[0] }) {
+  const line = formatCompanyEmailFooter(company ?? UAE_ENTITY);
+  return (
+    <p className="mt-6 rounded-ods-control border border-ods-line bg-ods-surface px-4 py-3 text-ods-small text-ods-slate" data-testid="legal-operator-notice">
+      Operated by <strong className="text-ods-navy">{company?.legal_name || UAE_ENTITY.legal_name}</strong> · {line}
+    </p>
+  );
+}
+
 /** params are URL data: read inside <Suspense> so navigations stay instant (Cache Components). */
 export default function LegalPage({ params }: { params: Params }) {
   return (
@@ -80,7 +90,10 @@ async function LegalContent({ params }: { params: Params }) {
           </p>
         </PageHeader>
         <Container className="py-8">
-          <nav aria-label="Sections" className={docCls}>
+          <div className="mx-auto max-w-[860px]">
+            <OperatorNotice company={company} />
+          </div>
+          <nav aria-label="Sections" className={`${docCls} mt-4`}>
             <h2 className="text-ods-h2 font-bold text-ods-navy">Contents</h2>
             <ol className="mt-3 grid gap-x-6 gap-y-1 ods-tablet:grid-cols-2">
               {terms.sections.map((s) => (
@@ -119,6 +132,7 @@ async function LegalContent({ params }: { params: Params }) {
         <Container className="py-8">
           <div className={docCls}>
             <Prose text={page.body} />
+            <OperatorNotice company={company} />
           </div>
         </Container>
       </article>
@@ -131,7 +145,7 @@ async function LegalContent({ params }: { params: Params }) {
       <Container className="py-8">
         <div className={docCls}>
           <p className="text-ods-body text-ods-text">
-            The owner is preparing this text.{' '}
+            The owner is preparing this text for {company?.legal_name || UAE_ENTITY.legal_name} (trading as {company?.brand || UAE_ENTITY.trading_as}).{' '}
             {company?.email ? (
               <>
                 Contact us at{' '}
@@ -150,6 +164,7 @@ async function LegalContent({ params }: { params: Params }) {
               </>
             )}
           </p>
+          <OperatorNotice company={company} />
         </div>
       </Container>
     </article>

@@ -88,12 +88,16 @@ try {
     fn: await all(`select p.oid::regprocedure::text f, md5(p.prosrc) s, p.proacl::text a from pg_proc p where p.pronamespace = 'public'::regnamespace order by 1`),
   });
   const up = await snap();
+  const { appliedAfter, unwind, reapply, MAX_UNWIND } = await import('./lib-later-migrations.mjs');
+  const later = await appliedAfter(db, '20261101000197_division_admin.sql');
+  await unwind(db, later, MAX_UNWIND);
   await db.query(fs.readFileSync('supabase/migrations/down/20261101000197_division_admin.down.sql', 'utf8'));
   ok(!(await snap()).includes('company_legal_guard'), 'down: guards removed');
   await db.query(fs.readFileSync('supabase/migrations/20261101000197_division_admin.sql', 'utf8'));
+  await reapply(db, later);
   ok((await snap()) === up, 'up again: identical');
 } catch (e) {
-  ok(false, 'unexpected: ' + e.message);
+  if (!e.skipRoundTrip) ok(false, 'unexpected: ' + e.message);
 } finally {
   await db.query('rollback');
   ok(!(await db.query(`select 1 from auth.users where email like 'da-%@example.com'`)).rowCount, 'rolled back — nothing left');

@@ -10,7 +10,14 @@ import { OrderRecord } from '../_components/order-record';
 import { OrderRecordSkeleton } from '../_components/order-record-skeleton';
 import { loadOrderRecord } from '../_lib/order-data';
 import { isOrderRecordTab, orderPerms } from '../_lib/order-core';
-import { moveOrderAction, recordOrderPaymentAction } from '../actions';
+import {
+  issueQcReportAction,
+  moveOrderAction,
+  recordOrderPaymentAction,
+  releaseBlAction,
+  resolveDefectAction,
+  saveQcReportAction,
+} from '../actions';
 
 export const metadata = { title: 'Order' };
 
@@ -34,7 +41,14 @@ async function OrderContent({ params, searchParams }: Props) {
       approvalLimitMinor={readiness && readiness.ok ? readiness.data.limitMinor : null}
       tab={isOrderRecordTab(rawTab) ? rawTab : 'overview'}
       payOpen={first(sp.pay) === '1'}
-      actions={{ recordPayment: recordOrderPaymentAction, move: moveOrderAction }}
+      actions={{
+        recordPayment: recordOrderPaymentAction,
+        move: moveOrderAction,
+        saveQcReport: saveQcReportAction,
+        issueQcReport: issueQcReportAction,
+        resolveDefect: resolveDefectAction,
+        releaseBl: releaseBlAction,
+      }}
     />
   );
 }

@@ -3,6 +3,7 @@ import { Card } from '@octopus/ui/components/card';
 import { EmptyState, Skeleton } from '@octopus/ui/components/states';
 import { Money } from '@octopus/ui/components/money';
 import { StatusPill } from '@octopus/ui/components/status-pill';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { OdsButton } from '../../orders/_components/ods-button';
 import { curLabel, dateText, docPdfHref, moneyText, units } from '../../orders/_lib/commerce-format';
 import { PageHead, PanelError } from '../../orders/_components/commerce-ui';
@@ -17,6 +18,7 @@ export type InvoicesViewProps = {
   filter: InvoiceFilter;
   status: 'ready' | 'loading' | 'error';
   rows?: InvoiceRowWithKey[] | null;
+  issuerName?: string;
   payProforma?: PayProformaAction;
   base?: string;
   /** SaaS plans panel: undefined = not loaded here, null = failed on its own */
@@ -25,7 +27,7 @@ export type InvoicesViewProps = {
 };
 
 /** ODS /account/invoices (6.7, Match: C_Invoices + M_). Presentational. PDFs via today's /api/documents/[id]/pdf. */
-export function InvoicesView({ filter, status, rows, payProforma, base = '/account/invoices', saas, subscribeSaas }: InvoicesViewProps) {
+export function InvoicesView({ filter, status, rows, issuerName = UAE_ENTITY.legal_name, payProforma, base = '/account/invoices', saas, subscribeSaas }: InvoicesViewProps) {
   const head = (
     <PageHead
       title="Invoices and documents"
@@ -88,7 +90,7 @@ export function InvoicesView({ filter, status, rows, payProforma, base = '/accou
           <h2 id="docs-h" className="m-0 text-ods-h2 font-bold text-ods-navy">
             Documents
           </h2>
-          <p className="m-0 mt-1 text-ods-small text-ods-slate">Issued by Shenzhen Octopus Trading Co., Ltd.</p>
+          <p className="m-0 mt-1 text-ods-small text-ods-slate">Issued by {issuerName}.</p>
         </div>
         {rows.length === 0 ? (
           <EmptyState title="No documents yet" description="Invoices and receipts appear here as soon as they are issued." />
@@ -184,4 +186,3 @@ function RowActions({ r, payProforma }: { r: InvoiceRowWithKey; payProforma?: Pa
     </span>
   );
 }
-

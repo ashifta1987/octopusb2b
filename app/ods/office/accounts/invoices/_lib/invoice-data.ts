@@ -34,7 +34,7 @@ type Sb = Awaited<ReturnType<typeof createClient>>;
 
 /** typed as string on purpose: the literal select parser hits TS2589 on this many embeds; rows are cast to DocRow. */
 const COLS: string =
-  'id, number, doc_type, org_id, order_id, division_id, amount_cents, paid_cents, currency, status, due_at, payment_option, last_reminder_stage, created_at, data, organizations(name), divisions(code), orders(code, total_cents, paid_cents, currency)';
+  'id, number, doc_type, org_id, order_id, division_id, amount_cents, paid_cents, currency, status, due_at, payment_option, last_reminder_stage, created_at, data, organizations(name), divisions(code), orders!documents_order_id_fkey(code, total_cents, paid_cents, currency)';
 
 /** The few PostgREST filter methods the loader uses (keeps the builder's own type through `as T`). */
 type Filterable = {

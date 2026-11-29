@@ -213,17 +213,22 @@ export async function AboutView() {
             <div className="flex-[1_1_460px] min-w-0 flex flex-col gap-2.5">
               <span className={eyebrow}>{t('about.company.eyebrow', 'Company details')}</span>
               <h2 id="co-h" className="text-[24px] sm:text-[28px] font-extrabold leading-[1.15]">{company.legal_name}</h2>
+              {company.legal_name_ar && <div className="text-[15px] text-muted" lang="ar" dir="rtl">{company.legal_name_ar}</div>}
               {company.legal_name_cn && <div className="text-[15px] text-muted" lang="zh-CN">{company.legal_name_cn}</div>}
               <dl className="mt-1.5 flex flex-col gap-1.5 text-[14px] text-black">
                 {([
+                  ['Trading as:', company.brand],
+                  ['Licence / Reg.:', company.registration_no],
+                  ['TRN / Tax ID:', company.tax_id],
                   ['Registered:', company.registered_in],
+                  ['Address:', company.address],
                   ['T&C governed by:', company.governing_law],
                   ['Director:', company.contact_person],
                   ['General email:', company.email && <a href={`mailto:${company.email}`} className="inline-flex items-center min-h-11 hover:text-coral-text">{company.email}</a>],
-                  ['WhatsApp sales:', company.phone && (wa ? <a href={wa} target="_blank" rel="noopener noreferrer" className="mono hover:text-coral-text">{company.phone}</a> : <span className="mono">{company.phone}</span>)],
+                  ['Phone / WhatsApp:', company.phone && (wa ? <a href={wa} target="_blank" rel="noopener noreferrer" className="mono hover:text-coral-text">{company.phone}</a> : <span className="mono">{company.phone}</span>)],
                 ] as [string, ReactNode][]).filter(([, v]) => v).map(([k, v]) => (
                   <div key={k} className="flex flex-wrap gap-x-2">
-                    <dt className="font-semibold text-ink sm:min-w-[110px]">{k}</dt><dd className="min-w-0 break-words">{v}</dd>
+                    <dt className="font-semibold text-ink sm:min-w-[130px]">{k}</dt><dd className="min-w-0 break-words">{v}</dd>
                   </div>
                 ))}
               </dl>

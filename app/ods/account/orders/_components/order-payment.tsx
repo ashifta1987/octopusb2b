@@ -11,6 +11,7 @@ import { Money } from '@octopus/ui/components/money';
 import { StatusPill } from '@octopus/ui/components/status-pill';
 import { Textarea } from '@octopus/ui/components/input';
 import type { PaymentServiceCode, PaymentTargetType } from '@/lib/payments';
+import { NON_CONFORMITY_NOTICE } from '@/lib/orders/gates';
 import { curLabel, moneyText, units } from '../_lib/commerce-format';
 import { walletCovers } from '../_lib/order-logic';
 import type { OrderDetailVM, OrderPaymentPanelVM } from '../_lib/order-types';
@@ -137,6 +138,9 @@ export function OrderPaymentCard({ order, actions }: { order: Pick<OrderDetailVM
           <Money amount={units(m.due ? m.due.amount : m.balanceCents)} currency={cur} />
         </KV>
       </dl>
+      <p className="m-0 mt-3 text-ods-small text-ods-slate" data-testid="payment-non-conformity-notice">
+        {NON_CONFORMITY_NOTICE}
+      </p>
 
       {!order.showPayment ? null : !p ? (
         <div className="mt-3">

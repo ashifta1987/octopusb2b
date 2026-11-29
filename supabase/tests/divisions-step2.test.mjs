@@ -24,7 +24,13 @@ try {
   ok(divs.every((d) => d.status === 'active'), 'all active');
   ok(!!(await one(`select to_regclass('division_members') t`)).t, 'division_members exists');
   const cp = await one(`select legal_name, registration_no, tax_id from company_profile where id = 1`);
-  ok(cp.legal_name === 'Shenzhen Octopus Trading Co., Ltd.' && cp.registration_no === null && cp.tax_id === null, 'legal company: name set, registration no. + tax ID empty (not invented)');
+  const isUae = cp.legal_name === 'Sanford Middle East DWC LLC';
+  ok(
+    isUae
+      ? cp.registration_no === 'Licence 1156, Dubai Aviation City Corporation' && cp.tax_id === '100074493600003'
+      : cp.legal_name === 'Shenzhen Octopus Trading Co., Ltd.' && cp.registration_no === null && cp.tax_id === null,
+    `legal company: ${cp.legal_name} (reg: ${cp.registration_no ?? 'empty'}, tax: ${cp.tax_id ?? 'empty'})`,
+  );
   // ── columns, FKs, indexes, NOT NULL ──
   for (const t of TABLES) {
     const c = await one(`select is_nullable from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = 'division_id'`, [t]);

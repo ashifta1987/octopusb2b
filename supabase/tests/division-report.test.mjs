@@ -1,10 +1,6 @@
-// Divisions step 5b/5c (migrations 199 + 200): division_report().
-// Revenue counts from the TAX INVOICE (invoices − credit notes + non-proforma ledger revenue); proformas are "Pipeline". STAGING ONLY, rolled back, acting as each user via JWT claims.
-//  · a company-wide Admin gets six division rows + "Advertising" + "Company-wide (other)"; revenue per division equals
-//    the ledger (revenue accounts, by the journal's division); advertising is its own line; company total = sum of rows
-//  · orders and open work per division match direct counts
-//  · Dropshipping staff see only the Dropshipping row (no company-wide lines); a customer is refused
-//  · 199 down → up identical
+// Divisions step 5b/5c (migrations 199 + 200 + 272): division_report().
+// Revenue counts from the TAX INVOICE (invoices − credit notes + non-proforma ledger revenue, strictly ex-VAT);
+// proformas are "Pipeline". STAGING ONLY, rolled back, acting as each user via JWT claims.
 // Run: node supabase/tests/division-report.test.mjs
 import pg from 'pg'; import fs from 'node:fs';
 import { loadStagingEnvOrExit, assertStagingDatabase } from '../../scripts/lib-staging-guard.mjs';
@@ -30,13 +26,14 @@ try {
   const ds = await user('rep-ds@example.com', 'operations', 'DS');
   const cust = await user('rep-cust@example.com');
 
-  // expected values straight from the tables (as the database owner)
+  // expected values straight from the tables (as the database owner, ex-VAT for documents)
   const exp = {};
   const NOT_PF = `coalesce(j.idempotency_key, '') !~ '^(pi|poolpi|doc-ar):' and not (j.ref_type = 'document' and exists (select 1 from documents x where x.id = j.ref_id and x.doc_type = 'proforma_invoice'))`;
+  const DOC_NET = `coalesce(subtotal_cents, greatest(0::bigint, coalesce(amount_cents, 0) - coalesce(vat_cents, 0)), 0)`;
   for (const r of await all(`select d.code,
       coalesce((select sum(le.credit_cents - le.debit_cents) from journals j join ledger_entries le on le.journal_id = j.id
         join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where j.division_id = d.id and ${NOT_PF}), 0)
-      + coalesce((select sum(case doc_type when 'credit_note' then -amount_cents else amount_cents end) from documents
+      + coalesce((select sum(case doc_type when 'credit_note' then -(${DOC_NET}) else (${DOC_NET}) end) from documents
         where division_id = d.id and doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0) net,
       coalesce((select sum(amount_cents - coalesce(paid_cents, 0)) from documents p where p.division_id = d.id and p.doc_type = 'proforma_invoice' and coalesce(p.status, '') not in ('void', 'cancelled', 'invoiced')
         and not (p.order_id is not null and exists (select 1 from documents i where i.order_id = p.order_id and i.doc_type = 'commercial_invoice'))), 0) pipe,
@@ -59,7 +56,7 @@ try {
   ok(divRows.map((r) => r.division_code).join(',') === 'DS,MMB,SRC,POOL,TK,3PL' && rows.some((r) => r.line === 'advertising') && rows.some((r) => r.line === 'company'), `admin: six divisions + Advertising + Company-wide (${rows.map((r) => r.division_code ?? r.line).join(', ')})`);
   const sumMap = (m) => Object.values(m ?? {}).reduce((a, b) => a + Number(b), 0);
   const bad = divRows.filter((r) => sumMap(r.revenue_by_currency) !== exp[r.division_code].rev || sumMap(r.pipeline_by_currency) !== exp[r.division_code].pipe || r.orders_count !== exp[r.division_code].orders || r.open_work !== exp[r.division_code].work);
-  ok(bad.length === 0, `revenue (tax invoices − credit notes + other ledger revenue), pipeline, orders and open work per division match${bad.length ? ' — differ: ' + bad.map((r) => r.division_code).join(',') : ''} (${divRows.map((r) => `${r.division_code} rev ${sumMap(r.revenue_by_currency)} · pipeline ${sumMap(r.pipeline_by_currency)} · ${r.orders_count} orders · ${r.open_work} open`).join(' | ')})`);
+  ok(bad.length === 0, `revenue (tax invoices − credit notes + other ledger revenue, ex-VAT), pipeline, orders and open work per division match${bad.length ? ' — differ: ' + bad.map((r) => r.division_code).join(',') : ''} (${divRows.map((r) => `${r.division_code} rev ${sumMap(r.revenue_by_currency)} · pipeline ${sumMap(r.pipeline_by_currency)} · ${r.orders_count} orders · ${r.open_work} open`).join(' | ')})`);
   const mmb = divRows.find((r) => r.division_code === 'MMB');
   ok(exp.MMB.pfLedger > 0 && sumMap(mmb.pipeline_by_currency) > 0 && mmb.pipeline_count > 0, `proformas are pipeline, not revenue (Make My Brand: ${exp.MMB.pfLedger} cents of proforma postings left out of revenue; pipeline ${sumMap(mmb.pipeline_by_currency)} in ${mmb.pipeline_count} proforma(s))`);
   const advRow = rows.find((r) => r.line === 'advertising');
@@ -67,7 +64,7 @@ try {
   const total = rows.reduce((a, r) => a + Number(r.revenue_converted_minor), 0);
   const expTotal = Number((await one(`select coalesce((select sum(convert_amount((le.credit_cents - le.debit_cents)::bigint, la.currency, current_platform_currency())) from ledger_entries le
       join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' join journals j on j.id = le.journal_id where ${NOT_PF}), 0)
-    + coalesce((select sum(convert_amount(case doc_type when 'credit_note' then -amount_cents else amount_cents end, coalesce(currency, 'USD'), current_platform_currency()))
+    + coalesce((select sum(convert_amount(case doc_type when 'credit_note' then -(${DOC_NET}) else (${DOC_NET}) end, coalesce(currency, 'USD'), current_platform_currency()))
       from documents where doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0) n`)).n);
   ok(total === expTotal, `company total = sum of the lines = tax invoices − credit notes + other ledger revenue (${total}); pipeline not included`);
   const noTest = await all(`select * from division_report(null, null, false)`);

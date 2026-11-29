@@ -145,7 +145,7 @@ try {
   const proposer = await mkUser('proposer', 'admin');
   const approver = await mkUser('approver', 'admin');
   await db.query(`insert into warehouse_staff(user_id, warehouse_code, role) values ($1, 'FS-01', 'admin'), ($2, 'FS-01', 'packer')`, [whAdmin, packer]);
-  const orgA = (await one(`insert into organizations(name, country, is_seed) values ('W6 Client Lamps', 'AE', true) returning id`)).id;
+  const orgA = (await one(`insert into organizations(name, country, is_seed) values ('W6 Client Lamps', 'GB', true) returning id`)).id;
   const orgB = (await one(`insert into organizations(name, country, is_seed) values ('W6 Client Other', 'DE', true) returning id`)).id;
   const custA = await mkUser('custa');
   const custB = await mkUser('custb');

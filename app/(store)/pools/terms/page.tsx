@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { fmtDate } from '@/lib/format';
+import { getSiteContent } from '@/lib/content';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 import { getGroupBuyTerms } from '@/components/store/data';
 import { Breadcrumbs, JsonLd, breadcrumbLd, Prose } from '@/components/store/seo';
 
@@ -21,13 +23,16 @@ export default function GroupBuyTermsPage() {
 }
 
 async function Terms() {
-  const t = await getGroupBuyTerms();
+  const [t, { company }] = await Promise.all([getGroupBuyTerms(), getSiteContent()]);
   const crumbs = [{ name: 'Home', href: '/' }, { name: 'Group buying pools', href: '/pools' }, { name: 'Group Buy Terms', href: '/pools/terms' }];
   return (
     <div className="max-w-[860px] mx-auto px-4 sm:px-8 py-8">
       <JsonLd data={breadcrumbLd(crumbs)} />
       <Breadcrumbs items={crumbs} />
       <h1 className="text-[30px] sm:text-[36px] font-extrabold mt-4">Group Buy Terms</h1>
+      <p className="mt-3 rounded-[10px] border border-line bg-white px-4 py-2.5 text-xs text-muted" data-testid="legal-operator-notice">
+        {formatCompanyEmailFooter(company ?? UAE_ENTITY)}
+      </p>
       {t ? (
         <>
           <p className="text-sm text-muted mt-2">Version <span className="mono">{t.version}</span>{t.published_at && <> · published {fmtDate(t.published_at)}</>}. Every pledge records the version you agreed to.</p>

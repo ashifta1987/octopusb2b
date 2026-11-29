@@ -61,13 +61,14 @@ try {
   const schemaChk = await one(`
     select
       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders') so_cols,
+      (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders' and column_name in ('subtotal_cents','vat_rate_bp','vat_cents','vat_label')) vat_cols,
       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_order_items') soi_cols,
       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders' and column_name='kind') has_kind,
       (select count(*)::int from information_schema.tables where table_schema='public' and table_name='store_order_lines') has_dup_lines
   `);
   ok(
-    schemaChk.has_kind === 1 && schemaChk.has_dup_lines === 0 && schemaChk.so_cols === 40 && schemaChk.soi_cols === 15,
-    `store_orders has kind column (40 cols total) + store_order_items (15 cols), 0 duplicate store_order_lines`,
+    schemaChk.has_kind === 1 && schemaChk.has_dup_lines === 0 && schemaChk.so_cols === 40 + schemaChk.vat_cols && schemaChk.soi_cols === 15,
+    `store_orders has kind column (${schemaChk.so_cols} cols total, incl. ${schemaChk.vat_cols} VAT cols) + store_order_items (15 cols), 0 duplicate store_order_lines`,
   );
 
   const anyOrg = await one(`select id from organizations where wallet_reference = 'W-10015'`);
@@ -132,7 +133,7 @@ try {
   const merchBUser = await one(`select id from auth.users where id not in ($1, $2) limit 1`, [merchA.user_id, nonDsCustomer.user_id]);
   const merchBOrg = await one(`
     insert into organizations (name, country, city, kyc_status, is_seed)
-    values ('TEST – Step3 Merchant B', 'AE', 'Dubai', 'verified', true)
+    values ('TEST – Step3 Merchant B', 'GB', 'London', 'verified', true)
     returning id
   `);
   // Use a user without staff roles for Merchant B
@@ -512,11 +513,13 @@ try {
       where document_id = $1`,
     [stmtRes.statement_id],
   );
+  const activeDefEnt = await one(`select id, code, legal_name from legal_entities where is_default and status = 'active'`);
   ok(
     /^STMT-DS-/.test(stmtDoc.number) &&
-      stmtDoc.legal_entity_id === '00000000-0000-0000-0000-000000000001' &&
-      stmtDoc.entity_code === 'SZ-OCTOPUS' &&
-      stmtDoc.data?.legal_entity_code === 'SZ-OCTOPUS' &&
+      activeDefEnt &&
+      stmtDoc.legal_entity_id === activeDefEnt.id &&
+      stmtDoc.entity_code === activeDefEnt.code &&
+      stmtDoc.data?.legal_entity_code === activeDefEnt.code &&
       stmtDoc.data?.service === 'dropship' &&
       Number(stmtDoc.data?.sample_count) === 1 &&
       Number(stmtDoc.amount_cents) === Number(soRow.total_cents) &&
@@ -553,6 +556,8 @@ try {
   );
 
   // Verify run_weekly_dropship_statements() picks up an org with ONLY a paid sample order in the prior week window!
+  // Weekly statements stamp the legal entity active at period_to (current_legal_entity_id(period_to)); periods before
+  // AE-SANFORD active_from remain on SZ-OCTOPUS, while subsequent weeks roll onto AE-SANFORD automatically.
   await db.query(
     `update store_orders
         set created_at = date_trunc('week', now() at time zone 'UTC') - interval '2 days'
@@ -560,6 +565,7 @@ try {
     [soRow.id],
   );
   const batchRes = (await one(`select public.run_weekly_dropship_statements() as r`)).r;
+  const batchEntityId = (await one(`select public.current_legal_entity_id($1::timestamptz) as id`, [batchRes.period_to])).id;
   const prevWeekStmt = await all(
     `select id, number, legal_entity_id, amount_cents, data
        from documents
@@ -569,7 +575,7 @@ try {
   ok(
     Number(batchRes.statements_generated) >= 1 &&
       prevWeekStmt.length === 1 &&
-      prevWeekStmt[0].legal_entity_id === '00000000-0000-0000-0000-000000000001' &&
+      prevWeekStmt[0].legal_entity_id === batchEntityId &&
       Number(prevWeekStmt[0].data?.sample_count) === 1,
     `Follow-up 2: run_weekly_dropship_statements() cron batch generates ${prevWeekStmt[0]?.number} for orgs with paid sample orders`,
   );

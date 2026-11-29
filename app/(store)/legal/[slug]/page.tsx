@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fmtDate } from '@/lib/format';
+import { getSiteContent } from '@/lib/content';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 import { getPublishedTerms, getPage } from '@/components/store/data';
 import { Breadcrumbs, Prose } from '@/components/store/seo';
 
@@ -27,7 +29,8 @@ export default function LegalPage({ params }: { params: Params }) {
 }
 
 async function Content({ params }: { params: Params }) {
-  const { slug } = await params;
+  const [{ slug }, { company }] = await Promise.all([params, getSiteContent()]);
+  const operatorLine = formatCompanyEmailFooter(company ?? UAE_ENTITY);
   if (slug === 'terms') {
     const t = await getPublishedTerms();
     if (!t) notFound();
@@ -36,6 +39,9 @@ async function Content({ params }: { params: Params }) {
         <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Terms of service' }]} />
         <h1 className="text-[34px] font-extrabold mt-4">Terms of service</h1>
         <p className="text-sm text-muted mt-1">Version <span className="mono font-semibold text-ink">{t.version}</span> · Effective {fmtDate(t.published_at)}</p>
+        <p className="mt-3 rounded-[10px] border border-line bg-white px-4 py-2.5 text-xs text-muted" data-testid="legal-operator-notice">
+          {operatorLine}
+        </p>
         <nav aria-label="Sections" className="card p-5 mt-6">
           <h2 className="text-base font-semibold mb-2">Contents</h2>
           <ol className="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
@@ -60,6 +66,9 @@ async function Content({ params }: { params: Params }) {
       <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: page.title }]} />
       <h1 className="text-[34px] font-extrabold mt-4">{page.title}</h1>
       <p className="text-sm text-muted mt-1">Last updated {fmtDate(page.published_at ?? page.updated_at)}</p>
+      <p className="mt-3 rounded-[10px] border border-line bg-white px-4 py-2.5 text-xs text-muted" data-testid="legal-operator-notice">
+        {operatorLine}
+      </p>
       <div className="card p-6 sm:p-8 mt-6"><Prose text={page.body} /></div>
     </article>
   );

@@ -82,7 +82,10 @@ export async function purgeTestOrgs(orgIds: string[], userIds: string[]) {
   try {
     await assertStagingOrThrow(db);
     // document numbers issued to these organisations (OCT-/CN-/PF-): given back below when they were the newest
-    const issued = (await db.query(`select number from documents where org_id = any($1) and number ~ '^(OCT|CN)-[A-Z0-9]+-[0-9]{4}-[0-9]{6}$|^PF-[0-9]{4}-[0-9]{6}$'`, [orgIds])).rows.map((r) => r.number as string);
+    const issued = (await db.query(`select number, legal_entity_id from documents where org_id = any($1) and number ~ '^(OCT|CN)-[A-Z0-9]+-[0-9]{4}-[0-9]{6}$|^PF-[0-9]{4}-[0-9]{6}$'`, [orgIds])).rows as {
+      number: string;
+      legal_entity_id: string | null;
+    }[];
     const ids = async (sql: string, p: unknown[]) => (await db.query(sql, p)).rows.map((r) => r.id as string);
     const rfqs = await ids(`select id from rfqs where org_id = any($1)`, [orgIds]);
     const quotes = await ids(`select id from quotes where rfq_id = any($1)`, [rfqs]);
@@ -125,17 +128,25 @@ export async function purgeTestOrgs(orgIds: string[], userIds: string[]) {
     }
     await db.query(`delete from ledger_accounts where org_id = any($1)`, [orgIds]).catch(() => {});
     await db.query(`delete from organizations where id = any($1)`, [orgIds]);
-    // give the numbers back only if ours were the newest in that series/year (never leaves a gap, never reuses one)
-    const series = new Map<string, number>();
-    for (const n of issued) {
-      const [, s, y, seq] = n.match(/^(OCT|CN|PF)-(?:[A-Z0-9]+-)?(\d{4})-(\d{6})$/)!;
-      const k = `${s}|${y}`; series.set(k, Math.max(series.get(k) ?? 0, Number(seq)));
+    // give the numbers back only if ours were the newest in that entity/series/year (never leaves a gap, never reuses one)
+    const series = new Map<string, { entityId: string | null; s: string; y: string; maxSeq: number }>();
+    for (const r of issued) {
+      const m = r.number.match(/^(OCT|CN|PF)-(?:[A-Z0-9]+-)?(\d{4})-(\d{6})$/);
+      if (!m) continue;
+      const [, s, y, seq] = m;
+      const k = `${r.legal_entity_id ?? ''}|${s}|${y}`;
+      const prev = series.get(k);
+      series.set(k, { entityId: r.legal_entity_id, s, y, maxSeq: Math.max(prev?.maxSeq ?? 0, Number(seq)) });
     }
-    for (const [k, ourMax] of series) {
-      const [s, y] = k.split('|');
+    for (const { entityId, s, y, maxSeq } of series.values()) {
       const like = s === 'PF' ? `PF-${y}-%` : `${s}-%-${y}-%`;
-      const left = Number((await db.query(`select coalesce(max(right(number, 6)::int), 0) m from documents where number like $1`, [like])).rows[0].m);
-      await db.query(`update document_counters set last_value = $3 where series = $1 and year = $2::int and last_value = $4`, [s, y, left, ourMax]);
+      if (entityId) {
+        const left = Number((await db.query(`select coalesce(max(right(number, 6)::int), 0) m from documents where legal_entity_id = $1 and number like $2`, [entityId, like])).rows[0].m);
+        await db.query(`update document_counters set last_value = $4 where entity_id = $1 and series = $2 and year = $3::int and last_value = $5`, [entityId, s, y, left, maxSeq]);
+      } else {
+        const left = Number((await db.query(`select coalesce(max(right(number, 6)::int), 0) m from documents where number like $1`, [like])).rows[0].m);
+        await db.query(`update document_counters set last_value = $3 where series = $1 and year = $2::int and last_value = $4`, [s, y, left, maxSeq]);
+      }
     }
     await db.query('commit');
     if (files.length) await adminClient().storage.from('request-files').remove(files);

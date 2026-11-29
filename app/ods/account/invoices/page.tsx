@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import { unstable_rethrow } from 'next/navigation';
 import { payProformaFromWallet } from '@/app/account/invoices/actions';
 import { subscribeSaasPlanAction } from '@/app/account/payment-actions';
+import { getSiteContent } from '@/lib/content';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import type { SearchParamsRecord } from '../orders/_lib/commerce-format';
 import { parseInvoiceFilter } from './_lib/invoice-logic';
 import { loadInvoices, loadSaas, type InvoiceRowWithKey } from './_lib/loaders';
@@ -27,7 +29,7 @@ export default function OdsInvoicesPage({ searchParams }: { searchParams: Promis
 
 async function Content({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   const filter = parseInvoiceFilter(await searchParams);
-  const [rows, saas] = await Promise.all([
+  const [rows, saas, site] = await Promise.all([
     loadInvoices().catch((e: unknown): InvoiceRowWithKey[] | null => {
       unstable_rethrow(e);
       return null;
@@ -36,6 +38,18 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParamsRec
       unstable_rethrow(e);
       return null;
     }),
+    getSiteContent().catch(() => null),
   ]);
-  return <InvoicesView filter={filter} status={rows ? 'ready' : 'error'} rows={rows} payProforma={payProformaFromWallet} saas={saas} subscribeSaas={subscribeSaasPlanAction} />;
+  const issuerName = site?.company?.legal_name || UAE_ENTITY.legal_name;
+  return (
+    <InvoicesView
+      filter={filter}
+      status={rows ? 'ready' : 'error'}
+      rows={rows}
+      issuerName={issuerName}
+      payProforma={payProformaFromWallet}
+      saas={saas}
+      subscribeSaas={subscribeSaasPlanAction}
+    />
+  );
 }

@@ -12,20 +12,26 @@ import { saveCompany, saveInvoicingRule } from './actions';
 export const metadata = { title: 'Company' };
 
 const LABELS: Record<string, string> = {
-  legal_name: 'Legal name', legal_name_cn: 'Legal name (Chinese)', registration_no: 'Registration no.', tax_id: 'Tax ID',
-  address: 'Registered address', address_cn: 'Registered address (Chinese)', registered_in: 'Registered in',
+  legal_name: 'Legal name',
+  legal_name_ar: 'Legal name (Arabic)',
+  legal_name_cn: 'Legal name (Chinese)',
+  registration_no: 'Licence / Registration no.',
+  tax_id: 'TRN / Tax ID',
+  address: 'Registered address',
+  address_cn: 'Registered address (Chinese)',
+  registered_in: 'Registered in',
 };
 
 /**
- * Divisions step 4 — Admin › Company: the one legal company behind all six divisions (Shenzhen Octopus Trading Co.,
- * Ltd.). Company-wide Admin only; saving asks for a fresh 2FA code; every change is in the history below.
+ * Divisions step 4 — Admin › Company: the default issuing company behind all six divisions.
+ * Company-wide Admin only; saving asks for a fresh 2FA code; every change is in the history below.
  */
 async function CompanyContent() {
   const s = await requireStaff('staff', 'view', '/admin/company');
   if (!s.isAdmin) redirect('/forbidden');
   const sb = await createClient();
   const [{ data: c }, { data: banks }, { data: hist }, { data: divs }, { data: ruleRow }] = await Promise.all([
-    sb.from('company_profile').select('legal_name, legal_name_cn, registration_no, tax_id, address, address_cn, registered_in, brand, updated_at').eq('id', 1).maybeSingle(),
+    sb.from('company_profile').select('legal_name, legal_name_ar, legal_name_cn, registration_no, tax_id, address, address_cn, registered_in, brand, updated_at').eq('id', 1).maybeSingle(),
     sb.from('company_bank_accounts').select('id, currency, bank_name, account_holder, account_number, swift, active').order('currency'),
     sb.from('audit_log').select('id, actor_id, details, created_at').eq('entity', 'company_profile').order('created_at', { ascending: false }).limit(10),
     sb.from('divisions').select('code, name, status').order('sort_order'),
@@ -45,14 +51,14 @@ async function CompanyContent() {
   return (
     <>
       <PageHeader eyebrow={<span className="eyebrow">Admin · Company</span>} title="Company"
-        subtitle="The one legal company behind all six divisions. It issues every invoice and holds every customer wallet." />
+        subtitle="The default issuing legal entity behind all six divisions. It issues every new proforma and tax invoice and holds every customer wallet." />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card title="Legal details" action={<span className="text-xs text-muted">Admin only · audited</span>}>
           <ActionForm action={saveCompany} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Save legal details"
             confirm="Save the legal company details? They print on every invoice. You may be asked for your 2FA code.">
-            {(['legal_name', 'legal_name_cn', 'registration_no', 'tax_id'] as const).map((k) => (
+            {(['legal_name', 'legal_name_ar', 'legal_name_cn', 'registration_no', 'tax_id'] as const).map((k) => (
               <Field key={k} label={LABELS[k]} htmlFor={`co-${k}`} hint={!v(k) && k !== 'legal_name' ? 'Not given yet — left empty' : undefined}>
-                <input id={`co-${k}`} name={k} defaultValue={v(k)} className="input" maxLength={400} required={k === 'legal_name'} autoComplete="off" />
+                <input id={`co-${k}`} name={k} defaultValue={v(k)} className="input" dir={k === 'legal_name_ar' ? 'rtl' : undefined} lang={k === 'legal_name_ar' ? 'ar' : undefined} maxLength={400} required={k === 'legal_name'} autoComplete="off" />
               </Field>
             ))}
             {(['address', 'address_cn'] as const).map((k) => (

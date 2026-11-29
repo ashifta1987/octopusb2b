@@ -22,7 +22,7 @@ export async function loadInvoices(): Promise<InvoiceRowWithKey[]> {
   const [{ data, error }, due] = await Promise.all([
     sb
       .from('documents')
-      .select('id, doc_type, number, amount_cents, currency, status, due_at, data, created_at, orders(code)')
+      .select('id, doc_type, number, amount_cents, currency, status, due_at, data, created_at, orders!documents_order_id_fkey(code)')
       .eq('org_id', s.org!.id)
       .in('doc_type', ['proforma_invoice', 'commercial_invoice', 'receipt', 'credit_note', 'statement'])
       .order('created_at', { ascending: false })

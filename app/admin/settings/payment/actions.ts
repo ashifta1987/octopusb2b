@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { UAE_ENTITY } from '@/lib/company-entity';
 
 export async function updatePaymentOptionSettingAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   const s = await requireStaff('finance', 'edit', '/admin/settings/payment');
@@ -51,7 +52,6 @@ export async function updatePaymentProviderSettingAction(formData: FormData): Pr
   const enabled = formData.get('enabled') === 'true' || formData.get('enabled') === 'on';
   const feeMode = String(formData.get('fee_mode') ?? 'absorb') === 'surcharge' ? 'surcharge' : 'absorb';
   const priority = Math.max(1, Math.round(Number(formData.get('priority') ?? 10)));
-  const legalEntityId = String(formData.get('legal_entity_id') ?? '00000000-0000-0000-0000-000000000001').trim();
   const methodsRaw = String(formData.get('methods') ?? 'card').trim();
   const methods = methodsRaw
     .split(',')
@@ -59,6 +59,17 @@ export async function updatePaymentProviderSettingAction(formData: FormData): Pr
     .filter(Boolean);
 
   const sb = await createClient();
+  let legalEntityId = String(formData.get('legal_entity_id') ?? '').trim();
+  if (!legalEntityId) {
+    const { data: defEnt } = await sb
+      .from('legal_entities')
+      .select('id')
+      .eq('is_default', true)
+      .eq('status', 'active')
+      .maybeSingle();
+    legalEntityId = (defEnt?.id as string | undefined) ?? UAE_ENTITY.id;
+  }
+
   const { error } = await sb
     .from('payment_provider_settings')
     .update({

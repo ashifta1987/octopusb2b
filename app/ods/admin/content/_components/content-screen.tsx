@@ -451,9 +451,12 @@ function PagesPanel({ data, perms, href, actions }: { data: Extract<ContentData,
   );
 }
 
+const LEGAL_COMPANY_FIELDS = new Set(['legal_name', 'legal_name_ar', 'legal_name_cn', 'registration_no', 'tax_id', 'address', 'address_cn', 'registered_in', 'governing_law']);
 const COMPANY_FIELDS: [string, string, boolean?][] = [
-  ['legal_name', 'Legal name'], ['brand', 'Brand'], ['tagline', 'Tagline'], ['contact_person', 'Contact person'],
-  ['phone', 'Phone'], ['whatsapp', 'WhatsApp'], ['email', 'Email'], ['website', 'Website'], ['address', 'Address', true], ['address_cn', 'Address (Chinese)', true],
+  ['legal_name', 'Legal name'], ['legal_name_ar', 'Legal name (Arabic)'], ['brand', 'Brand'], ['tagline', 'Tagline'],
+  ['registration_no', 'Licence / Registration no.'], ['tax_id', 'TRN / Tax ID'],
+  ['contact_person', 'Contact person'], ['phone', 'Phone'], ['whatsapp', 'WhatsApp'], ['email', 'Email'], ['website', 'Website'],
+  ['address', 'Address', true], ['address_cn', 'Address (Chinese)', true],
   ['legal_name_cn', 'Legal name (Chinese)'], ['registered_in', 'Registered in'], ['governing_law', 'T&C governed by'],
 ];
 const TONES = ['blue', 'rose', 'cyan', 'pink', 'amber', 'green', 'purple'];
@@ -530,23 +533,26 @@ function BranchFields({ b, editable, countries }: { b: Record<string, unknown>; 
 }
 
 function CompanyPanel({ data, perms, alert, actions }: { data: Extract<ContentData, { tab: 'company' }>; perms: PanelPerms; alert?: ReactNode; actions: ContentActions }) {
-  const { editable } = perms;
+  const { editable, isAdmin } = perms;
   return (
     <div className="grid gap-4">
       {alert}
       <Card headingLevel={2} title="Company details" description="Shown in the footer, About and Contact pages and every document">
         <OdsForm action={actions.saveCompany} submitLabel="Save company details" hideSubmit={!editable} sticky label="Company details" data-testid="company-form">
           <div className="grid gap-4 ods-tablet:grid-cols-2">
-            {COMPANY_FIELDS.map(([k, label, wide]) => (
-              <label key={k} className={cx(labelCls, wide && 'ods-tablet:col-span-2')}>
-                {label}
-                {wide ? (
-                  <textarea name={k} className={areaCls} defaultValue={data.company[k] ?? ''} disabled={!editable} />
-                ) : (
-                  <input name={k} className={fieldCls} defaultValue={data.company[k] ?? ''} required={k === 'legal_name'} disabled={!editable} type={k === 'email' ? 'email' : 'text'} />
-                )}
-              </label>
-            ))}
+            {COMPANY_FIELDS.map(([k, label, wide]) => {
+              const disabled = !editable || (LEGAL_COMPANY_FIELDS.has(k) && !isAdmin);
+              return (
+                <label key={k} className={cx(labelCls, wide && 'ods-tablet:col-span-2')}>
+                  {label}
+                  {wide ? (
+                    <textarea name={k} className={areaCls} defaultValue={data.company[k] ?? ''} disabled={disabled} />
+                  ) : (
+                    <input name={k} className={fieldCls} dir={k === 'legal_name_ar' ? 'rtl' : undefined} lang={k === 'legal_name_ar' ? 'ar' : undefined} defaultValue={data.company[k] ?? ''} required={k === 'legal_name'} disabled={disabled} type={k === 'email' ? 'email' : 'text'} />
+                  )}
+                </label>
+              );
+            })}
           </div>
         </OdsForm>
       </Card>

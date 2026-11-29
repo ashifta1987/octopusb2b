@@ -179,17 +179,21 @@ test('T4 client: white-label quote, accept, deposit paid by recorded bank transf
   const dep = page.getByTestId('tk-deposit'); // the page refreshes after the decision
   await expect(q).toContainText('Accepted');
   await expect(dep).toContainText('To pay');
-  await expect(dep.getByRole('button', { name: /Pay US\$ 1,800\.00 from wallet/ })).toBeVisible();
-  await noWhiteLabelLeak(page);
-
   const db = pgClient(); await db.connect();
-  let doc: { id: string; amount_cents: string } | null = null;
+  let doc: { id: string; amount_cents: string; expected_cents: string } | null = null;
   try {
     await assertStagingDatabase(db);
-    doc = (await db.query(`select d.id, d.amount_cents from tk_client_quotes q join documents d on d.id = q.document_id where q.project_id = $1 and q.status = 'accepted'`, [projectId])).rows[0];
+    doc = (await db.query(`select d.id, d.amount_cents, (select total_cents from compute_uae_vat(current_legal_entity_id(now()), $2, 180000)) expected_cents
+                             from tk_client_quotes q join documents d on d.id = q.document_id where q.project_id = $1 and q.status = 'accepted'`,
+      [projectId, client!.orgId])).rows[0];
   } finally { await db.end(); }
-  expect(Number(doc!.amount_cents)).toBe(180000);
-  const paid = await recordBankTransfer(doc!.id, 180000, `E2E-TK4-DEP-${stamp}`);
+  const expectedDepTotal = Number(doc!.expected_cents);
+  const expectedDepUsd = (expectedDepTotal / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  await expect(dep.getByRole('button', { name: `Pay US$ ${expectedDepUsd} from wallet` })).toBeVisible();
+  await noWhiteLabelLeak(page);
+
+  expect(Number(doc!.amount_cents)).toBe(expectedDepTotal);
+  const paid = await recordBankTransfer(doc!.id, expectedDepTotal, `E2E-TK4-DEP-${stamp}`);
   expect(paid.fully_paid).toBe(true);
   await page.reload();
   await expect(page.getByTestId('tk-deposit')).toContainText('Deposit paid');

@@ -29,9 +29,22 @@ export async function getSiteContent() {
 }
 
 export type Company = {
-  legal_name: string; brand: string | null; tagline: string | null; address: string | null; address_cn: string | null;
-  contact_person: string | null; phone: string | null; whatsapp: string | null; email: string | null; website: string | null;
-  legal_name_cn?: string | null; registered_in?: string | null; governing_law?: string | null;
+  legal_name: string;
+  brand: string | null;
+  tagline: string | null;
+  address: string | null;
+  address_cn: string | null;
+  contact_person: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  website: string | null;
+  legal_name_cn?: string | null;
+  legal_name_ar?: string | null;
+  registration_no?: string | null;
+  tax_id?: string | null;
+  registered_in?: string | null;
+  governing_law?: string | null;
 };
 export type Branch = {
   id: string; name: string; city: string | null; country: string | null; address: string | null; phone: string | null; email: string | null;
@@ -58,4 +71,3 @@ export function descendantIds(categories: Category[], id: string): string[] {
   for (let i = 0; i < out.length; i++) categories.filter((c) => c.parent_id === out[i]).forEach((c) => out.push(c.id));
   return out;
 }
-

@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { PaymentOptionMatrixRow, PaymentProviderSettingRow } from '@/lib/payments';
 import { PAYMENT_PROVIDER_ENV_VARS, type PaymentProviderName } from '@/lib/payments/types';
+import { isUaeVatEntity } from '@/lib/company-entity';
 import {
   saveUpcomingLegalEntityAction,
   updatePaymentOptionSettingAction,
@@ -14,10 +15,12 @@ type LegalEntityRow = {
   id: string;
   code: string;
   legal_name: string;
+  legal_name_ar?: string | null;
   registration_no: string | null;
   tax_id: string | null;
   address: string | null;
   registered_in: string | null;
+  phone?: string | null;
   default_currency: string;
   active_from: string;
   is_default: boolean;
@@ -60,6 +63,7 @@ export function PaymentMatrixAndProvidersClient({
   const [error, setError] = useState<string | null>(null);
 
   const hasAnySurcharge = providers.some((p) => p.fee_mode === 'surcharge');
+  const currentDefault = entities.find((e) => e.is_default && e.status === 'active') ?? entities[0] ?? null;
 
   function handleSaveOption(formData: FormData) {
     setError(null);
@@ -98,7 +102,9 @@ export function PaymentMatrixAndProvidersClient({
         setError(res.error ?? 'Could not save legal entity.');
         return;
       }
-      setMessage('Legal entity saved (active default remains Shenzhen Octopus Trading Co., Ltd.).');
+      setMessage(
+        `Legal entity saved (active default remains ${currentDefault?.legal_name ?? 'current default entity'}).`,
+      );
       router.refresh();
     });
   }
@@ -268,7 +274,6 @@ export function PaymentMatrixAndProvidersClient({
           </p>
         </div>
 
-        {/* Exact compliance warning required by Prompt 2 Answer 5 */}
         <div
           className={`rounded-xl border p-3.5 text-xs ${
             hasAnySurcharge
@@ -428,11 +433,21 @@ export function PaymentMatrixAndProvidersClient({
                 </span>
               </div>
               <div className="mt-1.5 text-sm font-semibold text-ink">{ent.legal_name}</div>
+              {ent.legal_name_ar && (
+                <div className="mt-0.5 text-xs text-muted" dir="rtl" lang="ar">
+                  {ent.legal_name_ar}
+                </div>
+              )}
               <div className="mt-1 text-muted space-y-0.5">
                 {ent.registered_in && <div>Jurisdiction: {ent.registered_in}</div>}
-                {ent.registration_no && <div>Registration No: {ent.registration_no}</div>}
-                {ent.tax_id && <div>Tax ID: {ent.tax_id}</div>}
+                {ent.registration_no && <div>Registration / Licence: {ent.registration_no}</div>}
+                {ent.tax_id && (
+                  <div>
+                    {isUaeVatEntity(ent) ? 'TRN' : 'Tax ID'}: <span className="font-mono">{ent.tax_id}</span>
+                  </div>
+                )}
                 {ent.address && <div>Address: {ent.address}</div>}
+                {ent.phone && <div>Phone: {ent.phone}</div>}
                 <div>Default currency: {ent.default_currency}</div>
               </div>
             </div>
@@ -442,7 +457,7 @@ export function PaymentMatrixAndProvidersClient({
         {isAdmin && (
           <form action={handleSaveEntity} className="rounded-xl border border-line bg-surface p-4 space-y-3">
             <div className="text-xs font-semibold text-ink">
-              Prepare upcoming Hong Kong company (does NOT switch current default entity)
+              Prepare upcoming legal entity (does NOT switch current default entity)
             </div>
             <div className="grid gap-3 sm:grid-cols-3 text-xs">
               <div>
@@ -491,7 +506,7 @@ export function PaymentMatrixAndProvidersClient({
                   type="text"
                   name="address"
                   aria-label="Registered address"
-                  placeholder="Hong Kong registered office"
+                  placeholder="Registered office address"
                   className="w-full rounded border border-line bg-canvas px-2.5 py-1.5"
                 />
               </div>
@@ -502,7 +517,7 @@ export function PaymentMatrixAndProvidersClient({
               data-testid="save-hk-entity-btn"
               className="inline-flex min-h-10 items-center rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white"
             >
-              Save upcoming entity (keep Shenzhen Octopus Trading Co., Ltd. as default)
+              Save upcoming entity (keep {currentDefault?.legal_name ?? 'current default'} active)
             </button>
           </form>
         )}

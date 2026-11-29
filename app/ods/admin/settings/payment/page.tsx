@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { can, requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { BankAccounts } from '@/components/admin/bank-accounts';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { PaymentMatrixAndProvidersClient } from '@/app/admin/settings/payment/matrix-client';
 import type { PaymentOptionMatrixRow, PaymentProviderSettingRow } from '@/lib/payments';
 import { paymentSettingsAccess } from '@/app/ods/office/_lib/admin-c-core';
@@ -40,12 +41,13 @@ async function Content() {
     sb.from('company_profile').select('legal_name').eq('id', 1).maybeSingle(),
     sb.from('payment_option_settings').select('service, option, enabled, min_amount_cents, max_amount_cents, release_rule, auto_release_days, pay_later_invoice_trigger').order('service').order('option'),
     sb.from('payment_provider_settings').select('provider, display_name, enabled, methods, priority, legal_entity_id, fee_mode, fee_bp, fee_fixed_cents').order('priority', { ascending: true }),
-    sb.from('legal_entities').select('id, code, legal_name, registration_no, tax_id, address, registered_in, default_currency, active_from, is_default, status').order('is_default', { ascending: false }).order('created_at', { ascending: true }),
+    sb.from('legal_entities').select('id, code, legal_name, legal_name_ar, registration_no, tax_id, address, registered_in, phone, default_currency, active_from, is_default, status').order('is_default', { ascending: false }).order('created_at', { ascending: true }),
   ]);
+  const defaultEntity = (entities ?? []).find((e) => e.is_default && e.status === 'active');
   return (
     <SettingsShell crumb="Admin › Payment settings" title={TITLE} sub={SUB} testId="settings-payment-page" notice={access.canEdit ? undefined : 'View only: editing needs the Finance · edit permission.'}>
       <div className="ods-legacy-section flex min-w-0 flex-col gap-ods-gap">
-        <BankAccounts isAdmin={access.canEdit} legalName={(c?.legal_name as string) ?? ''} />
+        <BankAccounts isAdmin={access.canEdit} legalName={(defaultEntity?.legal_name as string) ?? (c?.legal_name as string) ?? UAE_ENTITY.legal_name} />
         <PaymentMatrixAndProvidersClient
           matrix={(matrix ?? []) as unknown as PaymentOptionMatrixRow[]}
           providers={(providers ?? []) as unknown as PaymentProviderSettingRow[]}

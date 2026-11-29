@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
 import { getEmail } from '@/lib/adapters';
 import { getSiteContent } from '@/lib/content';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 import { SITE_URL } from '@/components/store/seo';
 import { supplierApplySchema, SHEET_EXT, SHEET_MAX_BYTES, type SupplierApplyValues } from '@/lib/supplier-apply/schema';
 import { BRAND } from '@/lib/brand';
@@ -63,11 +64,13 @@ export async function submitSupplierApplication(values: SupplierApplyValues): Pr
     return { ok: false, error: 'Could not send your application. Please try again, or message us on WhatsApp.' };
   }
   const r = data as { id: string; reference: string };
-  await sendEmails(r, v).catch((e) => console.error('supplier application email failed', e)); // the application is saved either way
+  await sendEmails(r, v).catch((e) => console.error('supplier application email failed', e));
   return { ok: true, reference: r.reference };
 }
 
 async function sendEmails(r: { id: string; reference: string }, v: ReturnType<typeof supplierApplySchema.parse>) {
+  const { company } = await getSiteContent();
+  const footerLine = formatCompanyEmailFooter(company ?? UAE_ENTITY);
   const mail = getEmail();
   await mail.send({
     to: v.contact_email,
@@ -76,17 +79,17 @@ async function sendEmails(r: { id: string; reference: string }, v: ReturnType<ty
       <p>Hello ${esc(v.contact_name)},</p>
       <p>Thank you for applying to sell on Octopus B2B. Your reference is <b>${r.reference}</b>.</p>
       <p>Our supplier team checks your business licence and product range, usually within 3 working days, and will contact you about a factory audit and onboarding.</p>
-      <p>— Octopus B2B supplier team</p></div>`,
+      <p>— Octopus B2B supplier team</p>
+      <p style="font-size:12px;color:${BRAND.muted};margin-top:20px">${esc(footerLine)}</p></div>`,
   }, { template: 'supplier_application.applicant' });
-  const { company } = await getSiteContent();
   if (company?.email) {
     await mail.send({
       to: company.email,
       subject: `New supplier application: ${v.company_name} (${v.city}) · ${r.reference}`,
       html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:${BRAND.black}">
         <p>${esc(v.company_name)} (${esc(v.city)}) applied to sell on Octopus B2B. Categories: ${esc(v.categories.join(', '))}.</p>
-        <p><a href="${SITE_URL}/office/kyc/supplier/${r.id}">Review the application</a></p></div>`,
+        <p><a href="${SITE_URL}/office/kyc/supplier/${r.id}">Review the application</a></p>
+        <p style="font-size:12px;color:${BRAND.muted};margin-top:20px">${esc(footerLine)}</p></div>`,
     }, { template: 'supplier_application.staff' });
   }
 }
-

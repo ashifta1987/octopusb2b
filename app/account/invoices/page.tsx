@@ -24,13 +24,13 @@ function forLabel(d: { doc_type: unknown; data: unknown; orders: unknown }) {
   return d.doc_type === 'receipt' ? 'Wallet top-up' : '—';
 }
 
-/** ADDON-41 — every invoice, receipt and credit note from Shenzhen Octopus Trading Co., Ltd., from any service. */
+/** ADDON-41 — every invoice, receipt and credit note issued to the customer company, from any service. */
 async function InvoicesPageContent() {
   const s = await requireCustomer('/account/invoices');
   const sb = await createClient();
   const due = await getAmountsDue(s.org!.id);
   const [{ data }, { data: saasPlans }, { data: saasSubs }, { data: creditData }, { data: providerRows }] = await Promise.all([
-    sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, due_at, payment_option, data, created_at, orders(code)')
+    sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, due_at, payment_option, data, created_at, orders!documents_order_id_fkey(code)')
       .eq('org_id', s.org!.id).in('doc_type', ['proforma_invoice', 'commercial_invoice', 'receipt', 'credit_note', 'statement']).order('created_at', { ascending: false }).limit(200),
     sb.from('saas_plans').select('code, service, name, description, billing_interval, price_cents, currency').eq('active', true).order('sort_order', { ascending: true }),
     sb.from('saas_subscriptions').select('id, plan_code, status, payment_option, current_period_start, current_period_end').eq('org_id', s.org!.id).order('created_at', { ascending: false }),

@@ -106,6 +106,139 @@ export const SAMPLE_ORDER: OrderDetailVM = {
   cancellable: false,
   claim: null,
   justCreated: false,
+  gates: {
+    status: 'balance_pending',
+    incoterm: 'FOB',
+    totalCents: 410000,
+    paidCents: 123000,
+    inspectionStatus: 'window_elapsed',
+    inspectionWindowDays: 7,
+    inspectionIssuedAt: '2026-11-20T09:00:00Z',
+    inspectionWindowEndsAt: '2026-11-27T09:00:00Z',
+    inspectionPausedAt: null,
+    inspectionRemainingSeconds: null,
+    defectRaisedAt: null,
+    defectSummary: null,
+    defectResolvedAt: null,
+    defectResolution: null,
+    balanceDueAt: '2026-11-27T09:00:00Z',
+    balanceClearedAt: null,
+    acceptedForPayment: false,
+    acceptedForPaymentAt: null,
+    acceptedAsConforming: false,
+    acceptedAsConformingAt: null,
+    claimWindowDays: 30,
+    claimWindowEndsAt: null,
+    deliveredAt: null,
+    qcDocNumber: 'QC-2026-0044',
+    shipment: null,
+    defects: [],
+  },
+};
+
+export const SAMPLE_ORDER_QC_WINDOW: OrderDetailVM = {
+  ...SAMPLE_ORDER,
+  id: '00000000-0000-4000-8000-000000000176',
+  ref: 'OCT-SRC-2026-0176',
+  title: 'Kitchen utensil set · 7-day inspection window',
+  statusName: 'Quality check',
+  rawStatus: 'qc',
+  incoterm: 'DDP',
+  money: { totalCents: 850000, depositCents: 255000, depositPct: 30, paidCents: 255000, balanceCents: 595000, due: null },
+  steps: steps(['Accepted 10 Oct 2026', 'Paid 12 Oct 2026', undefined, 'Window open until 5 Dec 2026', undefined, undefined, undefined]),
+  current: 3,
+  showPayment: false,
+  gates: {
+    ...SAMPLE_ORDER.gates!,
+    status: 'qc',
+    incoterm: 'DDP',
+    totalCents: 850000,
+    paidCents: 255000,
+    inspectionStatus: 'window_open',
+    inspectionWindowDays: 7,
+    inspectionIssuedAt: '2026-11-28T09:00:00Z',
+    inspectionWindowEndsAt: '2026-12-05T09:00:00Z',
+    balanceDueAt: null,
+    qcDocNumber: 'QC-2026-0176-1',
+  },
+};
+
+export const SAMPLE_ORDER_DEFECT_PAUSED: OrderDetailVM = {
+  ...SAMPLE_ORDER_QC_WINDOW,
+  title: 'Kitchen utensil set · defect raised',
+  gates: {
+    ...SAMPLE_ORDER_QC_WINDOW.gates!,
+    inspectionStatus: 'defect_raised',
+    inspectionPausedAt: '2026-11-29T10:00:00Z',
+    inspectionRemainingSeconds: 5 * 86400,
+    defectRaisedAt: '2026-11-29T10:00:00Z',
+    defectSummary: 'Handle weld seam cracked on 14 sampled ladles.',
+    defects: [
+      {
+        id: 'def-1',
+        summary: 'Handle weld seam cracked on 14 sampled ladles.',
+        status: 'open',
+        raisedAt: '2026-11-29T10:00:00Z',
+        resolution: null,
+        resolvedAt: null,
+      },
+    ],
+  },
+};
+
+export const SAMPLE_ORDER_DELIVERED_CLAIM: OrderDetailVM = {
+  ...SAMPLE_ORDER,
+  id: '00000000-0000-4000-8000-000000000187',
+  ref: 'OCT-SRC-2026-0187',
+  title: 'LED desk lamp · delivered (claim window preserved)',
+  statusName: 'Delivered',
+  rawStatus: 'delivered',
+  incoterm: 'CIF',
+  money: { totalCents: 124000, depositCents: 37200, depositPct: 30, paidCents: 124000, balanceCents: 0, due: null },
+  steps: steps(['Accepted 2 Oct 2026', 'Paid 4 Oct 2026', undefined, 'Report 10 Nov 2026', 'Paid 12 Nov 2026', 'Shipped 14 Nov 2026', 'Delivered 24 Nov 2026']),
+  current: 6,
+  showPayment: false,
+  claim: { deliveredAt: '2026-11-24T08:00:00Z', visibleUntil: '2026-12-01T08:00:00Z', hiddenUntil: '2026-12-24T08:00:00Z' },
+  shipment: {
+    code: 'SHP-2026-0187',
+    method: 'Ocean freight',
+    trackingNo: 'MSKU9876543',
+    status: 'Delivered',
+    eta: '2026-11-24T00:00:00Z',
+    parcels: 12,
+    weightKg: 210,
+    carrier: 'Octopus B2B shipping',
+    location: 'Jebel Ali Port',
+    updatedAt: '2026-11-24T08:00:00Z',
+    blType: 'order',
+    blNumber: 'OOLU202611887',
+    blConsignee: 'To order',
+    blReleaseState: 'telex_released',
+    blReleasedAt: '2026-11-13T09:00:00Z',
+  },
+  gates: {
+    ...SAMPLE_ORDER.gates!,
+    status: 'delivered',
+    incoterm: 'CIF',
+    totalCents: 124000,
+    paidCents: 124000,
+    inspectionStatus: 'accepted',
+    balanceClearedAt: '2026-11-12T08:00:00Z',
+    acceptedForPayment: true,
+    acceptedForPaymentAt: '2026-11-11T08:00:00Z',
+    acceptedAsConforming: false,
+    acceptedAsConformingAt: null,
+    claimWindowDays: 30,
+    claimWindowEndsAt: '2026-12-24T08:00:00Z',
+    deliveredAt: '2026-11-24T08:00:00Z',
+    shipment: {
+      blType: 'order',
+      blNumber: 'OOLU202611887',
+      blConsignee: 'To order',
+      blReleaseState: 'telex_released',
+      blReleasedAt: '2026-11-13T09:00:00Z',
+    },
+  },
 };
 
 export const SAMPLE_ORDER_DEPOSIT: OrderDetailVM = {
@@ -132,6 +265,7 @@ export const SAMPLE_ORDER_DEPOSIT: OrderDetailVM = {
   timeline: [{ id: 'e1', title: 'Quote accepted, proforma PF-2026-0118 issued', body: null, at: '2026-11-20T09:00:00Z' }],
   cancellable: true,
   justCreated: true,
+  gates: undefined,
 };
 
 export const SAMPLE_ORDER_SHIPPED: OrderDetailVM = {
@@ -150,11 +284,23 @@ export const SAMPLE_ORDER_SHIPPED: OrderDetailVM = {
   showPayment: false,
   payment: { ...SAMPLE_ORDER.payment!, amountCents: 0, duePurpose: null, choices: { wallet: false, online: false, protection: false, protectionWallet: false, protectionOnline: false } },
   items: [{ title: 'Glass food containers', quantity: 3000, unit: 'units', unitCents: 78, totalCents: 234000 }],
-  shipment: { code: 'SHP-2026-0144', method: 'Standard', trackingNo: 'MSKU1234567', status: 'In transit', eta: '2026-12-09T00:00:00Z', parcels: 20, weightKg: 360, carrier: 'Octopus B2B shipping', location: 'Port of Singapore', updatedAt: '2026-11-26T09:00:00Z' },
+  shipment: { code: 'SHP-2026-0144', method: 'Standard', trackingNo: 'MSKU1234567', status: 'In transit', eta: '2026-12-09T00:00:00Z', parcels: 20, weightKg: 360, carrier: 'Octopus B2B shipping', location: 'Port of Singapore', updatedAt: '2026-11-26T09:00:00Z', blType: 'order', blNumber: 'MSKU9901122', blConsignee: 'To order', blReleaseState: 'released', blReleasedAt: '2026-11-12T10:00:00Z' },
   tracking: [
     { id: 'tr2', title: 'Transhipment', location: 'Port of Singapore', at: '2026-11-26T09:00:00Z' },
     { id: 'tr1', title: 'Departed', location: 'Shenzhen, Yantian', at: '2026-11-20T09:00:00Z' },
   ],
+  gates: {
+    ...SAMPLE_ORDER.gates!,
+    status: 'shipped',
+    incoterm: 'FOB',
+    totalCents: 234000,
+    paidCents: 234000,
+    inspectionStatus: 'accepted',
+    balanceClearedAt: '2026-11-12T08:00:00Z',
+    acceptedForPayment: true,
+    acceptedForPaymentAt: '2026-11-11T08:00:00Z',
+    shipment: { blType: 'order', blNumber: 'MSKU9901122', blConsignee: 'To order', blReleaseState: 'released', blReleasedAt: '2026-11-12T10:00:00Z' },
+  },
 };
 
 export const SAMPLE_ORDER_PROTECTED: OrderDetailVM = {
@@ -171,6 +317,7 @@ export const SAMPLE_ORDER_PROTECTED: OrderDetailVM = {
   },
   qc: null,
   qcReached: false,
+  gates: undefined,
 };
 
 export const SAMPLE_ORDER_CANCELLED: OrderDetailVM = {
@@ -183,6 +330,7 @@ export const SAMPLE_ORDER_CANCELLED: OrderDetailVM = {
   payment: null,
   cancellable: false,
   justCreated: false,
+  gates: undefined,
 };
 
 /** Credit-eligible company (internal Pay later, Part 1 rule 8): today's Pay later option appears only here. */

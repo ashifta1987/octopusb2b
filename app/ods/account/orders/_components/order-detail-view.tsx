@@ -8,6 +8,7 @@ import { StatusPill } from '@octopus/ui/components/status-pill';
 import { Stepper } from '@octopus/ui/components/stepper';
 import { Tabs } from '@octopus/ui/components/tabs';
 import { Timeline } from '@octopus/ui/components/timeline';
+import { BL_RELEASE_STATE_LABEL, BL_TYPE_LABEL, type BlReleaseState, type BlType } from '@/lib/orders/gates';
 import { OdsButton } from './ods-button';
 import { curLabel, dateText, docPdfHref, moneyText, units } from '../_lib/commerce-format';
 import { SERVICE_LABEL, nextSteps, stepsForService } from '../_lib/order-logic';
@@ -15,11 +16,13 @@ import type { OrderDetailVM } from '../_lib/order-types';
 import { KV, PageHead, PanelError } from './commerce-ui';
 import { OrderPaymentCard, PayNowButton, type OrderPayActions } from './order-payment';
 import { CancelOrderButton } from './order-cancel';
+import { OrderGatesPanel, type OrderGateActions } from './order-gates-panel';
 
-export type OrderDetailActions = OrderPayActions & {
-  /** app/account/orders/actions.ts cancelOrder → transition_order RPC */
-  cancelOrder: (id: string, reason?: string) => Promise<{ ok: true; data?: undefined } | { ok: false; error: string }>;
-};
+export type OrderDetailActions = OrderPayActions &
+  OrderGateActions & {
+    /** app/account/orders/actions.ts cancelOrder → transition_order RPC */
+    cancelOrder: (id: string, reason?: string) => Promise<{ ok: true; data?: undefined } | { ok: false; error: string }>;
+  };
 
 export const ORDER_TABS = ['overview', 'items', 'documents', 'payments', 'shipping', 'messages', 'timeline'] as const;
 export type OrderTab = (typeof ORDER_TABS)[number];
@@ -36,6 +39,7 @@ export function OrderDetailView({ order: o, tab, actions }: { order: OrderDetail
     <div className="grid gap-4 ods-desktop:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <OrderPaymentCard order={o} actions={actions} />
+        {o.gates ? <OrderGatesPanel orderId={o.id} orderRef={o.ref} gates={o.gates} actions={actions} /> : null}
         <ItemsCard o={o} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
@@ -193,6 +197,11 @@ function QcCard({ o }: { o: OrderDetailVM }) {
       {o.qc ? (
         <>
           <p className="m-0 text-ods-body text-ods-slate">Report {o.qc.number}. Open it for the findings and photos.</p>
+          {o.gates?.inspectionWindowEndsAt && o.gates.inspectionStatus === 'window_open' ? (
+            <p className="m-0 mt-1 text-ods-small text-ods-navy">
+              Inspection window ends on <b>{dateText(o.gates.inspectionWindowEndsAt)}</b>.
+            </p>
+          ) : null}
           <div className="mt-3">
             <OdsButton href={docPdfHref(o.qc.docId)} target="_blank" variant="secondary" icon="arrowRight" data-testid="qc-report">
               Open QC report (PDF)
@@ -223,6 +232,7 @@ function ShippingCard({ o, compact }: { o: OrderDetailVM; compact?: boolean }) {
       </Card>
     );
   }
+  const hasBl = Boolean(s.blType || s.blNumber || (s.blReleaseState && s.blReleaseState !== 'not_applicable'));
   return (
     <Card title={title} headingLevel={2} data-testid="shipping-card">
       <dl className="m-0 text-ods-small">
@@ -232,6 +242,19 @@ function ShippingCard({ o, compact }: { o: OrderDetailVM; compact?: boolean }) {
         <KV k="Waybill">
           <span className="font-mono">{s.trackingNo ?? 'Pending'}</span>
         </KV>
+        {hasBl ? (
+          <>
+            <KV k="Bill of Lading">{BL_TYPE_LABEL[(s.blType ?? 'order') as BlType] ?? s.blType ?? 'Order BL'}</KV>
+            <KV k="BL number">
+              <span className="font-mono">{s.blNumber ?? 'Pending'}</span>
+            </KV>
+            <KV k="Consignee">{s.blConsignee ?? 'To order'}</KV>
+            <KV k="Document release">
+              {BL_RELEASE_STATE_LABEL[(s.blReleaseState ?? 'held') as BlReleaseState] ?? s.blReleaseState}
+              {s.blReleasedAt ? ` (${dateText(s.blReleasedAt)})` : ''}
+            </KV>
+          </>
+        ) : null}
         {s.location ? <KV k="Current location">{s.location}</KV> : null}
         <KV k="Estimated delivery">{dateText(s.eta) || '—'}</KV>
         {s.parcels || s.weightKg ? <KV k="Cartons">{[s.parcels ? `${s.parcels} cartons` : null, s.weightKg ? `${s.weightKg} kg` : null].filter(Boolean).join(' · ')}</KV> : null}

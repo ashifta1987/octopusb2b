@@ -4,10 +4,11 @@ import type { GeoCountryRow } from '@/app/ods/admin/geography/_lib/geography-cor
 
 export const B2B_FIXTURE_STATES = [
   ['shipments', 'Shipments'],
-  ['drawer', 'Shipment drawer'],
+  ['drawer', 'Shipment drawer (Order BL held)'],
   ['exceptions', 'Exceptions'],
   ['ready', 'Ready to ship'],
-  ['create', 'Create shipment'],
+  ['create', 'Create shipment (FOB Order BL)'],
+  ['create-ddp-blocked', 'Create · DDP unpaid gate'],
   ['create-view-only', 'Create · view only'],
   ['support', 'Support only (no carrier / rate / label)'],
   ['loading', 'Loading'],
@@ -19,6 +20,7 @@ export type B2bFixtureState = (typeof B2B_FIXTURE_STATES)[number][0];
 const ev = (status: string, description: string, at: string) => ({ status, description, occurred_at: at });
 export const SAMPLE_SHIPMENTS: ShipmentRow[] = [
   { id: 's1', code: 'SHP-0231', trackingNo: 'YT2611270001234', status: 'in_transit', serviceCode: 'YunExpress Global Direct', carrierName: 'YunExpress', labelUrl: 'https://sample.example/label/SHP-0231.pdf', rateCents: 18450, rateCurrency: 'USD', at: '2026-11-26T09:00:00Z', order: { id: 'o1', code: 'ORD-2291' }, dropshipOrder: null, isDropship: false,
+    blType: 'order', blNumber: 'OOLU202611001', blConsignee: 'To order', blReleaseState: 'held', blReleasedAt: null, orderBalanceCleared: false, orderIncoterm: 'FOB',
     events: [ev('in_transit', 'Departed Shenzhen hub', '2026-11-26T09:00:00Z'), ev('picked_up', 'Picked up from supplier', '2026-11-25T06:00:00Z'), ev('created', 'Shipment created. Label ready.', '2026-11-24T10:00:00Z')] },
   { id: 's2', code: 'SHP-0229', trackingNo: 'YT2611250009876', status: 'exception', serviceCode: 'YunExpress Priority', carrierName: 'YunExpress', labelUrl: 'https://sample.example/label/SHP-0229.pdf', rateCents: 26200, rateCurrency: 'USD', at: '2026-11-26T14:00:00Z', order: { id: 'o2', code: 'ORD-2284' }, dropshipOrder: null, isDropship: false,
     events: [ev('exception', 'Customs hold: commercial invoice requested', '2026-11-26T14:00:00Z'), ev('in_transit', 'Arrived Dubai', '2026-11-25T20:00:00Z')] },
@@ -29,8 +31,8 @@ export const SAMPLE_SHIPMENTS: ShipmentRow[] = [
 ];
 
 export const SAMPLE_READY: ReadyRow[] = [
-  { id: '30000000-0000-4000-8000-000000000001', code: 'ORD-2302', title: 'Bamboo cutting board set ×1,200', buyer: 'Anna Home Trading', buyerCountry: 'AE', supplierCode: 'SUP-NB-014', totalCents: 1_842_000, currency: 'USD', incoterm: 'DAP', readySince: '2026-11-25T10:00:00Z' },
-  { id: '30000000-0000-4000-8000-000000000002', code: 'ORD-2298', title: 'Linen cushion covers ×600', buyer: 'Nordic Living AB', buyerCountry: 'SE', supplierCode: 'SUP-SZ-031', totalCents: 720_000, currency: 'USD', incoterm: 'FOB', readySince: '2026-11-26T15:00:00Z' },
+  { id: '30000000-0000-4000-8000-000000000001', code: 'ORD-2302', title: 'Bamboo cutting board set ×1,200', buyer: 'Anna Home Trading', buyerCountry: 'AE', supplierCode: 'SUP-NB-014', totalCents: 1_842_000, currency: 'USD', incoterm: 'DAP', readySince: '2026-11-25T10:00:00Z', balanceCleared: true, defectOpen: false },
+  { id: '30000000-0000-4000-8000-000000000002', code: 'ORD-2298', title: 'Linen cushion covers ×600', buyer: 'Nordic Living AB', buyerCountry: 'SE', supplierCode: 'SUP-SZ-031', totalCents: 720_000, currency: 'USD', incoterm: 'FOB', readySince: '2026-11-26T15:00:00Z', balanceCleared: false, defectOpen: false },
 ];
 
 export const GEO_FIXTURE_STATES = [

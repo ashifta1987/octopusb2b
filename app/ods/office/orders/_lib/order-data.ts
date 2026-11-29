@@ -122,7 +122,9 @@ export async function loadOrderRecord(id: string, perms: OrderPerms): Promise<Or
   const sb = await createClient();
   const { data: oRow } = await sb
     .from('orders')
-    .select('id, code, title, status, quantity, unit_price_cents, shipping_cents, total_cents, deposit_cents, deposit_pct, paid_cents, currency, incoterm, created_at, delivered_at, claim_visible_until, claim_hidden_until, organizations(id, name, country, city, kyc_status), quotes(code), rfqs(code)')
+    .select(
+      'id, code, title, status, quantity, unit_price_cents, shipping_cents, total_cents, deposit_cents, deposit_pct, paid_cents, currency, incoterm, created_at, delivered_at, claim_visible_until, claim_hidden_until, inspection_window_days, inspection_report_doc_id, inspection_status, inspection_issued_at, inspection_window_ends_at, inspection_paused_at, inspection_remaining_seconds, defect_raised_at, defect_summary, defect_resolved_at, defect_resolution, balance_due_at, balance_cleared_at, accepted_for_payment, accepted_for_payment_at, accepted_as_conforming, accepted_as_conforming_at, claim_window_days, claim_window_ends_at, organizations(id, name, country, city, kyc_status), quotes(code), rfqs(code)',
+    )
     .eq('id', id)
     .maybeSingle();
   if (!oRow) return null;
@@ -131,17 +133,18 @@ export async function loadOrderRecord(id: string, perms: OrderPerms): Promise<Or
     ? (await withSuppliers<Record<string, unknown>, { code: string; legal_name: string; country: string }>(sb, 'orders', [oRow as Record<string, unknown>], 'code, legal_name, country'))[0]
     : { ...(oRow as Record<string, unknown>), suppliers: null };
 
-  let docsQ = sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, created_at').eq('order_id', id);
+  let docsQ = sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, data, created_at').eq('order_id', id);
   // every document the user can read (RLS), as today; ODS_SUPPLIER_STRICT would drop supplier documents here
   const supDocs = showSupplierDocs(perms.canSeeSuppliers);
   if (!supDocs) docsQ = docsQ.not('doc_type', 'in', `(${SUPPLIER_DOC_TYPES.map((t) => `"${t}"`).join(',')})`);
-  const [ev, docs, pays, ships, tks, fresh] = await Promise.all([
+  const [ev, docs, pays, ships, tks, fresh, defectsRes] = await Promise.all([
     sb.from('order_events').select('id, kind, title, body, created_at').eq('order_id', id).order('created_at'),
     docsQ.order('created_at'),
     sb.from('payments').select('id, purpose, method, amount_cents, currency, reference, status, created_at').eq('order_id', id).order('created_at'),
-    sb.from('shipments').select('id, code, tracking_no, status, service_code, label_url, created_at, divisions(code)').eq('order_id', id).order('created_at'),
+    sb.from('shipments').select('id, code, tracking_no, status, service_code, label_url, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at, divisions(code)').eq('order_id', id).order('created_at'),
     perms.canSeeTickets ? sb.from('tickets').select('id, code, subject, status, priority, updated_at').eq('order_id', id).order('updated_at', { ascending: false }).limit(50) : Promise.resolve(null),
     perms.canPay ? sb.rpc('mfa_fresh') : Promise.resolve(null),
+    sb.from('order_inspection_defects').select('id, summary, status, raised_at, resolution, resolved_at').eq('order_id', id).order('created_at', { ascending: false }),
   ]);
 
   let shipments: OrderRecordData['shipments'] = null;
@@ -163,12 +166,23 @@ export async function loadOrderRecord(id: string, perms: OrderPerms): Promise<Or
       labelUrl: perms.canDownloadLabels ? ((s.label_url as string | null) ?? null) : null,
       packingSlip: perms.canDownloadLabels && !!s.tracking_no && one(s.divisions as { code: string } | { code: string }[] | null)?.code === 'DS',
       createdAt: String(s.created_at),
+      blType: (s.bl_type as string | null) ?? null,
+      blNumber: (s.bl_number as string | null) ?? null,
+      blConsignee: (s.bl_consignee as string | null) ?? null,
+      blReleaseState: (s.bl_release_state as string | null) ?? null,
+      blReleasedAt: (s.bl_released_at as string | null) ?? null,
     }));
   }
 
   const org = one(o.organizations as { id: string; name: string; country: string | null; city: string | null; kyc_status: string | null } | null);
   const sup = perms.canSeeSuppliers ? one(o.suppliers as { code: string; legal_name: string; country: string } | null) : null;
   const f = orderFigures(o as { total_cents: number; paid_cents: number; deposit_cents: number });
+  const rawDocs = (docs.data ?? []) as { id: string; doc_type: string; number: string; amount_cents: number | null; currency: string | null; status: string | null; data: Record<string, unknown> | null; created_at: string }[];
+  const qcAll = rawDocs.filter((d) => d.doc_type === 'qc_report');
+  const qcDraftRow = [...qcAll].reverse().find((d) => d.status === 'draft') ?? null;
+  const qcIssuedRow = [...qcAll].reverse().find((d) => d.status !== 'draft') ?? null;
+  const firstShip = shipments?.[0] ?? null;
+
   return {
     id: String(o.id),
     code: String(o.code ?? ''),
@@ -192,13 +206,13 @@ export async function loadOrderRecord(id: string, perms: OrderPerms): Promise<Or
     createdAt: String(o.created_at),
     deliveredAt: (o.delivered_at as string | null) ?? null,
     claimVisibleUntil: (o.claim_visible_until as string | null) ?? null,
-    claimHiddenUntil: (o.claim_hidden_until as string | null) ?? null,
+    claimHiddenUntil: ((o.claim_window_ends_at as string | null) ?? (o.claim_hidden_until as string | null)) ?? null,
     supplier: perms.canSeeSuppliers ? { code: sup?.code ?? null, legalName: sup?.legal_name ?? null, country: sup?.country ?? null } : null,
     documents: docs.error
       ? null
-      : (docs.data ?? [])
+      : rawDocs
           .filter((d) => supDocs || !isSupplierDocType(String(d.doc_type)))
-          .map((d) => ({ id: d.id as string, number: String(d.number ?? ''), type: String(d.doc_type), supplier: isSupplierDocType(String(d.doc_type)), amountMinor: d.amount_cents == null ? null : Number(d.amount_cents), currency: (d.currency as string | null) ?? null, status: (d.status as string | null) ?? null, createdAt: String(d.created_at) })),
+          .map((d) => ({ id: d.id, number: String(d.number ?? ''), type: String(d.doc_type), supplier: isSupplierDocType(String(d.doc_type)), amountMinor: d.amount_cents == null ? null : Number(d.amount_cents), currency: (d.currency as string | null) ?? null, status: (d.status as string | null) ?? null, createdAt: String(d.created_at) })),
     supplierDocsHidden: !supDocs,
     payments: pays.error
       ? null
@@ -211,5 +225,66 @@ export async function loadOrderRecord(id: string, perms: OrderPerms): Promise<Or
         ? null
         : (tks.data ?? []).map((t) => ({ id: t.id as string, code: String(t.code ?? ''), subject: String(t.subject ?? ''), status: String(t.status ?? ''), priority: String(t.priority ?? 'normal'), updatedAt: String(t.updated_at) })),
     payFresh: perms.canPay && fresh && !fresh.error ? ((fresh.data as boolean | null) ?? null) : null,
+    gates: {
+      status: String(o.status),
+      incoterm: (o.incoterm as string | null) ?? null,
+      totalCents: f.totalMinor,
+      paidCents: f.paidMinor,
+      inspectionStatus: String(o.inspection_status ?? 'not_started'),
+      inspectionWindowDays: Number(o.inspection_window_days ?? 7),
+      inspectionIssuedAt: (o.inspection_issued_at as string | null) ?? null,
+      inspectionWindowEndsAt: (o.inspection_window_ends_at as string | null) ?? null,
+      inspectionPausedAt: (o.inspection_paused_at as string | null) ?? null,
+      inspectionRemainingSeconds: o.inspection_remaining_seconds == null ? null : Number(o.inspection_remaining_seconds),
+      defectRaisedAt: (o.defect_raised_at as string | null) ?? null,
+      defectSummary: (o.defect_summary as string | null) ?? null,
+      defectResolvedAt: (o.defect_resolved_at as string | null) ?? null,
+      defectResolution: (o.defect_resolution as string | null) ?? null,
+      balanceDueAt: (o.balance_due_at as string | null) ?? null,
+      balanceClearedAt: (o.balance_cleared_at as string | null) ?? null,
+      acceptedForPayment: Boolean(o.accepted_for_payment),
+      acceptedForPaymentAt: (o.accepted_for_payment_at as string | null) ?? null,
+      acceptedAsConforming: Boolean(o.accepted_as_conforming),
+      acceptedAsConformingAt: (o.accepted_as_conforming_at as string | null) ?? null,
+      claimWindowDays: Number(o.claim_window_days ?? 30),
+      claimWindowEndsAt: ((o.claim_window_ends_at as string | null) ?? (o.claim_hidden_until as string | null)) ?? null,
+      deliveredAt: (o.delivered_at as string | null) ?? null,
+      qcDocNumber: qcIssuedRow?.number ?? null,
+      shipment: firstShip
+        ? {
+            blType: firstShip.blType ?? null,
+            blNumber: firstShip.blNumber ?? null,
+            blConsignee: firstShip.blConsignee ?? null,
+            blReleaseState: firstShip.blReleaseState ?? null,
+            blReleasedAt: firstShip.blReleasedAt ?? null,
+          }
+        : null,
+      qcDraft: qcDraftRow
+        ? {
+            id: qcDraftRow.id,
+            number: qcDraftRow.number,
+            createdAt: qcDraftRow.created_at,
+            result: String(qcDraftRow.data?.result ?? 'pass'),
+            summary: (qcDraftRow.data?.summary as string | null) ?? null,
+          }
+        : null,
+      qcIssued: qcIssuedRow
+        ? {
+            id: qcIssuedRow.id,
+            number: qcIssuedRow.number,
+            createdAt: qcIssuedRow.created_at,
+            result: String(qcIssuedRow.data?.result ?? 'pass'),
+            summary: (qcIssuedRow.data?.summary as string | null) ?? null,
+          }
+        : null,
+      defects: ((defectsRes.data ?? []) as { id: string; summary: string; status: string; raised_at: string; resolution: string | null; resolved_at: string | null }[]).map((d) => ({
+        id: d.id,
+        summary: d.summary,
+        status: d.status === 'resolved' ? 'resolved' : 'open',
+        raisedAt: d.raised_at,
+        resolution: d.resolution,
+        resolvedAt: d.resolved_at,
+      })),
+    },
   };
 }

@@ -131,13 +131,16 @@ test('T7 client: notification when the approved fee is issued, and when it is pa
   // another admin (not the proposer) approves → the proforma is issued
   const dec = await asUser<{ document_id: string }>(adminB!.id, 'aal2', `select tk_decide_fee($1, 'approve', null) r`, [feeId]);
   documentId = dec.document_id;
+  const [{ t: consTotalStr }] = await sql<{ t: string }>(`select total_cents t from compute_uae_vat(current_legal_entity_id(now()), $1, 30000)`, [client!.orgId]);
+  const consTotal = Number(consTotalStr);
+  const consUsd = (consTotal / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   await customerLogin(page, client!, '/account/notifications');
   await page.goto('/account/notifications');
   const issued = page.getByTestId('notification').filter({ hasText: `Proforma ready to pay · ${code}` });
   await expect(issued).toHaveCount(1);
-  await expect(issued).toContainText('Consultation: US$ 300.00');
+  await expect(issued).toContainText(`Consultation: US$ ${consUsd}`);
   await checkAxe(page, 'client notifications');
-  await recordBankTransfer(documentId, 30000, `E2E-TK7-${stamp}`);
+  await recordBankTransfer(documentId, consTotal, `E2E-TK7-${stamp}`);
   await page.reload();
   await expect(page.getByTestId('notification').filter({ hasText: `Payment received · ${code}` })).toHaveCount(1);
   await issued.click();
@@ -147,11 +150,14 @@ test('T7 client: notification when the approved fee is issued, and when it is pa
 test('T7 reports: tables and CSV downloads match the database; axe', async ({ page }) => {
   // an unpaid proforma for the unpaid list: the design fee within 2× (active at once)
   await asUser(editor!.id, 'aal2', `select tk_propose_fee($1, 'design', 'layout_drawing', 29900, null) r`, [projectId]);
+  const [{ t: designTotalStr }] = await sql<{ t: string }>(`select total_cents t from compute_uae_vat(current_legal_entity_id(now()), $1, 29900)`, [client!.orgId]);
+  const designTotal = Number(designTotalStr);
+  const designUsd = (designTotal / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   await staffLogin(page, adminA!, '/admin/turnkey/reports?months=1');
   await page.goto('/admin/turnkey/reports?months=1');
   await expect(page.getByTestId('tk-fee-consultation')).toBeVisible();
   await expect(page.getByTestId('tk-ageing')).toContainText('0–30 days');
-  await expect(page.getByTestId(`tk-unpaid-${code}`)).toContainText('US$ 299.00');
+  await expect(page.getByTestId(`tk-unpaid-${code}`)).toContainText(`US$ ${designUsd}`);
   await checkAxe(page, 'turnkey reports');
 
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('tk-csv-fees').click()]);
@@ -170,7 +176,7 @@ test('T7 reports: tables and CSV downloads match the database; axe', async ({ pa
   const [dl2] = await Promise.all([page.waitForEvent('download'), page.getByTestId('tk-csv-unpaid').click()]);
   const unpaid = fs.readFileSync((await dl2.path())!, 'utf8');
   expect(unpaid.split(/\r?\n/)[0]).toBe('proforma,project,client,service,amount_cents,paid_cents,outstanding_cents,issued_on,age_days');
-  expect(unpaid).toMatch(new RegExp(`${code},[^\\n]*Layout drawing,29900,0,29900,`));
+  expect(unpaid).toMatch(new RegExp(`${code},[^\\n]*Layout drawing,${designTotal},0,${designTotal},`));
 });
 
 test('T7 settings: an admin changes them (audited); a Turnkey editor cannot; axe', async ({ page, browser }) => {

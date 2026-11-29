@@ -111,7 +111,7 @@ export async function runDs8Checks(db, ctx) {
   };
   const mkMerchant = async (tag, status = 'on') => {
     const uid = await mkUser(tag);
-    const org = (await one(`insert into organizations (name, country, kyc_status, is_seed) values ($1, 'AE', 'verified', true) returning id`, [`TEST – DS8 ${tag} ${stamp}`])).id;
+    const org = (await one(`insert into organizations (name, country, kyc_status, is_seed) values ($1, 'GB', 'verified', true) returning id`, [`TEST – DS8 ${tag} ${stamp}`])).id;
     await db.query(`insert into org_members (org_id, user_id, member_role) values ($1, $2, 'owner')`, [org, uid]);
     await db.query(`insert into company_services (org_id, service, status, started_at) values ($1, 'dropship', $2, now())
                     on conflict (org_id, service) do update set status = excluded.status, started_at = excluded.started_at`, [org, status]);

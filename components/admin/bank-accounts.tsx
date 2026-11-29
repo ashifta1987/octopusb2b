@@ -5,7 +5,7 @@ import { ActionForm, RunButton } from '@/components/admin/client';
 import { BANK_COLS, type BankAccount } from '@/lib/bank-accounts';
 import { saveBankAccount, deleteBankAccount } from '@/app/admin/content/actions';
 
-/** Principal company bank accounts (migration 174; ADDON-41 Admin › Payment settings): one active account per currency, finance and owner, fresh 2FA code, audited. `isAdmin` = may edit. */
+/** Principal company bank accounts (migration 174 + 206 + 272; ADDON-41 Admin › Payment settings): one active account per currency, finance and owner, fresh 2FA code, audited. `isAdmin` = may edit. */
 export async function BankAccounts({ isAdmin, legalName }: { isAdmin: boolean; legalName: string }) {
   const sb = await createClient();
   const { data } = await sb.from('company_bank_accounts').select(BANK_COLS).order('currency').order('active', { ascending: false });
@@ -13,7 +13,7 @@ export async function BankAccounts({ isAdmin, legalName }: { isAdmin: boolean; l
   return (
     <Card title="Bank accounts" action={<span className="text-sm text-muted">Buyers pay into these · one active account per currency</span>}>
       <div className="px-6 pb-6 space-y-5" data-testid="bank-accounts">
-        <Notice tone="amber">Shown on the wallet top-up and order payment pages and on proforma / commercial invoices, matched to the payment currency. Only finance and the owner can change them; each save asks for a fresh authenticator code and is written to the audit log.</Notice>
+        <Notice tone="amber">Shown on the wallet top-up and order payment pages and on proforma / tax invoices, matched to the payment currency. Only finance and the owner can change them; each save asks for a fresh authenticator code and is written to the audit log.</Notice>
         {list.length === 0 && <p className="text-sm text-muted">No bank account yet — customers cannot top up their wallet until one is added.</p>}
         {list.map((a) => (
           <div key={a.id} className="rounded-[12px] border border-line p-4">
@@ -46,12 +46,13 @@ function BankFields({ a, prefix, isAdmin, legalName }: { a?: BankAccount; prefix
   return (
     <>
       {a && <input type="hidden" name="id" value={a.id} />}
+      {a?.legal_entity_id && <input type="hidden" name="legal_entity_id" value={a.legal_entity_id} />}
       <Field label="Currency *" htmlFor={`${prefix}-cur`}><input id={`${prefix}-cur`} name="currency" className="input mono uppercase" defaultValue={a?.currency ?? 'USD'} maxLength={3} required disabled={!isAdmin} /></Field>
       <Field label="Bank name *" htmlFor={`${prefix}-bank`}><input id={`${prefix}-bank`} name="bank_name" className="input" defaultValue={a?.bank_name ?? ''} required disabled={!isAdmin} /></Field>
       <Field label="Account holder *" htmlFor={`${prefix}-holder`}><input id={`${prefix}-holder`} name="account_holder" className="input" defaultValue={a?.account_holder ?? legalName} required disabled={!isAdmin} /></Field>
       <Field label="Account number / IBAN *" htmlFor={`${prefix}-acc`}><input id={`${prefix}-acc`} name="account_number" className="input mono" defaultValue={a?.account_number ?? ''} required disabled={!isAdmin} autoComplete="off" /></Field>
       <Field label="SWIFT / BIC" htmlFor={`${prefix}-swift`}><input id={`${prefix}-swift`} name="swift" className="input mono uppercase" defaultValue={a?.swift ?? ''} maxLength={11} disabled={!isAdmin} /></Field>
-      <Field label="Routing / sort code (ABA, CNAPS…)" htmlFor={`${prefix}-routing`}><input id={`${prefix}-routing`} name="routing_code" className="input mono" defaultValue={a?.routing_code ?? ''} disabled={!isAdmin} /></Field>
+      <Field label="IBAN / Routing code (e.g. IBAN AE… · ABA)" htmlFor={`${prefix}-routing`}><input id={`${prefix}-routing`} name="routing_code" className="input mono" defaultValue={a?.routing_code ?? ''} disabled={!isAdmin} /></Field>
       <Field label="Bank address" htmlFor={`${prefix}-addr`} className="sm:col-span-2"><input id={`${prefix}-addr`} name="bank_address" className="input" defaultValue={a?.bank_address ?? ''} disabled={!isAdmin} /></Field>
       <Field label="Intermediary / correspondent bank" htmlFor={`${prefix}-inter`}><input id={`${prefix}-inter`} name="intermediary" className="input" defaultValue={a?.intermediary ?? ''} placeholder="Name, SWIFT, account at intermediary" disabled={!isAdmin} /></Field>
       <Field label="Note to buyers" htmlFor={`${prefix}-notes`}><input id={`${prefix}-notes`} name="notes" className="input" defaultValue={a?.notes ?? ''} placeholder="e.g. Put the invoice number in the transfer reference" disabled={!isAdmin} /></Field>

@@ -85,8 +85,9 @@ try {
 
   // ── 1. Multi-company legal_entities & per-entity gap-free document_counters ──
   const szId = '00000000-0000-0000-0000-000000000001';
+  const defaultEnt = await one(`select id, code, legal_name from legal_entities where is_default and status = 'active'`);
   const curEnt = (await one(`select current_legal_entity_id() as id`)).id;
-  ok(curEnt === szId, '1.1 Default issuing entity is Shenzhen Octopus Trading Co., Ltd.');
+  ok(defaultEnt && curEnt === defaultEnt.id, `1.1 Default issuing entity is ${defaultEnt?.legal_name} (${defaultEnt?.code})`);
 
   const hkEnt = (await one(
     `insert into legal_entities (code, legal_name, registered_in, default_currency, active_from, is_default, status)

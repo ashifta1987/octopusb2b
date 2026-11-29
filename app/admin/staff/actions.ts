@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/server';
 import { getEmail } from '@/lib/adapters';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 import { getRequestMeta } from '@/lib/staff/request-meta';
 import { guard, fail, failAt, ok, str, bool, requireFresh, type Result } from '@/components/admin/server';
 
@@ -109,7 +110,10 @@ export async function resendInvite(uid: string): Promise<Result> {
   if (ue || !u.user?.email) return fail('NOT_FOUND');
   if (u.user.email_confirmed_at) return fail('This person has already accepted the invitation. Ask them to use "Forgot password" instead.');
   const email = u.user.email;
-  const { data: prof } = await admin.from('profiles').select('full_name').eq('id', uid).maybeSingle();
+  const [{ data: prof }, { data: co }] = await Promise.all([
+    admin.from('profiles').select('full_name').eq('id', uid).maybeSingle(),
+    admin.from('company_profile').select('legal_name, brand, address, registration_no, tax_id, phone').eq('id', 1).maybeSingle(),
+  ]);
   const redirectTo = setPasswordUrl();
   let via = 'invite';
   const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { full_name: prof?.full_name ?? '', staff: true } });
@@ -121,11 +125,12 @@ export async function resendInvite(uid: string): Promise<Result> {
     const url = link?.properties?.action_link ?? link2?.properties?.action_link;
     if (!url) return fail(le2?.message ?? le?.message ?? error.message);
     const name = prof?.full_name ? ` ${prof.full_name.split(' ')[0]}` : '';
+    const footer = formatCompanyEmailFooter(co ?? UAE_ENTITY);
     try {
       await getEmail().send({
         to: email,
         subject: 'Your Octopus B2B staff invitation',
-        html: `<p>Hello${name},</p><p>You have been invited to the Octopus B2B back office. Set your password here (the link is valid for 24 hours):</p><p><a href="${url}">Set my password</a></p><p>You will set up two-step verification at your first sign-in.</p>`,
+        html: `<p>Hello${name},</p><p>You have been invited to the Octopus B2B back office. Set your password here (the link is valid for 24 hours):</p><p><a href="${url}">Set my password</a></p><p>You will set up two-step verification at your first sign-in.</p><p style="color:#667085;font-size:12px;margin-top:20px">${footer}</p>`,
       });
     } catch (e) {
       return fail(e instanceof Error ? e.message : 'Could not send the email.');

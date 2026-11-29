@@ -1,0 +1,59 @@
+/*
+ * Scoped Shop Home (/shop) typography, surface tokens, and context-aware focus ring.
+ * Uses the brief's Rubik (body/headings) and Jost (labels) with Octopus ODS colours without modifying global ODS tokens.
+ */
+[data-theme="ods"]:has(.shop-home-v2) {
+  --ods-font: var(--font-text), Rubik, system-ui, -apple-system, sans-serif;
+}
+
+[data-theme="ods"] .shop-home-v2 {
+  --ods-text: #231f20;
+  --ods-slate: #5a6478;
+  --shop-hint: #646b7a;
+  font-family: var(--font-text), Rubik, system-ui, -apple-system, sans-serif;
+  color: #231f20;
+}
+
+[data-theme="ods"] .shop-home-v2 :where(h1, h2, h3, h4) {
+  font-family: var(--font-text), Rubik, system-ui, -apple-system, sans-serif;
+}
+
+[data-theme="ods"] .shop-home-v2 .shop-label {
+  font-family: var(--font-label), Jost, system-ui, -apple-system, sans-serif;
+}
+
+/*
+ * Context-aware focus ring (WCAG 2.2 SC 1.4.11):
+ * - Light surfaces: navy #1A174A (14.8:1 on #FFFFFF, 13.7:1 on #F4F6F9)
+ * - Dark surfaces (utility header & RFQ catch-all band): amber #F59E0B (7.73:1 on #1A174A)
+ * Preserves 3px width and 2px offset.
+ */
+[data-theme="ods"]:has(.shop-home-v2) :focus-visible {
+  --ods-focus: #1a174a;
+  outline: 3px solid #1a174a;
+  outline-offset: 2px;
+}
+
+[data-theme="ods"]:has(.shop-home-v2) [data-testid="shop-header"] :focus-visible,
+[data-theme="ods"]:has(.shop-home-v2) [data-surface="dark"] :focus-visible,
+[data-theme="ods"]:has(.shop-home-v2) [data-surface="dark"]:focus-visible {
+  --ods-focus: #f59e0b;
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+/* Product card hover: raise border to #C9D0DD and add a soft shadow; no transform or scale. */
+[data-theme="ods"] .shop-home-v2 .shop-card-hover {
+  transition: border-color 150ms cubic-bezier(0, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+[data-theme="ods"] .shop-home-v2 .shop-card-hover:hover {
+  border-color: #c9d0dd;
+  box-shadow: 0 6px 18px rgba(26, 23, 74, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="ods"] .shop-home-v2 .shop-card-hover {
+    transition: none;
+  }
+}

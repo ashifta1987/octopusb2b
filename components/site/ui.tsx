@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { JsonLd, breadcrumbLd } from '@/components/store/seo';
+import { UAE_ENTITY } from '@/lib/company-entity';
 
 /**
  * Public website building blocks (octopus-design-handoff §2–§4, pages 01–09).
@@ -10,7 +11,8 @@ import { JsonLd, breadcrumbLd } from '@/components/store/seo';
  */
 
 export const SUPPORT_EMAIL = 'support@hostoctopus.com';
-export const LEGAL_NAME = 'Shenzhen Octopus Trading Co., Ltd.';
+export const LEGAL_NAME = UAE_ENTITY.legal_name;
+export const TRADING_AS = UAE_ENTITY.trading_as;
 export const OFFICE_HOURS = '09:00–18:00, Monday to Friday, China time (UTC+8)';
 export const WHATSAPP_URL = 'https://wa.me/8618826527644';
 

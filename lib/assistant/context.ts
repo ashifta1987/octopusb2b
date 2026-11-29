@@ -32,7 +32,7 @@ export async function buildContext(sb: SupabaseClient, orgId: string): Promise<{
     sb.from('organizations').select('name, buyer_code, country, business_type, kyc_status').eq('id', orgId).maybeSingle(),
     sb.from('rfqs').select('id, code, title, quantity, unit, status, incoterm, destination_country, expires_at, created_at').eq('org_id', orgId).order('created_at', { ascending: false }).limit(10),
     sb.from('orders').select('id, code, title, quantity, status, total_cents, paid_cents, currency, incoterm, created_at').eq('org_id', orgId).order('created_at', { ascending: false }).limit(8),
-    sb.from('documents').select('doc_type, number, amount_cents, currency, status, created_at, orders(code)').eq('org_id', orgId).order('created_at', { ascending: false }).limit(8),
+    sb.from('documents').select('doc_type, number, amount_cents, currency, status, created_at, orders!documents_order_id_fkey(code)').eq('org_id', orgId).order('created_at', { ascending: false }).limit(8),
     sb.from('service_requests').select('code, service_code, status, fee_minor, currency, created_at, services(name)').eq('org_id', orgId).order('created_at', { ascending: false }).limit(8),
     sb.from('wallets').select('currency, account_id, balance_minor').eq('org_id', orgId),
     sb.from('pool_pledge_mine_view').select('pool_code, product_title, qty, status, pool_status, deadline_at, deposit_minor, balance_minor, currency, balance_due_at').eq('org_id', orgId).order('joined_at', { ascending: false }).limit(6),

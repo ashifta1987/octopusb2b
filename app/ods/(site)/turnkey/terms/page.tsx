@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { Card } from '@octopus/ui/components/card';
 import { Skeleton } from '@octopus/ui/components/states';
 import { block, getSiteContent } from '@/lib/content';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 import { getLegalSlugs } from '@/components/store/data';
 import { Prose } from '@/components/store/seo';
 import { Container } from '../../_components/blocks';
@@ -41,7 +42,7 @@ export default function OdsTurnkeyTermsPage() {
 }
 
 async function Terms() {
-  const [{ settings, blocks }, legal] = await Promise.all([getSiteContent(), getLegalSlugs()]);
+  const [{ settings, blocks, company }, legal] = await Promise.all([getSiteContent(), getLegalSlugs()]);
   if (settings['turnkey.enabled'] === false) notFound();
   const texts = SECTIONS.map((s) => ({ ...s, text: block(blocks, s.key, '').trim() }));
 
@@ -54,6 +55,9 @@ async function Terms() {
       />
       <Container className="py-8">
         <div className="mx-auto flex max-w-[860px] flex-col gap-6">
+          <p className="m-0 rounded-ods-control border border-ods-line bg-ods-surface px-4 py-2.5 text-ods-small text-ods-slate" data-testid="legal-operator-notice">
+            {formatCompanyEmailFooter(company ?? UAE_ENTITY)}
+          </p>
           <nav aria-label="Sections">
             <Card title="Contents" headingLevel={2}>
               <ul className="m-0 grid list-none gap-x-6 gap-y-1 p-0 ods-tablet:grid-cols-2">

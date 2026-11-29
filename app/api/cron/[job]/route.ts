@@ -18,6 +18,7 @@ const SQL_JOBS: Record<string, string> = {
   'expire-quotes': 'job_expire_quotes',
   'ads-reset': 'job_reset_ad_budgets',
   'claim-windows': 'job_close_claim_windows',
+  'order-inspection-windows': 'job_order_inspection_windows',
   'terms-publish': 'job_publish_scheduled_terms',
   certificates: 'job_certificate_expiry',
   cleanup: 'job_cleanup',

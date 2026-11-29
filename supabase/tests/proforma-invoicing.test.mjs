@@ -33,7 +33,7 @@ async function fixture(c, tag) {
     if (role) await c.query(`insert into user_roles(user_id, role_code) values ($1, $2)`, [id, role]);
     return id;
   };
-  const org = (await one(`insert into organizations(name, country, is_seed) values ($1, 'AE', true) returning id`, [`TEST · proforma invoicing ${tag}`], c)).id;
+  const org = (await one(`insert into organizations(name, country, is_seed) values ($1, 'GB', true) returning id`, [`TEST · proforma invoicing ${tag}`], c)).id;
   const cust = await user(`pfi-${tag}-cust@example.com`);
   await c.query(`insert into org_members(org_id, user_id, member_role) values ($1, $2, 'owner')`, [org, cust]);
   await c.query(`select post_journal('TEST wallet funding', jsonb_build_array(
@@ -122,7 +122,7 @@ try {
   // This block COMMITS rows, deletes them and gives an invoice number back: check again, right here, that both the
   // environment and the connected database are staging (lib-staging-guard), on a fresh connection.
   const yearPf = (await one(`select extract(year from now() at time zone 'Asia/Shanghai')::int y`)).y;
-  const pfBefore = Number((await one(`select coalesce((select last_value from document_counters where series = 'PF' and year = $1), 0) v`, [yearPf])).v);
+  const pfBefore = Number((await one(`select coalesce((select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'PF' and year = $1), 0) v`, [yearPf])).v);
   const setup = await connect();
   await assertStagingOrThrow(setup);
   await setup.query('begin');
@@ -130,7 +130,7 @@ try {
   await setup.query('commit');
   await setup.end();
   const year2 = (await one(`select extract(year from now() at time zone 'Asia/Shanghai')::int y`)).y;
-  const counterBefore = Number((await one(`select coalesce((select last_value from document_counters where series = 'OCT' and year = $1), 0) v`, [year2])).v);
+  const counterBefore = Number((await one(`select coalesce((select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'OCT' and year = $1), 0) v`, [year2])).v);
   const [a, b] = [await connect(), await connect()];
   for (const c of [a, b]) { await c.query('begin'); await as(h.cust, {}, c); }
   const pa = a.query(`select pay_service_proforma($1, 25000, 'wallet', null, 'same-click') r`, [h.pf]);
@@ -160,14 +160,14 @@ try {
   await db.query(`delete from org_members where org_id = $1`, [h.org]);
   await db.query(`delete from organizations where id = $1`, [h.org]);
   await db.query(`delete from auth.users where email like 'pfi-c-%@example.com'`);
-  const counterNow = Number((await one(`select last_value from document_counters where series = 'OCT' and year = $1`, [year2])).last_value);
-  if (counterNow === counterBefore + 1 && invNum.endsWith(String(counterNow).padStart(6, '0'))) await db.query(`update document_counters set last_value = $2 where series = 'OCT' and year = $1`, [year2, counterBefore]);
+  const counterNow = Number((await one(`select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'OCT' and year = $1`, [year2])).last_value);
+  if (counterNow === counterBefore + 1 && invNum.endsWith(String(counterNow).padStart(6, '0'))) await db.query(`update document_counters set last_value = $2 where entity_id = current_legal_entity_id(now()) and series = 'OCT' and year = $1`, [year2, counterBefore]);
   // …and the test proforma's PF- number (it was issued in the committed setup)
-  const pfNow = Number((await one(`select last_value from document_counters where series = 'PF' and year = $1`, [yearPf])).last_value);
-  if (pfNow === pfBefore + 1 && pfNum?.endsWith(String(pfNow).padStart(6, '0'))) await db.query(`update document_counters set last_value = $2 where series = 'PF' and year = $1`, [yearPf, pfBefore]);
+  const pfNow = Number((await one(`select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'PF' and year = $1`, [yearPf])).last_value);
+  if (pfNow === pfBefore + 1 && pfNum?.endsWith(String(pfNow).padStart(6, '0'))) await db.query(`update document_counters set last_value = $2 where entity_id = current_legal_entity_id(now()) and series = 'PF' and year = $1`, [yearPf, pfBefore]);
   await db.query('commit');
-  ok(Number((await one(`select last_value from document_counters where series = 'PF' and year = $1`, [yearPf])).last_value) === pfBefore, `test proforma number ${pfNum} given back (PF counter ${pfBefore})`);
-  ok(Number((await one(`select last_value from document_counters where series = 'OCT' and year = $1`, [year2])).last_value) === counterBefore, `committed test rows removed; invoice number ${invNum} given back (counter ${counterBefore})`);
+  ok(Number((await one(`select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'PF' and year = $1`, [yearPf])).last_value) === pfBefore, `test proforma number ${pfNum} given back (PF counter ${pfBefore})`);
+  ok(Number((await one(`select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'OCT' and year = $1`, [year2])).last_value) === counterBefore, `committed test rows removed; invoice number ${invNum} given back (counter ${counterBefore})`);
 
   // ───────── 201 down → up identical ─────────
   await db.query('begin');

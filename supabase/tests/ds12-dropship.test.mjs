@@ -289,15 +289,24 @@ export async function runDs12Checks(db, ctx) {
   const chg = await one(`select * from dropship_plan_charges where org_id = $1`, [B.org]);
   const inv = chg?.invoice_id ? await one(`select * from documents where id = $1`, [chg.invoice_id]) : null;
   const legal = (await one(`select current_legal_entity_id(now()) e`)).e;
-  ok(inv && /^OCT-DS-\d{4}-\d{6}$/.test(inv.number) && inv.doc_type === 'commercial_invoice' && Number(inv.amount_cents) === 4900 && inv.status === 'paid'
+  const planVat = await one(`select vat_cents, total_cents from compute_uae_vat($1, $2, 4900)`, [legal, B.org]);
+  const planVatCents = Number(planVat.vat_cents);
+  const planTotal = Number(planVat.total_cents);
+  ok(inv && /^OCT-DS-\d{4}-\d{6}$/.test(inv.number) && inv.doc_type === 'commercial_invoice' && Number(inv.amount_cents) === planTotal && inv.status === 'paid'
      && inv.legal_entity_id === legal && inv.data?.kind === 'plan_fee', `OCT-DS tax invoice for the plan (${inv?.number}), paid, current legal entity`);
   const lines = inv ? await all(`select description, amount_cents from invoice_lines where document_id = $1`, [inv.id]) : [];
-  ok(lines.length === 1 && Number(lines[0].amount_cents) === 4900 && /Octopus Dropship plan · Growth/.test(lines[0].description), 'invoice line: "Octopus Dropship plan · Growth · period"');
+  ok(lines.length === (planVatCents > 0 ? 2 : 1)
+     && lines.some((l) => Number(l.amount_cents) === 4900 && /Octopus Dropship plan · Growth/.test(l.description))
+     && (planVatCents === 0 || lines.some((l) => Number(l.amount_cents) === planVatCents && /UAE VAT/.test(l.description))),
+     'invoice line: "Octopus Dropship plan · Growth · period"');
   const jl = chg?.journal_id ? await all(`select le.debit_cents, le.credit_cents, la.code from ledger_entries le join ledger_accounts la on la.id = le.account_id where le.journal_id = $1`, [chg.journal_id]) : [];
-  ok(jl.length === 2 && jl.some((e) => e.code === `wallet:${B.org}` && Number(e.debit_cents) === 4900) && jl.some((e) => e.code === 'rev:service_fees' && Number(e.credit_cents) === 4900),
-    'balanced journal: wallet debit = plan revenue credit');
+  ok(jl.length === (planVatCents > 0 ? 3 : 2)
+     && jl.some((e) => e.code === `wallet:${B.org}` && Number(e.debit_cents) === planTotal)
+     && jl.some((e) => e.code === 'rev:service_fees' && Number(e.credit_cents) === 4900)
+     && (planVatCents === 0 || jl.some((e) => e.code === 'vat:output' && Number(e.credit_cents) === planVatCents)),
+    'balanced journal: wallet debit = plan revenue credit' + (planVatCents > 0 ? ' + VAT credit' : ''));
   if (chg?.journal_id) journalsMade.push(chg.journal_id);
-  ok((await walletOf(B.org)) === 10000 - 4900, 'wallet: 100.00 − 49.00 = 51.00');
+  ok((await walletOf(B.org)) === 10000 - planTotal, `wallet: 100.00 − ${(planTotal / 100).toFixed(2)} = ${((10000 - planTotal) / 100).toFixed(2)}`);
   const run2 = await runJobs();
   ok(Number((await one(`select count(*) n from dropship_plan_charges where org_id = $1`, [B.org])).n) === 1 && run2.charged === 0, 'billing run is idempotent (no second charge in the same period)');
   await owner();
@@ -320,7 +329,9 @@ export async function runDs12Checks(db, ctx) {
   ok(sD.status === 'paused' && sD.paused_at, 'grace ended → new pushes paused');
   const jP = await pushJob(D.org, P[2].product_id);
   ok(jP.status === 'blocked' && jP.error_code === 'PLAN_PAUSED' && /Paid orders keep shipping/.test(jP.error_message), 'paused: a new push is blocked with the reason (paid orders keep shipping)');
-  await fund(D.org, 5000, 'd');
+  const dTotal = Number((await one(`select total_cents from compute_uae_vat($1, $2, 4900)`, [legal, D.org])).total_cents);
+  const dFund = Math.max(5000, dTotal + 100);
+  await fund(D.org, dFund, 'd');
   await as(D.uid);
   const chD = await rpc(`select ds_billing_choose_plan('growth') r`);
   ok(chD.charge?.ok === true && chD.status === 'active', 'paused: approving with funds charges at once and resumes');
@@ -542,7 +553,7 @@ export async function runDs12Checks(db, ctx) {
   ok(await journalsBalanced([...new Set([...testJournals, ...journalsMade.filter(Boolean)])]), `every journal of the test is balanced (${testJournals.length})`);
   const l = await one(`select coalesce(sum(debit_cents),0)::bigint d, coalesce(sum(credit_cents),0)::bigint c from ledger_entries`);
   ok(l.d === l.c && BigInt(l.d) >= BigInt(ledgerBefore.d), `ledger debit = credit (${l.d} = ${l.c})`);
-  ok((await walletOf(D.org)) === 5000 - 4900 && (await walletOf(B.org)) === 5100, 'wallet totals: top-ups − plan charges = balance');
+  ok((await walletOf(D.org)) === dFund - dTotal && (await walletOf(B.org)) === 10000 - planTotal, 'wallet totals: top-ups − plan charges = balance');
   const docsAfter = Number((await one(`select count(*) n from documents where doc_type = 'commercial_invoice' and org_id = any($1::uuid[])`, [[A.org, B.org, C.org, D.org, E.org, L.org, R.org]])).n);
   ok(docsAfter - docsBefore === 2, `documents: exactly the two plan invoices (${docsAfter - docsBefore}), none while fees were off`);
   if (feats) await db.query(`update site_settings set value = $1::jsonb where key = 'dropship_features'`, [JSON.stringify(feats)]);

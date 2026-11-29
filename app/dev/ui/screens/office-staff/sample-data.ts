@@ -7,6 +7,7 @@ import { staffActions, staffStatus, type StaffSec } from '@/app/ods/office/_lib/
 import type { ActionResult } from '@/app/ods/office/_components/accounts-a-actions';
 import type { PaymentOptionMatrixRow, PaymentProviderSettingRow } from '@/lib/payments';
 import type { BackupRow, BackupSettings, ExportRow, RestoreRow } from '@/components/admin/backups/shared';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { SAMPLE_NOW } from '../office-dashboard/sample-data';
 
 const iso = (hoursAgo: number) => new Date(SAMPLE_NOW - hoursAgo * 3_600_000).toISOString();
@@ -94,17 +95,23 @@ export const SAMPLE_DIVISIONS: DivisionCard[] = [
 export function sampleCompany(opts: { empty?: boolean } = {}): CompanyData {
   return {
     values: {
-      legal_name: 'Shenzhen Octopus Trading Co., Ltd.', legal_name_cn: opts.empty ? '' : '深圳八爪鱼贸易有限公司', registration_no: opts.empty ? '' : '91440300MA5SAMPLE', tax_id: '',
-      address: 'Sample Road 1, Futian District, Shenzhen, China', address_cn: '', registered_in: 'Shenzhen, Guangdong, China',
+      legal_name: UAE_ENTITY.legal_name,
+      legal_name_ar: opts.empty ? '' : UAE_ENTITY.legal_name_ar,
+      legal_name_cn: '',
+      registration_no: opts.empty ? '' : UAE_ENTITY.licence,
+      tax_id: opts.empty ? '' : UAE_ENTITY.trn,
+      address: opts.empty ? '' : UAE_ENTITY.address,
+      address_cn: '',
+      registered_in: UAE_ENTITY.registered_in,
     },
     updatedAt: iso(48), brand: 'Octopus B2B',
     banks: opts.empty ? [] : [
-      { id: 'b1', currency: 'USD', bank: 'Sample Bank (Hong Kong)', holder: 'Shenzhen Octopus Trading Co., Ltd.', account: '•••• 4021', swift: 'SAMPHKHH', active: true },
-      { id: 'b2', currency: 'CNY', bank: 'Sample Bank (Shenzhen)', holder: 'Shenzhen Octopus Trading Co., Ltd.', account: '•••• 7788', swift: null, active: false },
+      { id: 'b1', currency: 'USD', bank: 'Abu Dhabi Commercial Bank', holder: 'SANFORD MIDDLE EAST DWC LLC', account: '•••• 0002', swift: 'ADCBAEAAXXX', active: true },
+      { id: 'b2', currency: 'USD', bank: 'Sample Historical Bank (Inactive)', holder: 'Shenzhen Octopus Trading Co., Ltd.', account: '•••• 4021', swift: 'SAMPHKHH', active: false },
     ],
     divisions: SAMPLE_DIVISIONS.map((d) => ({ code: d.code, name: d.name, active: d.active })),
     rule: 'on_full_payment',
-    history: opts.empty ? [] : [{ id: 1, at: iso(48), who: 'Ashif Abdul', what: 'Registration no., Registered address' }, { id: 2, at: iso(400), who: 'System', what: '' }],
+    history: opts.empty ? [] : [{ id: 1, at: iso(48), who: 'Ashif Abdul', what: 'TRN / Tax ID, Registered address' }, { id: 2, at: iso(400), who: 'System', what: '' }],
   };
 }
 
@@ -115,11 +122,12 @@ export const SAMPLE_MATRIX: PaymentOptionMatrixRow[] = (['sourcing', 'brand', 'p
   })) as unknown as PaymentOptionMatrixRow[],
 );
 export const SAMPLE_PROVIDERS: PaymentProviderSettingRow[] = [
-  { provider: 'stripe', display_name: 'Stripe', enabled: true, methods: ['card'], priority: 1, legal_entity_id: 'le1', fee_mode: 'absorb', fee_bp: 290, fee_fixed_cents: 30 },
-  { provider: 'mock', display_name: 'Mock (staging)', enabled: true, methods: ['card'], priority: 9, legal_entity_id: 'le1', fee_mode: 'absorb', fee_bp: 0, fee_fixed_cents: 0 },
+  { provider: 'stripe', display_name: 'Stripe', enabled: true, methods: ['card'], priority: 1, legal_entity_id: UAE_ENTITY.id, fee_mode: 'absorb', fee_bp: 290, fee_fixed_cents: 30 },
+  { provider: 'mock', display_name: 'Mock (staging)', enabled: true, methods: ['card'], priority: 9, legal_entity_id: UAE_ENTITY.id, fee_mode: 'absorb', fee_bp: 0, fee_fixed_cents: 0 },
 ] as unknown as PaymentProviderSettingRow[];
 export const SAMPLE_ENTITIES = [
-  { id: 'le1', code: 'SZ', legal_name: 'Shenzhen Octopus Trading Co., Ltd.', registration_no: '91440300MA5SAMPLE', tax_id: null, address: 'Sample Road 1, Shenzhen', registered_in: 'CN', default_currency: 'USD', active_from: '2026-01-01', is_default: true, status: 'active' },
+  { id: UAE_ENTITY.id, code: UAE_ENTITY.code, legal_name: UAE_ENTITY.legal_name, legal_name_ar: UAE_ENTITY.legal_name_ar, registration_no: UAE_ENTITY.licence, tax_id: UAE_ENTITY.trn, address: UAE_ENTITY.address, registered_in: UAE_ENTITY.registered_in, phone: UAE_ENTITY.phone, default_currency: 'USD', active_from: '2026-11-29', is_default: true, status: 'active' },
+  { id: '00000000-0000-0000-0000-000000000001', code: 'SZ-OCTOPUS', legal_name: 'Shenzhen Octopus Trading Co., Ltd.', legal_name_ar: null, registration_no: null, tax_id: null, address: 'Futian District, Shenzhen, China', registered_in: 'China', phone: null, default_currency: 'USD', active_from: '2026-01-01', is_default: false, status: 'active' },
 ];
 
 /* ───────── backups ───────── */

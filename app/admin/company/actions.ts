@@ -4,7 +4,7 @@ import { guard, fail, failAt, ok, str, requireFresh, type Result } from '@/compo
 
 const PAGE = '/admin/company';
 /** The legal company record (company_profile id 1). Empty fields stay empty (null) — nothing is ever filled in for the owner. */
-const FIELDS = ['legal_name', 'legal_name_cn', 'registration_no', 'tax_id', 'address', 'address_cn', 'registered_in'] as const;
+const FIELDS = ['legal_name', 'legal_name_ar', 'legal_name_cn', 'registration_no', 'tax_id', 'address', 'address_cn', 'registered_in'] as const;
 
 /** Admin › Company: company-wide Admin only, fresh 2FA, every change in the audit log (trigger on company_profile). */
 export async function saveCompany(_prev: Result | null, fd: FormData): Promise<Result> {

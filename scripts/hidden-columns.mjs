@@ -33,6 +33,7 @@ export const HIDDEN_COLUMNS = {
   site_settings: ['updated_by'],
   // customer-own rows
   orders: ['supplier_id', 'trace_id', 'is_seed'],
+  order_inspection_defects: ['raised_by', 'resolved_by'],
   quotes: ['supplier_id', 'created_by', 'trace_id', 'is_seed'],
   documents: ['supplier_id', 'emailed_at', 'trace_id', 'is_seed'],
   rfqs: ['assigned_to', 'trace_id', 'is_seed'],
@@ -46,7 +47,7 @@ export const HIDDEN_COLUMNS = {
   kyc_submissions: ['reviewer_id', 'internal_note', 'trace_id'],
   wallet_topups: ['confirmed_by', 'received_note', 'trace_id', 'is_seed'],
   wallet_credit_limits: ['note', 'set_by'],
-  shipments: ['carrier_code', 'rate_cents', 'trace_id', 'is_seed'],
+  shipments: ['carrier_code', 'rate_cents', 'trace_id', 'is_seed', 'bl_released_by'],
   tracking_events: ['provider_event_id', 'trace_id'],
   order_events: ['created_by', 'trace_id'],
   payments: ['matched_by', 'provider_event_id', 'trace_id', 'is_seed'],

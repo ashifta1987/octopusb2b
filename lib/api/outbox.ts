@@ -7,6 +7,7 @@ import { MAX_ATTEMPTS, notificationFor, notificationKey, retryPlan, wantsEmail, 
 import { amt, amt0, cur } from './money';
 import { deliverWebhook, isBroadcastEvent, publicEventFor, type Endpoint } from './webhooks';
 import { BRAND } from '@/lib/brand';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 
 type Sb = ReturnType<typeof createAdminClient>;
 
@@ -64,8 +65,6 @@ async function processEvent(
   };
 
   const orgId = typeof ev.payload?.org_id === 'string' ? (ev.payload.org_id as string) : null;
-  // the organization may have been deleted after the event was written (e.g. a removed test org): nothing to deliver,
-  // so every consumer is recorded as skipped instead of failing into the dead-letter queue
   const orgGone = orgId ? !(await sb.from('organizations').select('id').eq('id', orgId).maybeSingle()).data : false;
   if (orgId && orgGone) {
     traceLog('warn', 'outbox_org_missing', { event_id: ev.id, event_type: ev.event_type, org_id: orgId });
@@ -76,7 +75,6 @@ async function processEvent(
     const pub = publicEventFor(ev.event_type);
     if (pub) await run('webhooks_out', () => webhooksOut(sb, ev, orgId, pub, doneRuns));
   } else {
-    // platform-wide events (settings.currency_changed): deliver to every org's subscribed endpoints
     const pub = publicEventFor(ev.event_type);
     if (pub && isBroadcastEvent(pub)) await run('webhooks_out', () => webhooksOut(sb, ev, null, pub, doneRuns));
   }
@@ -102,10 +100,6 @@ async function processEvent(
   }
 }
 
-/**
- * SPEC §10.2 "alert on dead letters": every admin gets an in-app notification linking to Admin → Integrations →
- * Failed jobs, and integration_logs gets an 'outbox' row with the trace id. (Sentry is not configured — SC/IN-02.)
- */
 async function alertDeadLetter(sb: Sb, ev: OutboxEvent, failures: string[]) {
   try {
     const { data: admins } = await sb.from('user_roles').select('user_id').eq('role_code', 'admin');
@@ -131,14 +125,14 @@ async function alertDeadLetter(sb: Sb, ev: OutboxEvent, failures: string[]) {
 }
 
 async function loadEnv(sb: Sb) {
-  const { data: company } = await sb.from('company_profile').select('brand, legal_name, email, address').eq('id', 1).maybeSingle();
+  const { data: company } = await sb
+    .from('company_profile')
+    .select('brand, legal_name, registration_no, tax_id, email, address, phone')
+    .eq('id', 1)
+    .maybeSingle();
   return { site: (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, ''), company };
 }
 
-/**
- * Copy details for the customer's notification / e-mail (8 Nov 2026): the request code + service name of a service
- * request, the amount + reference of a wallet top-up. Only used for the wording — webhooks keep the original payload.
- */
 async function withCopyDetails(sb: Sb, ev: OutboxEvent): Promise<OutboxEvent> {
   try {
     if (ev.event_type.startsWith('service_request.') && ev.aggregate_id) {
@@ -160,7 +154,6 @@ async function withCopyDetails(sb: Sb, ev: OutboxEvent): Promise<OutboxEvent> {
 async function notify(sb: Sb, ev: OutboxEvent, orgId: string) {
   const n = notificationFor(await withCopyDetails(sb, ev));
   if (!n) return;
-  // one notification per event (dedupe_key unique): a replayed or duplicated event is ignored, never a second row
   const { error } = await sb.from('notifications').upsert(
     { org_id: orgId, title: n.title, body: n.body, link: n.link, trace_id: ev.trace_id ?? currentTraceId(), dedupe_key: notificationKey(ev, orgId) },
     { onConflict: 'dedupe_key', ignoreDuplicates: true },
@@ -171,7 +164,7 @@ async function notify(sb: Sb, ev: OutboxEvent, orgId: string) {
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 async function email(sb: Sb, ev: OutboxEvent, orgId: string, env: Awaited<ReturnType<typeof loadEnv>>) {
-  const n = notificationFor(await withCopyDetails(sb, ev)); // same wording as the in-app notification
+  const n = notificationFor(await withCopyDetails(sb, ev));
   if (!n) return;
   const { data: members } = await sb.from('org_members').select('user_id').eq('org_id', orgId);
   const ids = (members ?? []).map((m) => m.user_id);
@@ -180,7 +173,8 @@ async function email(sb: Sb, ev: OutboxEvent, orgId: string, env: Awaited<Return
   const recipients = (profiles ?? []).filter((p) => p.email && p.active !== false);
   if (!recipients.length) return;
 
-  const brand = env.company?.brand ?? env.company?.legal_name ?? '';
+  const brand = env.company?.brand ?? env.company?.legal_name ?? UAE_ENTITY.trading_as;
+  const footerLine = formatCompanyEmailFooter(env.company ?? UAE_ENTITY);
   const link = env.site ? env.site + n.link : n.link;
   const { data: tpl } = await sb.from('email_templates').select('subject, body').eq('code', ev.event_type).maybeSingle();
   const fill = (s: string, name: string) =>
@@ -197,7 +191,7 @@ async function email(sb: Sb, ev: OutboxEvent, orgId: string, env: Awaited<Return
   <p>${esc(n.body)}</p>
   <p><a href="${esc(link)}" style="display:inline-block;background:${BRAND.coral};color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Open in your account</a></p>
   <hr style="border:none;border-top:1px solid ${BRAND.line};margin:24px 0"/>
-  <p style="font-size:12px;color:${BRAND.muted}">${esc(brand)}${env.company?.address ? ` · ${esc(env.company.address)}` : ''}${env.company?.email ? ` · ${esc(env.company.email)}` : ''}</p>
+  <p style="font-size:12px;color:${BRAND.muted}">${esc(footerLine)}${env.company?.email ? ` · ${esc(env.company.email)}` : ''}</p>
 </div>`;
     await mailer.send({ to: r.email!, subject, html }, { template: tpl ? ev.event_type : `default:${ev.event_type}`, eventId: ev.id });
   }
@@ -260,9 +254,7 @@ async function webhookData(sb: Sb, ev: OutboxEvent, orgId: string | null, pub: s
       delete base.amount_cents;
     }
   }
-  // payload fields copied from the DB event must not leak bare *_cents integers
   for (const k of Object.keys(base)) if (k.endsWith('_cents')) delete base[k];
-  // nor internal fields (migration 195 / 19 Nov 2026: supplier identity, carrier, staff-only notes and assignments, trace ids)
   for (const k of Object.keys(base)) if (INTERNAL_WEBHOOK_KEYS.has(k)) delete base[k];
   return base;
 }
@@ -275,7 +267,7 @@ const INTERNAL_WEBHOOK_KEYS = new Set([
 async function webhooksOut(sb: Sb, ev: OutboxEvent, orgId: string | null, pub: string, doneRuns: Set<string>) {
   let q = sb.from('webhook_endpoints').select('id, org_id, url, secret, events, active').eq('active', true).contains('events', [pub]);
   if (orgId) q = q.eq('org_id', orgId);
-  else if (!isBroadcastEvent(pub)) return; // never fan out org events without an org
+  else if (!isBroadcastEvent(pub)) return;
   const { data: eps, error } = await q;
   if (error) throw new Error(error.message);
   if (!eps?.length) return;

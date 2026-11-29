@@ -1,7 +1,13 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { payFromWallet, cancelOrder } from '@/app/account/orders/actions';
+import {
+  acceptOrderForPayment,
+  cancelOrder,
+  confirmOrderConformity,
+  payFromWallet,
+  raiseOrderDefect,
+} from '@/app/account/orders/actions';
 import { startOnlineCheckoutAction, payWithProtectionFromWalletAction, openPaymentProtectionDisputeAction, confirmPayLaterAction } from '@/app/account/payment-actions';
 import { loadOrderDetail } from '../_lib/loaders';
 import { one, type SearchParamsRecord } from '../_lib/commerce-format';
@@ -35,6 +41,9 @@ async function Content({ params, searchParams }: { params: Promise<{ ref: string
       actions={{
         payFromWallet,
         cancelOrder,
+        raiseOrderDefect,
+        acceptOrderForPayment,
+        confirmOrderConformity,
         startOnlineCheckout: startOnlineCheckoutAction,
         payWithProtectionFromWallet: payWithProtectionFromWalletAction,
         openDispute: openPaymentProtectionDisputeAction,

@@ -16,7 +16,8 @@ export function B2bFixture({ state }: { state: B2bFixtureState }) {
   const a = b2bShippingAccess({ isAdmin: false, can: (area, action) => (support ? area === 'orders' && action === 'view' : state === 'create-view-only' ? (area === 'suppliers' && action === 'view') || (area === 'orders' && action === 'view') : ['orders:view', 'orders:edit', 'warehouse:view'].includes(`${area}:${action}`)) });
   const none = state === 'empty' || state === 'error' || state === 'loading';
   const ships = none ? [] : SAMPLE_SHIPMENTS.map((s) => applyShippingAccess(s, a));
-  const create = state === 'create' || state === 'create-view-only';
+  const create = state === 'create' || state === 'create-view-only' || state === 'create-ddp-blocked';
+  const ddpBlocked = state === 'create-ddp-blocked';
   const actions = a.canSeeCarrier && a.canSeeReadyToShip ? <StatusPill tone="neutral">YunExpress · Sandbox mode</StatusPill> : null;
   return (
     <OfficeScreenFrame pathname="/office/warehouse/b2b-shipments" role="admin">
@@ -24,17 +25,20 @@ export function B2bFixture({ state }: { state: B2bFixtureState }) {
       <div className="grid min-w-0 gap-3">
         {create ? (
           <>
-            <SalesPageHead crumbs={[{ label: 'Warehouse' }, { label: 'B2B shipments', href: `${BASE}?state=ready` }, { label: 'ORD-2302' }]} title="Create shipment · ORD-2302" actions={actions} />
+            <SalesPageHead crumbs={[{ label: 'Warehouse' }, { label: 'B2B shipments', href: `${BASE}?state=ready` }, { label: ddpBlocked ? 'ORD-2305' : 'ORD-2298' }]} title={`Create shipment · ${ddpBlocked ? 'ORD-2305' : 'ORD-2298'}`} actions={actions} />
             <CreateShipment
-              orderId={SAMPLE_READY[0].id}
-              orderCode="ORD-2302"
+              orderId={ddpBlocked ? SAMPLE_READY[0].id : SAMPLE_READY[1].id}
+              orderCode={ddpBlocked ? 'ORD-2305' : 'ORD-2298'}
               from={{ label: 'Ningbo Brightway Housewares (SUP-NB-014)', place: 'Ningbo, CN', country: 'CN' }}
               to={{ label: 'Anna Home Trading', place: 'Dubai, United Arab Emirates', country: 'AE' }}
-              incoterm="DAP"
-              defaultDesc="Bamboo cutting board set"
+              incoterm={ddpBlocked ? 'DDP' : 'FOB'}
+              defaultDesc={ddpBlocked ? 'Bamboo cutting board set (DDP)' : 'Linen cushion covers'}
               defaultHs="4419.11"
               declaredCents={1_842_000}
               declaredCurrency="USD"
+              paidCents={552_600}
+              balanceClearedAt={null}
+              inspectionStatus="window_elapsed"
               canEdit={a.canEdit}
               priceTrial={async (i) => { await wait(); return i.weightKg > 0 ? { ok: true, data: [{ carrier: 'YunExpress', service: 'Global Direct', priceCents: 18450, days: '7–10' }, { carrier: 'YunExpress', service: 'Priority', priceCents: 26200, days: '4–6' }] } : { ok: false, error: 'Enter the weight and number of pieces.' }; }}
               createShipment={async () => { await wait(); return { ok: true, data: { trackingNo: 'YT2611270009999', labelUrl: 'https://sample.example/label/new.pdf' } }; }}
@@ -45,7 +49,7 @@ export function B2bFixture({ state }: { state: B2bFixtureState }) {
         ) : (
           <>
             <SalesPageHead crumbs={[{ label: 'Warehouse' }, { label: 'B2B shipments' }]} title="B2B shipments" actions={actions}
-              subtitle={a.canSeeReadyToShip ? 'Sourcing orders the supplier ships direct to the buyer: ready to ship, waybill and label, tracking and exceptions. Warehouse parcels are labelled in Dispatch and freight.' : 'Read-only tracking of B2B shipments: status, waybill number and tracking events.'} />
+              subtitle={a.canSeeReadyToShip ? 'Sourcing B2B orders sold by Octopus as principal: ready to ship, waybill and label, Order Bill of Lading release, tracking and exceptions. Warehouse parcels are labelled in Dispatch and freight.' : 'Read-only tracking of B2B shipments: status, waybill number and tracking events.'} />
             <B2bShipments
               key={state}
               access={a}
@@ -58,6 +62,7 @@ export function B2bFixture({ state }: { state: B2bFixtureState }) {
               error={state === 'error'}
               sample
               initialOpenId={state === 'drawer' ? 's1' : null}
+              releaseBl={async () => { await wait(); return { ok: false, error: 'Bill of Lading release, telex release, and surrender are blocked until the balance has cleared.' }; }}
             />
           </>
         )}

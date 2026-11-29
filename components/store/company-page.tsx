@@ -53,6 +53,10 @@ export async function CompanyPage({ slug, showContact }: { slug: 'about' | 'cont
             <h2 id="co-h" className="text-base font-semibold">Company details</h2>
             <address className="not-italic text-[14px] mt-3 space-y-2">
               <div className="font-semibold">{company.legal_name}</div>
+              {company.legal_name_ar && <div className="text-muted" lang="ar" dir="rtl">{company.legal_name_ar}</div>}
+              {company.brand && <div className="text-muted">Trading as {company.brand}</div>}
+              {company.registration_no && <div className="text-muted">{company.registration_no}</div>}
+              {company.tax_id && <div className="text-muted">TRN {company.tax_id}</div>}
               {company.address && <div className="text-muted">{company.address}</div>}
               {company.address_cn && <div className="text-muted" lang="zh-CN">{company.address_cn}</div>}
               {company.contact_person && <div>Contact: {company.contact_person}</div>}

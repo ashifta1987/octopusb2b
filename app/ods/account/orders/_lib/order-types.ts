@@ -3,6 +3,7 @@
  * codes, no cost or margin. Money is in minor units exactly as TODAY's tables return it.
  */
 import type { PaymentServiceCode } from '@/lib/payments';
+import type { OrderGateSnapshot } from '@/lib/orders/gates';
 import type { OrderService, OrderStatusName, PaymentChoices, StepKey } from './order-logic';
 
 export type OrderDocVM = { id: string; type: string; typeLabel: string; number: string; amountCents: number | null; currency: string; statusName: string; createdAt: string };
@@ -20,6 +21,11 @@ export type OrderShipmentVM = {
   carrier: string;
   location: string | null;
   updatedAt: string | null;
+  blType?: string | null;
+  blNumber?: string | null;
+  blConsignee?: string | null;
+  blReleaseState?: string | null;
+  blReleasedAt?: string | null;
 };
 export type OrderHoldVM = {
   id: string;
@@ -30,6 +36,19 @@ export type OrderHoldVM = {
   disputed: boolean;
   disputeReason: string | null;
   canDispute: boolean;
+};
+
+export type OrderDefectVM = {
+  id: string;
+  summary: string;
+  status: 'open' | 'resolved';
+  raisedAt: string;
+  resolution: string | null;
+  resolvedAt: string | null;
+};
+
+export type OrderGatesVM = OrderGateSnapshot & {
+  defects: OrderDefectVM[];
 };
 
 export type OrderPaymentPanelVM = {
@@ -89,4 +108,5 @@ export type OrderDetailVM = {
   cancellable: boolean;
   claim: { deliveredAt: string; visibleUntil: string | null; hiddenUntil: string | null } | null;
   justCreated: boolean;
+  gates?: OrderGatesVM;
 };

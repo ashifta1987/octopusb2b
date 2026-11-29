@@ -327,9 +327,12 @@ async function CompanyTab({ editable, isAdmin }: { editable: boolean; isAdmin: b
     sb.from('branches').select('*').order('sort'),
   ]);
   const c = (company ?? {}) as Record<string, string | null>;
+  const LEGAL_KEYS = new Set(['legal_name', 'legal_name_ar', 'legal_name_cn', 'registration_no', 'tax_id', 'address', 'address_cn', 'registered_in', 'governing_law']);
   const fields: [string, string, boolean?][] = [
-    ['legal_name', 'Legal name'], ['brand', 'Brand'], ['tagline', 'Tagline'], ['contact_person', 'Contact person'],
-    ['phone', 'Phone'], ['whatsapp', 'WhatsApp'], ['email', 'Email'], ['website', 'Website'], ['address', 'Address', true], ['address_cn', 'Address (Chinese)', true],
+    ['legal_name', 'Legal name'], ['legal_name_ar', 'Legal name (Arabic)'], ['brand', 'Brand'], ['tagline', 'Tagline'],
+    ['registration_no', 'Licence / Registration no.'], ['tax_id', 'TRN / Tax ID'],
+    ['contact_person', 'Contact person'], ['phone', 'Phone'], ['whatsapp', 'WhatsApp'], ['email', 'Email'], ['website', 'Website'],
+    ['address', 'Address', true], ['address_cn', 'Address (Chinese)', true],
     ['legal_name_cn', 'Legal name (Chinese)'], ['registered_in', 'Registered in'], ['governing_law', 'T&C governed by'],
   ];
   const countries = Object.entries(COUNTRY_NAMES).sort((a, b) => a[1].localeCompare(b[1]));
@@ -338,12 +341,15 @@ async function CompanyTab({ editable, isAdmin }: { editable: boolean; isAdmin: b
       <div><MailDeliverabilityAlert showOk /></div>
       <Card title="Company details" action={<span className="text-sm text-muted">Shown in the footer, About and Contact pages and every document</span>}>
         <ActionForm action={saveCompany} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Save company details" hideSubmit={!editable}>
-          {fields.map(([k, label, wide]) => (
-            <Field key={k} label={label} htmlFor={`co-${k}`} className={wide ? 'sm:col-span-2' : undefined}>
-              {wide ? <textarea id={`co-${k}`} name={k} className="input py-2 min-h-16" defaultValue={c[k] ?? ''} disabled={!editable} />
-                : <input id={`co-${k}`} name={k} className="input" defaultValue={c[k] ?? ''} required={k === 'legal_name'} disabled={!editable} type={k === 'email' ? 'email' : 'text'} />}
-            </Field>
-          ))}
+          {fields.map(([k, label, wide]) => {
+            const disabled = !editable || (LEGAL_KEYS.has(k) && !isAdmin);
+            return (
+              <Field key={k} label={label} htmlFor={`co-${k}`} className={wide ? 'sm:col-span-2' : undefined}>
+                {wide ? <textarea id={`co-${k}`} name={k} className="input py-2 min-h-16" defaultValue={c[k] ?? ''} disabled={disabled} />
+                  : <input id={`co-${k}`} name={k} className="input" dir={k === 'legal_name_ar' ? 'rtl' : undefined} lang={k === 'legal_name_ar' ? 'ar' : undefined} defaultValue={c[k] ?? ''} required={k === 'legal_name'} disabled={disabled} type={k === 'email' ? 'email' : 'text'} />}
+              </Field>
+            );
+          })}
         </ActionForm>
       </Card>
 
@@ -423,4 +429,3 @@ function BranchFields({ b, editable, countries, prefix }: { b: Record<string, un
     </>
   );
 }
-

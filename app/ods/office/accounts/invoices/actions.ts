@@ -32,7 +32,7 @@ export async function recordInvoicePaymentAction(input: { documentId: string; am
   const sb = await createClient();
   const { data: d } = await sb
     .from('documents')
-    .select('id, number, doc_type, org_id, order_id, amount_cents, paid_cents, currency, status, due_at, payment_option, orders(code, total_cents, paid_cents, currency)')
+    .select('id, number, doc_type, org_id, order_id, amount_cents, paid_cents, currency, status, due_at, payment_option, orders!documents_order_id_fkey(code, total_cents, paid_cents, currency)')
     .eq('id', id)
     .maybeSingle();
   if (!d) return { kind: 'error', message: 'Invoice not found.' };

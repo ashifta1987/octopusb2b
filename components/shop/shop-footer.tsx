@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { LEGAL_NAME } from '@/components/site/ui';
+import { LEGAL_NAME, TRADING_AS } from '@/components/site/ui';
+import { formatLegalCopyright } from '@/lib/company-entity';
 
 /** CH-1 Shop footer (design: How sourcing works · MOQ pools · Turnkey · Shipping and duties · Help · Terms · Privacy · legal name). */
-export function ShopFooter() {
+export function ShopFooter({ legalName, tradingAs }: { legalName?: string | null; tradingAs?: string | null } = {}) {
   const links: [string, string][] = [
     ['/sourcing', 'How sourcing works'], ['/pools', 'MOQ pools'], ['/turnkey', 'Turnkey'], ['/3pl', 'Shipping and duties'],
     ['/contact', 'Help'], ['/legal/terms', 'Terms'], ['/legal/privacy', 'Privacy'],
@@ -17,7 +18,7 @@ export function ShopFooter() {
             ))}
           </ul>
         </nav>
-        <span>© 2026 {LEGAL_NAME}</span>
+        <span data-testid="footer-legal">{formatLegalCopyright({ legalName: legalName || LEGAL_NAME, tradingAs: tradingAs === null ? null : tradingAs || TRADING_AS, year: 2026 })}</span>
       </div>
     </footer>
   );

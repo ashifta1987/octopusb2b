@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { ServiceSectionBoundary } from '@octopus/ui/components/service-section-boundary';
 import { isStaging } from '@/lib/core/account';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { orderSections, seeAllHref, SHOP_SECTIONS } from '@/app/ods/shop/_lib/sections';
 import { ShopBottomNav, ShopTop } from '@/app/ods/shop/_components/shop-frame';
 import { ShopFooter } from '@/app/ods/shop/_components/shop-footer';
@@ -51,7 +52,7 @@ export default function ShopMainFixture({ searchParams }: { searchParams: SP }) 
             <Content searchParams={searchParams} />
           </Suspense>
         </main>
-        <ShopFooter legalName="Shenzhen Octopus Trading Co., Ltd. (sample)" />
+        <ShopFooter legalName={UAE_ENTITY.legal_name} tradingAs={UAE_ENTITY.trading_as} />
         <ShopBottomNav cartCount={8} categories={SAMPLE_CATEGORIES} poolsOn path="/shop" />
       </div>
     </OdsThemeRoot>

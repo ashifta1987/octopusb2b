@@ -31,6 +31,7 @@ let skipIssue = false;
 let orderCode = '';
 let asnCode = '';
 let documentId = '';
+let docAmount = 0;
 
 // last month in China time (YYYY-MM) and a moment in its middle
 const china = new Date(Date.now() + 8 * 3600_000);
@@ -171,12 +172,15 @@ test('W6 issue: Finance issues the month\'s invoice once', async ({ browser }) =
     await db.connect();
     try {
       await assertStagingDatabase(db);
-      const r = (await db.query(`select i.document_id, d.amount_cents, d.data->>'service' svc, (select count(*) from wh_invoices x where x.org_id = $1)::int n
+      const r = (await db.query(`select i.document_id, d.amount_cents, d.data->>'service' svc,
+                                       (select total_cents from compute_uae_vat(current_legal_entity_id(now()), $1, 950)) expected_cents,
+                                       (select count(*) from wh_invoices x where x.org_id = $1)::int n
                                    from wh_invoices i join documents d on d.id = i.document_id where i.org_id = $1`, [client!.orgId])).rows[0];
       expect(r.n).toBe(1);
-      expect(Number(r.amount_cents)).toBe(950);
+      expect(Number(r.amount_cents)).toBe(Number(r.expected_cents));
       expect(r.svc).toBe('warehouse');
       documentId = r.document_id;
+      docAmount = Number(r.amount_cents);
     } finally {
       await db.end();
     }
@@ -201,7 +205,7 @@ test('W6 portal: the client opens the statement, sees the order behind a line, a
   await pick.locator('summary').click();
   await expect(pick.getByRole('link', { name: new RegExp(`Order ${orderCode}`) })).toBeVisible();
   await axeBoth(page, 'portal statement');
-  await recordBankTransfer(documentId, 950, `E2E-W6-${n}`);
+  await recordBankTransfer(documentId, docAmount, `E2E-W6-${n}`);
   await page.reload();
   const paid = page.getByTestId(`wh-stmt-${YM}`);
   await expect(paid.getByTestId('wh-stmt-status')).toHaveText('Paid');

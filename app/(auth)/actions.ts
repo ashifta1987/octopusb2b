@@ -10,6 +10,7 @@ import { getEmail } from '@/lib/adapters';
 import { BRAND } from '@/lib/brand';
 import { safeNext as safeSameSiteNext } from '@/lib/safe-next';
 import { isShopEnabled, customerHome } from '@/lib/shop/flag';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 
 /**
  * Customer authentication (SPEC §4.1, ADDON-22): email + password only — no Google / social sign-in.
@@ -37,12 +38,9 @@ async function siteOrigin() {
   return host ? `${proto}://${host}` : '';
 }
 
-// CH-1: customers land on the Shop; one strict same-site check for every sign-in path (lib/safe-next.ts)
 const safeNext = (n: unknown, fallback: string) => safeSameSiteNext(n, fallback);
-/** CH-1: the Shop when shop_enabled is on, /account while it is off (lib/shop/flag.ts) */
 const home = async () => customerHome(await isShopEnabled());
 
-/** Supplier portal accounts (role `supplier`, made by staff) use the same form but never the customer area. */
 async function isSupplierUser(uid: string): Promise<boolean> {
   try {
     const { data } = await createAdminClient().from('user_roles').select('role_code').eq('user_id', uid).eq('role_code', 'supplier').limit(1);
@@ -52,7 +50,6 @@ async function isSupplierUser(uid: string): Promise<boolean> {
   }
 }
 
-/** 10 attempts per IP per minute on the given endpoint. Fails open if the limiter itself is unavailable. */
 async function rateLimited(endpoint: string, ip: string | null): Promise<string | null> {
   if (!ip) return null;
   try {
@@ -79,10 +76,15 @@ async function userIdByEmail(email: string): Promise<string | null> {
   return (data?.id as string | undefined) ?? null;
 }
 
-/** Lockout alert to the account owner, with the IP of the last attempt (ADDON-22). */
 async function sendLockoutAlert(email: string, ip: string | null, minutes: number) {
   try {
     const origin = await siteOrigin();
+    const { data: co } = await createAdminClient()
+      .from('company_profile')
+      .select('legal_name, brand, registration_no, tax_id, address, phone')
+      .eq('id', 1)
+      .maybeSingle();
+    const footerLine = formatCompanyEmailFooter(co ?? UAE_ENTITY);
     await getEmail().send({
       to: email,
       subject: 'Your Octopus B2B account was locked',
@@ -90,6 +92,7 @@ async function sendLockoutAlert(email: string, ip: string | null, minutes: numbe
   <h2 style="color:${BRAND.ink};font-size:18px">Account locked for ${minutes} minutes</h2>
   <p>There were 5 wrong password attempts on your account${ip ? ` from IP address <b>${ip.replace(/[<>&"]/g, '')}</b>` : ''}. We locked sign-in for ${minutes} minutes to protect it.</p>
   <p>If this wasn't you, reset your password once the lock ends: <a href="${origin}/forgot">${origin}/forgot</a></p>
+  <p style="font-size:12px;color:${BRAND.muted};margin-top:20px">${footerLine.replace(/[<>&"]/g, '')}</p>
 </div>`,
     }, { template: 'auth.lockout' });
   } catch {
@@ -97,7 +100,6 @@ async function sendLockoutAlert(email: string, ip: string | null, minutes: numbe
   }
 }
 
-/** Sign in with email + password. */
 export async function customerSignIn(input: { email: string; password: string; next?: string }): Promise<AuthResult> {
   const e = Email.safeParse(input.email);
   if (!e.success || !input.password) return { ok: false, error: 'Enter your email and password.' };
@@ -131,7 +133,6 @@ export async function customerSignIn(input: { email: string; password: string; n
 
   const uid = data.user.id;
   await admin.rpc('auth_record_success', { p_email: email });
-  // staff who used the customer form continue in the staff flow (SPEC §17: staff ≠ customer)
   if (await isStaffUser(uid).catch(() => false)) {
     await audit(uid, 'auth.sign_in', meta, { method: 'password', provider: 'email', portal: 'customer_form' });
     return { ok: true, redirect: '/staff/verify' };
@@ -145,7 +146,6 @@ export async function customerSignIn(input: { email: string; password: string; n
   return { ok: true, redirect: safeNext(input.next, await home()) };
 }
 
-/** Sign up with email + password → 6-digit code by email → profile. */
 export async function customerSignUp(input: { email: string; password: string; next?: string }): Promise<AuthResult> {
   const e = Email.safeParse(input.email);
   if (!e.success) return { ok: false, error: 'Enter a valid email address.' };
@@ -172,7 +172,6 @@ export async function customerSignUp(input: { email: string; password: string; n
 
 export type ResetState = { sent: boolean; error?: string } | null;
 
-/** Forgot password: always the same neutral answer; only existing customer accounts get a one-time link. */
 export async function requestCustomerReset(_prev: ResetState, formData: FormData): Promise<ResetState> {
   const e = Email.safeParse(formData.get('email'));
   if (!e.success) return { sent: false, error: 'Enter your email address.' };
@@ -183,8 +182,6 @@ export async function requestCustomerReset(_prev: ResetState, formData: FormData
   try {
     const uid = await userIdByEmail(email);
     if (uid && !(await emailIsStaff(email))) {
-      // implicit-flow client: the link works from any device/browser; Supabase links are single-use and expire
-      // after the project's email OTP expiry (1 hour).
       await createPublicClient().auth.resetPasswordForEmail(email, { redirectTo: `${await siteOrigin()}/reset-password?type=recovery` });
       await audit(uid, 'auth.password_reset_requested', meta, { provider: 'email' });
     }
@@ -194,7 +191,6 @@ export async function requestCustomerReset(_prev: ResetState, formData: FormData
   return { sent: true };
 }
 
-/** After the new password was saved from the reset link: audit it and end every OTHER session (ADDON-22). */
 export async function afterCustomerPasswordReset(): Promise<{ next: string }> {
   const sb = await createClient();
   const { data } = await sb.auth.getClaims();

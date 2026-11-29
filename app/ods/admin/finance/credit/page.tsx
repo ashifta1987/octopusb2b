@@ -5,6 +5,7 @@
 import { Suspense } from 'react';
 import { requireStaff } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/server';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { proposeCreditTermsAction, decideCreditTermsAction, generateDropshipStatementAction } from '@/app/admin/finance/credit/actions';
 import { creditUsage } from '../_accounts-b/core';
 import { CreditScreen, type CreditRow, type OrgOption, type StatementRow } from './_components/credit-screen';
@@ -60,8 +61,8 @@ async function CreditContent() {
       id: st.id as string,
       number: st.number as string,
       org_name: one(st.organizations as { name?: string } | null)?.name ?? 'Merchant',
-      legal_entity_code: ent?.code ?? d.legal_entity_code ?? 'SZ-OCTOPUS',
-      legal_entity_name: ent?.legal_name ?? d.issuer ?? 'Shenzhen Octopus Trading Co., Ltd.',
+      legal_entity_code: ent?.code ?? d.legal_entity_code ?? UAE_ENTITY.code,
+      legal_entity_name: ent?.legal_name ?? d.issuer ?? UAE_ENTITY.legal_name,
       invoice_count: Number(d.invoice_count ?? 0),
       sample_count: Number(d.sample_count ?? 0),
       amount_cents: Number(st.amount_cents ?? 0),

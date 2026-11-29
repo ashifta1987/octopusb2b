@@ -127,18 +127,22 @@ test('T5 client: sees the inspection and its fee with Pay — never the factory;
   const fee = page.getByTestId('tk-inspection-fee-pre_shipment-1');
   await expect(fee).toContainText('US$ 249.00');
   await expect(fee).toContainText('To pay');
-  await expect(fee.getByRole('button', { name: /Pay US\$ 249\.00 from wallet/ })).toBeVisible();
+  const db = pgClient(); await db.connect();
+  let doc: { id: string; amount_cents: string; expected_cents: string } | null = null;
+  try {
+    await assertStagingDatabase(db);
+    doc = (await db.query(`select d.id, d.amount_cents, (select total_cents from compute_uae_vat(current_legal_entity_id(now()), $2, 24900)) expected_cents
+                             from tk_inspection_fees f join documents d on d.id = f.document_id where f.project_id = $1 and f.status = 'active'`,
+      [projectId, client!.orgId])).rows[0];
+  } finally { await db.end(); }
+  const expectedPsiTotal = Number(doc!.expected_cents);
+  const expectedPsiUsd = (expectedPsiTotal / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  await expect(fee.getByRole('button', { name: `Pay US$ ${expectedPsiUsd} from wallet` })).toBeVisible();
   await noFactoryLeak(page);
   await checkAxe(page, 'client project (inspection fee to pay)');
 
-  const db = pgClient(); await db.connect();
-  let doc: { id: string; amount_cents: string } | null = null;
-  try {
-    await assertStagingDatabase(db);
-    doc = (await db.query(`select d.id, d.amount_cents from tk_inspection_fees f join documents d on d.id = f.document_id where f.project_id = $1 and f.status = 'active'`, [projectId])).rows[0];
-  } finally { await db.end(); }
-  expect(Number(doc!.amount_cents)).toBe(24900);
-  expect((await recordBankTransfer(doc!.id, 24900, `E2E-TK5-PSI-${stamp}`)).fully_paid).toBe(true);
+  expect(Number(doc!.amount_cents)).toBe(expectedPsiTotal);
+  expect((await recordBankTransfer(doc!.id, expectedPsiTotal, `E2E-TK5-PSI-${stamp}`)).fully_paid).toBe(true);
   await page.reload();
   await expect(page.getByTestId('tk-inspection-fee-pre_shipment-1')).toContainText('Paid');
 });

@@ -12,6 +12,7 @@
 import { orderStatusName } from '@/app/ods/account/_lib/status';
 import { orderServiceLabel, isSupplierDocType, SUPPLIER_DOC_TYPES, DOC_TYPE_LABEL } from '@/app/ods/admin/customers/_lib/customer-logic';
 import { b2bShippingAccess } from '@/lib/warehouse-retire';
+import { isOrderBlIncoterm } from '@/lib/orders/gates';
 
 export { orderServiceLabel, isSupplierDocType, SUPPLIER_DOC_TYPES };
 
@@ -330,15 +331,21 @@ export const NEXT: Record<string, string[]> = {
   confirmed: ['in_production'],
   in_production: ['qc', 'balance_pending'],
   qc: ['balance_pending'],
-  balance_pending: ['balance_paid'],
+  balance_pending: ['balance_paid', 'ready_to_ship'],
   balance_paid: ['ready_to_ship'],
   ready_to_ship: ['shipped'],
   shipped: ['delivered'],
   delivered: ['closed', 'disputed'],
   disputed: ['closed'],
 };
-/** Moves offered on the record: today's list without `shipped` (shipping goes through Warehouse OS › B2B shipments). */
-export const orderMoves = (raw: string) => (NEXT[raw] ?? []).filter((t) => t !== 'shipped');
+/** Moves offered on the record: without `shipped` (shipping goes through Warehouse OS › B2B shipments); `balance_pending -> ready_to_ship` only when FOB/CIF (or balance cleared). */
+export const orderMoves = (raw: string, opts?: { incoterm?: string | null; balanceCleared?: boolean; defectOpen?: boolean }) =>
+  (NEXT[raw] ?? []).filter((t) => {
+    if (t === 'shipped') return false;
+    if (opts?.defectOpen && (t === 'balance_pending' || t === 'ready_to_ship')) return false;
+    if (raw === 'balance_pending' && t === 'ready_to_ship' && opts && !opts.balanceCleared && !isOrderBlIncoterm(opts.incoterm)) return false;
+    return true;
+  });
 export const reasonRequired = (to: string) => to === 'cancelled' || to === 'disputed';
 export const isDestructiveMove = reasonRequired;
 export const moveLabel = (to: string) => (reasonRequired(to) ? (to === 'cancelled' ? 'Cancel order' : 'Open dispute') : `Move to ${stepLabel(to)}`);

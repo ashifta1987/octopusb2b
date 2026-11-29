@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { getSiteContent } from '@/lib/content';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { Card, PageHeader, Notice } from '@/components/ui';
 import { money, humanize } from '@/lib/format';
 import { getCurrencyContext } from '@/lib/currency';
@@ -23,10 +25,8 @@ const WORK_LABEL: Record<string, string> = {
 };
 
 /**
- * Divisions step 5 — Reports › By division: revenue, orders and open work for each division of Shenzhen Octopus Trading
- * Co., Ltd., advertising as its own line, company-wide revenue and the company total. Revenue counts from the TAX INVOICE
- * (invoices − credit notes + other ledger revenue such as fees and ad clicks); issued proformas are shown as Pipeline and
- * never added to revenue. Open work is live, not limited to the period.
+ * Divisions step 5 — Reports › By division: revenue (ex-VAT), orders and open work for each division,
+ * advertising as its own line, company-wide revenue and the company total.
  */
 async function DivisionReport({ searchParams }: { searchParams: Promise<{ months?: string; test?: string }> }) {
   const s = await requireStaff('dashboard', 'view', '/admin/reports/divisions');
@@ -35,8 +35,8 @@ async function DivisionReport({ searchParams }: { searchParams: Promise<{ months
   const includeTest = isStaging() && sp.test === '1';
   const since = new Date(); since.setUTCDate(1); since.setUTCHours(0, 0, 0, 0); since.setUTCMonth(since.getUTCMonth() - (months - 1));
   const sb = await createClient();
-  const [scope, ctx, res, heldRes] = await Promise.all([
-    getDivisionScope(s), getCurrencyContext(),
+  const [scope, ctx, site, res, heldRes] = await Promise.all([
+    getDivisionScope(s), getCurrencyContext(), getSiteContent(),
     sb.rpc('division_report', { p_from: months ? since.toISOString() : null, p_to: null, p_include_test: includeTest }),
     sb.rpc('held_payment_protection_by_division', { p_from: months ? since.toISOString() : null, p_to: null, p_include_test: includeTest }),
   ]);
@@ -48,7 +48,7 @@ async function DivisionReport({ searchParams }: { searchParams: Promise<{ months
     ]),
   );
   let rows = (res.data ?? []) as Row[];
-  if (!scope.all) rows = rows.filter((r) => r.division_code === scope.division.code);   // header switcher: one division
+  if (!scope.all) rows = rows.filter((r) => r.division_code === scope.division.code);
   const divs = rows.filter((r) => r.line === 'division');
   const extra = rows.filter((r) => r.line !== 'division');
   const totalHeld = divs.reduce((acc, r) => acc + (heldByDiv.get(r.division_code ?? '')?.cents ?? 0), 0);
@@ -57,6 +57,7 @@ async function DivisionReport({ searchParams }: { searchParams: Promise<{ months
   const byCur = (m: Record<string, number>) => Object.entries(m ?? {}).filter(([, v]) => Number(v) !== 0);
   const mixed = rows.some((r) => [...Object.keys(r.revenue_by_currency ?? {}), ...Object.keys(r.orders_by_currency ?? {})].some((c) => c !== ctx.currency));
   const q = (patch: Record<string, string>) => `/admin/reports/divisions?${new URLSearchParams({ months: months ? String(months) : 'all', ...(includeTest ? { test: '1' } : {}), ...patch })}`;
+  const legalName = site?.company?.legal_name || UAE_ENTITY.legal_name;
 
   const revCell = (r: Row) => (
     <td className="td">
@@ -68,7 +69,7 @@ async function DivisionReport({ searchParams }: { searchParams: Promise<{ months
   return (
     <>
       <PageHeader eyebrow={<span className="eyebrow">Admin · Reports</span>} title="Reports by division"
-        subtitle={`Shenzhen Octopus Trading Co., Ltd. · revenue counts from the tax invoice; issued proformas are pipeline; advertising on its own line. Amounts in ${ctx.currency}${mixed ? ' (other currencies converted at the approved rate)' : ''}.`}
+        subtitle={`${legalName} · revenue (excl. VAT) counts from the tax invoice; issued proformas are pipeline; advertising on its own line. Amounts in ${ctx.currency}${mixed ? ' (other currencies converted at the approved rate)' : ''}.`}
         actions={
           <form className="flex flex-wrap items-center gap-3" action="/admin/reports/divisions">
             <label htmlFor="months" className="text-sm text-muted">Period</label>
@@ -130,7 +131,7 @@ async function DivisionReport({ searchParams }: { searchParams: Promise<{ months
             </tbody>
           </table>
         </div>
-        <p className="px-6 py-4 text-xs text-muted">Revenue = tax invoices issued minus credit notes, plus other ledger revenue that is not a proforma (fees, service charges, ad clicks), by division. Pipeline = what is still to be paid on proformas not yet invoiced. Customer deposits = part payments on proformas that no tax invoice covers yet (rule: one tax invoice when fully paid; Admin setting invoicing.service_proforma_rule). Neither is counted as revenue. Wallet top-ups are customer money, not revenue. Advertising (ad clicks) is company-wide and shown on its own line. <Link className="text-coral-text" href={q({ months: '12' })}>Last 12 months</Link></p>
+        <p className="px-6 py-4 text-xs text-muted">Revenue = tax invoices issued (excl. output VAT) minus credit notes, plus other ledger revenue that is not a proforma (fees, service charges, ad clicks), by division. Pipeline = what is still to be paid on proformas not yet invoiced. Customer deposits = part payments on proformas that no tax invoice covers yet (rule: one tax invoice when fully paid; Admin setting invoicing.service_proforma_rule). Neither is counted as revenue. Wallet top-ups are customer money, not revenue. Advertising (ad clicks) is company-wide and shown on its own line. <Link className="text-coral-text" href={q({ months: '12' })}>Last 12 months</Link></p>
       </Card>
     </>
   );

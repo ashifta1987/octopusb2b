@@ -16,7 +16,7 @@ import { Container, FinalCta } from '../_components/blocks';
 
 export const metadata: Metadata = {
   title: 'About Octopus B2B',
-  description: 'Verified sourcing offices across China: Foshan headquarters, Shenzhen, Yiwu and Guangzhou — factory verification, QC and worldwide shipping.',
+  description: 'Sanford Middle East DWC LLC (trading as Octopus B2B) and our verified sourcing offices across China: factory verification, QC and worldwide shipping.',
   alternates: { canonical: '/about' },
 };
 
@@ -263,6 +263,11 @@ async function AboutContent() {
                   <h2 id="co-h" className="mt-1 text-ods-h1 font-bold text-ods-navy">
                     {company.legal_name}
                   </h2>
+                  {company.legal_name_ar ? (
+                    <p className="mt-1 text-ods-table text-ods-slate" lang="ar" dir="rtl">
+                      {company.legal_name_ar}
+                    </p>
+                  ) : null}
                   {company.legal_name_cn ? (
                     <p className="mt-1 text-ods-table text-ods-slate" lang="zh-CN">
                       {company.legal_name_cn}
@@ -271,7 +276,11 @@ async function AboutContent() {
                   <dl className="mt-4 flex flex-col gap-2 text-ods-table text-ods-text">
                     {(
                       [
+                        ['Trading as', company.brand],
+                        ['Licence / Reg.', company.registration_no],
+                        ['TRN / Tax ID', company.tax_id],
                         ['Registered', company.registered_in],
+                        ['Address', company.address],
                         ['Governing law', company.governing_law],
                         ['Director', company.contact_person],
                         [
@@ -283,7 +292,7 @@ async function AboutContent() {
                           ) : null,
                         ],
                         [
-                          'WhatsApp sales',
+                          'Phone / WhatsApp',
                           company.phone ? (
                             wa ? (
                               <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-ods-blue underline underline-offset-4 ods-tablet:min-h-0">

@@ -1,10 +1,27 @@
 /** Shared order helpers (pure, safe on server and client). */
-export type OrderMoney = { status: string; total_cents: number; deposit_cents: number; paid_cents: number };
+export type OrderMoney = {
+  status: string;
+  total_cents: number;
+  deposit_cents: number;
+  paid_cents: number;
+  incoterm?: string | null;
+  payment_option?: string | null;
+  balance_due_at?: string | null;
+};
 
-/** Amount the customer may pay now: remaining deposit, or the balance once the balance invoice is issued. */
+/** Amount the customer may pay now: remaining deposit, or the balance once the balance invoice is issued (incl. FOB/CIF shipped with Order BL held). */
 export function dueNow(o: OrderMoney): { purpose: 'deposit' | 'balance'; amount: number } | null {
-  if (['pi_issued', 'deposit_pending'].includes(o.status) && o.paid_cents < o.deposit_cents) return { purpose: 'deposit', amount: o.deposit_cents - o.paid_cents };
-  if (o.status === 'balance_pending' && o.paid_cents < o.total_cents) return { purpose: 'balance', amount: o.total_cents - o.paid_cents };
+  if (['pi_issued', 'deposit_pending'].includes(o.status) && o.paid_cents < o.deposit_cents) {
+    return { purpose: 'deposit', amount: o.deposit_cents - o.paid_cents };
+  }
+  const postBalanceStage =
+    o.status === 'balance_pending' ||
+    (['ready_to_ship', 'shipped', 'delivered'].includes(o.status) &&
+      o.payment_option !== 'pay_later' &&
+      (Boolean(o.balance_due_at) || /^(FOB|CIF)(\s|$)/i.test((o.incoterm ?? '').trim())));
+  if (postBalanceStage && o.paid_cents < o.total_cents) {
+    return { purpose: 'balance', amount: o.total_cents - o.paid_cents };
+  }
   return null;
 }
 

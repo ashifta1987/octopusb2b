@@ -70,16 +70,17 @@ try {
   // 000001 was committed above ("again"), so the concurrent ones must be exactly 2..(1 + committed)
   const expected = Array.from({ length: committed.length }, (_, k) => k + 2);
   ok(JSON.stringify(committed) === JSON.stringify(expected), `${N} concurrent issuers, ${N - committed.length} rolled back: committed numbers ${committed.join(',')} — no gap, no duplicate`);
-  const last = await one(`select last_value from document_counters where series = 'OCT' and year = 2097`);
+  const last = await one(`select last_value from document_counters where entity_id = current_legal_entity_id('2097-06-01'::timestamptz) and series = 'OCT' and year = 2097`);
   ok(Number(last.last_value) === 1 + committed.length, `counter = last committed number (${last.last_value})`);
   await cleanup();
 
   // ── the real issuing paths (one rolled-back transaction) ──
   await db.query('begin'); inTx = true;
   const year = (await one(`select extract(year from now() at time zone 'Asia/Shanghai')::int y`)).y;
-  const before = await one(`select coalesce((select last_value from document_counters where series = 'OCT' and year = $1), 0) oct, coalesce((select last_value from document_counters where series = 'CN' and year = $1), 0) cn`, [year]);
+  const before = await one(`select coalesce((select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'OCT' and year = $1), 0) oct, coalesce((select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'CN' and year = $1), 0) cn`, [year]);
   const ord = await one(`select o.id, d.code from orders o join divisions d on d.id = o.division_id where o.code = 'TEST-ORD-MMB'`);
   await db.query(`update orders set status = 'qc', paid_cents = 0 where id = $1`, [ord.id]);
+  await db.query(`update documents set status = 'void' where order_id = $1 and doc_type = 'commercial_invoice'`, [ord.id]);
   const tr = await tryq(`select system_transition_order($1, 'balance_pending', 'numbering test')`, [ord.id]);
   ok(!tr.err, `order invoice issued through system_transition_order${tr.err ? ' — ' + tr.err : ''}`);
   const inv = await one(`select id, number, division_id from documents where order_id = $1 and doc_type = 'commercial_invoice' order by created_at desc limit 1`, [ord.id]);
@@ -102,7 +103,7 @@ try {
   const cn = await one(`select number, original_document_id, data->>'original_invoice' oi from documents where order_id = $1 and doc_type = 'credit_note' order by created_at desc limit 1`, [ord.id]);
   ok(cn?.number === `CN-${ord.code}-${year}-${String(Number(before.cn) + 1).padStart(6, '0')}` && cn.original_document_id === inv.id && cn.oi === inv.number, `credit note ${cn?.number} linked to ${cn?.oi}`);
   await db.query('rollback'); inTx = false;
-  const after = await one(`select coalesce((select last_value from document_counters where series = 'OCT' and year = $1), 0) oct`, [year]);
+  const after = await one(`select coalesce((select last_value from document_counters where entity_id = current_legal_entity_id(now()) and series = 'OCT' and year = $1), 0) oct`, [year]);
   ok(Number(after.oct) === Number(before.oct), `the rolled-back invoice left the ${year} counter where it was (${after.oct})`);
 
   // ── documents already issued keep their numbers ──

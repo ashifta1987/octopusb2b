@@ -36,12 +36,25 @@ export async function seedPaidTurnkeyFee(o: { projectId: string; stage: string; 
       documentId = (await db.query(`select tk_decide_fee($1, 'approve', null) r`, [feeId])).rows[0].r.document_id as string;
     }
     await asSystem(db);
-    await db.query(`select pay_service_proforma($1, $2, 'bank_transfer', $3, null)`, [documentId, o.cents, o.reference]);
+    const docAmount = Number((await db.query(`select amount_cents from public.documents where id = $1`, [documentId])).rows[0].amount_cents);
+    await db.query(`select pay_service_proforma($1, $2, 'bank_transfer', $3, null)`, [documentId, docAmount, o.reference]);
     await db.query('commit');
     return { feeId, documentId };
   } catch (e) {
     await db.query('rollback').catch(() => {});
     throw e;
+  } finally {
+    await db.end();
+  }
+}
+
+/** Reads the VAT-inclusive total recorded on a proforma/invoice document so helpers pay the full document amount. */
+async function documentTotalCents(documentId: string): Promise<number> {
+  const db = pgClient();
+  await db.connect();
+  try {
+    await assertStagingDatabase(db);
+    return Number((await db.query(`select amount_cents from public.documents where id = $1`, [documentId])).rows[0].amount_cents);
   } finally {
     await db.end();
   }
@@ -138,13 +151,13 @@ export async function advanceTurnkeyToProductionQc(o: { projectId: string; staff
   await step(o.staff, 'aal2', `select tk_send_client_quote($1) r`, [q.id]);
   await moveTurnkeyStage(o.projectId, 'quote_deposit', o.staff);
   const acc = await step(o.customer, 'aal1', `select tk_decide_client_quote($1, 'accept', null) r`, [q.id]);
-  await recordBankTransfer(acc.document_id, Number(acc.deposit_cents), `E2E-TK5-DEP-${o.stamp}`);
+  await recordBankTransfer(acc.document_id, await documentTotalCents(acc.document_id), `E2E-TK5-DEP-${o.stamp}`);
   await fee('production_qc', 'factory_audit', 25000);
   let balanceDocumentId: string | null = null;
   if ((o.balance ?? 'paid') === 'paid') {
     const b = await step(o.staff, 'aal2', `select tk_issue_balance_invoice($1) r`, [o.projectId]);
     balanceDocumentId = b.document_id as string;
-    await recordBankTransfer(balanceDocumentId, Number(b.amount_cents), `E2E-TK5-BAL-${o.stamp}`);
+    await recordBankTransfer(balanceDocumentId, await documentTotalCents(balanceDocumentId), `E2E-TK5-BAL-${o.stamp}`);
   }
   return { depositBefore, drawingPaths: [path], balanceDocumentId };
 }
@@ -177,7 +190,7 @@ async function stepAs(uid: string, aal: 'aal1' | 'aal2', sql: string, args: unkn
 export async function passPreShipmentInspection(o: { projectId: string; staff: string; inspector: string; stamp: string; factory: string }) {
   const ins = await stepAs(o.staff, 'aal2', `select tk_create_inspection($1, 'pre_shipment', $2, null, null, $3::jsonb) r`, [o.projectId, o.factory, JSON.stringify(['Carton marks and labels', 'Function test'])]);
   const fee = await stepAs(o.staff, 'aal2', `select tk_propose_inspection_fee($1, 24900, null) r`, [ins.id]);
-  await recordBankTransfer(fee.document_id as string, 24900, `E2E-TK6-PSI-${o.stamp}`);
+  await recordBankTransfer(fee.document_id as string, await documentTotalCents(fee.document_id as string), `E2E-TK6-PSI-${o.stamp}`);
   await stepAs(o.staff, 'aal2', `select tk_schedule_inspection($1, $2, current_date) r`, [ins.id, o.inspector]);
   await stepAs(o.inspector, 'aal2', `select tk_start_inspection($1) r`, [ins.id]);
   // read as the owner: inspectors see checklist lines only through the definer read of their own inspection

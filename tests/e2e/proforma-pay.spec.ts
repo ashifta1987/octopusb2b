@@ -10,6 +10,8 @@ import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
  */
 let cust: TempCustomer | null = null;
 let pfId = '';
+let entityId = '';
+let expectedTotal = 12500;
 let counterBefore = 0;
 let pfBefore = 0;
 const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date()));
@@ -20,8 +22,9 @@ test.beforeAll(async () => {
   const db = pgClient(); await db.connect();
   try {
     await assertStagingOrThrow(db);   // …and the connected database is marked staging
-    counterBefore = Number((await db.query(`select coalesce((select last_value from document_counters where series = 'OCT' and year = $1), 0) v`, [year])).rows[0].v);
-    pfBefore = Number((await db.query(`select coalesce((select last_value from document_counters where series = 'PF' and year = $1), 0) v`, [year])).rows[0].v);
+    entityId = (await db.query(`select current_legal_entity_id(now()) e`)).rows[0].e as string;
+    counterBefore = Number((await db.query(`select coalesce((select last_value from document_counters where entity_id = $2 and series = 'OCT' and year = $1), 0) v`, [year, entityId])).rows[0].v);
+    pfBefore = Number((await db.query(`select coalesce((select last_value from document_counters where entity_id = $2 and series = 'PF' and year = $1), 0) v`, [year, entityId])).rows[0].v);
     const org = (await db.query(`insert into organizations(name, country, is_seed) values ('TEST · e2e proforma pay', 'AE', true) returning id`)).rows[0].id as string;
     const email = `e2e.pfpay+${Date.now()}@demo.octopusb2b.com`, password = `E2e-${Math.random().toString(36).slice(2, 10)}-7!`;
     const { data: u } = await a.auth.admin.createUser({ email, password, email_confirm: true });
@@ -32,6 +35,7 @@ test.beforeAll(async () => {
     await db.query(`select post_journal('TEST wallet funding (e2e)', jsonb_build_array(jsonb_build_object('account', cash_account('USD'), 'debit', 50000, 'credit', 0),
       jsonb_build_object('account', wallet_account($1, 'USD'), 'debit', 0, 'credit', 50000, 'org', $1::text)), 'test-e2e-pfpay-' || $1::text, 'topup', 'adjustment', null)`, [org]);
     pfId = (await db.query(`select issue_service_proforma($1, 'brand', 'brand_project', 'MB-E2E-PAY', 'TEST · e2e logo run', '[{"description":"TEST e2e sample","qty":10,"unit_cents":1250,"amount_cents":12500}]'::jsonb, 'USD') id`, [org])).rows[0].id as string;
+    expectedTotal = Number((await db.query(`select total_cents from compute_uae_vat($1, $2, 12500)`, [entityId, org])).rows[0].total_cents);
     await db.query('commit');
     cust = { id: u.user!.id, email, password, orgId: org };
   } finally { await db.end(); }
@@ -55,8 +59,8 @@ test.afterAll(async () => {
     await db.query(`delete from ledger_accounts where org_id = $1`, [org]);
     await db.query(`delete from org_members where org_id = $1`, [org]);
     await db.query(`delete from organizations where id = $1`, [org]);
-    await db.query(`update document_counters set last_value = $2 where series = 'OCT' and year = $1 and last_value = $2 + 1`, [year, counterBefore]);
-    await db.query(`update document_counters set last_value = $2 where series = 'PF' and year = $1 and last_value = $2 + 1`, [year, pfBefore]);
+    await db.query(`update document_counters set last_value = $2 where entity_id = $3 and series = 'OCT' and year = $1 and last_value = $2 + 1`, [year, counterBefore, entityId]);
+    await db.query(`update document_counters set last_value = $2 where entity_id = $3 and series = 'PF' and year = $1 and last_value = $2 + 1`, [year, pfBefore, entityId]);
     await db.query('commit');
   } finally { await db.end(); }
   await adminClient().auth.admin.deleteUser(cust.id);
@@ -68,7 +72,8 @@ test('pay a service proforma from the wallet (double click) → one payment, one
   await page.goto('/account/invoices');
   page.on('dialog', (d) => d.accept());
   const btn = page.getByTestId(`pay-${pfId}`);
-  await expect(btn).toContainText('Pay US$ 125.00 from wallet');
+  const expectedUsd = (expectedTotal / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  await expect(btn).toContainText(`Pay US$ ${expectedUsd} from wallet`);
   await btn.dblclick();
   // the list refreshes after the payment: the pay button goes, the tax invoice row appears
   await expect(page.getByTestId(`pay-${pfId}`)).toHaveCount(0, { timeout: 20_000 });
@@ -81,7 +86,7 @@ test('pay a service proforma from the wallet (double click) → one payment, one
   expect(pays?.length).toBe(1);
   expect(invs?.length).toBe(1);
   expect(invs![0].number).toMatch(new RegExp(`^OCT-MMB-${year}-\\d{6}$`));
-  expect(Number(invs![0].amount_cents)).toBe(12500);
+  expect(Number(invs![0].amount_cents)).toBe(expectedTotal);
   expect(pf).toMatchObject({ status: 'invoiced' });
   await page.reload();
   await expect(page.getByTestId(`pay-${pfId}`)).toHaveCount(0);                       // nothing left to pay

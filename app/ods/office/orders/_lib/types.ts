@@ -1,4 +1,5 @@
 /** ODS T9 · Orders — view models shared by the server loaders, the client screens and the fixtures (types only). */
+import type { OrderGateSnapshot } from '@/lib/orders/gates';
 import type { OrderRow, OrderTab } from './order-core';
 
 export type CountFigure = number | { error: string };
@@ -18,9 +19,30 @@ export type OrderListData = {
 
 export type OrderDocVM = { id: string; number: string; type: string; supplier: boolean; amountMinor: number | null; currency: string | null; status: string | null; createdAt: string };
 export type OrderPaymentVM = { id: string; purpose: string; method: string; amountMinor: number; currency: string; reference: string | null; status: string; createdAt: string };
-export type OrderShipmentVM = { id: string; code: string | null; trackingNo: string | null; status: string; carrier: string | null; serviceCode: string | null; labelUrl: string | null; packingSlip: boolean; createdAt: string };
+export type OrderShipmentVM = {
+  id: string;
+  code: string | null;
+  trackingNo: string | null;
+  status: string;
+  carrier: string | null;
+  serviceCode: string | null;
+  labelUrl: string | null;
+  packingSlip: boolean;
+  createdAt: string;
+  blType?: string | null;
+  blNumber?: string | null;
+  blConsignee?: string | null;
+  blReleaseState?: string | null;
+  blReleasedAt?: string | null;
+};
 export type OrderEventVM = { id: string; kind: string | null; title: string; body: string | null; createdAt: string };
 export type OrderTicketVM = { id: string; code: string; subject: string; status: string; priority: string; updatedAt: string };
+
+export type StaffOrderGatesVM = OrderGateSnapshot & {
+  qcDraft: { id: string; number: string; createdAt: string; result: string; summary: string | null } | null;
+  qcIssued: { id: string; number: string; createdAt: string; result: string; summary: string | null } | null;
+  defects: { id: string; summary: string; status: 'open' | 'resolved'; raisedAt: string; resolution: string | null; resolvedAt: string | null }[];
+};
 
 export type OrderRecordData = {
   id: string;
@@ -58,4 +80,5 @@ export type OrderRecordData = {
   tickets: OrderTicketVM[] | null | 'restricted';
   /** mfa_fresh() for Finance (false → "confirm with your code" before recording), null for others */
   payFresh: boolean | null;
+  gates?: StaffOrderGatesVM;
 };

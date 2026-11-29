@@ -127,6 +127,14 @@ async function ContactContent() {
               <Card title="Company details" headingLevel={2}>
                 <address className="flex flex-col gap-2 text-ods-table not-italic text-ods-text">
                   <div className="font-semibold text-ods-navy">{company.legal_name}</div>
+                  {company.legal_name_ar ? (
+                    <div className="text-ods-slate" lang="ar" dir="rtl">
+                      {company.legal_name_ar}
+                    </div>
+                  ) : null}
+                  {company.brand ? <div className="text-ods-slate">Trading as {company.brand}</div> : null}
+                  {company.registration_no ? <div className="text-ods-slate">{company.registration_no}</div> : null}
+                  {company.tax_id ? <div className="text-ods-slate">TRN {company.tax_id}</div> : null}
                   {company.address ? <div className="text-ods-slate">{company.address}</div> : null}
                   {company.address_cn ? (
                     <div className="text-ods-slate" lang="zh-CN">

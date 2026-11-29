@@ -8,6 +8,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { requireAccount } from '../../_lib/loaders';
 import { createClient } from '@/lib/supabase/server';
 import { getSiteContent } from '@/lib/content';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { humanize } from '@/lib/format';
 import { serviceName } from '@/lib/service-names';
 import { customerCarrierLabel } from '@/lib/carrier-label';
@@ -36,7 +37,7 @@ import {
   type OrderRowVM,
   type OrderSource,
 } from './order-logic';
-import type { OrderDetailVM, OrderHoldVM, OrderPaymentPanelVM } from './order-types';
+import type { OrderDefectVM, OrderDetailVM, OrderHoldVM, OrderPaymentPanelVM } from './order-types';
 
 async function divisionCodes(sb: Awaited<ReturnType<typeof createClient>>): Promise<Map<string, string>> {
   const { data } = await sb.from('divisions').select('id, code');
@@ -50,7 +51,7 @@ export async function loadOrderRows(): Promise<OrderRowVM[]> {
   const [{ data, error }, divs] = await Promise.all([
     sb
       .from('orders')
-      .select('id, code, title, quantity, status, total_cents, paid_cents, deposit_cents, currency, created_at, updated_at, delivered_at, division_id, pool_id')
+      .select('id, code, title, quantity, status, total_cents, paid_cents, deposit_cents, incoterm, payment_option, balance_due_at, currency, created_at, updated_at, delivered_at, division_id, pool_id')
       .eq('org_id', s.org!.id)
       .order('updated_at', { ascending: false })
       .limit(500),
@@ -70,6 +71,9 @@ export async function loadOrderRows(): Promise<OrderRowVM[]> {
       total_cents: Number(o.total_cents),
       paid_cents: Number(o.paid_cents),
       deposit_cents: Number(o.deposit_cents),
+      incoterm: (o.incoterm as string | null) ?? null,
+      payment_option: (o.payment_option as string | null) ?? null,
+      balance_due_at: (o.balance_due_at as string | null) ?? null,
       currency: (o.currency as string) ?? 'USD',
       created_at: o.created_at as string,
       updated_at: o.updated_at as string,
@@ -97,7 +101,9 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
   const sb: Sb = await createClient();
   const { data: o } = await sb
     .from('orders')
-    .select('id, code, org_id, division_id, rfq_id, status, title, quantity, unit_price_cents, shipping_cents, total_cents, deposit_pct, deposit_cents, paid_cents, incoterm, delivered_at, claim_visible_until, claim_hidden_until, created_at, updated_at, currency, pool_id')
+    .select(
+      'id, code, org_id, division_id, rfq_id, status, title, quantity, unit_price_cents, shipping_cents, total_cents, deposit_pct, deposit_cents, paid_cents, incoterm, payment_option, delivered_at, claim_visible_until, claim_hidden_until, created_at, updated_at, currency, pool_id, inspection_window_days, inspection_report_doc_id, inspection_status, inspection_issued_at, inspection_window_ends_at, inspection_paused_at, inspection_remaining_seconds, defect_raised_at, defect_summary, defect_resolved_at, defect_resolution, balance_due_at, balance_cleared_at, accepted_for_payment, accepted_for_payment_at, accepted_as_conforming, accepted_as_conforming_at, claim_window_days, claim_window_ends_at',
+    )
     .eq(UUID_RE.test(ref) ? 'id' : 'code', ref)
     .eq('org_id', s.org!.id)
     .maybeSingle();
@@ -106,10 +112,10 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
   const cur = ((o.currency as string) ?? 'USD').trim() || 'USD';
   const now = nowMs();
 
-  const [docs, events, shipments, pi, divRow, holdRow, resRow, providerRows, payRows, tickets, rfq, settings, funds, content, creditData] = await Promise.all([
+  const [docs, events, shipments, pi, divRow, holdRow, resRow, providerRows, payRows, tickets, rfq, settings, funds, content, creditData, defectRows] = await Promise.all([
     safe(sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, due_at, created_at').eq('order_id', id).in('doc_type', [...CUSTOMER_DOC_TYPES]).order('created_at')),
     safe(sb.from('order_events').select('id, kind, title, body, created_at').eq('order_id', id).order('created_at', { ascending: false })),
-    safe(sb.from('shipments').select('id, code, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at').eq('order_id', id).order('created_at', { ascending: false })),
+    safe(sb.from('shipments').select('id, code, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at').eq('order_id', id).order('created_at', { ascending: false })),
     safe(sb.from('proforma_invoices').select('number').eq('order_id', id).maybeSingle()),
     o.division_id ? safe(sb.from('divisions').select('code').eq('id', o.division_id).maybeSingle()) : Promise.resolve(null),
     safe(sb.from('escrow_holds').select('id, amount_cents, released_cents, refunded_cents, currency, release_rule, milestone_label, status, dispute_reason').eq('order_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()),
@@ -123,11 +129,20 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
     getSiteContent(),
     // today's order page: Pay later eligibility per company + division
     safe(sb.rpc('get_customer_credit_status', { p_org: o.org_id, p_division: o.division_id ?? null })),
+    safe(sb.from('order_inspection_defects').select('id, summary, status, raised_at, resolution, resolved_at').eq('order_id', id).order('created_at', { ascending: false })),
   ]);
 
   const service = serviceFromDivision((divRow as { code?: string } | null)?.code ?? null);
   const raw = o.status as string;
-  const money = { status: raw, total_cents: Number(o.total_cents), deposit_cents: Number(o.deposit_cents), paid_cents: Number(o.paid_cents) };
+  const money = {
+    status: raw,
+    total_cents: Number(o.total_cents),
+    deposit_cents: Number(o.deposit_cents),
+    paid_cents: Number(o.paid_cents),
+    incoterm: (o.incoterm as string | null) ?? null,
+    payment_option: (o.payment_option as string | null) ?? null,
+    balance_due_at: (o.balance_due_at as string | null) ?? null,
+  };
   const due = dueNow(money);
   const balanceCents = money.total_cents - money.paid_cents;
   const depositLeft = Math.max(0, money.deposit_cents - money.paid_cents);
@@ -180,7 +195,7 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
       walletBalanceCents: funds.balance,
       walletCreditCents: funds.credit,
       reference: (pi as { number?: string } | null)?.number ?? (o.code as string),
-      bankLines: acct ? bankLines(acct) : [['Account name', content.company?.legal_name ?? 'Shenzhen Octopus Trading Co., Ltd.']],
+      bankLines: acct ? bankLines(acct) : [['Account name', content.company?.legal_name ?? UAE_ENTITY.legal_name]],
       bankNotes: acct?.notes ?? bankBlock,
       providerName: provider?.display_name ?? null,
       providerSurcharge: provider?.fee_mode === 'surcharge',
@@ -212,8 +227,11 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
   const docList = ((docs ?? []) as { id: string; doc_type: string; number: string; amount_cents: number | null; currency: string | null; status: string | null; due_at: string | null; created_at: string }[]).filter((d) =>
     isCustomerDocType(d.doc_type),
   );
-  const qcDoc = [...docList].reverse().find((d) => d.doc_type === 'qc_report') ?? null;
-  const ship = ((shipments ?? []) as { id: string; code: string; service_code: string; tracking_no: string | null; status: string; weight_kg: number | null; parcels: number | null; eta: string | null; last_event_at: string | null; created_at: string }[])[0] ?? null;
+  const qcDoc = [...docList].reverse().find((d) => d.doc_type === 'qc_report' && d.status !== 'draft') ?? null;
+  const ship = ((shipments ?? []) as {
+    id: string; code: string; service_code: string; tracking_no: string | null; status: string; weight_kg: number | null; parcels: number | null; eta: string | null; last_event_at: string | null; created_at: string;
+    bl_type: string | null; bl_number: string | null; bl_consignee: string | null; bl_release_state: string | null; bl_released_at: string | null;
+  }[])[0] ?? null;
   const detailFor = (key: string): string | undefined => {
     const dep = paidOn('deposit');
     const bal = paidOn('balance');
@@ -266,6 +284,15 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
     { title: o.title as string, quantity: Number(o.quantity), unit: 'units', unitCents: unit || null, totalCents: unit ? unit * Number(o.quantity) : null },
     ...(shipCents > 0 ? [{ title: 'Shipping', quantity: 1, unit: '', unitCents: shipCents, totalCents: shipCents }] : []),
   ];
+
+  const defects: OrderDefectVM[] = ((defectRows ?? []) as { id: string; summary: string; status: string; raised_at: string; resolution: string | null; resolved_at: string | null }[]).map((d) => ({
+    id: d.id,
+    summary: d.summary,
+    status: d.status === 'resolved' ? 'resolved' : 'open',
+    raisedAt: d.raised_at,
+    resolution: d.resolution,
+    resolvedAt: d.resolved_at,
+  }));
 
   return {
     id,
@@ -327,6 +354,11 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
           carrier: customerCarrierLabel(settings.raw),
           location: tracking[0]?.location ?? null,
           updatedAt: ship.last_event_at ?? tracking[0]?.at ?? ship.created_at,
+          blType: ship.bl_type,
+          blNumber: ship.bl_number,
+          blConsignee: ship.bl_consignee,
+          blReleaseState: ship.bl_release_state,
+          blReleasedAt: ship.bl_released_at,
         }
       : null,
     tracking,
@@ -343,7 +375,49 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
           })),
     timeline,
     cancellable: CANCELLABLE.includes(raw),
-    claim: o.delivered_at ? { deliveredAt: o.delivered_at as string, visibleUntil: (o.claim_visible_until as string | null) ?? null, hiddenUntil: (o.claim_hidden_until as string | null) ?? null } : null,
+    claim: o.delivered_at
+      ? {
+          deliveredAt: o.delivered_at as string,
+          visibleUntil: (o.claim_visible_until as string | null) ?? null,
+          hiddenUntil: ((o.claim_window_ends_at as string | null) ?? (o.claim_hidden_until as string | null)) ?? null,
+        }
+      : null,
     justCreated: !!opts.created,
+    gates: {
+      status: raw,
+      incoterm: (o.incoterm as string | null) ?? null,
+      totalCents: money.total_cents,
+      paidCents: money.paid_cents,
+      inspectionStatus: String(o.inspection_status ?? 'not_started'),
+      inspectionWindowDays: Number(o.inspection_window_days ?? 7),
+      inspectionIssuedAt: (o.inspection_issued_at as string | null) ?? null,
+      inspectionWindowEndsAt: (o.inspection_window_ends_at as string | null) ?? null,
+      inspectionPausedAt: (o.inspection_paused_at as string | null) ?? null,
+      inspectionRemainingSeconds: o.inspection_remaining_seconds == null ? null : Number(o.inspection_remaining_seconds),
+      defectRaisedAt: (o.defect_raised_at as string | null) ?? null,
+      defectSummary: (o.defect_summary as string | null) ?? null,
+      defectResolvedAt: (o.defect_resolved_at as string | null) ?? null,
+      defectResolution: (o.defect_resolution as string | null) ?? null,
+      balanceDueAt: (o.balance_due_at as string | null) ?? null,
+      balanceClearedAt: (o.balance_cleared_at as string | null) ?? null,
+      acceptedForPayment: Boolean(o.accepted_for_payment),
+      acceptedForPaymentAt: (o.accepted_for_payment_at as string | null) ?? null,
+      acceptedAsConforming: Boolean(o.accepted_as_conforming),
+      acceptedAsConformingAt: (o.accepted_as_conforming_at as string | null) ?? null,
+      claimWindowDays: Number(o.claim_window_days ?? 30),
+      claimWindowEndsAt: ((o.claim_window_ends_at as string | null) ?? (o.claim_hidden_until as string | null)) ?? null,
+      deliveredAt: (o.delivered_at as string | null) ?? null,
+      qcDocNumber: qcDoc?.number ?? null,
+      shipment: ship
+        ? {
+            blType: ship.bl_type,
+            blNumber: ship.bl_number,
+            blConsignee: ship.bl_consignee,
+            blReleaseState: ship.bl_release_state,
+            blReleasedAt: ship.bl_released_at,
+          }
+        : null,
+      defects,
+    },
   };
 }

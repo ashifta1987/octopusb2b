@@ -2,22 +2,22 @@
 // ODS T9
 /**
  * ODS T9 · B2B shipments list (Part 7.6: KPI strip + status tabs + grid; shipment details in a 460 px drawer).
- * Views: Shipments · Exceptions · Ready to ship (only with today's canSeeReadyToShip). On the default Shipments view,
- * the Ready-to-ship section appears above Shipments (only when canSeeReadyToShip, never for Support: F-05) so both
- * queues and direct `All events (n)` summaries are available on `/office/warehouse/b2b-shipments`. Rows open the drawer
- * (events, waybill, label); "Create shipment" opens today's ?order= URL (orders:edit only).
+ * Includes FOB/CIF Bill of Lading status & "Release BL" action in the drawer (DB-enforced payment clearance gate).
  */
 import dynamic from 'next/dynamic';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ActivityFeed } from '@octopus/ui/components/timeline';
 import { Button } from '@octopus/ui/components/button';
+import { Field } from '@octopus/ui/components/field';
 import { FilterPills } from '@octopus/ui/components/filter-pills';
+import { Input } from '@octopus/ui/components/input';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
 import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
 import { StatusPill } from '@octopus/ui/components/status-pill';
 import { formatDate } from '@octopus/ui/format';
 import { money } from '@/lib/format';
+import { BL_RELEASE_STATE_LABEL, BL_TYPE_LABEL, isOrderBlIncoterm, type BlReleaseState, type BlType } from '@/lib/orders/gates';
 import { packFallback } from '@/lib/warehouse-retire';
 import { humanStatus, orderLink, shipmentColumnIds, shipmentStatusName, type B2bAccess, type B2bView, type ReadyRow, type ShipmentRow } from '../_lib/shipping-core';
 import { InlineNotice, KeyValueList } from '../../../_components/sales-bits';
@@ -36,12 +36,16 @@ export type B2bShipmentsProps = {
   sample?: boolean;
   /** Fixtures: open this shipment's drawer on load. */
   initialOpenId?: string | null;
+  releaseBl?: (shipmentId: string, input: { releaseState: 'released' | 'telex_released' | 'surrendered'; blNumber?: string; reason?: string; orderId?: string }) => Promise<{ ok: boolean; error?: string; message?: string }>;
 };
 
-export function B2bShipments({ access: a, view, shipments, ready, whMember, base, loading, error, sample, initialOpenId = null }: B2bShipmentsProps) {
+export function B2bShipments({ access: a, view, shipments, ready, whMember, base, loading, error, sample, initialOpenId = null, releaseBl }: B2bShipmentsProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
+  const [blNum, setBlNum] = useState('');
+  const [blErr, setBlErr] = useState<string | null>(null);
+  const [blMsg, setBlMsg] = useState<string | null>(null);
   const go = (h: string) => { if (!sample) start(() => router.replace(h)); };
   const exceptions = shipments.filter((x) => x.status === 'exception');
   const rows = view === 'exceptions' ? exceptions : shipments;
@@ -49,6 +53,28 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
   const allowed = new Set(shipmentColumnIds(a));
   const at = (h: string) => `${base}${base.includes('?') ? '&' : '?'}${h}`;
   const createHref = (id: string) => (sample ? at(`order=${id}`) : `${base}?order=${id}`);
+
+  const openDrawer = (r: ShipmentRow) => {
+    setBlErr(null);
+    setBlMsg(null);
+    setBlNum(r.blNumber ?? '');
+    setOpenId(r.id);
+  };
+
+  const triggerReleaseBl = (sh: ShipmentRow, state: 'released' | 'telex_released' | 'surrendered') => {
+    if (!releaseBl) return;
+    setBlErr(null);
+    setBlMsg(null);
+    start(async () => {
+      const res = await releaseBl(sh.id, { releaseState: state, blNumber: blNum.trim() || sh.blNumber || undefined, orderId: sh.order?.id });
+      if (!res.ok) {
+        setBlErr(res.error ?? 'Could not release BL');
+        return;
+      }
+      setBlMsg(res.message ?? 'Bill of Lading released');
+      if (!sample) router.refresh();
+    });
+  };
 
   const all: GridColumn<ShipmentRow>[] = [
     { id: 'code', header: 'Shipment', accessor: (r) => r.code, width: 130, cell: (r) => <span className="font-mono font-semibold text-ods-navy">{r.code}</span> },
@@ -61,7 +87,22 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
     },
     { id: 'carrier', header: 'Carrier', accessor: (r) => r.carrierName ?? '', width: 130, cell: (r) => r.carrierName ?? '—' },
     { id: 'service', header: 'Service', accessor: (r) => r.serviceCode ?? '', width: 130, cell: (r) => <span className="truncate">{r.serviceCode ?? '—'}</span> },
-    { id: 'waybill', header: 'Waybill', accessor: (r) => r.trackingNo ?? '', width: 160, cell: (r) => <span className="font-mono">{r.trackingNo ?? '—'}</span> },
+    {
+      id: 'waybill',
+      header: 'Waybill',
+      accessor: (r) => r.trackingNo ?? '',
+      width: 190,
+      cell: (r) => (
+        <span className="flex flex-col leading-tight">
+          <span className="font-mono">{r.trackingNo ?? '—'}</span>
+          {r.blReleaseState && r.blReleaseState !== 'not_applicable' ? (
+            <span className="text-ods-small text-ods-slate">
+              BL {r.blNumber ?? 'pending'} · {BL_RELEASE_STATE_LABEL[r.blReleaseState as BlReleaseState] ?? r.blReleaseState}
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
     { id: 'rate', header: 'Rate', accessor: (r) => r.rateCents ?? 0, numeric: true, width: 110, cell: (r) => (r.rateCents == null ? '—' : money(r.rateCents, r.rateCurrency)) },
     {
       id: 'last',
@@ -124,7 +165,7 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
         error={error ? 'We couldn’t load the orders ready to ship.' : undefined}
         onRetry={sample ? undefined : () => router.refresh()}
         emptyTitle="No orders ready to ship"
-        emptyDescription="Orders appear here once the balance is paid and they are moved to “ready to ship”."
+        emptyDescription="Orders appear here once the balance is paid (or when FOB/CIF orders are ready for Order BL shipment)."
         onOpenRow={a.canEdit ? (r) => (sample ? undefined : router.push(createHref(r.id))) : undefined}
         defaultSort={{ id: 'since', desc: false }}
         defaultPageSize={25}
@@ -135,6 +176,10 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
       />
     </section>
   ) : null;
+
+  const openHasBl = Boolean(open && (isOrderBlIncoterm(open.orderIncoterm) || open.blType || (open.blReleaseState && open.blReleaseState !== 'not_applicable')));
+  const openRel = (open?.blReleaseState ?? 'held') as BlReleaseState;
+  const openReleased = openRel === 'released' || openRel === 'telex_released' || openRel === 'surrendered';
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -173,8 +218,8 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
               onRetry={sample ? undefined : () => router.refresh()}
               emptyTitle={view === 'exceptions' ? 'No exceptions' : 'No shipments yet'}
               emptyDescription="Tracking events come from the carrier (webhook, with an hourly check)."
-              onOpenRow={(r) => setOpenId(r.id)}
-              onOpenInDrawer={(r) => setOpenId(r.id)}
+              onOpenRow={(r) => openDrawer(r)}
+              onOpenInDrawer={(r) => openDrawer(r)}
               defaultSort={{ id: 'last', desc: true }}
               defaultPageSize={50}
               pageSizes={[25, 50, 100]}
@@ -204,6 +249,32 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
               ...(a.canSeeRates ? [['Rate', open.rateCents == null ? null : money(open.rateCents, open.rateCurrency)]] as [string, string | null][] : []),
               ['Last update', formatDate(open.at)],
             ]} />
+            {openHasBl ? (
+              <div className="grid gap-2 rounded-ods-control border border-ods-line bg-ods-canvas p-3 text-ods-small" data-testid="drawer-bl-panel">
+                <div className="flex items-center justify-between gap-2">
+                  <b className="text-ods-navy">Bill of Lading</b>
+                  <StatusPill tone={openReleased ? 'success' : open.orderBalanceCleared ? 'info' : 'warning'}>
+                    {BL_RELEASE_STATE_LABEL[openRel] ?? openRel}
+                  </StatusPill>
+                </div>
+                <div>Type: <b>{BL_TYPE_LABEL[(open.blType ?? 'order') as BlType] ?? open.blType ?? 'Order BL'}</b> · Consignee: <b>{open.blConsignee ?? 'To order'}</b></div>
+                <div>BL number: <span className="font-mono font-semibold">{open.blNumber ?? 'Pending'}</span></div>
+                {a.canEdit && !openReleased && releaseBl ? (
+                  <div className="grid gap-2 border-t border-ods-line pt-2">
+                    <Field label="BL number">
+                      <Input value={blNum} onChange={(e) => setBlNum(e.target.value)} placeholder="OOLU202611001" className="font-mono" data-testid="drawer-bl-number" />
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" loading={pending} onClick={() => triggerReleaseBl(open, 'released')} data-testid="drawer-release-bl-btn">Release BL</Button>
+                      <Button size="sm" variant="secondary" loading={pending} onClick={() => triggerReleaseBl(open, 'telex_released')} data-testid="drawer-telex-bl-btn">Telex release</Button>
+                      <Button size="sm" variant="secondary" loading={pending} onClick={() => triggerReleaseBl(open, 'surrendered')} data-testid="drawer-surrender-bl-btn">Surrender</Button>
+                    </div>
+                  </div>
+                ) : null}
+                {blMsg ? <InlineNotice tone="success">{blMsg}</InlineNotice> : null}
+                {blErr ? <InlineNotice tone="danger" role="alert">{blErr}</InlineNotice> : null}
+              </div>
+            ) : null}
             <section aria-labelledby="b2b-ev">
               <h3 id="b2b-ev" className="m-0 mb-1 text-ods-body font-semibold text-ods-navy">Tracking events ({open.events.length})</h3>
               <ActivityFeed label="Tracking events" showTime emptyTitle="No tracking events yet"

@@ -8,7 +8,8 @@ import { getCurrencyContext } from '@/lib/currency';
 import { activeSwitchBanner } from '@/components/store/currency';
 import { CurrencySwitchBanner } from '@/components/store/currency-banner';
 import { ServiceLinks } from '@/components/store/service-links';
-import { SERVICES, SUPPORT_EMAIL, LEGAL_NAME, OFFICE_HOURS } from '@/components/site/ui';
+import { SERVICES, SUPPORT_EMAIL, LEGAL_NAME, TRADING_AS, OFFICE_HOURS } from '@/components/site/ui';
+import { formatLegalCopyright } from '@/lib/company-entity';
 
 /**
  * Website shell (octopus-design-handoff §3, pages 01–09): white header with the full-colour logo, "Log in" and a blue
@@ -93,10 +94,15 @@ export async function StoreAnnouncement() {
 }
 
 export async function StoreFooter() {
-  const { settings } = await getSiteContent();
+  const { settings, company } = await getSiteContent();
   const hide = new Set([settings.pool_enabled === false ? 'pools' : '', settings['turnkey.enabled'] === false ? 'turnkey' : '']);
   const link = 'inline-flex items-center min-h-11 text-on-ink hover:text-white';
   const colTitle = 'm-0 mb-3 font-mono text-[12px] font-semibold tracking-[.12em] uppercase !text-on-ink-link';
+  const copyright = formatLegalCopyright({
+    legalName: company?.legal_name || LEGAL_NAME,
+    tradingAs: company?.brand || TRADING_AS,
+    year: 2026,
+  });
   return (
     <footer className="bg-ink text-on-ink px-4 sm:px-6 pt-14 pb-8 text-[15px]">
       <div className="max-w-[1200px] mx-auto">
@@ -130,7 +136,7 @@ export async function StoreFooter() {
           </div>
         </div>
         <div className="mt-10 pt-5 border-t border-white/15 flex flex-wrap justify-between items-center gap-3 text-[14px]">
-          <span>© 2026 {LEGAL_NAME}</span>
+          <span data-testid="footer-legal">{copyright}</span>
           <span className="flex flex-wrap gap-x-5">
             <Link href="/legal/terms" className={link}>Terms</Link>
             <Link href="/legal/privacy" className={link}>Privacy</Link>

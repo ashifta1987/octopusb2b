@@ -93,8 +93,8 @@ try {
   }
   // staging-only bank details (clearly marked; never a real account)
   await D.query(`delete from company_bank_accounts`);
-  await D.query(`insert into company_bank_accounts(currency, bank_name, account_holder, account_number, swift, active, notes)
-                 values ('USD', 'STAGING TEST BANK – DO NOT PAY', 'STAGING – Shenzhen Octopus Trading Co., Ltd.', '000-000000-000', 'TESTHKHH', true, 'Staging only. Not a real account.')`)
+  await D.query(`insert into company_bank_accounts(currency, bank_name, account_holder, account_number, swift, routing_code, bank_address, active, notes)
+                 values ('USD', 'STAGING TEST BANK – DO NOT PAY', 'STAGING – SANFORD MIDDLE EAST DWC LLC', '00000000000000', 'TESTAEADXXX', 'IBAN AE000000000000000000000', 'Staging only, Dubai, UAE', true, 'Staging only. Not a real account.')`)
     .catch(async (e) => { console.warn('bank row:', e.message); });
   await D.query('commit');
 } catch (e) {

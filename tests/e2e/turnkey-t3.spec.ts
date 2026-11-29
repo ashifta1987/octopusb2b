@@ -162,7 +162,17 @@ test('T3 client: sees the active fees and Pay, the cover; paid after the bank tr
   await expect(fee).toContainText('Consultation');
   await expect(page.getByTestId('tk-fee-amount-consultation')).toHaveText('US$ 250.00');
   await expect(fee).toContainText('To pay');
-  await expect(fee.getByRole('button', { name: /Pay US\$ 250\.00 from wallet/ })).toBeVisible();
+  const db = pgClient(); await db.connect();
+  let doc: { id: string; amount_cents: string; expected_cents: string } | null = null;
+  try {
+    await assertStagingDatabase(db);
+    doc = (await db.query(`select d.id, d.amount_cents, (select total_cents from compute_uae_vat(current_legal_entity_id(now()), $2, 25000)) expected_cents
+                             from tk_project_fees f join documents d on d.id = f.document_id where f.project_id = $1 and f.stage = 'consultation' and f.status = 'active'`,
+      [projectId, client!.orgId])).rows[0];
+  } finally { await db.end(); }
+  const expectedTotal = Number(doc!.expected_cents);
+  const expectedUsd = (expectedTotal / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  await expect(fee.getByRole('button', { name: `Pay US$ ${expectedUsd} from wallet` })).toBeVisible();
   await expect(page.getByTestId('tk-fee-amount-design')).toHaveText('US$ 400.00');
   await expect(page.getByTestId('tk-manager')).toContainText(NAME_B);
   await expect(page.getByTestId('tk-manager-cover')).toContainText(`while ${NAME_A} is away`);
@@ -173,14 +183,8 @@ test('T3 client: sees the active fees and Pay, the cover; paid after the bank tr
   await expect(main).not.toContainText(/approved by|proposed by|starting fee|supplier|margin|our cost/i);
   await checkAxe(page, 'client project (fees to pay)');
 
-  const db = pgClient(); await db.connect();
-  let doc: { id: string; amount_cents: string } | null = null;
-  try {
-    await assertStagingDatabase(db);
-    doc = (await db.query(`select d.id, d.amount_cents from tk_project_fees f join documents d on d.id = f.document_id where f.project_id = $1 and f.stage = 'consultation' and f.status = 'active'`, [projectId])).rows[0];
-  } finally { await db.end(); }
-  expect(Number(doc!.amount_cents)).toBe(25000);
-  const paid = await recordBankTransfer(doc!.id, 25000, `E2E-TK3-${stamp}`);
+  expect(Number(doc!.amount_cents)).toBe(expectedTotal);
+  const paid = await recordBankTransfer(doc!.id, expectedTotal, `E2E-TK3-${stamp}`);
   expect(paid.fully_paid).toBe(true);
   await page.reload();
   await expect(fee).toContainText('Paid');

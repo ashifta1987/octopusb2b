@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { OdsThemeRoot } from '@octopus/ui/theme-root';
 import { isStaging } from '@/lib/core/account';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { ShopBottomNav, ShopTop, ShopTopSkeleton } from '@/app/ods/shop/_components/shop-frame';
 import { ShopFooter } from '@/app/ods/shop/_components/shop-footer';
 import { MiniCartProvider } from '@/app/ods/shop/_components/mini-cart';
@@ -63,7 +64,7 @@ export default function ShopCartFixture({ searchParams }: { searchParams: SP }) 
               <Content searchParams={searchParams} />
             </Suspense>
           </main>
-          <ShopFooter legalName="Shenzhen Octopus Trading Co., Ltd. (sample)" />
+          <ShopFooter legalName={UAE_ENTITY.legal_name} tradingAs={UAE_ENTITY.trading_as} />
           <ShopBottomNav cartCount={10} categories={SAMPLE_CATEGORIES} poolsOn path="/shop/cart" />
         </div>
       </MiniCartProvider>

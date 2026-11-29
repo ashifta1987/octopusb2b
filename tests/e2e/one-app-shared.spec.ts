@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { createTempCustomer, customerLogin, purgeTestOrgs, adminClient, type TempCustomer } from './helpers/customer';
+import { createTempCustomer, customerLogin, purgeTestOrgs, adminClient, pgClient, type TempCustomer } from './helpers/customer';
 import { createTempStaff, deleteTempStaff, staffLogin, type TempStaff } from './helpers/staff';
 
 /**
@@ -11,11 +11,24 @@ let A: TempCustomer | null = null;
 let B: TempCustomer | null = null;
 let fin: TempStaff | null = null;
 let mgr: TempStaff | null = null;
+let expectedBankName = 'Abu Dhabi Commercial Bank';
+let expectedBankHolder = '';
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
   const { data } = await adminClient().from('site_settings').select('value').eq('key', 'app_environment').maybeSingle();
   if (data?.value !== 'staging') throw new Error('one-app-shared.spec runs on the staging database only');
+  const db = pgClient();
+  await db.connect();
+  try {
+    const bank = (await db.query(`select bank_name, account_holder from company_bank_accounts where currency = 'USD' and active order by updated_at desc limit 1`)).rows[0] as { bank_name: string; account_holder: string } | undefined;
+    if (bank?.bank_name) {
+      expectedBankName = bank.bank_name;
+      expectedBankHolder = bank.account_holder ?? '';
+    }
+  } finally {
+    await db.end();
+  }
   A = await createTempCustomer('41a');
   B = await createTempCustomer('41b');
 });
@@ -68,7 +81,8 @@ test('My account on a phone: tabs scroll, bottom bar shown', async ({ browser })
 
 test('bank transfer: customer uploads a slip, finance credits the amount received, receipt issued', async ({ page, browser }) => {
   await customerLogin(page, A!, '/account/wallet');
-  await expect(page.getByTestId('bank-details')).toContainText('STAGING TEST BANK');
+  await expect(page.getByTestId('bank-details')).toContainText(expectedBankName);
+  if (expectedBankHolder) await expect(page.getByTestId('bank-details')).toContainText(expectedBankHolder);
   await page.locator('#tf-amount').fill('250.00');
   await page.locator('#tf-ref').fill('E2E-TT-1');
   await page.locator('#tf-slip').setInputFiles({ name: 'slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% e2e slip\n') });

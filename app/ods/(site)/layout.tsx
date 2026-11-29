@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import { SiteFooter } from '@octopus/ui/components/site-footer';
 import { AuthBroadcastListener } from '@octopus/ui/components/auth-broadcast';
 import { getSession } from '@/lib/auth';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { currentYear, getSiteData } from '@/lib/ods-site';
 import { FOOTER_COLUMNS } from './_components/services';
 import { SiteHeader, SiteHeaderFallback } from './_components/site-header';
@@ -46,7 +47,8 @@ async function Footer() {
     <SiteFooter
       columns={FOOTER_COLUMNS}
       summary="Sourcing, pools, dropshipping, warehousing, turnkey projects and branding from China."
-      legalName={company?.legal_name}
+      legalName={company?.legal_name || UAE_ENTITY.legal_name}
+      tradingAs={company?.brand || UAE_ENTITY.trading_as}
       year={year}
       localeLabel="English · US$"
     />

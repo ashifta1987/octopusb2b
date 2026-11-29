@@ -4,7 +4,7 @@ import { AboutView, AboutSkeleton } from '@/components/store/about/about-view';
 
 export const metadata: Metadata = {
   title: 'About us',
-  description: 'Shenzhen Octopus Trading Co. Ltd.: who we are, our sourcing offices in China and how we work.',
+  description: 'Sanford Middle East DWC LLC (trading as Octopus B2B): who we are, our sourcing offices in China and how we work.',
   alternates: { canonical: '/about' },
 };
 

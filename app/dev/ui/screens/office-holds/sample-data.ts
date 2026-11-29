@@ -4,6 +4,7 @@ import type { CreditRow, OrgOption, StatementRow } from '@/app/ods/admin/finance
 import type { DecidedTransfer, PendingTransfer } from '@/app/ods/admin/finance/transfers/_components/transfers-screen';
 import type { WalletData } from '@/app/ods/admin/wallet/_components/wallet-screen';
 import type { SaasPageData } from '@/lib/dropship-ds12';
+import { UAE_ENTITY } from '@/lib/company-entity';
 
 export const ME = 'aaaaaaaa-0000-4000-8000-000000000001';
 export const OTHER = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -37,7 +38,7 @@ export const ORGS: OrgOption[] = [
 ];
 export const DIVISIONS = [{ id: id(301), code: 'SRC', name: 'Sourcing' }, { id: id(302), code: 'DS', name: 'Dropshipping' }];
 export const STATEMENTS: StatementRow[] = [
-  { id: id(31), number: 'STMT-DS-2026-W47-0008', org_name: 'Paws & Co', legal_entity_code: 'SZ-OCTOPUS', legal_entity_name: 'Shenzhen Octopus Trading Co., Ltd.', invoice_count: 14, sample_count: 2, amount_cents: 186_400, paid_cents: 0, currency: 'USD', status: 'issued', created_at: '2026-11-24T02:00:00Z' },
+  { id: id(31), number: 'STMT-DS-2026-W47-0008', org_name: 'Paws & Co', legal_entity_code: UAE_ENTITY.code, legal_entity_name: UAE_ENTITY.legal_name, invoice_count: 14, sample_count: 2, amount_cents: 186_400, paid_cents: 0, currency: 'USD', status: 'issued', created_at: '2026-11-24T02:00:00Z' },
 ];
 
 export const PENDING_TRANSFERS: PendingTransfer[] = [
@@ -45,7 +46,7 @@ export const PENDING_TRANSFERS: PendingTransfer[] = [
   { id: id(42), org_name: 'Gulf Living LLC', amount_cents: 120_000, reference: 'TT-OCT-2026-0143', bank_ref: null, slip_url: null, created_at: '2026-11-27T06:20:00Z' },
 ];
 export const DECIDED_TRANSFERS: DecidedTransfer[] = [
-  { id: id(43), org_name: 'Cafe Republic', amount_cents: 207_000, amount_received_cents: 206_500, reference: 'TT-OCT-2026-0139', bank_ref: 'HK26110043', status: 'credited', reject_reason: null, received_reason: 'bank_charges', received_reason_text: null, received_note: 'SCB fee', confirmed_at: '2026-11-25T09:00:00Z' },
+  { id: id(43), org_name: 'Cafe Republic', amount_cents: 207_000, amount_received_cents: 206_500, reference: 'TT-OCT-2026-0139', bank_ref: 'AE26110043', status: 'credited', reject_reason: null, received_reason: 'bank_charges', received_reason_text: null, received_note: 'Correspondent fee', confirmed_at: '2026-11-25T09:00:00Z' },
   { id: id(44), org_name: 'FitLife Stores', amount_cents: 80_000, amount_received_cents: null, reference: 'TT-OCT-2026-0137', bank_ref: null, status: 'failed', reject_reason: 'Not on the statement after 5 working days', received_reason: null, received_reason_text: null, received_note: null, confirmed_at: '2026-11-24T09:00:00Z' },
 ];
 

@@ -1,8 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
-import { createClient } from '@/lib/supabase/server';
+import { cacheLife, cacheTag } from 'next/cache';
+import { createClient, createPublicClient } from '@/lib/supabase/server';
 import { getSiteContent, descendantIds, type Category } from '@/lib/content';
-import { getCardsByIds, listOpenPools, listProducts } from '@/components/store/data';
+import { stockTotals } from '@/lib/category-stock';
+import { getCardsByIds, getCategoryCounts, listOpenPools, listProducts } from '@/components/store/data';
 import { getTurnkeyCatalogue } from '@/lib/turnkey/catalogue';
 import { getDropshipCatalogue, pickRoute } from '@/lib/dropship';
 import { brandMethods } from '@/components/store/make-my-brand/content';
@@ -26,6 +28,8 @@ import { SHOP_SECTIONS, type ShopSectionKey } from './sections';
  *  - `getShopFrameData()` → ShopFrameData      viewer + categories + flags for the header, section bar, bottom nav, footer
  *                                                (React cache: once per request; redirects like getShopViewer when signed out)
  *  - `getShopCategories()` → ShopCategory[]     level-1 categories (+ children) in sort order; `ids` = the category + descendants
+ *  - `getStockedShopCategories()` → ShopCategory[]  level-1 categories with live product count > 0 (computed server-side)
+ *  - `getActiveLegalEntityName()` → string | null   active selling legal entity from legal_entities, falling back to company_profile
  *  - `resolveCategory(slug)` → ShopCategory | null
  *  - `loadSectionItems(service, { category?, limit? })` → Promise<SectionResult>
  *        service: ShopSectionKey; category: a level-1 OR deeper category slug (unknown slug = all); limit default 4.
@@ -92,6 +96,36 @@ function shapeCategories(all: Category[]): ShopCategory[] {
 export async function getShopCategories(): Promise<ShopCategory[]> {
   const { categories } = await getSiteContent();
   return shapeCategories(categories);
+}
+
+/** Level-1 categories with live product count > 0 (counting descendants), computed server-side. */
+export async function getStockedShopCategories(): Promise<ShopCategory[]> {
+  const [{ categories }, counts] = await Promise.all([
+    getSiteContent(),
+    getCategoryCounts().catch(() => ({} as Record<string, number>)),
+  ]);
+  const totals = stockTotals(categories, counts);
+  return shapeCategories(categories).filter((c) => (totals.get(c.id) ?? 0) > 0);
+}
+
+/** Active selling legal entity name from `legal_entities`, falling back to `company_profile.legal_name`. */
+export async function getActiveLegalEntityName(): Promise<string | null> {
+  'use cache';
+  cacheLife({ revalidate: 300 });
+  cacheTag('site-content');
+  const sb = createPublicClient();
+  const [{ data: entity }, { company }] = await Promise.all([
+    sb
+      .from('legal_entities')
+      .select('legal_name')
+      .eq('status', 'active')
+      .eq('is_default', true)
+      .order('active_from', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    getSiteContent(),
+  ]);
+  return (entity?.legal_name as string | undefined)?.trim() || company?.legal_name?.trim() || null;
 }
 
 /** Any active category by slug (level 1 or deeper); the result's `ids` include its descendants. */

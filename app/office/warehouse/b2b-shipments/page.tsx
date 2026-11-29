@@ -6,30 +6,40 @@ import { withSuppliers } from '@/components/backoffice/hidden-columns';
 import { getCarrier } from '@/lib/adapters';
 import { DsBadge, DsCard, DsLinkButton, DsNotice, DsPageHeader, DsSkeleton, DsTableCard, type DsBadgeTone } from '@/components/dropship-ui';
 import { ShipmentCreator } from '@/components/backoffice/shipment-creator';
+import { ClassicBlReleaseControl } from '@/components/backoffice/bl-release-control';
 import { one } from '@/components/backoffice/server-utils';
 import { fmtDate, COUNTRY_NAMES, humanize, money } from '@/lib/format';
+import { BL_RELEASE_STATE_LABEL, isOrderBlIncoterm, type BlReleaseState } from '@/lib/orders/gates';
 import { isStaging } from '@/lib/core/account';
 import { isWarehouseMember } from '@/lib/warehouse-retire-server';
 import { B2B_SHIPMENTS_PATH, b2bShippingAccess, isUuid, packFallback } from '@/lib/warehouse-retire';
 import { getDivisionScope } from '@/lib/divisions/scope';
-import { priceTrial, createShipment } from '../../actions';
+import { priceTrial, createShipment, releaseShipmentBl } from '../../actions';
 
 export const metadata = { title: 'B2B shipments · Warehouse' };
 
 /**
  * Warehouse OS · W7 (D10) — B2B order shipping inside Warehouse OS; the legacy /office/shipping screen is deleted (redirects here).
- * Warehouse OS orders (wh_orders: 3PL clients + Dropship) are labelled and tracked in Dispatch and freight (W4). Sourcing
- * (B2B) orders are not warehouse orders: the supplier ships them direct with the YunExpress B2B adapter (lib/adapters), so
- * their queue and shipments stay here — same server actions as before (priceTrial / createShipment), no simulated tracking.
- * Who sees what: orders:view opens the page; carrier name, service, rate and label only for admin / orders editors /
- * Finance / warehouse:view (Support alone reads status, waybill number and events — audit F-05); suppliers only with
- * suppliers:view or Finance. Dropship rows link to the Warehouse OS order search, never to /office/orders/undefined (F-06).
+ * Includes DDP pre-shipment balance gates and FOB/CIF Order Bill of Lading release gates.
  */
-const READY_COLS = 'id, code, title, total_cents, currency, incoterm, updated_at, organizations(name, country, city)';
-const SHIP_COLS = 'id, code, tracking_no, status, service_code, currency, label_url, last_event_at, created_at, order_id, store_order_id, orders(id, code), store_orders(order_number), tracking_events(status, description, occurred_at)';
+const READY_COLS = 'id, code, title, status, total_cents, paid_cents, balance_cleared_at, inspection_status, currency, incoterm, updated_at, organizations(name, country, city)';
+const SHIP_COLS = 'id, code, tracking_no, status, service_code, currency, label_url, last_event_at, created_at, order_id, store_order_id, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at, orders(id, code, incoterm), store_orders(order_number), tracking_events(status, description, occurred_at)';
 
 type Org = { name: string; country: string | null; city: string | null };
-type ReadyRow = { id: string; code: string; title: string; total_cents: number; currency: string; incoterm: string | null; updated_at: string; organizations: Org | Org[] | null };
+type ReadyRow = {
+  id: string;
+  code: string;
+  title: string;
+  status: string;
+  total_cents: number;
+  paid_cents: number;
+  balance_cleared_at: string | null;
+  inspection_status: string | null;
+  currency: string;
+  incoterm: string | null;
+  updated_at: string;
+  organizations: Org | Org[] | null;
+};
 type Ev = { status: string; description: string | null; occurred_at: string };
 
 function tone(status: string): DsBadgeTone {
@@ -46,28 +56,44 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
   const a = b2bShippingAccess({ isAdmin: s.isAdmin, can: (area, action) => can(s, area, action) });
   const scope = await getDivisionScope(s);
   const sb = await createClient();
-  const [{ data: readyRows }, { data: shipsRaw }, whMember] = await Promise.all([
+  const [{ data: readyRaw }, { data: selDirect }, { data: shipsRaw }, whMember] = await Promise.all([
     a.canSeeReadyToShip
-      ? (scope.all ? sb.from('orders').select(READY_COLS) : sb.from('orders').select(READY_COLS).eq('division_id', scope.division.id)).eq('status', 'ready_to_ship').order('updated_at').limit(100)
+      ? (scope.all ? sb.from('orders').select(READY_COLS) : sb.from('orders').select(READY_COLS).eq('division_id', scope.division.id))
+          .in('status', ['ready_to_ship', 'balance_paid', 'balance_pending'])
+          .order('updated_at')
+          .limit(100)
       : Promise.resolve({ data: [] as ReadyRow[] }),
+    a.canSeeReadyToShip && selId
+      ? (scope.all ? sb.from('orders').select(READY_COLS) : sb.from('orders').select(READY_COLS).eq('division_id', scope.division.id))
+          .eq('id', selId)
+          .maybeSingle()
+      : Promise.resolve({ data: null as ReadyRow | null }),
     (scope.all ? sb.from('shipments').select(SHIP_COLS) : sb.from('shipments').select(SHIP_COLS).eq('division_id', scope.division.id)).order('created_at', { ascending: false }).limit(50),
     isWarehouseMember(),
   ]);
+
+  const readyRows = ((readyRaw ?? []) as ReadyRow[]).filter(
+    (r) => r.status === 'ready_to_ship' || r.status === 'balance_paid' || (r.status === 'balance_pending' && isOrderBlIncoterm(r.incoterm)),
+  );
+  const readyMap = new Map(readyRows.map((r) => [r.id, r]));
+  if (selDirect && !readyMap.has((selDirect as ReadyRow).id)) readyMap.set((selDirect as ReadyRow).id, selDirect as ReadyRow);
+  const combinedForSup = [...readyMap.values()];
+
   const shipIds = (shipsRaw ?? []).map((x) => x.id as string);
-  const [{ data: rateRows }, { data: carrierRows }, ready] = await Promise.all([
+  const [{ data: rateRows }, { data: carrierRows }, readyWithSup] = await Promise.all([
     a.canSeeRates && shipIds.length ? sb.rpc('get_shipment_rates', { p_ids: shipIds }) : Promise.resolve({ data: [] as { shipment_id: string; rate_cents: number | null; currency: string | null }[] }),
     // carrier names are not even loaded for Support-only staff (F-05)
     a.canSeeCarrier && shipIds.length ? sb.rpc('get_shipment_carriers', { p_ids: shipIds }) : Promise.resolve({ data: [] as { shipment_id: string; carrier_name: string | null }[] }),
-    a.canSeeReadyToShip && a.canSeeSuppliers
-      ? withSuppliers(sb, 'orders', (readyRows ?? []) as ReadyRow[], 'code, legal_name, country, city')
-      : Promise.resolve(((readyRows ?? []) as ReadyRow[]).map((r) => ({ ...r, supplier_id: null as string | null, suppliers: null as { code: string; legal_name: string; country: string; city: string | null } | null }))),
+    a.canSeeReadyToShip && a.canSeeSuppliers && combinedForSup.length
+      ? withSuppliers(sb, 'orders', combinedForSup, 'code, legal_name, country, city')
+      : Promise.resolve(combinedForSup.map((r) => ({ ...r, supplier_id: null as string | null, suppliers: null as { code: string; legal_name: string; country: string; city: string | null } | null }))),
   ]);
   type RateRow = { shipment_id: string; rate_cents: number | null; currency: string | null };
   type CarrierRow = { shipment_id: string; carrier_name: string | null };
   const rateMap = new Map<string, RateRow>(((rateRows ?? []) as RateRow[]).map((r) => [r.shipment_id, r]));
   const carrierMap = new Map<string, string | null>(((carrierRows ?? []) as CarrierRow[]).map((r) => [r.shipment_id, r.carrier_name]));
   const ships = (shipsRaw ?? []).map((x) => {
-    const ord = one(x.orders as unknown as { id: string; code: string } | null);
+    const ord = one(x.orders as unknown as { id: string; code: string; incoterm?: string | null } | null);
     const so = one(x.store_orders as unknown as { order_number: string | null } | null);
     const evs = ((x.tracking_events ?? []) as Ev[]).slice().sort((p, q) => q.occurred_at.localeCompare(p.occurred_at));
     return {
@@ -79,10 +105,16 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
       carrier_name: a.canSeeCarrier ? (carrierMap.get(x.id) ?? null) : null,
       at: (x.last_event_at ?? x.created_at) as string,
       ord, dso: so?.order_number ?? null, isDropship: Boolean(x.store_order_id), evs,
+      bl_type: (x.bl_type as string | null) ?? null,
+      bl_number: (x.bl_number as string | null) ?? null,
+      bl_consignee: (x.bl_consignee as string | null) ?? null,
+      bl_release_state: (x.bl_release_state as string | null) ?? null,
     };
   });
   const exceptions = ships.filter((x) => x.status === 'exception');
-  const sel = a.canSeeReadyToShip && selId ? (ready ?? []).find((o) => o.id === selId) : undefined;
+  const allWithSup = (readyWithSup ?? []) as unknown as (ReadyRow & { suppliers: { code: string; legal_name: string; country: string; city: string | null } | null })[];
+  const ready = allWithSup.filter((r) => readyRows.some((q) => q.id === r.id));
+  const sel = a.canSeeReadyToShip && selId ? allWithSup.find((o) => o.id === selId) : undefined;
   let hs = '';
   if (sel && a.canEdit) {
     const { data: o } = await sb.from('orders').select('quote_id, rfqs(products(hs_code))').eq('id', sel.id).maybeSingle();
@@ -115,7 +147,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
         subtitle={sel
           ? <><Link href={B2B_SHIPMENTS_PATH} className="text-coral-text">B2B shipments</Link> / {sel.code}</>
           : a.canSeeReadyToShip
-            ? 'Sourcing orders the supplier ships direct to the buyer: ready to ship, waybill and label, tracking and exceptions. Warehouse parcels are labelled in Dispatch and freight.'
+            ? 'Sourcing B2B orders sold by Octopus as principal: ready to ship, waybill and label, Order Bill of Lading release, tracking and exceptions. Warehouse parcels are labelled in Dispatch and freight.'
             : 'Read-only tracking of B2B shipments: status, waybill number and tracking events.'}
         actions={<>
           {carrierStatus && <span className="ds-badge ds-badge-neutral" data-testid="carrier-connection-badge"><b>YunExpress</b>&nbsp;· {carrierStatus}</span>}
@@ -129,7 +161,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
             <DsCard title="1 · Route" icon="globe">
               <div className="grid sm:grid-cols-[1fr_auto_1fr] gap-4 items-center text-[14px]">
                 <div className="rounded-[10px] bg-pearl p-4">
-                  <div className="text-[12px] text-muted">Ship from · supplier</div>
+                  <div className="text-[12px] text-muted">Ship from · origin</div>
                   <div className="font-semibold mt-1">{sup ? `${sup.legal_name} (${sup.code})` : '—'}</div>
                   <div className="text-[13px] text-muted">{[sup?.city, sup?.country].filter(Boolean).join(', ')}</div>
                 </div>
@@ -143,19 +175,21 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
             </DsCard>
             {a.canEdit ? (
               <ShipmentCreator orderId={sel.id} orderCode={sel.code} fromCountry={sup?.country ?? 'CN'} toCountry={org?.country ?? 'US'} defaultDesc={sel.title}
-                defaultHs={hs} declaredCents={sel.total_cents} declaredCurrency={sel.currency} incoterm={sel.incoterm} priceTrial={priceTrial} createShipment={createShipment}
+                defaultHs={hs} declaredCents={sel.total_cents} declaredCurrency={sel.currency} incoterm={sel.incoterm}
+                paidCents={sel.paid_cents} balanceClearedAt={sel.balance_cleared_at} inspectionStatus={sel.inspection_status}
+                priceTrial={priceTrial} createShipment={createShipment}
                 backHref={B2B_SHIPMENTS_PATH} />
             ) : <DsNotice tone="info" title="View only">You can view shipping but not create shipments.</DsNotice>}
           </div>
           <DsCard title="Who sees what" icon="eye">
-            <p className="m-0 text-[13px] text-muted">The buyer sees the waybill number and tracking only, with the carrier label set in Admin. The supplier&apos;s address stays hidden.</p>
-            <p className="mt-2 mb-0 text-[13px] text-muted">The supplier gets the label to print and stick on the parcels.</p>
+            <p className="m-0 text-[13px] text-muted">Octopus sells as principal and arranges shipment. The buyer sees the waybill number, tracking, and Bill of Lading release status only; supplier details stay hidden.</p>
+            <p className="mt-2 mb-0 text-[13px] text-muted">DDP orders require balance cleared before freight booking. FOB/CIF orders use an Order BL (&quot;To order&quot;) held until balance clears.</p>
           </DsCard>
         </div>
       ) : a.canSeeReadyToShip ? (
         <DsTableCard title={`Ready to ship · ${ready?.length ?? 0}`} icon="cart" testId="b2b-ready"
           headers={['Order', 'Buyer', ...(a.canSeeSuppliers ? ['Supplier'] : []), 'Value', 'Incoterm', 'Ready since', ...(a.canEdit ? [''] : [])]}
-          footer={!ready?.length ? 'No orders ready to ship. Orders appear here once the balance is paid and they are moved to “ready to ship”.' : undefined}>
+          footer={!ready?.length ? 'No orders ready to ship. Orders appear here once the balance is paid (or when FOB/CIF orders are ready for Order BL shipment).' : undefined}>
           {(ready ?? []).map((o) => {
             const og = one(o.organizations as unknown as Org | null);
             return (
@@ -190,7 +224,19 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
             <td>{orderCell(x)}</td>
             {a.canSeeCarrier && <td className="text-[13px] font-medium">{x.carrier_name ?? '—'}</td>}
             {a.canSeeCarrier && <td className="text-[13px]">{x.service_code ?? '—'}</td>}
-            <td className="font-mono text-[13px]">{x.tracking_no ?? '—'}</td>
+            <td className="font-mono text-[13px]">
+              <div>{x.tracking_no ?? '—'}</div>
+              {x.bl_release_state && x.bl_release_state !== 'not_applicable' && (
+                <div className="text-[11px] font-sans text-muted mt-0.5">
+                  {BL_RELEASE_STATE_LABEL[x.bl_release_state as BlReleaseState] ?? x.bl_release_state}
+                  {x.ord?.id && a.canEdit && (
+                    <div className="mt-1">
+                      <ClassicBlReleaseControl shipmentId={x.id} orderId={x.ord.id} blNumber={x.bl_number} blReleaseState={x.bl_release_state} releaseBl={releaseShipmentBl} />
+                    </div>
+                  )}
+                </div>
+              )}
+            </td>
             {a.canSeeRates && <td className="font-mono text-[13px]">{x.rate_cents == null ? '—' : money(x.rate_cents, x.rate_currency)}</td>}
             <td className="text-[13px]">
               <div>{x.evs[0]?.description ?? '—'}</div>

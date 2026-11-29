@@ -29,6 +29,9 @@ let orderPayNowId = '';
 let orderProtId = '';
 let orderPayLaterId = '';
 let octBefore = 0;
+let defaultEntityId = '00000000-0000-0000-0000-000000000001';
+let defaultEntityCode = 'SZ-OCTOPUS';
+let defaultEntityName = 'Shenzhen Octopus Trading Co., Ltd.';
 const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date()));
 
 test.describe.configure({ mode: 'serial' });
@@ -40,11 +43,21 @@ test.beforeAll(async () => {
   await db.connect();
   try {
     await assertStagingOrThrow(db);
+    const entRow = (
+      await db.query(
+        `select id, code, legal_name from legal_entities where is_default and status = 'active' limit 1`,
+      )
+    ).rows[0];
+    if (entRow) {
+      defaultEntityId = entRow.id as string;
+      defaultEntityCode = entRow.code as string;
+      defaultEntityName = entRow.legal_name as string;
+    }
     octBefore = Number(
       (
         await db.query(
-          `select coalesce((select last_value from document_counters where entity_id = '00000000-0000-0000-0000-000000000001' and series = 'OCT' and year = $1), 0) v`,
-          [year],
+          `select coalesce((select last_value from document_counters where entity_id = $2 and series = 'OCT' and year = $1), 0) v`,
+          [year, defaultEntityId],
         )
       ).rows[0].v,
     );
@@ -177,8 +190,8 @@ test.afterAll(async () => {
       await db.query(`delete from org_members where org_id = $1`, [org]);
       await db.query(`delete from organizations where id = $1`, [org]);
       await db.query(
-        `update document_counters set last_value = $2 where entity_id = '00000000-0000-0000-0000-000000000001' and series = 'OCT' and year = $1`,
-        [year, octBefore],
+        `update document_counters set last_value = $2 where entity_id = $3 and series = 'OCT' and year = $1`,
+        [year, octBefore, defaultEntityId],
       );
       await db.query('commit');
     } finally {
@@ -313,7 +326,7 @@ test('4. Finance screens: Payment settings matrix, Credit terms, Receivables & a
   await expect(fp.getByTestId('surcharge-compliance-warning')).toContainText(
     'Card surcharges are restricted in some countries and by card network rules. Check with the provider before switching on.',
   );
-  await expect(fp.getByTestId('legal-entity-SZ-OCTOPUS')).toContainText('Shenzhen Octopus Trading Co., Ltd.');
+  await expect(fp.getByTestId(`legal-entity-${defaultEntityCode}`)).toContainText(defaultEntityName);
 
   await fp.goto('/admin/finance/credit');
   await expect(fp.getByTestId('finance-credit-page')).toBeVisible();

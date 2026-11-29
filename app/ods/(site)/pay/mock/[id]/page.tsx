@@ -5,6 +5,7 @@ import { StatusPill } from '@octopus/ui/components/status-pill';
 import { Skeleton } from '@octopus/ui/components/states';
 import { getSession } from '@/lib/auth';
 import { money } from '@/lib/format';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { createClient } from '@/lib/supabase/server';
 import { Container } from '../../../_components/blocks';
 import { OdsMockCheckoutClient } from './_components/mock-checkout-client';
@@ -54,7 +55,7 @@ async function MockCheckoutContent({ params }: { params: Promise<{ id: string }>
             <div>
               <StatusPill tone="warning">Staging Mock Aggregator</StatusPill>
               <h1 className="m-0 mt-2 text-ods-h2 font-bold text-ods-navy">Octopus B2B Secure Checkout</h1>
-              <p className="m-0 mt-0.5 text-ods-small text-ods-slate">Merchant of record: {entity?.legal_name ?? 'Shenzhen Octopus Trading Co., Ltd.'}</p>
+              <p className="m-0 mt-0.5 text-ods-small text-ods-slate">Merchant of record: {entity?.legal_name ?? UAE_ENTITY.legal_name}</p>
             </div>
             <div className="text-end text-ods-small text-ods-slate tabular-nums">
               Session <div className="font-semibold text-ods-navy">{chk.id.slice(0, 8)}</div>

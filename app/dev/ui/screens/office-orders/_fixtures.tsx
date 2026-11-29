@@ -17,7 +17,7 @@ const VIEW_ACTIONS: OrdersViewActions = {
     ok: true,
     data: [{ id: 'sv-o1', page: '/office/orders', name: 'My Sourcing orders', scope: 'personal', sharedRole: null, filters: { tab: 'active', q: 'SRC' }, columns: [], sort: [], isDefault: false, mine: true, updatedAt: '2026-11-20T10:00:00Z' }],
   }),
-  saveView: async (v) => ({ ok: true, data: { id: `sv-${Date.now()}`, page: v.page, name: v.name, scope: 'personal', sharedRole: null, filters: v.filters ?? {}, columns: [], sort: v.sort ?? [], isDefault: false, mine: true, updatedAt: new Date().toISOString() } }),
+  saveView: async (v) => ({ ok: true, data: { id: `sv-${Date.now()}`, page: v.page, name: v.name, scope: 'personal', sharedRole: null, filters: v.filters ?? {}, columns: [], sort: [], isDefault: false, mine: true, updatedAt: new Date().toISOString() } }),
 };
 
 /** Sample record actions: the REAL two-person order (runTwoPersonPayment) with sample steps; nothing is saved. */
@@ -32,6 +32,10 @@ const RECORD_ACTIONS: OrderRecordActions = {
     });
   },
   move: async (_id, to) => ({ ok: true, message: `Order updated (sample — moved to ${to.replace(/_/g, ' ')}, nothing was saved)` }),
+  saveQcReport: async () => ({ ok: true, message: 'Sample only — QC report not saved.' }),
+  issueQcReport: async () => ({ ok: true, message: 'Sample only — QC report not issued.' }),
+  resolveDefect: async () => ({ ok: true, message: 'Sample only — defect not resolved.' }),
+  releaseBl: async () => ({ ok: true, message: 'Sample only — Bill of Lading not released.' }),
 };
 
 const ok = (message: string) => async () => ({ ok: true as const, message: `${message} (sample — nothing was saved)` });

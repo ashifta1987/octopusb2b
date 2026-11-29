@@ -138,7 +138,7 @@ test('T6 client: the balance with Pay; Finance records the bank transfer; axe', 
   await expect(page.getByTestId('tk-balance-amount')).toHaveText('US$ 2,100.00'); // US$ 3,000 quote − 30% deposit
   await expect(box).toContainText('To pay');
   await checkAxe(page, 'client project (balance due)');
-  const [b] = await sql<{ document_id: string; amount_cents: string }>(`select document_id, amount_cents from tk_quote_balances where project_id = $1`, [projectId]);
+  const [b] = await sql<{ document_id: string; amount_cents: string }>(`select b.document_id, d.amount_cents from tk_quote_balances b join documents d on d.id = b.document_id where b.project_id = $1`, [projectId]);
   const r = await recordBankTransfer(b.document_id, Number(b.amount_cents), `E2E-TK6-BAL-${stamp}`);
   expect(r.fully_paid).toBe(true);
   await page.reload();
@@ -228,8 +228,8 @@ test('T6 staff: trip fee (list price, within 2×); paid; itinerary confirmed; ax
   await page.getByTestId('tk-trip-fee-save-1').click();
   await expect(page.getByTestId('tk-trip-fee-msg-1')).toContainText('active now');
   await expect(page.getByTestId('tk-trip-confirm-blocked-1')).toContainText('after the client pays');
-  const [f] = await sql<{ document_id: string }>(`select f.document_id from tk_trip_fees f join tk_trips t on t.id = f.trip_id where t.project_id = $1 and f.status = 'active'`, [projectId]);
-  await recordBankTransfer(f.document_id, 188000, `E2E-TK6-TRIP-${stamp}`);
+  const [f] = await sql<{ document_id: string; amount_cents: string }>(`select f.document_id, d.amount_cents from tk_trip_fees f join tk_trips t on t.id = f.trip_id join documents d on d.id = f.document_id where t.project_id = $1 and f.status = 'active'`, [projectId]);
+  await recordBankTransfer(f.document_id, Number(f.amount_cents), `E2E-TK6-TRIP-${stamp}`);
   await page.reload();
   await expect(page.getByTestId('tk-staff-trip-fee-1')).toContainText('paid');
   await page.getByTestId('tk-trip-itinerary-1').fill('Day 1: Guangzhou showroom. Day 2: two factory visits in Foshan. Day 3: QC office and wrap-up.');

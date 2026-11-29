@@ -4,6 +4,7 @@ import { Crumb, BrandMark } from '@/components/site/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getSiteContent, block } from '@/lib/content';
+import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
 import { getLegalSlugs } from '@/components/store/data';
 import { Prose } from '@/components/store/seo';
 
@@ -31,7 +32,7 @@ export default function TurnkeyTermsPage() {
 }
 
 async function Terms() {
-  const [{ settings, blocks }, legal] = await Promise.all([getSiteContent(), getLegalSlugs()]);
+  const [{ settings, blocks, company }, legal] = await Promise.all([getSiteContent(), getLegalSlugs()]);
   if (settings['turnkey.enabled'] === false) notFound();
   const texts = SECTIONS.map((s) => ({ ...s, text: block(blocks, s.key, '').trim() }));
   return (
@@ -45,6 +46,9 @@ async function Terms() {
         </div>
       </section>
       <div className="max-w-[900px] mx-auto px-4 sm:px-8 py-10 flex flex-col gap-6">
+        <p className="m-0 rounded-[10px] border border-line bg-white px-4 py-2.5 text-xs text-muted" data-testid="legal-operator-notice">
+          {formatCompanyEmailFooter(company ?? UAE_ENTITY)}
+        </p>
         <nav aria-label="Sections" className="rounded-[14px] border border-line bg-white p-5">
           <h2 className="m-0 mb-2 text-[16px] font-semibold text-ink">Contents</h2>
           <ul className="m-0 p-0 list-none grid sm:grid-cols-2 gap-1">

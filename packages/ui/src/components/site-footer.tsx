@@ -12,6 +12,8 @@ export type SiteFooterProps = {
   summary?: string;
   /** Legal name from the company profile, shown as "© <year> <legal name>". Hidden when missing. */
   legalName?: string | null;
+  /** Trading brand shown after the legal entity, e.g. "Octopus B2B" -> "..., trading as Octopus B2B". */
+  tradingAs?: string | null;
   year?: number;
   /** Language and currency, e.g. "English · US$". */
   localeLabel?: string;
@@ -25,7 +27,7 @@ export type SiteFooterProps = {
  * up to four link columns, the legal name and "English · US$". Server-safe (no client code).
  * Phones (< 768 px): logo on top, columns in two columns, bottom row stacks.
  */
-export function SiteFooter({ columns, summary, legalName, year, localeLabel = 'English · US$', navLabel = 'Footer', className }: SiteFooterProps) {
+export function SiteFooter({ columns, summary, legalName, tradingAs, year, localeLabel = 'English · US$', navLabel = 'Footer', className }: SiteFooterProps) {
   return (
     <footer className={cx('bg-ods-navy-dark text-white', className)}>
       <div className="mx-auto max-w-ods-content px-ods-pad-page pt-12 pb-8">
@@ -55,9 +57,10 @@ export function SiteFooter({ columns, summary, legalName, year, localeLabel = 'E
         </div>
         <div className="mt-12 flex flex-col gap-2 border-t border-white/15 pt-6 text-ods-small text-white/75 ods-tablet:flex-row ods-tablet:items-center ods-tablet:justify-between">
           {legalName ? (
-            <p>
+            <p data-testid="footer-legal">
               © {year ? `${year} ` : ''}
               {legalName}
+              {tradingAs ? `, trading as ${tradingAs}` : ''}
             </p>
           ) : (
             <span />

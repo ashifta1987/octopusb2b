@@ -3,6 +3,7 @@ import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { PageHeader, Notice } from '@/components/ui';
 import { BankAccounts } from '@/components/admin/bank-accounts';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { PaymentMatrixAndProvidersClient } from './matrix-client';
 import type { PaymentOptionMatrixRow, PaymentProviderSettingRow } from '@/lib/payments';
 
@@ -12,10 +13,10 @@ export const metadata = { title: 'Payment settings' };
  * Finance › Payment settings (/admin/settings/payment).
  * Company-wide Admin and company-wide Finance only.
  * Includes:
- *  1. Bank transfer accounts (USD TT, Hong Kong / Shenzhen).
+ *  1. Bank transfer accounts (USD TT — Abu Dhabi Commercial Bank).
  *  2. Service × Payment option matrix (8 services × 3 options: Pay now, Payment protection, Pay later).
  *  3. Payment provider routing & fee mode (Stripe, Airwallex, Mock; absorb vs surcharge with compliance warning).
- *  4. Multi-company legal entities (Shenzhen Octopus Trading Co., Ltd. default + upcoming Hong Kong company).
+ *  4. Multi-company legal entities (Sanford Middle East DWC LLC active default + historical SZ / upcoming entities).
  */
 async function PaymentSettingsContent() {
   const s = await requireStaff('finance', 'view', '/admin/settings/payment');
@@ -42,12 +43,13 @@ async function PaymentSettingsContent() {
       .order('priority', { ascending: true }),
     sb
       .from('legal_entities')
-      .select('id, code, legal_name, registration_no, tax_id, address, registered_in, default_currency, active_from, is_default, status')
+      .select('id, code, legal_name, legal_name_ar, registration_no, tax_id, address, registered_in, phone, default_currency, active_from, is_default, status')
       .order('is_default', { ascending: false })
       .order('created_at', { ascending: true }),
   ]);
 
   const canEdit = isCompanyWideFinanceOrAdmin && (s.isAdmin || can(s, 'finance', 'edit'));
+  const defaultEntity = (entities ?? []).find((e) => e.is_default && e.status === 'active');
 
   return (
     <>
@@ -55,7 +57,7 @@ async function PaymentSettingsContent() {
         title="Payment settings"
         subtitle="Manage the 3 payment options per service (Pay now, Payment protection, Pay later), online payment providers (Stripe, Airwallex, Mock), legal entities, and company bank accounts."
       />
-      <BankAccounts isAdmin={canEdit} legalName={(c?.legal_name as string) ?? ''} />
+      <BankAccounts isAdmin={canEdit} legalName={(defaultEntity?.legal_name as string) ?? (c?.legal_name as string) ?? UAE_ENTITY.legal_name} />
       <PaymentMatrixAndProvidersClient
         matrix={((matrix ?? []) as unknown) as PaymentOptionMatrixRow[]}
         providers={((providers ?? []) as unknown) as PaymentProviderSettingRow[]}

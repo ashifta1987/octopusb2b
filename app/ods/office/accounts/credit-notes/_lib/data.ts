@@ -8,7 +8,7 @@ import { APPROVAL_DB, CREDIT_SPEC, approvalName, creditNoteName, dateBounds, req
  * decide_finance_approval / the DS10 refund flow); requests = finance_approvals kind credit_note (requested → Waiting,
  * approved / executed → Approved, rejected → Rejected). Deciding stays on Admin › Finance (and the Approvals screen).
  */
-const DOC_COLS: string = 'id, number, org_id, order_id, original_document_id, amount_cents, currency, status, created_at, data, organizations(name), orders(code), orig:documents!original_document_id(number)';
+const DOC_COLS: string = 'id, number, org_id, order_id, original_document_id, amount_cents, currency, status, created_at, data, organizations(name), orders!documents_order_id_fkey(code), orig:documents!original_document_id(number)';
 const REQ_COLS: string = 'id, org_id, order_id, amount_cents, currency, reason, status, requested_by, approved_by, decided_at, executed_journal_id, created_at, organizations(name), orders(code)';
 
 type DocRow = { id: string; number: string; order_id: string | null; original_document_id: string | null; amount_cents: number | null; currency: string | null; status: string | null; created_at: string; data: { reason?: string } | null; organizations: { name?: string } | null; orders: { code?: string } | null; orig: { number?: string } | null };

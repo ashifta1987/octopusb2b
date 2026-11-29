@@ -14,11 +14,6 @@ import type { ActionResult } from './accounts-a-actions';
 import { AdminForm as ActionFormOds } from './admin-c-form';
 import { LocalTime, Panel } from './dashboard';
 
-/**
- * ODS T9 · /admin/divisions and /admin/company (company-wide Admin only, as today). Saving = TODAY's actions
- * (saveDivision, saveCompany, saveInvoicingRule) unchanged: admin check, fresh-2FA step-up and audit stay in them.
- */
-
 type FormAction = (prev: ActionResult | null, fd: FormData) => Promise<ActionResult>;
 const inputCls = 'h-ods-control w-full rounded-ods-control border border-ods-line-strong bg-ods-surface px-2.5 text-ods-body text-ods-text';
 const box = 'flex cursor-pointer items-start gap-3 rounded-ods-control border border-ods-line p-3 has-[:checked]:border-ods-blue has-[:checked]:bg-ods-blue-tint';
@@ -82,14 +77,14 @@ export function CompanyAdmin({ data, saveCompany, saveRule }: { data: CompanyDat
   const v = data.values;
   return (
     <div className="flex min-w-0 flex-col gap-ods-gap" data-testid="company-page">
-      <Head crumb="Admin › Company" title="Company" sub="The one legal company behind all six divisions. It issues every invoice and holds every customer wallet." />
+      <Head crumb="Admin › Company" title="Company" sub="The default issuing legal entity behind all six divisions. It issues every new proforma and tax invoice and holds every customer wallet." />
       <div className="grid min-w-0 grid-cols-1 items-start gap-ods-gap ods-desktop:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Legal details" testId="company-legal" actions={<span className="text-ods-small text-ods-slate">Admin only · audited</span>}>
           <ActionFormOds action={saveCompany} submitLabel="Save legal details" confirm="Save the legal company details? They print on every invoice. You may be asked for your 2FA code." className="grid gap-3 ods-tablet:grid-cols-2">
-            {(['legal_name', 'legal_name_cn', 'registration_no', 'tax_id'] as const).map((k) => (
+            {(['legal_name', 'legal_name_ar', 'legal_name_cn', 'registration_no', 'tax_id'] as const).map((k) => (
               <div key={k} className="flex flex-col gap-1">
                 <label htmlFor={`co-${k}`} className="text-ods-label font-semibold text-ods-navy">{COMPANY_LABELS[k]}</label>
-                <input id={`co-${k}`} name={k} defaultValue={v[k]} className={inputCls} maxLength={400} required={k === 'legal_name'} autoComplete="off" aria-describedby={!v[k] && k !== 'legal_name' ? `co-${k}-h` : undefined} />
+                <input id={`co-${k}`} name={k} defaultValue={v[k]} className={inputCls} dir={k === 'legal_name_ar' ? 'rtl' : undefined} lang={k === 'legal_name_ar' ? 'ar' : undefined} maxLength={400} required={k === 'legal_name'} autoComplete="off" aria-describedby={!v[k] && k !== 'legal_name' ? `co-${k}-h` : undefined} />
                 {!v[k] && k !== 'legal_name' ? <p id={`co-${k}-h`} className="m-0 text-ods-small text-ods-slate">Not given yet — left empty</p> : null}
               </div>
             ))}
@@ -162,7 +157,6 @@ export function CompanyAdmin({ data, saveCompany, saveRule }: { data: CompanyDat
   );
 }
 
-/** Settings pages (payment / dropship) — ODS head + notice around today's settings clients. */
 export function SettingsShell({ crumb, title, sub, notice, testId, children }: { crumb: string; title: string; sub: string; notice?: ReactNode; testId: string; children?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-ods-gap" data-testid={testId}>

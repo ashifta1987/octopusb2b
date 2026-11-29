@@ -5,11 +5,16 @@ import { factoryLabel, type FactoryInfo } from '@/lib/factory-label';
 import { COUNTRY_NAMES, humanize, asCurrency, CURRENCY_PREFIX, type Currency } from '@/lib/format';
 import { BRAND } from '@/lib/brand';
 import { DIVISION_LOGOS } from '@/lib/divisions/shared';
+import { isUaeVatEntity, type EntityLike } from '@/lib/company-entity';
+import { NON_CONFORMITY_NOTICE, isDdpIncoterm, isOrderBlIncoterm } from '@/lib/orders/gates';
 
 /**
- * Print-ready, self-contained HTML for customer documents (Invoice.png).
- * Seller is always company_profile. Customer copies show the factory only as "Verified factory · China (Guangdong)"
- * (order_factory view); the supplier code appears on staff copies only (read with the service role for staff callers).
+ * Print-ready, self-contained HTML for customer documents (Invoice.png, QC reports, statements, credit notes).
+ * Seller is resolved from the document's issuing legal_entity_id (never silently falling back to another entity's
+ * Chinese legal name or address). UAE entity documents render "Tax Invoice" / "Proforma Invoice" / "Tax Credit Note",
+ * TRN, Licence, Arabic legal name, ADCB bank details, and 5% UAE VAT vs 0% Zero-rated export, alongside principal-seller
+ * inspection window, non-conformity, DDP shipment gate, and FOB/CIF ORDER Bill of Lading terms. Customer copies show
+ * the factory only as "Verified factory · ..." (order_factory view); supplier codes appear on staff copies only.
  */
 
 export const DOC_TITLE: Record<string, string> = {
@@ -23,6 +28,15 @@ export const DOC_TITLE: Record<string, string> = {
   purchase_order: 'Purchase order',
   remittance: 'Remittance',
 };
+
+export function documentTitleFor(docType: string, company?: EntityLike | null, hasVatLabel = false): string {
+  if (isUaeVatEntity(company) || hasVatLabel) {
+    if (docType === 'commercial_invoice') return 'Tax Invoice';
+    if (docType === 'proforma_invoice') return 'Proforma Invoice';
+    if (docType === 'credit_note') return 'Tax Credit Note';
+  }
+  return DOC_TITLE[docType] ?? humanize(docType);
+}
 
 export function esc(v: unknown): string {
   if (v == null) return '';
@@ -46,7 +60,24 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 
 type Row = Record<string, unknown>;
 export type DocBundle = {
-  doc: Row & { id: string; doc_type: string; number: string; amount_cents: number | null; currency: string | null; status: string | null; data: Row | null; created_at: string; order_id: string | null; org_id: string | null };
+  doc: Row & {
+    id: string;
+    doc_type: string;
+    number: string;
+    amount_cents: number | null;
+    subtotal_cents?: number | null;
+    vat_rate_bp?: number | null;
+    vat_cents?: number | null;
+    vat_label?: string | null;
+    legal_entity_id?: string | null;
+    currency: string | null;
+    status: string | null;
+    data: Row | null;
+    created_at: string;
+    order_id: string | null;
+    org_id: string | null;
+    pdf_path?: string | null;
+  };
   org: Row | null;
   order: Row | null;
   company: Row | null;
@@ -60,7 +91,14 @@ export type DocBundle = {
   hsCode: string | null;
   /** principal company account in the document currency (company_bank_accounts) */
   bank: BankAccount | null;
-  settings: { deposit_pct: number; claim_visible_days: number; claim_hidden_days: number; quote_validity_days: number };
+  settings: {
+    deposit_pct: number;
+    claim_visible_days: number;
+    claim_hidden_days: number;
+    quote_validity_days: number;
+    inspection_window_days?: number;
+    claim_window_days?: number;
+  };
   /** divisions step 5: the division that issued the document (name under the company name, logo) */
   division?: { code: string; name: string; logo_key: string } | null;
   /** credit notes: the invoice they credit */
@@ -76,7 +114,7 @@ export async function loadDocument(id: string, opts: { staff?: boolean } = {}): 
   const { data: doc } = await sb
     .from('documents')
     .select(
-      'id, org_id, doc_type, number, order_id, amount_cents, paid_cents, status, pdf_path, data, created_at, currency, division_id, legal_entity_id, original_document_id',
+      'id, org_id, doc_type, number, order_id, subtotal_cents, vat_rate_bp, vat_cents, vat_label, amount_cents, paid_cents, status, pdf_path, data, created_at, currency, division_id, legal_entity_id, original_document_id',
     )
     .eq('id', id)
     .maybeSingle();
@@ -84,29 +122,49 @@ export async function loadDocument(id: string, opts: { staff?: boolean } = {}): 
 
   const [orgR, orderR, companyR, entityR, kycR, settingsR] = await Promise.all([
     doc.org_id ? sb.from('organizations').select('id, name, country, city, registration_no, website').eq('id', doc.org_id).maybeSingle() : Promise.resolve({ data: null }),
-    doc.order_id ? sb.from('orders').select('id, code, title, quantity, unit_price_cents, shipping_cents, total_cents, currency, deposit_pct, deposit_cents, paid_cents, incoterm, rfq_id, quote_id, created_at').eq('id', doc.order_id).maybeSingle() : Promise.resolve({ data: null }),
-    sb.from('company_profile').select('legal_name, legal_name_cn, brand, address, address_cn, registration_no, tax_id, contact_person, phone, whatsapp, email, website').eq('id', 1).maybeSingle(),
+    doc.order_id
+      ? sb
+          .from('orders')
+          .select(
+            'id, code, title, quantity, unit_price_cents, shipping_cents, subtotal_cents, vat_rate_bp, vat_cents, vat_label, total_cents, currency, deposit_pct, deposit_cents, paid_cents, incoterm, rfq_id, quote_id, created_at, inspection_window_days, claim_window_days, inspection_issued_at, inspection_window_ends_at, accepted_for_payment, accepted_as_conforming',
+          )
+          .eq('id', doc.order_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    sb
+      .from('company_profile')
+      .select('legal_name, legal_name_cn, legal_name_ar, brand, address, address_cn, registered_in, registration_no, tax_id, contact_person, phone, whatsapp, email, website')
+      .eq('id', 1)
+      .maybeSingle(),
     doc.legal_entity_id
       ? sb
           .from('legal_entities')
-          .select('id, code, legal_name, legal_name_cn, registration_no, tax_id, address, address_cn')
+          .select('id, code, legal_name, legal_name_cn, legal_name_ar, registration_no, tax_id, address, address_cn, registered_in, phone')
           .eq('id', doc.legal_entity_id as string)
           .maybeSingle()
       : Promise.resolve({ data: null }),
     doc.org_id ? sb.from('kyc_submissions').select('company_name, registration_no, address, contact_name, contact_phone, contact_email').eq('org_id', doc.org_id).order('created_at', { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
-    sb.from('site_settings').select('key, value').in('key', ['deposit_pct', 'claim_visible_days', 'claim_hidden_days', 'quote_validity_days']),
+    sb.from('site_settings').select('key, value').in('key', ['deposit_pct', 'claim_visible_days', 'claim_hidden_days', 'quote_validity_days', 'orders.inspection_window_days', 'orders.claim_window_days']),
   ]);
   const rawCo = (companyR.data as Row | null) ?? null;
   const ent = (entityR.data as Row | null) ?? null;
+  // Legal entity fields strictly come from ent when doc.legal_entity_id is set so Shenzhen CN strings never leak onto UAE docs (or vice versa)
   const mergedCompany: Row | null = ent
     ? {
-        ...(rawCo ?? {}),
-        legal_name: ent.legal_name ?? rawCo?.legal_name,
-        legal_name_cn: ent.legal_name_cn ?? rawCo?.legal_name_cn,
-        registration_no: ent.registration_no ?? rawCo?.registration_no,
-        tax_id: ent.tax_id ?? rawCo?.tax_id,
-        address: ent.address ?? rawCo?.address,
-        address_cn: ent.address_cn ?? rawCo?.address_cn,
+        brand: rawCo?.brand ?? 'Octopus B2B',
+        contact_person: rawCo?.contact_person ?? null,
+        whatsapp: rawCo?.whatsapp ?? null,
+        email: rawCo?.email ?? null,
+        website: rawCo?.website ?? null,
+        legal_name: ent.legal_name,
+        legal_name_cn: ent.legal_name_cn ?? null,
+        legal_name_ar: ent.legal_name_ar ?? null,
+        registration_no: ent.registration_no ?? null,
+        tax_id: ent.tax_id ?? null,
+        address: ent.address ?? null,
+        address_cn: ent.address_cn ?? null,
+        registered_in: ent.registered_in ?? null,
+        phone: ent.phone ?? rawCo?.phone ?? null,
         legal_entity_code: ent.code,
       }
     : rawCo;
@@ -129,7 +187,6 @@ export async function loadDocument(id: string, opts: { staff?: boolean } = {}): 
     quote = (quoteR.data as Row | null) ?? null;
     factory = (supR.data as FactoryInfo | null) ?? null;
     if (opts.staff) {
-      // staff copy: the caller already passed RLS on this document and is staff (checked by the route)
       const admin = createAdminClient();
       const { data: o } = await admin.from('orders').select('supplier_id').eq('id', order.id as string).maybeSingle();
       if (o?.supplier_id) {
@@ -143,11 +200,11 @@ export async function loadDocument(id: string, opts: { staff?: boolean } = {}): 
     }
   }
 
-  // divisions step 5: issuing division (every document is issued by Shenzhen Octopus Trading Co., Ltd. for one division)
-  const [divR, origR, linesR] = await Promise.all([
+  const [divR, origR, linesR, banksR] = await Promise.all([
     doc.division_id ? sb.from('divisions').select('code, name, logo_key').eq('id', doc.division_id as string).maybeSingle() : Promise.resolve({ data: null }),
     doc.original_document_id ? sb.from('documents').select('number').eq('id', doc.original_document_id as string).maybeSingle() : Promise.resolve({ data: null }),
     sb.from('invoice_lines').select('description, qty, unit_cents, amount_cents, created_at').eq('document_id', doc.id as string).order('created_at'),
+    sb.from('company_bank_accounts').select(BANK_COLS).eq('active', true),
   ]);
 
   return {
@@ -159,34 +216,54 @@ export async function loadDocument(id: string, opts: { staff?: boolean } = {}): 
     order,
     company: mergedCompany,
     kyc: (kycR.data as Row | null) ?? null,
-    rfq, quote, supplier, factory, hsCode,
-    bank: accountFor(((await sb.from('company_bank_accounts').select(BANK_COLS).eq('active', true)).data ?? []) as BankAccount[], (doc.currency as string | null) ?? (order?.currency as string | undefined)),
+    rfq,
+    quote,
+    supplier,
+    factory,
+    hsCode,
+    bank: accountFor(
+      (banksR.data ?? []) as BankAccount[],
+      (doc.currency as string | null) ?? (order?.currency as string | undefined),
+      (doc.legal_entity_id as string | null) ?? null,
+    ),
     settings: {
       deposit_pct: num(s.deposit_pct) ?? 30,
       claim_visible_days: num(s.claim_visible_days) ?? 7,
       claim_hidden_days: num(s.claim_hidden_days) ?? 30,
       quote_validity_days: num(s.quote_validity_days) ?? 30,
+      inspection_window_days: num(s['orders.inspection_window_days']) ?? 7,
+      claim_window_days: num(s['orders.claim_window_days']) ?? 30,
     },
   };
 }
 
 const STATUS_TEXT: Record<string, string> = {
-  awaiting_payment: 'Awaiting payment', paid: 'Paid', issued: 'Issued', cancelled: 'Cancelled', void: 'Void', part_paid: 'Part paid', invoiced: 'Paid · invoiced',
+  awaiting_payment: 'Awaiting payment',
+  paid: 'Paid',
+  issued: 'Issued',
+  draft: 'Draft',
+  cancelled: 'Cancelled',
+  void: 'Void',
+  part_paid: 'Part paid',
+  invoiced: 'Paid · invoiced',
 };
 
 export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?: boolean; showSupplier?: boolean }): string {
   const { doc, org, order, company: co, kyc, rfq, quote, supplier, settings } = b;
   const d: Row = doc.data ?? {};
   const type = doc.doc_type;
-  const title = DOC_TITLE[type] ?? humanize(type);
+  const vatRateBp = num(doc.vat_rate_bp) ?? num(d.vat_rate_bp) ?? num(order?.vat_rate_bp) ?? 0;
+  const vatCents = num(doc.vat_cents) ?? num(d.vat_cents) ?? num(order?.vat_cents) ?? 0;
+  const vatLabelRaw = (doc.vat_label as string | null) ?? (d.vat_label as string | null) ?? (order?.vat_label as string | null) ?? null;
+  const isUaeDoc = isUaeVatEntity(co as EntityLike | null) || Boolean(vatLabelRaw) || Boolean(d.vat_trn);
+  const title = documentTitleFor(type, co as EntityLike | null, Boolean(vatLabelRaw));
   const isInvoice = type === 'proforma_invoice' || type === 'commercial_invoice';
-  const legal = esc(co?.legal_name ?? 'Octopus B2B');
+  const legal = esc(co?.legal_name ?? 'Sanford Middle East DWC LLC');
   const website = String(co?.website ?? 'octopusb2b.com').replace(/^https?:\/\//, '');
-  // Documents lock their currency at creation: documents.currency, then the data snapshot, then the order.
   const cur = asCurrency((doc.currency as string | null) ?? (d.currency as string | undefined) ?? (order?.currency as string | undefined));
   const m = (cents: unknown) => money(cents, cur);
 
-  // Line item values: document snapshot first, order as fallback.
+  // Line item values & VAT breakdown
   const qty = num(d.qty) ?? num(order?.quantity);
   const unitPrice = num(d.unit_price_cents) ?? num(order?.unit_price_cents);
   const shipping = num(d.shipping_cents) ?? num(order?.shipping_cents) ?? 0;
@@ -194,15 +271,29 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
   const unit = (d.unit as string) ?? (rfq?.unit as string) ?? 'pcs';
   const incoterm = (d.incoterm as string) ?? (order?.incoterm as string) ?? null;
   const lines = b.lines ?? [];
-  const subtotal = lines.length ? lines.reduce((a, l) => a + Number(l.amount_cents ?? 0), 0) : qty != null && unitPrice != null ? qty * unitPrice : null;
-  const total = num(doc.amount_cents) ?? (subtotal != null ? subtotal + shipping : null) ?? num(order?.total_cents);
+  const lineSum = lines.length ? lines.reduce((a, l) => a + Number(l.amount_cents ?? 0), 0) : null;
+  const total = num(doc.amount_cents) ?? (lineSum != null ? lineSum : qty != null && unitPrice != null ? qty * unitPrice + shipping + vatCents : null) ?? num(order?.total_cents);
+  const netSubtotal =
+    num(doc.subtotal_cents) ??
+    num(d.subtotal_cents) ??
+    num(order?.subtotal_cents) ??
+    (total != null ? Math.max(0, total - vatCents) : qty != null && unitPrice != null ? qty * unitPrice + shipping : null);
+  const itemRowSubtotal = qty != null && unitPrice != null ? qty * unitPrice : netSubtotal;
+  const hasExplicitVatLineInLines = lines.some((l) => /^UAE VAT/i.test(l.description ?? ''));
+  const displayVatLabel =
+    vatCents > 0
+      ? vatLabelRaw || `UAE VAT (${(vatRateBp || 500) / 100}%)`
+      : vatLabelRaw || (isUaeDoc && (isInvoice || type === 'credit_note') ? 'Zero-rated export' : null);
+
   const depPct = num(d.deposit_pct) ?? num(order?.deposit_pct) ?? settings.deposit_pct;
   const depCents = num(d.deposit_cents) ?? num(order?.deposit_cents) ?? (total != null ? Math.round((total * depPct) / 100) : null);
-  const paid = num(d.paid_cents) ?? num(order?.paid_cents);
-  const balance = num(d.balance_cents) ?? (total != null && paid != null ? total - paid : null);
+  const paid = num((doc as Row).paid_cents) ?? num(d.paid_cents) ?? num(order?.paid_cents);
+  const balance = num(d.balance_cents) ?? (total != null && paid != null ? Math.max(0, total - paid) : null);
   const leadDays = num(d.lead_time_days) ?? num(quote?.lead_time_days);
   const quoteCode = (d.quote as string) ?? (quote?.code as string) ?? null;
   const rfqCode = (d.rfq as string) ?? (rfq?.code as string) ?? null;
+  const inspDays = num(d.inspection_window_days) ?? num(order?.inspection_window_days) ?? settings.inspection_window_days ?? 7;
+  const claimDays = num(order?.claim_window_days) ?? settings.claim_window_days ?? settings.claim_hidden_days ?? 30;
   const validUntil = quote?.valid_until
     ? (quote.valid_until as string)
     : new Date(new Date(doc.created_at).getTime() + settings.quote_validity_days * 86400_000).toISOString();
@@ -233,30 +324,63 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
   const contact = [kyc?.contact_name, kyc?.contact_email, kyc?.contact_phone].filter(Boolean).map(esc).join(' · ');
 
   const destination = [rfq?.destination_city, rfq?.destination_country ? COUNTRY_NAMES[rfq.destination_country as string] ?? rfq.destination_country : null].filter(Boolean).join(', ');
-  const isF = incoterm ? /^(FOB|FCA|EXW|FAS)$/i.test(incoterm) : false;
+  const isF = incoterm ? /^(FOB|FCA|EXW|FAS)(\s|$)/i.test(incoterm.trim()) : false;
 
   /* ── body sections ── */
   let main = '';
-  if (isInvoice || type === 'confirmation' || (qty != null && unitPrice != null)) {
+  const showSingleVatLineInItems = !hasExplicitVatLineInLines && !lines.length && displayVatLabel && (isInvoice || type === 'confirmation');
+  if (type === 'qc_report') {
+    const qcRes = humanize((d.result as string) ?? 'pass');
+    const qcSummary = (d.summary as string) ?? '';
+    const fileName = (d.file_name as string) ?? '';
+    const endIso = (d.inspection_window_ends_at as string) ?? (order?.inspection_window_ends_at as string) ?? null;
+    main += `
+    <div class="box">
+      <div class="lbl">Quality check &amp; inspection findings</div>
+      <div class="kv"><b>Outcome:</b> ${esc(qcRes)}</div>
+      ${order ? `<div class="kv"><b>Product:</b> ${esc(order.title)} (${qty != null ? esc(new Intl.NumberFormat('en-US').format(qty)) : '—'} ${esc(unit)})</div>` : ''}
+      ${opts.showSupplier && supplier ? `<div class="kv"><b>Supplier:</b> <span class="mono">${esc(supplier.code)}</span>${supplier.country ? ` · ${esc(supplier.country)}` : ''}</div>` : b.factory ? `<div class="kv"><b>Factory:</b> ${esc(factoryLabel(b.factory))}</div>` : ''}
+      ${endIso ? `<div class="kv"><b>Inspection window ends:</b> ${esc(date(endIso))} (${esc(inspDays)} calendar days)</div>` : ''}
+      ${fileName ? `<div class="kv"><b>Attached report file:</b> <span class="mono">${esc(fileName)}</span></div>` : ''}
+      ${qcSummary ? `<div class="kv" style="margin-top:8px;white-space:pre-wrap">${esc(qcSummary)}</div>` : ''}
+    </div>`;
+  } else if (isInvoice || type === 'confirmation' || (qty != null && unitPrice != null)) {
     main += `
     <table class="items">
       <thead><tr><th style="width:28px">#</th><th>Description</th><th>HS code</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Amount (${cur})</th></tr></thead>
       <tbody>
-        ${lines.length ? lines.map((l, i) => `<tr>
+        ${lines.length
+          ? lines
+              .map(
+                (l, i) => `<tr>
           <td class="mono">${i + 1}</td>
           <td><b>${esc(l.description ?? itemTitle)}</b>${i === 0 && rfqCode ? `<div class="sub">${esc(rfqCode)}</div>` : ''}</td>
-          <td class="mono">${esc(b.hsCode ?? '—')}</td>
+          <td class="mono">${/^UAE VAT/i.test(l.description ?? '') ? '—' : esc(b.hsCode ?? '—')}</td>
           <td class="r mono">${l.qty != null ? esc(new Intl.NumberFormat('en-US').format(Number(l.qty))) : '—'}</td>
           <td class="r mono">${m(l.unit_cents)}</td>
           <td class="r mono"><b>${m(l.amount_cents)}</b></td>
-        </tr>`).join('') : `<tr>
+        </tr>`,
+              )
+              .join('')
+          : `<tr>
           <td class="mono">1</td>
-          <td><b>${esc(itemTitle)}</b>${opts.showSupplier && supplier ? `<div class="sub">Supplier ${esc(supplier.code)}${supplier.country ? ` · ${esc(supplier.country)}` : ''}${rfqCode ? ` · ${esc(rfqCode)}` : ''}</div>` : (b.factory || rfqCode) ? `<div class="sub">${[b.factory ? esc(factoryLabel(b.factory)) : '', rfqCode ? esc(rfqCode) : ''].filter(Boolean).join(' · ')}</div>` : ''}</td>
+          <td><b>${esc(itemTitle)}</b>${opts.showSupplier && supplier ? `<div class="sub">Supplier ${esc(supplier.code)}${supplier.country ? ` · ${esc(supplier.country)}` : ''}${rfqCode ? ` · ${esc(rfqCode)}` : ''}</div>` : b.factory || rfqCode ? `<div class="sub">${[b.factory ? esc(factoryLabel(b.factory)) : '', rfqCode ? esc(rfqCode) : ''].filter(Boolean).join(' · ')}</div>` : ''}</td>
           <td class="mono">${esc(b.hsCode ?? '—')}</td>
           <td class="r mono">${qty != null ? esc(new Intl.NumberFormat('en-US').format(qty)) : '—'}<div class="sub">${esc(unit)}</div></td>
           <td class="r mono">${m(unitPrice)}</td>
-          <td class="r mono"><b>${m(subtotal)}</b></td>
-        </tr>`}
+          <td class="r mono"><b>${m(itemRowSubtotal)}</b></td>
+        </tr>${
+          showSingleVatLineInItems
+            ? `<tr data-testid="vat-item-row">
+          <td class="mono">2</td>
+          <td><b>${esc(displayVatLabel)}</b><div class="sub">${vatCents > 0 ? 'UAE standard rate (5%)' : 'Supply outside the UAE (0% VAT)'}</div></td>
+          <td class="mono">—</td>
+          <td class="r mono">1</td>
+          <td class="r mono">${m(vatCents)}</td>
+          <td class="r mono"><b>${m(vatCents)}</b></td>
+        </tr>`
+            : ''
+        }`}
       </tbody>
     </table>`;
   }
@@ -278,6 +402,7 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
       <div class="big">${m(doc.amount_cents)}</div>
       ${d.reason ? `<div class="kv"><b>Reason:</b> ${esc(d.reason)}</div>` : ''}
       ${order ? `<div class="kv"><b>Order:</b> <span class="mono">${esc(order.code)}</span> · ${esc(order.title)}</div>` : ''}
+      ${displayVatLabel ? `<div class="kv" data-testid="credit-vat-line"><b>Tax treatment:</b> ${esc(displayVatLabel)} (${m(vatCents)}) · Net ${m(netSubtotal)}</div>` : ''}
       <div class="kv">Credited to your Octopus wallet / account balance.</div>
     </div>`;
   } else if (type === 'statement' && lines.length > 0) {
@@ -285,16 +410,20 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
     <table class="items" data-testid="statement-lines">
       <thead><tr><th style="width:28px">#</th><th>Description</th><th class="r">Qty</th><th class="r">Unit amount</th><th class="r">Amount (${cur})</th></tr></thead>
       <tbody>
-        ${lines.map((l, i) => `<tr>
+        ${lines
+          .map(
+            (l, i) => `<tr>
           <td class="mono">${i + 1}</td>
           <td><b>${esc(l.description ?? itemTitle)}</b></td>
           <td class="r mono">${l.qty != null ? esc(new Intl.NumberFormat('en-US').format(Number(l.qty))) : '—'}</td>
           <td class="r mono">${m(l.unit_cents)}</td>
           <td class="r mono"><b>${m(l.amount_cents)}</b></td>
-        </tr>`).join('')}
+        </tr>`,
+          )
+          .join('')}
       </tbody>
     </table>`;
-  } else if (!isInvoice && type !== 'confirmation' && !(qty != null && unitPrice != null)) {
+  } else if (type !== 'qc_report' && !isInvoice && type !== 'confirmation' && !(qty != null && unitPrice != null)) {
     const rows = Object.entries(d).filter(([, v]) => v != null && typeof v !== 'object');
     main += `
     <table class="items"><thead><tr><th>Field</th><th class="r">Value</th></tr></thead><tbody>
@@ -309,80 +438,123 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
     schedule = `
       <div class="lbl">Payment schedule</div>
       <div class="row"><span>${esc(depPct)}% deposit on order confirmation</span><b class="mono">${m(depCents)}</b></div>
-      <div class="row"><span>${esc(100 - depPct)}% balance before despatch</span><b class="mono">${m(bal)}</b></div>`;
+      <div class="row"><span>${esc(100 - depPct)}% balance after ${esc(inspDays)}-day QC inspection window</span><b class="mono">${m(bal)}</b></div>`;
   } else if (type === 'commercial_invoice') {
     schedule = `
       <div class="lbl">Payment status</div>
       <div class="row"><span>Paid to date</span><b class="mono">${m(paid)}</b></div>
-      <div class="row"><span>Balance due before despatch</span><b class="mono">${m(balance)}</b></div>`;
+      <div class="row"><span>Balance due (${isDdpIncoterm(incoterm) ? 'before DDP shipment' : isOrderBlIncoterm(incoterm) ? 'before BL release' : 'before despatch'})</span><b class="mono">${m(balance)}</b></div>`;
   }
   const payBox = schedule
-    ? `<div class="box pay">${schedule}
+    ? `<div class="box pay" data-testid="doc-pay-box">${schedule}
         <div class="lbl" style="margin-top:14px">Pay to</div>
-        ${b.bank ? bankLines(b.bank).map(([k, v]) => `<div class="kv"><b>${esc(k)}:</b> <span${/number|SWIFT|code/i.test(k) ? ' class="mono"' : ''}>${esc(v)}</span></div>`).join('') + (b.bank.notes ? `<div class="kv">${esc(b.bank.notes)}</div>` : '') : `<div class="kv">${legal}</div>`}
+        ${b.bank ? bankLines(b.bank).map(([k, v]) => `<div class="kv"><b>${esc(k)}:</b> <span${/number|IBAN|SWIFT|code/i.test(k) ? ' class="mono"' : ''}>${esc(v)}</span></div>`).join('') + (b.bank.notes ? `<div class="kv">${esc(b.bank.notes)}</div>` : '') : `<div class="kv">${legal}</div>`}
         <div class="kv">Reference: <b class="mono">${esc(doc.number)}</b> · or pay from your Octopus wallet</div>
       </div>`
     : '<div></div>';
 
-  const totalsBox = isInvoice || type === 'confirmation'
-    ? `<div class="totals">
-        <div class="row"><span>Subtotal</span><span class="mono">${m(subtotal)}</span></div>
-        <div class="row"><span>Freight</span><span class="mono">${shipping > 0 ? m(shipping) : `Excluded${incoterm ? ` (${esc(incoterm)})` : ''}`}</span></div>
+  const vatRowHtml = displayVatLabel
+    ? `<div class="row" data-testid="doc-vat-row"><span>${esc(displayVatLabel)}</span><span class="mono">${m(vatCents)}</span></div>`
+    : '';
+
+  const totalsBox =
+    isInvoice || type === 'confirmation'
+      ? `<div class="totals" data-testid="doc-totals">
+        <div class="row"><span>Subtotal${displayVatLabel ? ' (excl. VAT)' : ''}</span><span class="mono" data-testid="doc-subtotal">${m(itemRowSubtotal)}</span></div>
+        ${lines.length === 0 ? `<div class="row"><span>Freight</span><span class="mono">${shipping > 0 ? m(shipping) : `Excluded${incoterm ? ` (${esc(incoterm)})` : ''}`}</span></div>` : ''}
         <div class="row"><span>Duties &amp; import taxes</span><span class="mono">${isF || !incoterm ? `Buyer${incoterm ? ` (${esc(incoterm)})` : ''}` : esc(incoterm)}</span></div>
-        <div class="grand"><span class="lbl" style="color:#fff">Total ${cur}</span><span class="amt">${m(total)}</span></div>
+        ${vatRowHtml}
+        <div class="grand"><span class="lbl" style="color:#fff">Total ${cur}</span><span class="amt" data-testid="doc-total">${m(total)}</span></div>
       </div>`
-    : type === 'statement'
-      ? `<div class="totals">
+      : type === 'statement'
+        ? `<div class="totals" data-testid="doc-totals">
           <div class="row"><span>Total charges</span><span class="mono">${m(doc.amount_cents)}</span></div>
           <div class="row"><span>Paid (Wallet / settled)</span><span class="mono">${m(num((doc as Row).paid_cents) ?? num(d.paid_cents) ?? 0)}</span></div>
-          <div class="grand"><span class="lbl" style="color:#fff">Balance due ${cur}</span><span class="amt">${m(num(d.unpaid_cents) ?? Math.max(0, Number(doc.amount_cents ?? 0) - Number((doc as Row).paid_cents ?? d.paid_cents ?? 0)))}</span></div>
+          <div class="grand"><span class="lbl" style="color:#fff">Balance due ${cur}</span><span class="amt" data-testid="doc-total">${m(num(d.unpaid_cents) ?? Math.max(0, Number(doc.amount_cents ?? 0) - Number((doc as Row).paid_cents ?? d.paid_cents ?? 0)))}</span></div>
         </div>`
-      : `<div class="totals"><div class="grand"><span class="lbl" style="color:#fff">${type === 'credit_note' ? 'Credit' : type === 'receipt' ? 'Received' : 'Amount'} ${cur}</span><span class="amt">${m(doc.amount_cents)}</span></div></div>`;
+        : type === 'credit_note'
+          ? `<div class="totals" data-testid="doc-totals">
+          ${displayVatLabel ? `<div class="row"><span>Subtotal (excl. VAT)</span><span class="mono">${m(netSubtotal)}</span></div>${vatRowHtml}` : ''}
+          <div class="grand"><span class="lbl" style="color:#fff">Credit ${cur}</span><span class="amt" data-testid="doc-total">${m(doc.amount_cents)}</span></div>
+        </div>`
+          : `<div class="totals" data-testid="doc-totals"><div class="grand"><span class="lbl" style="color:#fff">${type === 'receipt' ? 'Received' : 'Amount'} ${cur}</span><span class="amt" data-testid="doc-total">${m(doc.amount_cents)}</span></div></div>`;
 
-  const showTotals = !(type !== 'receipt' && type !== 'credit_note' && !isInvoice && type !== 'confirmation' && doc.amount_cents == null);
+  const showTotals =
+    type !== 'qc_report' &&
+    !(type !== 'receipt' && type !== 'credit_note' && !isInvoice && type !== 'confirmation' && doc.amount_cents == null);
 
   /* key terms */
   const terms: string[] = [];
-  if (type === 'proforma_invoice') terms.push(`PROFORMA – not a tax invoice. Prices in ${CURRENCY_NAME[cur]}; valid for ${settings.quote_validity_days} days from the issue date. The tax invoice is issued when the order is invoiced.`);
-  else terms.push(`All amounts in ${CURRENCY_NAME[cur]}. This document keeps the currency it was issued in.`);
+  if (type === 'proforma_invoice') {
+    terms.push(
+      `PROFORMA – not a tax invoice. Prices in ${CURRENCY_NAME[cur]}; valid for ${settings.quote_validity_days} days from the issue date. The ${isUaeDoc ? 'Tax Invoice' : 'tax invoice'} is issued when the order is invoiced.`,
+    );
+  } else {
+    terms.push(`All amounts in ${CURRENCY_NAME[cur]}. This document keeps the currency it was issued in.`);
+  }
   if (isInvoice || type === 'confirmation') {
-    terms.push(`${depPct}% deposit on order confirmation, balance before despatch. Bank charges at both ends are paid by the buyer.`);
+    terms.push(`${legal} sells as principal and is the seller of record.`);
+    terms.push(`${depPct}% deposit on order confirmation, balance due after the ${inspDays}-day inspection window following the QC report. Raising a defect within the window pauses the due date until resolved. Bank charges at both ends are paid by the buyer.`);
+    terms.push(esc(NON_CONFORMITY_NOTICE));
     terms.push('The order is binding only when Octopus B2B confirms it in writing; it can’t then be cancelled or amended without our written agreement.');
     if (incoterm) terms.push(`Delivery, duties and import taxes follow the Incoterm ${esc(incoterm)} (Incoterms 2020).`);
+    if (isDdpIncoterm(incoterm)) {
+      terms.push('DDP shipment gate: the full balance must clear before the shipment is booked or dispatched.');
+    } else if (isOrderBlIncoterm(incoterm)) {
+      terms.push(`${esc(incoterm)} document gate: shipment is issued under an ORDER Bill of Lading (consignee "To order"); BL release, telex release, and surrender remain blocked until the balance has cleared.`);
+    }
   }
-  terms.push(`Report shortage or transit damage within ${settings.claim_visible_days} days of delivery, hidden defects within ${settings.claim_hidden_days} days.`);
-  terms.push(`Full terms: ${esc(website)}/terms`);
+  if (displayVatLabel) {
+    terms.push(
+      vatCents > 0
+        ? `UAE Value Added Tax (5%) applied in accordance with UAE VAT Federal Decree-Law No. 8 of 2017 (TRN ${esc(co?.tax_id ?? d.vat_trn ?? '100074493600003')}).`
+        : `Zero-rated export supply (0% UAE VAT) for customer established outside the United Arab Emirates.`,
+    );
+  }
+  terms.push(`Post-delivery claim window: ${claimDays} days after delivery (visible shortage or transit damage within ${settings.claim_visible_days} days, hidden defects within ${Math.max(claimDays, settings.claim_hidden_days)} days).`);
+  terms.push(`Full terms: ${esc(website)}/legal/terms`);
 
-  const deliveryBox = isInvoice || type === 'confirmation'
-    ? `<div class="box">
+  const deliveryBox =
+    isInvoice || type === 'confirmation'
+      ? `<div class="box">
         <div class="lbl">Delivery terms</div>
         ${incoterm ? `<div class="kv"><b>Incoterm:</b> ${esc(incoterm)} (Incoterms 2020)</div>` : ''}
         ${destination ? `<div class="kv"><b>Ship to:</b> ${esc(destination)}</div>` : ''}
         ${leadDays != null ? `<div class="kv"><b>Lead time:</b> ${esc(leadDays)} days after deposit</div>` : ''}
         ${isF ? `<div class="kv"><b>Carrier:</b> buyer's forwarder (${esc(incoterm)})</div>` : '<div class="kv"><b>Carrier:</b> arranged by Octopus B2B</div>'}
       </div>`
-    : `<div class="box">
+      : `<div class="box">
         <div class="lbl">Details</div>
         <div class="kv"><b>Document:</b> ${esc(title)} <span class="mono">${esc(doc.number)}</span></div>
         ${order ? `<div class="kv"><b>Order:</b> <span class="mono">${esc(order.code)}</span></div>` : ''}
         <div class="kv"><b>Status:</b> ${esc(STATUS_TEXT[doc.status ?? ''] ?? humanize(doc.status ?? 'issued'))}</div>
       </div>`;
 
-  const statusText = type === 'proforma_invoice' && doc.status === 'awaiting_payment'
-    ? 'Accepted · awaiting deposit'
-    : STATUS_TEXT[doc.status ?? ''] ?? humanize(doc.status ?? 'issued');
+  const statusText =
+    type === 'proforma_invoice' && doc.status === 'awaiting_payment'
+      ? 'Accepted · awaiting deposit'
+      : STATUS_TEXT[doc.status ?? ''] ?? humanize(doc.status ?? 'issued');
   const statusTone = doc.status === 'paid' ? 'ok' : doc.status === 'cancelled' || doc.status === 'void' ? 'bad' : doc.status === 'awaiting_payment' ? 'warn' : 'info';
 
   const phone = co?.phone ? esc(co.phone) : '';
   const wa = co?.whatsapp ? String(co.whatsapp).replace(/[^0-9]/g, '') : '';
   const generated = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-  // divisions step 5: logo of the issuing division (approved files only), "Octopus B2B · Make My Brand" under the company
   const logoKey = (b.division?.logo_key ?? 'octopus-b2b') as keyof typeof DIVISION_LOGOS;
   const logoSrc = DIVISION_LOGOS[logoKey] ?? DIVISION_LOGOS['octopus-b2b'];
   const logoAlt = logoKey === 'octopus-dropship' ? 'Octopus Dropship' : String(co?.brand ?? 'Octopus B2B');
   const divisionLine = b.division ? `${String(co?.brand ?? 'Octopus B2B')} · ${b.division.name}` : null;
-  // registration no. / tax ID only when given (never filled in)
-  const regLine = [co?.registration_no ? `Reg. no. ${esc(co.registration_no)}` : '', co?.tax_id ? `Tax ID ${esc(co.tax_id)}` : ''].filter(Boolean).join(' · ');
+
+  const regText = co?.registration_no
+    ? /^licence\b/i.test(String(co.registration_no))
+      ? esc(co.registration_no)
+      : `Reg. no. ${esc(co.registration_no)}`
+    : '';
+  const taxText = co?.tax_id
+    ? isUaeDoc
+      ? `<span data-testid="doc-trn">TRN ${esc(co.tax_id)}</span>`
+      : `Tax ID ${esc(co.tax_id)}`
+    : '';
+  const regLine = [regText, taxText].filter(Boolean).join(' · ');
 
   return `<!doctype html>
 <html lang="en"><head>
@@ -393,7 +565,7 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
 <style>
 @page{size:A4;margin:14mm 14mm 16mm}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-html,body{margin:0;background:${BRAND.fill};color:${BRAND.black};font:400 12px/1.5 Figtree,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+html,body{margin:0;background:${BRAND.fill};color:${BRAND.black};font:400 12px/1.5 Figtree,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans Arabic","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
 a{color:${BRAND.coralText};text-decoration:none}
 .mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .page{width:210mm;min-height:297mm;margin:24px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 16px rgba(17,19,60,.08)}
@@ -453,10 +625,11 @@ table.items td{font-size:12px;padding:10px;border-bottom:1px solid ${BRAND.line}
     <div class="seller">
       <b>${legal}</b>
       ${divisionLine ? `<div class="division" data-testid="division-line">${esc(divisionLine)}</div>` : ''}
+      ${co?.legal_name_ar ? `<p lang="ar" dir="rtl" data-testid="seller-legal-ar">${esc(co.legal_name_ar)}</p>` : ''}
       ${co?.legal_name_cn ? `<p lang="zh">${esc(co.legal_name_cn)}</p>` : ''}
       ${co?.address ? `<p>${esc(co.address)}</p>` : ''}
       ${co?.address_cn ? `<p lang="zh">${esc(co.address_cn)}</p>` : ''}
-      ${regLine ? `<p>${regLine}</p>` : ''}
+      ${regLine ? `<p data-testid="seller-reg">${regLine}</p>` : ''}
       <p>${[co?.contact_person, co?.phone, co?.email].filter(Boolean).map(esc).join(' · ')}</p>
     </div>
   </header>

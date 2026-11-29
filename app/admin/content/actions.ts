@@ -189,8 +189,11 @@ export async function publishTerms(_prev: Result | null, fd: FormData): Promise<
 /* ───────── Company & branches ───────── */
 const Company = z.object({
   legal_name: z.string().trim().min(2).max(200),
+  legal_name_ar: z.string().trim().max(200).optional(),
   brand: z.string().trim().max(80).optional(),
   tagline: z.string().trim().max(160).optional(),
+  registration_no: z.string().trim().max(200).optional(),
+  tax_id: z.string().trim().max(80).optional(),
   address: z.string().trim().max(500).optional(),
   address_cn: z.string().trim().max(500).optional(),
   contact_person: z.string().trim().max(120).optional(),
@@ -203,10 +206,29 @@ const Company = z.object({
   governing_law: z.string().trim().max(200).optional(),
 });
 
+const COMPANY_KEYS = [
+  'legal_name',
+  'legal_name_ar',
+  'brand',
+  'tagline',
+  'registration_no',
+  'tax_id',
+  'address',
+  'address_cn',
+  'contact_person',
+  'phone',
+  'whatsapp',
+  'email',
+  'website',
+  'legal_name_cn',
+  'registered_in',
+  'governing_law',
+] as const;
+
 export async function saveCompany(_prev: Result | null, fd: FormData): Promise<Result> {
   const g = await guard('content', 'edit');
   if ('error' in g) return g.error;
-  const raw = Object.fromEntries(['legal_name', 'brand', 'tagline', 'address', 'address_cn', 'contact_person', 'phone', 'whatsapp', 'email', 'website', 'legal_name_cn', 'registered_in', 'governing_law'].map((k) => [k, str(fd, k)]));
+  const raw = Object.fromEntries(COMPANY_KEYS.filter((k) => fd.has(k)).map((k) => [k, str(fd, k)]));
   const p = Company.safeParse(raw);
   if (!p.success) return fail(p.error.issues[0]?.path.join('.') + ': ' + p.error.issues[0]?.message);
   const clean = Object.fromEntries(Object.entries(p.data).map(([k, v]) => [k, v === '' ? null : v]));
@@ -252,9 +274,10 @@ export async function deleteBranch(id: string): Promise<Result> {
   return ok('Branch deleted');
 }
 
-/* ───────── Company bank accounts (migration 174) ───────── */
+/* ───────── Company bank accounts (migration 174 + 206 + 272) ───────── */
 const BankInput = z.object({
   id: z.string().uuid().optional().or(z.literal('')),
+  legal_entity_id: z.string().uuid().optional().or(z.literal('')),
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Currency: three letters, e.g. USD'),
   bank_name: z.string().trim().min(2, 'Bank name is required').max(160),
   account_holder: z.string().trim().min(2, 'Account holder is required').max(200),
@@ -271,7 +294,14 @@ export async function saveBankAccount(_prev: Result | null, fd: FormData): Promi
   // ADDON-41: Admin › Payment settings — finance and owner only
   const g = await guard('finance', 'edit');
   if ('error' in g) return g.error;
-  const p = BankInput.safeParse(Object.fromEntries(['id', 'currency', 'bank_name', 'account_holder', 'account_number', 'swift', 'routing_code', 'bank_address', 'intermediary', 'notes'].map((k) => [k, str(fd, k)])));
+  const p = BankInput.safeParse(
+    Object.fromEntries(
+      ['id', 'legal_entity_id', 'currency', 'bank_name', 'account_holder', 'account_number', 'swift', 'routing_code', 'bank_address', 'intermediary', 'notes'].map((k) => [
+        k,
+        str(fd, k),
+      ]),
+    ),
+  );
   if (!p.success) return fail(p.error.issues[0]?.message ?? 'Check the form');
   const { error } = await g.sb.rpc('save_company_bank_account', { p: { ...p.data, active: bool(fd, 'active') } });
   if (error) return failAt(error, '/admin/settings/payment');

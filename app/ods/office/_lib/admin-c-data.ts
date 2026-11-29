@@ -6,11 +6,6 @@ import type { StaffSecuritySettings } from '@/components/admin/staff-security';
 import { COMPANY_WIDE_ROLES } from '@/lib/divisions/shared';
 import { AREA_ACTIONS, companyChanges, COMPANY_LABELS, maskAccount, securityEvent, deviceLabel, staffActions, staffStatus, type StaffActionFlags, type StaffSec, type StaffStatusKey } from './admin-c-core';
 
-/**
- * ODS T9 · Admin batch C loaders: exactly the reads today's pages make (same tables / columns / RPCs / admin-only
- * branches), on the staff member's session (RLS). The page runs today's guard first.
- */
-
 const DEFAULT_SECURITY: StaffSecuritySettings = {
   enforce_aal2: true, lockout_attempts: 5, lockout_minutes: 15, idle_minutes: 30, max_session_hours: 12, step_up_minutes: 10, trust_hours: 12,
   ip_allowlist: [], ip_rule_roles: ['admin', 'finance'], ip_rule_enabled: false, google_domain: 'octopusb2b.com',
@@ -136,8 +131,6 @@ export async function loadStaff(s: Session, roleParam: string | undefined): Prom
   };
 }
 
-/* ───────── divisions ───────── */
-
 export type DivisionCard = { code: string; name: string; sortOrder: number; logoKey: string | null; active: boolean; people: number };
 
 export async function loadDivisions(): Promise<DivisionCard[]> {
@@ -152,8 +145,6 @@ export async function loadDivisions(): Promise<DivisionCard[]> {
   }));
 }
 
-/* ───────── company ───────── */
-
 export type CompanyData = {
   values: Record<string, string>; updatedAt: string | null; brand: string;
   banks: { id: string; currency: string; bank: string; holder: string; account: string; swift: string | null; active: boolean }[];
@@ -165,7 +156,7 @@ export type CompanyData = {
 export async function loadCompany(): Promise<CompanyData> {
   const sb = await createClient();
   const [{ data: c }, { data: banks }, { data: hist }, { data: divs }, { data: ruleRow }] = await Promise.all([
-    sb.from('company_profile').select('legal_name, legal_name_cn, registration_no, tax_id, address, address_cn, registered_in, brand, updated_at').eq('id', 1).maybeSingle(),
+    sb.from('company_profile').select('legal_name, legal_name_ar, legal_name_cn, registration_no, tax_id, address, address_cn, registered_in, brand, updated_at').eq('id', 1).maybeSingle(),
     sb.from('company_bank_accounts').select('id, currency, bank_name, account_holder, account_number, swift, active').order('currency'),
     sb.from('audit_log').select('id, actor_id, details, created_at').eq('entity', 'company_profile').order('created_at', { ascending: false }).limit(10),
     sb.from('divisions').select('code, name, status').order('sort_order'),

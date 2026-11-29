@@ -1,10 +1,12 @@
 'use server';
+import crypto from 'node:crypto';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { can } from '@/lib/auth';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { getCarrier, type RateQuote } from '@/lib/adapters';
-import { toCents, money } from '@/lib/format';
+import { toCents, money, mapDbError } from '@/lib/format';
+import { ddpShipmentGateError, isOrderBlIncoterm, validateOrderBl } from '@/lib/orders/gates';
 import { actionSession, fail, ok, type Result } from '@/components/backoffice/server-utils';
 import { kycMessageRequired, kycMessageRequiredText } from '@/lib/kyc-message';
 import { B2B_SHIPMENTS_PATH } from '@/lib/warehouse-retire';
@@ -90,9 +92,156 @@ export async function transitionOrder(orderId: string, to: string, reason: strin
   if ((to === 'cancelled' || to === 'disputed') && !reason.trim()) return fail('A reason is required.');
   const sb = await createClient();
   const { error } = await sb.rpc('transition_order', { p_order: orderId, p_to: to, p_reason: reason.trim() || null });
-  if (error) return fail(error);
+  if (error) return fail(mapDbError(error));
   revalidatePath('/office/orders'); revalidatePath(`/office/orders/${orderId}`); revalidatePath(B2B_SHIPMENTS_PATH);
   return ok(undefined, 'Order updated');
+}
+
+/* ───────── Order QC / Inspection & Defects (migration 271) ───────── */
+const ALLOWED_QC_MIME = new Map<string, string>([
+  ['application/pdf', 'pdf'],
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+]);
+
+export async function saveOrderQcReport(orderId: string, fd: FormData): Promise<Result<{ documentId: string; number: string }>> {
+  const g = await actionSession('orders', 'edit');
+  if ('error' in g) return fail(g.error);
+  const summary = String(fd.get('summary') ?? '').trim();
+  const result = String(fd.get('result') ?? 'pass').trim();
+  const issueNow = String(fd.get('issue_now') ?? 'true') !== 'false';
+  const fileEntry = fd.get('file');
+  const file = fileEntry instanceof File && fileEntry.size > 0 ? fileEntry : null;
+
+  if (!['pass', 'pass_with_remarks', 'fail'].includes(result)) return fail('Choose a QC outcome.');
+  if (summary.length < 3 && !file) return fail('Enter a QC summary or attach a QC report file.');
+  if (summary.length > 4000) return fail('Summary must be 4,000 characters or fewer.');
+
+  const sb = await createClient();
+  let filePath: string | null = null;
+  let fileName: string | null = null;
+  let mimeType: string | null = null;
+  let sizeBytes: number | null = null;
+
+  if (file) {
+    const ext = ALLOWED_QC_MIME.get(file.type);
+    if (!ext) return fail('QC report files must be PDF, JPG, PNG, or WEBP.');
+    if (file.size > 20 * 1024 * 1024) return fail('QC report file must be 20 MB or smaller.');
+    // Verify the staff caller can read/edit this order under RLS/division before touching Storage
+    const { data: ord } = await sb.from('orders').select('id').eq('id', orderId).maybeSingle();
+    if (!ord) return fail('Order not found or outside your division.');
+    const path = `orders/${orderId}/qc/${crypto.randomUUID()}.${ext}`;
+    const admin = createAdminClient();
+    const { error: upErr } = await admin.storage.from('documents').upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr) return fail(`Could not upload QC report file: ${upErr.message}`);
+    filePath = path;
+    fileName = file.name.slice(0, 200);
+    mimeType = file.type;
+    sizeBytes = file.size;
+  }
+
+  const { data, error } = await sb.rpc('save_order_qc_report', {
+    p_order: orderId,
+    p_summary: summary,
+    p_result: result,
+    p_file_path: filePath,
+    p_file_name: fileName,
+    p_mime_type: mimeType,
+    p_size_bytes: sizeBytes,
+    p_issue_now: issueNow,
+  });
+  if (error) {
+    if (filePath) await createAdminClient().storage.from('documents').remove([filePath]);
+    return fail(mapDbError(error));
+  }
+  const out = data as { document_id: string; number: string };
+  revalidatePath(`/office/orders/${orderId}`);
+  revalidatePath(`/account/orders/${orderId}`);
+  revalidatePath('/account/orders');
+  return ok(
+    { documentId: out.document_id, number: out.number },
+    issueNow ? `QC report ${out.number} issued to buyer` : `QC report ${out.number} saved as draft`,
+  );
+}
+
+export async function issueOrderQcReport(orderId: string, documentId?: string | null): Promise<Result> {
+  const g = await actionSession('orders', 'edit');
+  if ('error' in g) return fail(g.error);
+  const sb = await createClient();
+  const { error } = await sb.rpc('issue_order_qc_report', {
+    p_order: orderId,
+    p_document_id: documentId ?? null,
+  });
+  if (error) return fail(mapDbError(error));
+  revalidatePath(`/office/orders/${orderId}`);
+  revalidatePath(`/account/orders/${orderId}`);
+  return ok(undefined, 'QC report issued to buyer — inspection window started');
+}
+
+export async function resolveOrderDefect(
+  orderId: string,
+  resolution: string,
+  action: 'resume_window' | 'reset_window' | 'due_now' = 'resume_window',
+): Promise<Result> {
+  const g = await actionSession('orders', 'edit');
+  if ('error' in g) return fail(g.error);
+  const clean = (resolution ?? '').trim();
+  if (clean.length < 3) return fail('Explain how the defect was resolved.');
+  const sb = await createClient();
+  const { error } = await sb.rpc('resolve_order_inspection_defect', {
+    p_order: orderId,
+    p_resolution: clean.slice(0, 2000),
+    p_action: action,
+  });
+  if (error) return fail(mapDbError(error));
+  revalidatePath(`/office/orders/${orderId}`);
+  revalidatePath(`/account/orders/${orderId}`);
+  return ok(undefined, action === 'due_now' ? 'Defect resolved — balance is now due' : 'Defect resolved — inspection window resumed');
+}
+
+export async function updateShipmentBl(
+  shipmentId: string,
+  input: { blType?: string; blNumber?: string; blConsignee?: string; orderId?: string },
+): Promise<Result> {
+  const g = await actionSession('orders', 'edit');
+  if ('error' in g) return fail(g.error);
+  const sb = await createClient();
+  const { error } = await sb.rpc('update_shipment_bl', {
+    p_shipment: shipmentId,
+    p_bl_type: input.blType?.trim() || null,
+    p_bl_number: input.blNumber?.trim() || null,
+    p_bl_consignee: input.blConsignee?.trim() || null,
+  });
+  if (error) return fail(mapDbError(error));
+  if (input.orderId) revalidatePath(`/office/orders/${input.orderId}`);
+  revalidatePath(B2B_SHIPMENTS_PATH);
+  return ok(undefined, 'Bill of Lading updated');
+}
+
+export async function releaseShipmentBl(
+  shipmentId: string,
+  input: { releaseState: 'released' | 'telex_released' | 'surrendered'; blNumber?: string; reason?: string; orderId?: string },
+): Promise<Result> {
+  const g = await actionSession('orders', 'edit');
+  if ('error' in g) {
+    const fin = await actionSession('finance', 'approve');
+    if ('error' in fin) return fail(g.error);
+  }
+  const sb = await createClient();
+  const { error } = await sb.rpc('release_shipment_bl', {
+    p_shipment: shipmentId,
+    p_release_state: input.releaseState,
+    p_bl_number: input.blNumber?.trim() || null,
+    p_reason: input.reason?.trim() || null,
+  });
+  if (error) return fail(mapDbError(error));
+  if (input.orderId) {
+    revalidatePath(`/office/orders/${input.orderId}`);
+    revalidatePath(`/account/orders/${input.orderId}`);
+  }
+  revalidatePath(B2B_SHIPMENTS_PATH);
+  return ok(undefined, input.releaseState === 'telex_released' ? 'Telex release issued' : input.releaseState === 'surrendered' ? 'Bill of Lading surrendered' : 'Bill of Lading released');
 }
 
 const Payment = z.object({ amount: z.string().min(1), method: z.enum(['bank_transfer', 'card', 'other']), reference: z.string().trim().min(3, 'Bank reference required').max(120) });
@@ -106,7 +255,7 @@ export async function recordPayment(orderId: string, fd: FormData): Promise<Resu
   const sb = await createClient();
   const { error } = await sb.rpc('record_payment', { p_order: orderId, p_amount: cents, p_method: p.data.method, p_reference: p.data.reference, p_provider_event: null });
   if (error) return fail(error);
-  revalidatePath(`/office/orders/${orderId}`); revalidatePath('/office/orders');
+  revalidatePath(`/office/orders/${orderId}`); revalidatePath('/office/orders'); revalidatePath(B2B_SHIPMENTS_PATH);
   return ok(undefined, 'Payment recorded');
 }
 
@@ -131,14 +280,45 @@ export async function priceTrial(input: { toCountry: string; fromCountry: string
   }
 }
 
-export async function createShipment(orderId: string, input: { service: string; rateCents: number; weightKg: number; parcels: number; days?: string }): Promise<Result<{ trackingNo: string; labelUrl: string }>> {
+export async function createShipment(
+  orderId: string,
+  input: { service: string; rateCents: number; weightKg: number; parcels: number; days?: string; blType?: string; blNumber?: string; blConsignee?: string },
+): Promise<Result<{ trackingNo: string; labelUrl: string }>> {
   const g = await actionSession('orders', 'edit');
   if ('error' in g) return fail(g.error);
   const sb = await createClient();
-  const { data: o } = await sb.from('orders').select('id, code, org_id, status, organizations(city, country)').eq('id', orderId).maybeSingle();
+  const { data: o } = await sb
+    .from('orders')
+    .select('id, code, org_id, status, incoterm, total_cents, paid_cents, balance_cleared_at, inspection_status, organizations(name, city, country)')
+    .eq('id', orderId)
+    .maybeSingle();
   if (!o) return fail('Order not found');
-  if (o.status !== 'ready_to_ship') return fail('Only orders in “ready to ship” can be shipped.');
-  const org = (Array.isArray(o.organizations) ? o.organizations[0] : o.organizations) as { city: string | null; country: string | null } | null;
+  const org = (Array.isArray(o.organizations) ? o.organizations[0] : o.organizations) as { name?: string | null; city: string | null; country: string | null } | null;
+
+  // Enforce DDP pre-shipment payment gate and FOB/CIF Order BL validation BEFORE committing freight with the carrier
+  const gateErr = ddpShipmentGateError({
+    incoterm: (o.incoterm as string | null) ?? null,
+    totalCents: Number(o.total_cents ?? 0),
+    paidCents: Number(o.paid_cents ?? 0),
+    balanceClearedAt: (o.balance_cleared_at as string | null) ?? null,
+    inspectionStatus: (o.inspection_status as string | null) ?? null,
+  });
+  if (gateErr) return fail(gateErr);
+
+  const isOrderBl = isOrderBlIncoterm((o.incoterm as string | null) ?? null);
+  const blType = input.blType ?? (isOrderBl ? 'order' : undefined);
+  const blConsignee = input.blConsignee ?? (isOrderBl ? 'To order' : undefined);
+  const blErr = validateOrderBl({
+    incoterm: (o.incoterm as string | null) ?? null,
+    blType,
+    blConsignee,
+    buyerName: org?.name ?? null,
+  });
+  if (blErr) return fail(blErr);
+
+  const allowedStatus = o.status === 'ready_to_ship' || o.status === 'balance_paid' || (isOrderBl && o.status === 'balance_pending');
+  if (!allowedStatus) return fail('Only orders in “ready to ship” can be shipped.');
+
   const carrier = getCarrier();
   let res;
   try {
@@ -147,18 +327,23 @@ export async function createShipment(orderId: string, input: { service: string; 
     const msg = (e as Error).message;
     return fail(msg === 'Carrier not connected' ? 'Carrier not connected' : `YunExpress: ${msg}`);
   }
-  const { error } = await sb.from('shipments').insert({
-    order_id: o.id, org_id: o.org_id, carrier_code: carrier.code, service_code: input.service, tracking_no: res.trackingNo, label_url: res.labelUrl,
-    status: 'label_ready', weight_kg: input.weightKg, parcels: input.parcels, rate_cents: Math.round(input.rateCents), currency: CARRIER_RATE_CURRENCY, last_event_at: new Date().toISOString(),
-  }).select('id').single();
-  if (error) return fail(error);
-  await createAdminClient().rpc('system_record_tracking', {
-    p_tracking_no: res.trackingNo, p_provider_event: `created-${res.trackingNo}`, p_status: 'created',
-    p_description: 'Shipment created. Label ready.', p_location: 'Origin', p_occurred_at: new Date().toISOString(),
+
+  const { error } = await sb.rpc('create_b2b_shipment', {
+    p_order: o.id,
+    p_carrier_code: carrier.code,
+    p_service_code: input.service,
+    p_tracking_no: res.trackingNo,
+    p_label_url: res.labelUrl,
+    p_weight_kg: input.weightKg,
+    p_parcels: input.parcels,
+    p_rate_cents: Math.round(input.rateCents),
+    p_currency: CARRIER_RATE_CURRENCY,
+    p_bl_type: blType ?? null,
+    p_bl_number: input.blNumber?.trim() || null,
+    p_bl_consignee: blConsignee ?? null,
   });
+  if (error) return fail(mapDbError(error));
   try { await carrier.subscribeTracking(res.trackingNo); } catch { /* cron fallback picks it up */ }
-  const { error: te } = await sb.rpc('transition_order', { p_order: o.id, p_to: 'shipped', p_reason: `Shipped · tracking ${res.trackingNo}` }); // customer-visible: no carrier name (white-label)
-  if (te) return fail(`Shipment created (${res.trackingNo}) but the order could not be marked shipped: ${te.message}`);
   revalidatePath(B2B_SHIPMENTS_PATH); revalidatePath(`/office/orders/${o.id}`);
   return ok({ trackingNo: res.trackingNo, labelUrl: res.labelUrl }, 'Shipment created');
 }

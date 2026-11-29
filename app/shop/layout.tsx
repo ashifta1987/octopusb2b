@@ -21,6 +21,11 @@ async function Tabs() {
   return <ShopTabs quoteCount={v.quoteCount} poolsOn={settings.pool_enabled !== false} />;
 }
 
+async function Footer() {
+  const { company } = await getSiteContent();
+  return <ShopFooter legalName={company?.legal_name} tradingAs={company?.brand} />;
+}
+
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-pearl">
@@ -29,7 +34,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         <ShopHeader />
       </Suspense>
       <main id="main" tabIndex={-1} className="flex-1 pb-6 focus:outline-none">{children}</main>
-      <ShopFooter />
+      <Footer />
       <Suspense fallback={null}>
         <Tabs />
       </Suspense>

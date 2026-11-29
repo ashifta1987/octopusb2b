@@ -46,10 +46,11 @@ test('Admin › Company and Admin › Divisions', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await page.setViewportSize({ width: 1440, height: 1000 });
   await staffLogin(page, admin!, '/admin/company');
+  const { data: co } = await admin!.admin.from('company_profile').select('legal_name, registration_no, tax_id').eq('id', 1).single();
   await both(page, 'step4-company', '/admin/company', async () => {
-    await expect(page.getByLabel('Legal name', { exact: true })).toHaveValue('Shenzhen Octopus Trading Co., Ltd.');
-    await expect(page.getByLabel('Registration no.')).toHaveValue('');   // not given yet — left empty
-    await expect(page.getByLabel('Tax ID')).toHaveValue('');
+    await expect(page.getByLabel('Legal name', { exact: true })).toHaveValue(String(co?.legal_name ?? ''));
+    await expect(page.getByLabel(/Registration no\./)).toHaveValue(String(co?.registration_no ?? ''));
+    await expect(page.getByLabel(/Tax ID/)).toHaveValue(String(co?.tax_id ?? ''));
   });
   await both(page, 'step4-divisions', '/admin/divisions', async () => {
     for (const n of ['Dropshipping', 'Make My Brand', 'Product Sourcing', 'MOQ Pools', 'Turnkey Projects', '3PL & Shipping']) await expect(page.getByLabel('Name').and(page.locator(`[value="${n}"]`))).toBeVisible();

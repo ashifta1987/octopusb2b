@@ -10,17 +10,12 @@ import { Select } from '@octopus/ui/components/input';
 import { StatusPill } from '@octopus/ui/components/status-pill';
 import { cx } from '@octopus/ui/cx';
 import { formatDate } from '@octopus/ui/format';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import type { DivisionReportData, ReportsData } from '../_lib/accounts-a-data';
 import { byCurrencyText, moneyText, pct, WORK_LABEL, type DivisionRow } from '../_lib/accounts-a-core';
 import { SettingSwitch, type ActionResult } from './accounts-a-actions';
 import { TotalsValue } from './accounts-a-finance';
 import { LocalTime, Panel } from './dashboard';
-
-/**
- * ODS T9 · /admin/reports (Platform overview) and /admin/reports/divisions (Reports by division). Same data and
- * permissions as today; CSV export links unchanged (/admin/finance/export, finance:export); master switches call
- * today's setSetting (admin only, the action checks again).
- */
 
 function Bars({ items, max }: { items: { key: string; label: string; value: number; text: ReactNode }[]; max: number }) {
   return (
@@ -37,7 +32,6 @@ function Bars({ items, max }: { items: { key: string; label: string; value: numb
   );
 }
 
-/** 7 figures: money + customers (4) and live queues (3) as two strips, so no empty cell shows. */
 function PlatformKpis({ items }: { items: KpiItem[] }) {
   return (
     <div className="flex min-w-0 flex-col gap-ods-gap" data-testid="kpi-strip">
@@ -215,7 +209,7 @@ export function ReportsView({
 
 /* ───────── by division ───────── */
 
-export function DivisionReportView({ data }: { data: DivisionReportData }) {
+export function DivisionReportView({ data, legalName = UAE_ENTITY.legal_name }: { data: DivisionReportData; legalName?: string }) {
   const C = data.currency;
   const max = Math.max(1, ...[...data.divisions, ...data.extra].map((r) => Number(r.revenue_converted_minor)));
   const q = (patch: Record<string, string>) => `/admin/reports/divisions?${new URLSearchParams({ months: data.months ? String(data.months) : 'all', ...(data.includeTest ? { test: '1' } : {}), ...patch })}`;
@@ -239,7 +233,7 @@ export function DivisionReportView({ data }: { data: DivisionReportData }) {
         <div className="min-w-0 max-w-3xl">
           <p className="m-0 text-ods-small text-ods-slate">Accounts › Financial reports › By division</p>
           <h1 className="m-0 text-ods-h1 font-bold text-ods-navy">Reports by division</h1>
-          <p className="m-0 mt-0.5 text-ods-small text-ods-slate">Shenzhen Octopus Trading Co., Ltd. · revenue counts from the tax invoice; issued proformas are pipeline; advertising on its own line. Amounts in {C}{data.mixed ? ' (other currencies converted at the approved rate)' : ''}.</p>
+          <p className="m-0 mt-0.5 text-ods-small text-ods-slate">{legalName} · revenue (excl. VAT) counts from the tax invoice; issued proformas are pipeline; advertising on its own line. Amounts in {C}{data.mixed ? ' (other currencies converted at the approved rate)' : ''}.</p>
         </div>
         <form action="/admin/reports/divisions" className="flex flex-wrap items-center gap-2" data-testid="division-period">
           <label htmlFor="div-months" className="text-ods-small text-ods-slate">Period</label>
@@ -311,7 +305,7 @@ export function DivisionReportView({ data }: { data: DivisionReportData }) {
           </table>
         </div>
         <p className="m-0 mt-3 text-ods-small text-ods-slate">
-          Revenue = tax invoices issued minus credit notes, plus other ledger revenue that is not a proforma (fees, service charges, ad clicks), by division. Pipeline = what is still to be paid on proformas not yet invoiced. Customer deposits = part payments on proformas that no tax invoice covers yet. Neither is counted as revenue. Wallet top-ups are customer money, not revenue. Advertising (ad clicks) is company-wide and shown on its own line.{' '}
+          Revenue = tax invoices issued (excl. output VAT) minus credit notes, plus other ledger revenue that is not a proforma (fees, service charges, ad clicks), by division. Pipeline = what is still to be paid on proformas not yet invoiced. Customer deposits = part payments on proformas that no tax invoice covers yet. Neither is counted as revenue. Wallet top-ups are customer money, not revenue. Advertising (ad clicks) is company-wide and shown on its own line.{' '}
           <a className="text-ods-blue underline underline-offset-4" href={q({ months: '12' })}>Last 12 months</a>
         </p>
       </Panel>

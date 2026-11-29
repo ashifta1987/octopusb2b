@@ -17,6 +17,7 @@ import { Tabs } from '@octopus/ui/components/tabs';
 import { Textarea } from '@octopus/ui/components/input';
 import { Timeline } from '@octopus/ui/components/timeline';
 import { formatDate } from '@octopus/ui/format';
+import { BL_RELEASE_STATE_LABEL, BL_TYPE_LABEL, isBalanceCleared, type BlReleaseState, type BlType } from '@/lib/orders/gates';
 import type { PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import {
   ORDERS_PATH, ORDER_STEPS, SHIPMENT_HREF, docTypeLabel, isDestructiveMove, moveLabel, orderMoves, orderStepper, paymentBlock, primaryAction, reasonRequired, staffOrderStatus, stepAddsInfo, stepLabel,
@@ -24,11 +25,12 @@ import {
 } from '../_lib/order-core';
 import type { OrderRecordData } from '../_lib/types';
 import type { MoveResult, OrderPaymentInput } from '../actions';
+import { OfficeOrderGatesPanel, type StaffOrderGateActions } from './order-gates-panel';
 
 const OrderPaymentDrawer = dynamic(() => import('./order-payment-drawer').then((m) => m.OrderPaymentDrawer));
 const currencyPrefix = (c: string | null | undefined) => ({ USD: 'US$', CNY: 'CN¥', HKD: 'HK$' } as Record<string, string>)[(c ?? 'USD').trim()] ?? (c ?? 'USD');
 
-export type OrderRecordActions = {
+export type OrderRecordActions = StaffOrderGateActions & {
   recordPayment: (input: OrderPaymentInput) => Promise<PaymentOutcome>;
   move: (orderId: string, to: string, reason: string) => Promise<MoveResult>;
 };
@@ -86,7 +88,9 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
   const cur = currencyPrefix(o.currency);
   const st = staffOrderStatus(o.status);
   const stepper = orderStepper(o.status);
-  const moves = perms.canEdit ? orderMoves(o.status) : [];
+  const balanceCleared = isBalanceCleared({ totalCents: o.totalMinor, paidCents: o.paidMinor, balanceClearedAt: o.gates?.balanceClearedAt });
+  const defectOpen = o.gates?.inspectionStatus === 'defect_raised';
+  const moves = perms.canEdit ? orderMoves(o.status, { incoterm: o.incoterm, balanceCleared, defectOpen }) : [];
   const primary = primaryAction(o, perms);
   const payBlock = paymentBlock(o.balanceMinor, perms.canPay);
   const money = (minor: number | null, c = cur) => (minor === null ? '—' : <Money amount={minor / 100} currency={c} />);
@@ -283,6 +287,11 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
                 <span className="font-mono font-semibold text-ods-navy">{sh.trackingNo ?? sh.code ?? '—'}</span>
                 <span className="text-ods-small text-ods-slate">{[sh.carrier, sh.code, sh.serviceCode].filter(Boolean).join(' · ')}</span>
                 <StatusPill tone={sh.status === 'delivered' ? 'success' : 'info'}>{human(sh.status)}</StatusPill>
+                {sh.blType || (sh.blReleaseState && sh.blReleaseState !== 'not_applicable') ? (
+                  <span className="text-ods-small text-ods-slate">
+                    {BL_TYPE_LABEL[(sh.blType ?? 'order') as BlType] ?? sh.blType} · {sh.blNumber ?? 'No BL #'} · {BL_RELEASE_STATE_LABEL[(sh.blReleaseState ?? 'held') as BlReleaseState] ?? sh.blReleaseState}
+                  </span>
+                ) : null}
                 <span className="ms-auto flex gap-3">
                   {sh.labelUrl ? <a href={sh.labelUrl} target="_blank" rel="noopener" className="text-ods-small font-semibold text-ods-info underline">Print label<span className="sr-only"> (opens in a new tab)</span></a> : null}
                   {sh.packingSlip && sh.trackingNo ? <a href={`/api/packing-slips/${encodeURIComponent(sh.trackingNo)}`} target="_blank" rel="noopener" className="text-ods-small font-semibold text-ods-info underline">Packing slip<span className="sr-only"> (opens in a new tab)</span></a> : null}
@@ -425,7 +434,33 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
         value={tab}
         onChange={setTab}
         items={[
-          { id: 'overview', label: 'Overview', panel: <div className="grid gap-4 ods-desktop:grid-cols-[minmax(0,1fr)_340px]"><div className="flex min-w-0 flex-col gap-4">{summary}</div><div className="flex min-w-0 flex-col gap-4">{movePanel}{payCard}</div></div> },
+          {
+            id: 'overview',
+            label: 'Overview',
+            panel: (
+              <div className="grid gap-4 ods-desktop:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="flex min-w-0 flex-col gap-4">
+                  {summary}
+                  {o.gates ? (
+                    <OfficeOrderGatesPanel
+                      orderId={o.id}
+                      orderCode={o.code}
+                      gates={o.gates}
+                      shipments={o.shipments}
+                      canEdit={perms.canEdit}
+                      canPay={perms.canPay}
+                      actions={actions}
+                      fixture={fixture}
+                    />
+                  ) : null}
+                </div>
+                <div className="flex min-w-0 flex-col gap-4">
+                  {movePanel}
+                  {payCard}
+                </div>
+              </div>
+            ),
+          },
           { id: 'items', label: 'Items', count: 1, panel: itemsPanel },
           { id: 'documents', label: 'Documents', count: o.documents?.length, panel: docsPanel },
           { id: 'payments', label: 'Payments', count: o.payments?.length, panel: paymentsPanel },

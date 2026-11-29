@@ -11,7 +11,6 @@ export type StaffSec = {
 
 export type StaffStatusKey = 'deactivated' | 'locked' | 'invited' | 'active';
 
-/** Today's status order: deactivated (inactive or banned) → locked → invited (email not confirmed) → active. */
 export function staffStatus(active: boolean, sec: StaffSec | null | undefined, nowMs: number): { key: StaffStatusKey; label: string; tone: 'neutral' | 'danger' | 'info' | 'success' } {
   const banned = !!sec?.banned_until && new Date(sec.banned_until).getTime() > nowMs;
   if (!active || banned) return { key: 'deactivated', label: 'Deactivated', tone: 'neutral' };
@@ -22,7 +21,6 @@ export function staffStatus(active: boolean, sec: StaffSec | null | undefined, n
 
 export type StaffActionFlags = { resendInvite: boolean; unlock: boolean; reset2fa: boolean; endSessions: boolean; toggleActive: boolean };
 
-/** Which row actions today's page offers (same conditions, one place). */
 export function staffActions(o: {
   canEdit: boolean; canCreate: boolean; isAdmin: boolean; self: boolean; targetIsAdmin: boolean; status: StaffStatusKey; twoFa: boolean; sessions: number; hasSec: boolean;
 }): StaffActionFlags {
@@ -36,7 +34,6 @@ export function staffActions(o: {
   };
 }
 
-/** "Chrome · macOS" from a user agent (today's audit device column). */
 export function deviceLabel(ua: unknown): string {
   if (typeof ua !== 'string' || !ua) return '—';
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /node|curl|undici/i.test(ua) ? 'Script' : 'Browser';
@@ -61,18 +58,22 @@ export function securityEvent(action: string): { label: string; tone: 'danger' |
   };
 }
 
-/** Permission matrix (today): generic areas × 6 actions; areas with their own actions (Backups) as a separate list. */
 export const MATRIX_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export'] as const;
 export const AREA_ACTIONS: Record<string, readonly string[]> = { backups: ['view', 'backup', 'download', 'export', 'request_restore', 'approve_restore'] };
 
 /* ───────── company ───────── */
 
 export const COMPANY_LABELS: Record<string, string> = {
-  legal_name: 'Legal name', legal_name_cn: 'Legal name (Chinese)', registration_no: 'Registration no.', tax_id: 'Tax ID',
-  address: 'Registered address', address_cn: 'Registered address (Chinese)', registered_in: 'Registered in',
+  legal_name: 'Legal name',
+  legal_name_ar: 'Legal name (Arabic)',
+  legal_name_cn: 'Legal name (Chinese)',
+  registration_no: 'Licence / Registration no.',
+  tax_id: 'TRN / Tax ID',
+  address: 'Registered address',
+  address_cn: 'Registered address (Chinese)',
+  registered_in: 'Registered in',
 };
 
-/** Fields that changed in one company_profile audit entry (today's `changes`). */
 export function companyChanges(details: unknown): string[] {
   const x = (details ?? {}) as { old?: Record<string, unknown>; new?: Record<string, unknown> };
   return Object.keys(COMPANY_LABELS).filter((k) => x.old && x.new && JSON.stringify(x.old[k] ?? null) !== JSON.stringify(x.new[k] ?? null));
@@ -82,7 +83,6 @@ export const maskAccount = (n: string | null | undefined) => (n ? `•••• 
 
 /* ───────── payment settings ───────── */
 
-/** Today's rule: company-wide Admin or company-wide Finance (role), and editing needs admin or finance:edit. */
 export function paymentSettingsAccess(s: { isAdmin: boolean; roles: string[]; canFinanceEdit: boolean }): { allowed: boolean; canEdit: boolean } {
   const allowed = s.isAdmin || s.roles.includes('finance');
   return { allowed, canEdit: allowed && (s.isAdmin || s.canFinanceEdit) };
@@ -92,7 +92,6 @@ export function paymentSettingsAccess(s: { isAdmin: boolean; roles: string[]; ca
 
 export type BackupLite = { status: string; created_at: string; finished_at?: string | null; size_bytes?: number | null; trigger?: string | null };
 
-/** Header figures from today's backups list: last successful backup, how many failed, size of the newest completed one. */
 export function backupSummary(backups: BackupLite[]) {
   const done = backups.filter((b) => b.status === 'completed');
   const last = done[0] ?? null;

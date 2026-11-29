@@ -116,13 +116,14 @@ try {
   ok(t1.status === 'credited' && Number(t1.amount_received_cents) === 99000 && t1.receipt_id, 'transfer confirmed with a receipt');
   const why = await one(`select received_reason, received_note from wallet_topups where id = $1`, [tp]);
   ok(why.received_reason === 'bank_charges' && why.received_note === 'bank charges', 'the customer reason and the internal note are saved');
-  // a service proforma posts a receivable (Orders) debit
+  // a service proforma posts a receivable (Orders) debit (incl. UAE VAT when AE-SANFORD bills a UAE org)
   await service();
   const pi = (await one(`select issue_service_proforma($1, 'brand', 'project', 'MB-T41', 'Test', '[{"description":"Deposit","amount_cents":120000}]'::jsonb) v`, [orgA.id])).v;
   await owner();
+  const expVat = await one(`select vat_cents, total_cents from compute_uae_vat(current_legal_entity_id(now()), $1, 120000)`, [orgA.id]);
   const ar = Number((await one(`select coalesce(sum(debit_cents - credit_cents), 0) n from ledger_entries le join ledger_accounts la on la.id = le.account_id where la.code like 'ar:%' and le.org_id = $1`, [orgA.id])).n);
-  ok(ar === 120000, `issuing a service proforma posts a receivable debit (${ar})`);
-  ok((await one(`select count(*) n from invoice_lines where document_id = $1`, [pi])).n === '1', 'proforma lines saved');
+  ok(ar === Number(expVat.total_cents), `issuing a service proforma posts a receivable debit (${ar})`);
+  ok((await one(`select count(*) n from invoice_lines where document_id = $1`, [pi])).n === (Number(expVat.vat_cents) > 0 ? '2' : '1'), 'proforma lines saved');
   ok((await one(`select status, reject_reason from wallet_topups where id = $1`, [tp2])).reject_reason === 'Not on the statement', 'rejected transfer keeps the reason');
 
   // holds

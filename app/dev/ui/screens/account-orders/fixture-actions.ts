@@ -21,6 +21,19 @@ export async function sampleCancelOrder(orderId: string, reason?: string) {
   void reason;
   return no();
 }
+export async function sampleRaiseOrderDefect(orderId: string, summary: string) {
+  void orderId;
+  void summary;
+  return no();
+}
+export async function sampleAcceptOrderForPayment(orderId: string) {
+  void orderId;
+  return no();
+}
+export async function sampleConfirmOrderConformity(orderId: string) {
+  void orderId;
+  return no();
+}
 export async function sampleStartOnlineCheckout(input: unknown) {
   void input;
   return no() as { ok: boolean; redirectUrl?: string; error?: string };

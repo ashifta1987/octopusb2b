@@ -15,6 +15,7 @@ const SHOTS = process.env.SHOTS_DIR;
 let admin: TempStaff | null = null;
 let cust: TempCustomer | null = null;
 const docs: Record<string, string> = {};
+let dsSellerName = 'Shenzhen Octopus Trading Co., Ltd.';
 test.describe.configure({ mode: 'serial' });
 const shot = async (page: Page, name: string, fullPage = false) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage }); };
 
@@ -24,8 +25,12 @@ test.beforeAll(async () => {
   if (env?.value !== 'staging') throw new Error('staging only');
   const org = (await a.from('organizations').select('id').eq('name', 'TEST DATA · Divisions').single()).data!.id as string;
   for (const [k, re] of [['ds', 'OCT-DS-%'], ['mmb', 'OCT-MMB-%'], ['pf', 'PF-%']] as const) {
-    const { data } = await a.from('documents').select('id').eq('org_id', org).like('number', re).order('created_at').limit(1).single();
+    const { data } = await a.from('documents').select('id, legal_entity_id').eq('org_id', org).like('number', re).order('created_at').limit(1).single();
     docs[k] = data!.id as string;
+    if (k === 'ds' && data?.legal_entity_id) {
+      const { data: ent } = await a.from('legal_entities').select('legal_name').eq('id', data.legal_entity_id).maybeSingle();
+      if (ent?.legal_name) dsSellerName = ent.legal_name as string;
+    }
   }
   const email = `e2e.invoice+${Date.now()}@demo.octopusb2b.com`, password = `E2e-${Math.random().toString(36).slice(2, 10)}-9!`;
   const { data: u } = await a.auth.admin.createUser({ email, password, email_confirm: true });
@@ -46,7 +51,7 @@ test('customer copies: division logo and name under the legal company; proforma 
   const open = async (id: string) => { await page.goto(`/api/documents/${id}/pdf`); await expect(page.locator('h1')).toBeVisible(); };
 
   await open(docs.ds);
-  await expect(page.locator('.seller b')).toHaveText('Shenzhen Octopus Trading Co., Ltd.');
+  await expect(page.locator('.seller b')).toHaveText(dsSellerName);
   await expect(page.getByTestId('division-line')).toHaveText('Octopus B2B · Dropshipping');
   await expect(page.locator('img.logo')).toHaveAttribute('data-logo', 'octopus-dropship');
   await expect(page.locator('h1 .num')).toHaveText(/^OCT-DS-\d{4}-\d{6}$/);

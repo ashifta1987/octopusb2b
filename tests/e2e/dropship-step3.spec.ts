@@ -502,11 +502,13 @@ test('Sample order: wallet-short ($4.30 cash, $500 credit ignored) & DDP-duty-un
     .single();
   expect(Number(soi?.declared_usd_cents)).toBe(Number(so?.product_cents));
 
-  // 4. Follow-up 2: Generate weekly STMT-DS statement and verify sample charge appears on /account/invoices & /api/documents/[id]/pdf under SZ-OCTOPUS!
+  // 4. Follow-up 2: Generate weekly STMT-DS statement and verify sample charge appears on /account/invoices & /api/documents/[id]/pdf under active issuing entity
   const dbStmt = pgClient();
   await dbStmt.connect();
   let stmtId = '';
   let stmtNo = '';
+  let stmtEntityCode = '';
+  let stmtEntityName = '';
   try {
     const r = (
       await dbStmt.query(
@@ -517,6 +519,12 @@ test('Sample order: wallet-short ($4.30 cash, $500 credit ignored) & DDP-duty-un
     stmtId = r.statement_id;
     stmtNo = r.number;
     expect(r.sample_count).toBe(1);
+    const entRes = await dbStmt.query(
+      `select le.code, le.legal_name from documents d join legal_entities le on le.id = d.legal_entity_id where d.id = $1`,
+      [stmtId],
+    );
+    stmtEntityCode = String(entRes.rows[0]?.code ?? '');
+    stmtEntityName = String(entRes.rows[0]?.legal_name ?? '');
   } finally {
     await dbStmt.end();
   }
@@ -528,7 +536,7 @@ test('Sample order: wallet-short ($4.30 cash, $500 credit ignored) & DDP-duty-un
   await page.goto(`/api/documents/${stmtId}/pdf`);
   await expect(page.locator('h1')).toContainText(stmtNo);
   await expect(page.getByTestId('division-line')).toHaveText('Octopus B2B · Dropshipping');
-  await expect(page.locator('.seller')).toContainText('Shenzhen Octopus Trading Co., Ltd.');
-  await expect(page.locator('.meta')).toContainText('SZ-OCTOPUS');
+  await expect(page.locator('.seller')).toContainText(stmtEntityName);
+  await expect(page.locator('.meta')).toContainText(stmtEntityCode);
   await expect(page.getByTestId('statement-lines')).toContainText(/Sample order DSO-\d+/);
 });

@@ -7,13 +7,16 @@ import { notFound } from 'next/navigation';
 import { requireCustomer } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { getSiteContent } from '@/lib/content';
+import { UAE_ENTITY } from '@/lib/company-entity';
 import { Card, StatusBadge, Notice, Money, FactoryBadge, OrderProgress, Timeline } from '@/components/ui';
 import { DocumentButton } from '@/components/client';
 import { fmtDate, humanize } from '@/lib/format';
+import { BL_RELEASE_STATE_LABEL, BL_TYPE_LABEL, NON_CONFORMITY_NOTICE, type BlReleaseState, type BlType } from '@/lib/orders/gates';
 import { getSettings, getWalletFunds, orderFactoryMap, DOC_LABEL } from '@/components/account/data';
 import { RealtimeRefresh } from '@/components/account/realtime-refresh';
 import { OrderList, type OrderListItem } from '@/components/account/order-list';
 import { PayWalletButton, CancelOrderButton } from '@/components/account/order-actions';
+import { OrderGatesClient } from '@/components/account/order-gates-client';
 import { ChooseHowToPay, type EscrowHoldSummary } from '@/components/account/choose-how-to-pay';
 import {
   resolveActiveOnlineProvider,
@@ -23,7 +26,13 @@ import {
   type PaymentServiceCode,
 } from '@/lib/payments';
 import { dueNow, CANCELLABLE, relTime, nowMs } from '@/components/account/order-utils';
-import { payFromWallet, cancelOrder } from '../actions';
+import {
+  acceptOrderForPayment,
+  cancelOrder,
+  confirmOrderConformity,
+  payFromWallet,
+  raiseOrderDefect,
+} from '../actions';
 import { customerCarrierLabel } from '@/lib/carrier-label';
 
 export const metadata = { title: 'Order' };
@@ -34,12 +43,18 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
   const s = await requireCustomer(`/account/orders/${id}`);
   if (!s.org) return <Notice tone="amber">Complete your company profile first.</Notice>;
   const sb = await createClient();
-  const { data: o } = await sb.from('orders').select('id, code, org_id, division_id, payment_option, quote_id, rfq_id, status, title, quantity, unit_price_cents, shipping_cents, total_cents, deposit_pct, deposit_cents, paid_cents, incoterm, terms_version_id, delivered_at, claim_visible_until, claim_hidden_until, created_at, updated_at, currency, fx_rate_id, pool_id, pool_pledge_id').eq('id', id).maybeSingle();
+  const { data: o } = await sb
+    .from('orders')
+    .select(
+      'id, code, org_id, division_id, payment_option, quote_id, rfq_id, status, title, quantity, unit_price_cents, shipping_cents, total_cents, deposit_pct, deposit_cents, paid_cents, incoterm, terms_version_id, delivered_at, claim_visible_until, claim_hidden_until, created_at, updated_at, currency, fx_rate_id, pool_id, pool_pledge_id, inspection_window_days, inspection_report_doc_id, inspection_status, inspection_issued_at, inspection_window_ends_at, inspection_paused_at, inspection_remaining_seconds, defect_raised_at, defect_summary, defect_resolved_at, defect_resolution, balance_due_at, balance_cleared_at, accepted_for_payment, accepted_for_payment_at, accepted_as_conforming, accepted_as_conforming_at, claim_window_days, claim_window_ends_at',
+    )
+    .eq('id', id)
+    .maybeSingle();
   if (!o) notFound();
   const [{ data: docs }, { data: events }, { data: shipments }, { data: list }, { data: pi }, { data: divRow }, { data: holdRow }, { data: resRow }, { data: providerRows }, { data: creditData }, settings, funds, content] = await Promise.all([
     sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, created_at').eq('order_id', id).order('created_at'),
     sb.from('order_events').select('id, kind, title, body, created_at').eq('order_id', id).order('created_at', { ascending: false }),
-    sb.from('shipments').select('id, code, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at').eq('order_id', id).order('created_at', { ascending: false }),
+    sb.from('shipments').select('id, code, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at').eq('order_id', id).order('created_at', { ascending: false }),
     sb.from('orders').select('id, code, title, quantity, status, updated_at').eq('org_id', o.org_id).order('updated_at', { ascending: false }).limit(12),
     sb.from('proforma_invoices').select('number').eq('order_id', id).maybeSingle(),
     o.division_id ? sb.from('divisions').select('code').eq('id', o.division_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -106,7 +121,15 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
     : { data: [] as { id: string; status: string; description: string | null; location: string | null; occurred_at: string }[] };
   const factory = (await orderFactoryMap([o.id as string])).get(o.id as string);
 
-  const money = { status: o.status as string, total_cents: Number(o.total_cents), deposit_cents: Number(o.deposit_cents), paid_cents: Number(o.paid_cents) };
+  const money = {
+    status: o.status as string,
+    total_cents: Number(o.total_cents),
+    deposit_cents: Number(o.deposit_cents),
+    paid_cents: Number(o.paid_cents),
+    incoterm: (o.incoterm as string | null) ?? null,
+    payment_option: (o.payment_option as string | null) ?? null,
+    balance_due_at: (o.balance_due_at as string | null) ?? null,
+  };
   const due = dueNow(money);
   const cur = o.currency as string;
   const balanceDue = money.total_cents - money.paid_cents;
@@ -118,6 +141,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
   const acct = await getCompanyBankAccount(cur);   // principal company account in the order currency
   const bank = content.blocks['payment.bank_details'] ?? content.blocks['bank.details'] ?? null;
   const company = content.company;
+  const qcDoc = [...(docs ?? [])].reverse().find((d) => d.doc_type === 'qc_report' && d.status !== 'draft') ?? null;
 
   const timeline = [
     ...(tracking ?? []).map((t) => ({ title: t.description || humanize(t.status), body: [t.location, 'Tracking'].filter(Boolean).join(' · '), at: t.occurred_at as string })),
@@ -126,7 +150,8 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
 
   const now = nowMs();
   const visibleOpen = o.claim_visible_until && new Date(o.claim_visible_until).getTime() > now;
-  const hiddenOpen = o.claim_hidden_until && new Date(o.claim_hidden_until).getTime() > now;
+  const hiddenUntilIso = (o.claim_window_ends_at as string | null) ?? (o.claim_hidden_until as string | null);
+  const hiddenOpen = hiddenUntilIso && new Date(hiddenUntilIso).getTime() > now;
 
   return (
     <>
@@ -172,10 +197,52 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
             </dl>
           </Card>
 
+          <OrderGatesClient
+            orderId={id}
+            orderCode={o.code as string}
+            actions={{ raiseOrderDefect, acceptOrderForPayment, confirmOrderConformity }}
+            gates={{
+              status: o.status as string,
+              incoterm: (o.incoterm as string | null) ?? null,
+              totalCents: money.total_cents,
+              paidCents: money.paid_cents,
+              inspectionStatus: String(o.inspection_status ?? 'not_started'),
+              inspectionWindowDays: Number(o.inspection_window_days ?? 7),
+              inspectionIssuedAt: (o.inspection_issued_at as string | null) ?? null,
+              inspectionWindowEndsAt: (o.inspection_window_ends_at as string | null) ?? null,
+              inspectionPausedAt: (o.inspection_paused_at as string | null) ?? null,
+              inspectionRemainingSeconds: o.inspection_remaining_seconds == null ? null : Number(o.inspection_remaining_seconds),
+              defectRaisedAt: (o.defect_raised_at as string | null) ?? null,
+              defectSummary: (o.defect_summary as string | null) ?? null,
+              defectResolvedAt: (o.defect_resolved_at as string | null) ?? null,
+              defectResolution: (o.defect_resolution as string | null) ?? null,
+              balanceDueAt: (o.balance_due_at as string | null) ?? null,
+              balanceClearedAt: (o.balance_cleared_at as string | null) ?? null,
+              acceptedForPayment: Boolean(o.accepted_for_payment),
+              acceptedForPaymentAt: (o.accepted_for_payment_at as string | null) ?? null,
+              acceptedAsConforming: Boolean(o.accepted_as_conforming),
+              acceptedAsConformingAt: (o.accepted_as_conforming_at as string | null) ?? null,
+              claimWindowDays: Number(o.claim_window_days ?? 30),
+              claimWindowEndsAt: hiddenUntilIso,
+              deliveredAt: (o.delivered_at as string | null) ?? null,
+              qcDocNumber: qcDoc?.number ?? null,
+              shipment: ship
+                ? {
+                    blType: (ship.bl_type as string | null) ?? null,
+                    blNumber: (ship.bl_number as string | null) ?? null,
+                    blConsignee: (ship.bl_consignee as string | null) ?? null,
+                    blReleaseState: (ship.bl_release_state as string | null) ?? null,
+                    blReleasedAt: (ship.bl_released_at as string | null) ?? null,
+                  }
+                : null,
+            }}
+          />
+
           {/* Payment (3 Options: Pay now, Payment protection, Pay later) */}
           {o.status !== 'cancelled' && (due || depositLeft > 0 || existingHold || resRow) && (
             <Card className="p-6">
               <h2 className="text-lg font-semibold mb-3">{due ? `Pay the ${due.purpose}` : 'Payment & protection status'}</h2>
+              <p className="text-xs text-muted mb-3" data-testid="payment-non-conformity-notice">{NON_CONFORMITY_NOTICE}</p>
               <ChooseHowToPay
                 service={orderService}
                 targetType="order"
@@ -185,7 +252,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
                 reference={reference}
                 walletBalanceCents={balance}
                 walletEnabled={Boolean(settings.wallet_enabled)}
-                bankLines={acct ? bankLines(acct) : [['Account name', company?.legal_name ?? 'Shenzhen Octopus Trading Co., Ltd.']]}
+                bankLines={acct ? bankLines(acct) : [['Account name', company?.legal_name ?? UAE_ENTITY.legal_name]]}
                 bankNotes={acct?.notes ?? bank}
                 optionSettings={((optionRows ?? []) as unknown) as PaymentOptionMatrixRow[]}
                 activeProvider={resolveActiveOnlineProvider(((providerRows ?? []) as unknown) as PaymentProviderSettingRow[])}
@@ -229,6 +296,12 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
                 <div className="rounded-[10px] bg-pearl px-4 py-3"><div className="text-xs text-muted">Waybill</div><div className="mono font-semibold mt-1 break-all">{ship.tracking_no ?? 'Pending'}</div></div>
                 <div className="rounded-[10px] bg-pearl px-4 py-3"><div className="text-xs text-muted">Shipment status</div><div className="mt-1"><StatusBadge status={ship.status} /></div></div>
                 {(ship.parcels || ship.weight_kg) && <div className="rounded-[10px] bg-pearl px-4 py-3"><div className="text-xs text-muted">Parcels</div><div className="font-semibold mt-1">{ship.parcels ?? 1} cartons{ship.weight_kg ? ` · ${ship.weight_kg} kg` : ''}</div></div>}
+                {(ship.bl_type || ship.bl_number || (ship.bl_release_state && ship.bl_release_state !== 'not_applicable')) && (
+                  <>
+                    <div className="rounded-[10px] bg-pearl px-4 py-3"><div className="text-xs text-muted">Bill of Lading</div><div className="font-semibold mt-1">{BL_TYPE_LABEL[((ship.bl_type as string | null) ?? 'order') as BlType] ?? ship.bl_type} · {ship.bl_consignee ?? 'To order'}</div></div>
+                    <div className="rounded-[10px] bg-pearl px-4 py-3"><div className="text-xs text-muted">BL number &amp; release</div><div className="font-semibold mt-1"><span className="mono">{ship.bl_number ?? 'Pending'}</span> · {BL_RELEASE_STATE_LABEL[((ship.bl_release_state as string | null) ?? 'held') as BlReleaseState] ?? ship.bl_release_state}</div></div>
+                  </>
+                )}
               </div>
             </Card>
           )}
@@ -259,7 +332,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
                   <p className="text-sm text-muted mt-1">Delivered {fmtDate(o.delivered_at)}.</p>
                   <ul className="text-sm mt-2 space-y-1">
                     <li>Visible defects / shortage: until <strong>{fmtDate(o.claim_visible_until)}</strong> {visibleOpen ? '(open)' : '(closed)'}</li>
-                    <li>Hidden defects: until <strong>{fmtDate(o.claim_hidden_until)}</strong> {hiddenOpen ? '(open)' : '(closed)'}</li>
+                    <li>Hidden defects: until <strong>{fmtDate(hiddenUntilIso)}</strong> {hiddenOpen ? '(open)' : '(closed)'}</li>
                   </ul>
                 </Card>
               )}

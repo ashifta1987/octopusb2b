@@ -2,10 +2,7 @@
 // ODS T9
 /**
  * ODS T9 · Create shipment (record page at today's ?order= URL; a long form, so a page, not a drawer — Part 7.6).
- * Same steps and same calls as today's ShipmentCreator: parcel details → `priceTrial` (YunExpress price trial) → pick a
- * service → confirm → `createShipment` (label + waybill, order marked shipped). Both are today's server actions, unchanged.
- * Like today, only pieces and weight are sent; box size, declared value, customs description, HS code and VAT/EORI are
- * reference fields for the label paperwork (today's form does not send them either).
+ * Enforces DDP pre-shipment balance clearance and FOB/CIF ORDER Bill of Lading rules before carrier booking.
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -17,6 +14,7 @@ import { NumberInput } from '@octopus/ui/components/number-input';
 import { Panel } from '@octopus/ui/components/card';
 import { RadioCards } from '@octopus/ui/components/radio-cards';
 import { money } from '@/lib/format';
+import { ddpShipmentGateError, isOrderBlIncoterm } from '@/lib/orders/gates';
 import { RATE_CURRENCY, billedTo, validateParcel } from '../_lib/shipping-core';
 import { InlineNotice } from '../../../_components/sales-bits';
 
@@ -35,15 +33,22 @@ export type CreateShipmentProps = {
   declaredCurrency: string;
   canEdit: boolean;
   priceTrial: (i: { toCountry: string; fromCountry: string; weightKg: number; parcels: number }) => Promise<Res<Rate[]>>;
-  createShipment: (orderId: string, i: { service: string; rateCents: number; weightKg: number; parcels: number }) => Promise<Res<{ trackingNo: string; labelUrl: string }>>;
+  createShipment: (
+    orderId: string,
+    i: { service: string; rateCents: number; weightKg: number; parcels: number; blType?: string; blNumber?: string; blConsignee?: string },
+  ) => Promise<Res<{ trackingNo: string; labelUrl: string }>>;
   backHref: string;
   sample?: boolean;
+  paidCents?: number;
+  balanceClearedAt?: string | null;
+  inspectionStatus?: string | null;
 };
 
 export function CreateShipment(p: CreateShipmentProps) {
   const router = useRouter();
   const [pieces, setPieces] = useState('1');
   const [weight, setWeight] = useState('5');
+  const [blNumber, setBlNumber] = useState('');
   const [rates, setRates] = useState<Rate[] | null>(null);
   const [pick, setPick] = useState<string | undefined>(undefined);
   const [err, setErr] = useState<string | null>(null);
@@ -54,7 +59,23 @@ export function CreateShipment(p: CreateShipmentProps) {
   const w = Number(weight) || 0;
   const n = Math.max(0, Math.round(Number(pieces) || 0));
 
+  const orderBl = isOrderBlIncoterm(p.incoterm);
+  const gateError =
+    p.paidCents != null
+      ? ddpShipmentGateError({
+          incoterm: p.incoterm,
+          totalCents: p.declaredCents,
+          paidCents: p.paidCents,
+          balanceClearedAt: p.balanceClearedAt ?? null,
+          inspectionStatus: p.inspectionStatus ?? null,
+        })
+      : null;
+
   const trial = () => {
+    if (gateError) {
+      setErr(gateError);
+      return;
+    }
     const v = validateParcel(w, n);
     if (v) { setErr(v); return; }
     start(async () => {
@@ -65,10 +86,16 @@ export function CreateShipment(p: CreateShipmentProps) {
     });
   };
   const create = () => {
-    if (!rate) return;
+    if (!rate || gateError) return;
     start(async () => {
       setErr(null);
-      const r = await p.createShipment(p.orderId, { service: rate.service, rateCents: rate.priceCents, weightKg: w, parcels: n });
+      const r = await p.createShipment(p.orderId, {
+        service: rate.service,
+        rateCents: rate.priceCents,
+        weightKg: w,
+        parcels: n,
+        ...(orderBl ? { blType: 'order', blConsignee: 'To order', blNumber: blNumber.trim() || undefined } : {}),
+      });
       setConfirm(false);
       if (!r.ok) { setErr(r.error ?? 'Failed'); return; }
       setDone(r.data ?? null);
@@ -82,7 +109,7 @@ export function CreateShipment(p: CreateShipmentProps) {
         <Panel title="1 · Route" headingLevel={2}>
           <div className="grid items-center gap-3 ods-tablet:grid-cols-[1fr_auto_1fr]">
             <div className="rounded-ods-control bg-ods-canvas p-3">
-              <div className="text-ods-small text-ods-slate">Ship from · supplier</div>
+              <div className="text-ods-small text-ods-slate">Ship from · origin</div>
               <div className="font-semibold">{p.from.label}</div>
               <div className="text-ods-small text-ods-slate">{p.from.place}</div>
             </div>
@@ -94,12 +121,18 @@ export function CreateShipment(p: CreateShipmentProps) {
             </div>
           </div>
         </Panel>
+        {gateError ? (
+          <InlineNotice tone="danger" role="alert" testId="ddp-shipment-blocked">
+            <b>Shipment blocked:</b> {gateError}
+          </InlineNotice>
+        ) : null}
         {!p.canEdit ? (
           <InlineNotice tone="info" role="status" testId="b2b-view-only"><b>View only.</b> You can view shipping but not create shipments.</InlineNotice>
         ) : done ? (
           <Panel title="Shipment created" headingLevel={2} data-testid="b2b-created">
             <div className="grid gap-3">
               <p className="m-0">Waybill <span className="font-mono font-semibold">{done.trackingNo}</span> · order marked shipped.</p>
+              {orderBl ? <p className="m-0 text-ods-small text-ods-slate">Bill of Lading issued as <b>Order BL (To order)</b> · release held until balance clears.</p> : null}
               <div className="flex flex-wrap gap-2">
                 <Button href={done.labelUrl} target="_blank">Print label (10 × 15 cm)</Button>
                 <Button variant="secondary" href={p.backHref}>Back to queue</Button>
@@ -121,7 +154,14 @@ export function CreateShipment(p: CreateShipmentProps) {
                   <Field label="HS code"><Input defaultValue={p.defaultHs} /></Field>
                   <Field label="Buyer VAT / EORI" optional><Input /></Field>
                 </div>
-                <div><Button variant="secondary" loading={pending && !rates} disabled={!(w > 0)} onClick={trial} data-testid="b2b-get-rates">Get YunExpress rates</Button></div>
+                {orderBl ? (
+                  <div className="grid gap-3 rounded-ods-control border border-ods-line bg-ods-canvas p-3 ods-tablet:grid-cols-3" data-testid="fob-cif-bl-fields">
+                    <Field label="Bill of Lading type"><Input value='Order BL (negotiable)' readOnly data-testid="create-bl-type" /></Field>
+                    <Field label="Consignee"><Input value="To order" readOnly data-testid="create-bl-consignee" /></Field>
+                    <Field label="BL number" optional hint="Can also be entered at BL release"><Input value={blNumber} onChange={(e) => setBlNumber(e.target.value)} placeholder="e.g. OOLU202611001" className="font-mono" data-testid="create-bl-number" /></Field>
+                  </div>
+                ) : null}
+                <div><Button variant="secondary" loading={pending && !rates} disabled={!(w > 0) || !!gateError} onClick={trial} data-testid="b2b-get-rates">Get YunExpress rates</Button></div>
               </div>
             </Panel>
             <Panel title="3 · Choose a YunExpress service" headingLevel={2} actions={<span className="text-ods-small text-ods-slate">Price trial · {p.from.country} → {p.to.country}</span>}>
@@ -135,7 +175,7 @@ export function CreateShipment(p: CreateShipmentProps) {
                 {err ? <InlineNotice tone="danger" role="alert">{err}</InlineNotice> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ods-line pt-3">
                   <span className="text-ods-small text-ods-slate">Shipping cost is billed to: <b className="text-ods-navy">{billedTo(p.incoterm)}</b></span>
-                  <Button disabled={!rate} loading={pending && !!rates} onClick={() => setConfirm(true)} data-testid="b2b-create-shipment">Create shipment and print label</Button>
+                  <Button disabled={!rate || !!gateError} loading={pending && !!rates} onClick={() => setConfirm(true)} data-testid="b2b-create-shipment">Create shipment and print label</Button>
                 </div>
               </div>
             </Panel>
@@ -143,8 +183,8 @@ export function CreateShipment(p: CreateShipmentProps) {
         )}
       </div>
       <Panel title="Who sees what" headingLevel={2}>
-        <p className="m-0 text-ods-small text-ods-slate">The buyer sees the waybill number and tracking only, with the carrier label set in Admin. The supplier’s address stays hidden.</p>
-        <p className="m-0 mt-2 text-ods-small text-ods-slate">The supplier gets the label to print and stick on the parcels.</p>
+        <p className="m-0 text-ods-small text-ods-slate">Octopus sells as principal and arranges shipment. The buyer sees the waybill number, tracking, and Bill of Lading release status only; supplier details stay hidden.</p>
+        <p className="m-0 mt-2 text-ods-small text-ods-slate">For DDP orders, the balance must clear before booking freight. For FOB/CIF orders, shipment uses an ORDER Bill of Lading (consignee &quot;To order&quot;) held until balance clears.</p>
       </Panel>
       <Modal
         open={confirm}
