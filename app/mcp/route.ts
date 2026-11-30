@@ -3,6 +3,8 @@ import { z } from "zod";
 import { supabase, ok, fail } from "@/lib/mcp/supabase";
 import { TABLES, MAX_ROWS, centsToUsd } from "@/lib/mcp/config";
 
+type Row = Record<string, unknown>;
+
 /**
  * Octopus B2B — remote MCP server (READ ONLY)
  *
@@ -63,9 +65,9 @@ const handler = createMcpHandler((server) => {
             if (error) return fail(error.message);
             if (!data?.length) return ok({ results: [], note: "No products matched that search." });
 
-            const results = data.map((p: Record<string, any>) => {
+            const results = (data as unknown as Row[]).map((p) => {
                 const { min_price_cents, ...rest } = p;
-                return { ...rest, min_price_usd: centsToUsd(min_price_cents) };
+                return { ...rest, min_price_usd: centsToUsd(min_price_cents as number | null) };
             });
 
             return ok({ count: results.length, results });
@@ -101,17 +103,17 @@ const handler = createMcpHandler((server) => {
             const { data: tiers } = await supabase
                 .from(tCfg.table)
                 .select(tCfg.columns)
-                .eq(tCfg.productKey, (product as Record<string, any>).id)
+                .eq(tCfg.productKey, (product as unknown as Row).id as string)
                 .order("min_qty", { ascending: true });
 
-            const { min_price_cents, ...rest } = product as Record<string, any>;
+            const { min_price_cents, ...rest } = product as unknown as Row;
 
             return ok({
-                product: { ...rest, min_price_usd: centsToUsd(min_price_cents) },
-                price_breaks: (tiers ?? []).map((t: Record<string, any>) => ({
-                    min_qty: t.min_qty,
-                    unit_price_usd: centsToUsd(t.unit_price_cents),
-                    currency: t.currency,
+                product: { ...rest, min_price_usd: centsToUsd(min_price_cents as number | null) },
+                price_breaks: (tiers ?? []).map((t: Row) => ({
+                    min_qty: t.min_qty as number,
+                    unit_price_usd: centsToUsd(t.unit_price_cents as number | null),
+                    currency: t.currency as string,
                 })),
             });
         }
