@@ -119,6 +119,12 @@ export function mapDbError(e: { message?: string } | null | undefined): string {
     STAFF_CANNOT_BE_CUSTOMER: 'A staff account cannot belong to a customer company. Use a separate account.',
     CUSTOMER_CANNOT_BE_STAFF: 'This account belongs to a customer company. Create a separate staff account.',
     AUDIT_APPEND_ONLY: 'The activity log cannot be changed.',
+    // Make My Brand fields (migration 273)
+    BRAND_NAME_REQUIRED: 'Enter your brand or label name.',
+    ARTWORK_ROUTE_REQUIRED: 'Choose how you want to send artwork.',
+    NEEDED_BY_INVALID: 'Enter a valid needed-by date.',
+    NEEDED_BY_PAST: 'You cannot submit a request for a date in the past.',
+    INVALID_DATE: 'Enter a valid date.',
   };
   // ADDON-27 publish gate: the reason after the code is already plain language
   if (code === 'IMPORT_PUBLISH_BLOCKED') return m.slice(m.indexOf(':') + 1).trim().replace(/^./, (c) => c.toUpperCase()) + '.';

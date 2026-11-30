@@ -4,6 +4,8 @@ import { Logo } from '@octopus/ui/logo';
 import { buttonClass } from '@octopus/ui/styles';
 import { SignOutButton } from '@octopus/ui/components/auth-broadcast';
 import type { AuthIdentity } from '@/lib/ods-auth';
+import { EMAIL_REPLACED_MESSAGE } from '@/lib/customer-auth-gaps';
+import { AuthNotice } from './notice';
 import { SetupForm, type SetupFormProps } from './setup-form';
 
 /** Header with the logo (white header → navy mark) and "Step 1 of 1" (Auth_Setup). */
@@ -55,17 +57,38 @@ function Shell({ children, step = true, embedded }: { children: ReactNode; step?
   );
 }
 
-export type SetupViewProps = Omit<SetupFormProps, 'next'> & { identity: AuthIdentity; next: string; headingLevel?: 1 | 2; embedded?: boolean };
+export type SetupViewProps = Omit<SetupFormProps, 'next'> & { identity: AuthIdentity; next: string; headingLevel?: 1 | 2; embedded?: boolean; emailReplaced?: boolean };
+
+function EmailReplacedNotice() {
+  return (
+    <div className="mt-5">
+      <AuthNotice
+        tone="info"
+        title="Google sign-in linked"
+        testId="email-replaced-notice"
+        state="email-replaced"
+        action={
+          <Link href="/forgot" className="inline-flex min-h-ods-control items-center font-semibold text-ods-navy underline underline-offset-2">
+            Forgot password?
+          </Link>
+        }
+      >
+        {EMAIL_REPLACED_MESSAGE}
+      </AuthNotice>
+    </div>
+  );
+}
 
 /**
  * /welcome/setup (Part 4.5, Auth_Setup + M_Auth_Setup), presentational (props only) so /dev/ui/screens/welcome-setup can
  * show it with a sample Google user and a validation-error state.
  */
-export function SetupView({ identity, headingLevel = 1, embedded, ...form }: SetupViewProps) {
+export function SetupView({ identity, headingLevel = 1, embedded, emailReplaced, ...form }: SetupViewProps) {
   const H = `h${headingLevel}` as 'h1' | 'h2';
   return (
     <Shell embedded={embedded}>
       <IdentityCard identity={identity} />
+      {emailReplaced ? <EmailReplacedNotice /> : null}
       <H className="mt-5 text-[28px] leading-tight font-bold text-ods-navy">Welcome, {identity.firstName}. Tell us about your company</H>
       <p className="mt-2 mb-6 text-ods-body text-ods-slate">This is a one-time step, under a minute. You can change it later in My account › Team and settings.</p>
       <SetupForm {...form} />
@@ -93,11 +116,12 @@ export function SetupStaffView({ headingLevel = 1, embedded }: { headingLevel?: 
 }
 
 /** Joined a team (org member) but no profile yet: one button creates the profile from the Google name, then the shop. */
-export function SetupMemberView({ identity, next, action, headingLevel = 1, embedded }: { identity: AuthIdentity; next: string; action: (fd: FormData) => Promise<void>; headingLevel?: 1 | 2; embedded?: boolean }) {
+export function SetupMemberView({ identity, next, action, headingLevel = 1, embedded, emailReplaced }: { identity: AuthIdentity; next: string; action: (fd: FormData) => Promise<void>; headingLevel?: 1 | 2; embedded?: boolean; emailReplaced?: boolean }) {
   const H = `h${headingLevel}` as 'h1' | 'h2';
   return (
     <Shell step={false} embedded={embedded}>
       <IdentityCard identity={identity} />
+      {emailReplaced ? <EmailReplacedNotice /> : null}
       <H className="mt-5 text-[28px] leading-tight font-bold text-ods-navy">You’re in the team, {identity.firstName}</H>
       <p className="mt-2 text-ods-body text-ods-slate">Your company is already set up by its owner. Continue to the shop.</p>
       <form action={action} className="mt-6" data-testid="setup-member">

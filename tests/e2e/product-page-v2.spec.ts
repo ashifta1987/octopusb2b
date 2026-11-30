@@ -419,7 +419,9 @@ test.describe('Product Page v2 · Authenticated 5 request paths, Wallet hold & K
     await page.getByTestId('path-card-pool').click();
     const poolDrawer = page.getByTestId('drawer-pool');
     await expect(poolDrawer).toBeVisible();
+    await expect(poolDrawer).toContainText('Target unit price (indicative)');
     await poolDrawer.locator('input[name="commitment"]').fill('600');
+    await poolDrawer.locator('input[name="variant"]').fill('Matte Black / EU plug');
     await poolDrawer.locator('input[name="maxUnitPrice"]').fill('3.20');
     await page.getByTestId('pool-submit').click();
     await expect(page.getByTestId('pool-done')).toBeVisible({ timeout: 25_000 });

@@ -32,12 +32,12 @@ try {
   const unverifiedP = (await one(`select id from products where supplier_id = $1 and status = 'live' limit 1`, [victim.supplier_id])).id;
 
   await as(u1);
-  const good = (await one(`select create_brand_project($1::jsonb) r`, [JSON.stringify({ product_id: verifiedP, quantity: '500', markets: ['AE'], method: 'pad', packaging: 'colour_box', logo_paths: [`${o1}/x-logo.svg`], stock_destination: 'warehouse', stores: ['Shopify'] })])).r;
-  const unver = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ product_id: unverifiedP, markets: ['AE'], method: 'pad', packaging: 'standard', logo_paths: [], stock_destination: 'warehouse', stores: [] })]);
-  const badPath = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ product_id: verifiedP, markets: [], method: 'pad', packaging: 'standard', logo_paths: [`${o2}/stolen.svg`], stock_destination: 'warehouse', stores: [] })]);
-  const noCountry = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ product_id: verifiedP, markets: [], method: 'pad', packaging: 'standard', logo_paths: [], stock_destination: 'bulk', stores: [] })]);
-  const noProduct = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ markets: [], method: 'pad', packaging: 'standard', logo_paths: [], stock_destination: 'warehouse', stores: [] })]);
-  const linkOnly = (await one(`select create_brand_project($1::jsonb) r`, [JSON.stringify({ product_link: 'https://example.com/item', markets: ['SA'], method: 'unsure', packaging: 'unsure', logo_paths: [], stock_destination: 'bulk', bulk_country: 'SA', stores: ['Not yet'] })])).r;
+  const good = (await one(`select create_brand_project($1::jsonb) r`, [JSON.stringify({ product_id: verifiedP, quantity: '500', markets: ['AE'], brand_name: 'Acme Home', artwork_route: 'logo_only', brand_carriers: ['Product print', 'Retail box'], colours: 'Pantone 2945 C', method: 'pad', packaging: 'colour_box', logo_paths: [`${o1}/x-logo.svg`], stock_destination: 'warehouse', stores: ['Shopify'] })])).r;
+  const unver = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ product_id: unverifiedP, markets: ['AE'], brand_name: 'Acme', artwork_route: 'logo_only', method: 'pad', packaging: 'standard', logo_paths: [], stock_destination: 'warehouse', stores: [] })]);
+  const badPath = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ product_id: verifiedP, markets: [], brand_name: 'Acme', artwork_route: 'logo_only', method: 'pad', packaging: 'standard', logo_paths: [`${o2}/stolen.svg`], stock_destination: 'warehouse', stores: [] })]);
+  const noCountry = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ product_id: verifiedP, markets: [], brand_name: 'Acme', artwork_route: 'logo_only', method: 'pad', packaging: 'standard', logo_paths: [], stock_destination: 'bulk', stores: [] })]);
+  const noProduct = await tryQ(`select create_brand_project($1::jsonb)`, [JSON.stringify({ markets: [], brand_name: 'Acme', artwork_route: 'logo_only', method: 'pad', packaging: 'standard', logo_paths: [], stock_destination: 'warehouse', stores: [] })]);
+  const linkOnly = (await one(`select create_brand_project($1::jsonb) r`, [JSON.stringify({ product_link: 'https://example.com/item', markets: ['SA'], brand_name: 'Acme', artwork_route: 'design_for_me', method: 'unsure', packaging: 'unsure', logo_paths: [], stock_destination: 'bulk', bulk_country: 'SA', stores: ['Not yet'] })])).r;
   const mine = (await db.query(`select ref from brand_projects`)).rows.map((r) => r.ref);
   await owner();
   ok(/^MB-\d{4,}$/.test(good.ref) && good.notified === 1, `brand project created (${good.ref}) and the account manager notified`);

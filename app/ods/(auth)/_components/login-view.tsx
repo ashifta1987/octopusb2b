@@ -141,7 +141,7 @@ export function LoginForm({ next, google, state, detail, passwordReset, headingL
         <span className="h-px flex-1 bg-ods-line" />
       </div>
 
-      <EmailSignIn next={next} />
+      <EmailSignIn next={next} google={google} />
 
       <p className="text-ods-small text-ods-slate">
         By continuing you agree to our{' '}

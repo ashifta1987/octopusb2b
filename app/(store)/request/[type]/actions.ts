@@ -24,17 +24,17 @@ export async function submitRequest(type: string, values: RequestValues, product
   const sb = await createClient();
 
   if (type === 'sourcing') {
-    const details = [v.details, v.needed_by && `Needed by: ${v.needed_by}`].filter(Boolean).join('\n\n');
     const { data, error } = await sb.rpc('submit_rfq', {
       p_title: v.title,
       p_quantity: parseInt(v.quantity, 10),
-      p_details: details,
+      p_details: v.details,
       p_product: product,
       p_destination_country: v.destination_country || null,
       p_destination_city: v.destination_city || null,
       p_target_price_cents: v.target_price ? toCents(v.target_price) : null,
       p_incoterm: v.incoterm || null,
       p_idem: key ? `rfq:${key}` : null,
+      p_needed_by: v.needed_by || null,
     });
     if (error) return { ok: false, error: mapDbError(error) };
     return { ok: true, redirect: `/account/sourcing/${data}` };

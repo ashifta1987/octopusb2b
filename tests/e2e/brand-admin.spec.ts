@@ -46,6 +46,8 @@ test('customer submits a brand project through the form', async ({ page }) => {
   await w.getByRole('button', { name: 'UAE', exact: true }).click();
   await w.getByLabel('Quantity (units)').fill('500');
   await w.getByTestId('brand-next').click();
+  await w.locator('input[name="brandName"]').fill('Acme Brand');
+  await w.locator('input[name="artworkRoute"][value="send_ready"]').check();
   await w.locator('input[name="method"][value="box"]').check();
   await w.locator('input[name="packaging"][value="gift_box"]').check();
   await page.locator('#mb-logo').setInputFiles({ name: 'acme-logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>') });

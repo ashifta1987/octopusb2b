@@ -8,6 +8,7 @@ import { isShopEnabled, customerHome } from '@/lib/shop/flag';
 import { ODS_PREVIEW_COOKIE } from '@/lib/ods-flag';
 import { odsOnForPublicRequest } from '@/lib/ods-request';
 import { callbackDestination } from '@/lib/ods-auth';
+import { detectReplacedUnconfirmedEmail, withEmailReplacedNotice } from '@/lib/customer-auth-gaps';
 
 /**
  * OAuth / email-link callback: exchanges the code for a session, then routes to first-time setup or `next`.
@@ -65,6 +66,7 @@ export async function GET(req: NextRequest) {
     const isGoogle = via === 'google' || user.app_metadata?.provider === 'google';
     const isNew = !!user.created_at && Date.now() - new Date(user.created_at).getTime() < 5 * 60 * 1000;
 
+    let emailReplaced = false;
     if (isGoogle) {
       const admin = createAdminClient();
       const staff = await isStaffUser(user.id).catch(() => false);
@@ -79,9 +81,29 @@ export async function GET(req: NextRequest) {
         }
         return to(`/staff/login?error=${encodeURIComponent('This is an Octopus staff email. Staff sign in here with work email and password.')}`);
       }
+      const { data: priorAudit } = await admin
+        .from('audit_log')
+        .select('action, details')
+        .eq('actor_id', user.id)
+        .in('action', ['auth.sign_up', 'auth.sign_in'])
+        .limit(50);
+      const hasEmailSignUpAudit = (priorAudit ?? []).some(
+        (row) => row.action === 'auth.sign_up' && (row.details as Record<string, unknown> | null)?.provider === 'email',
+      );
+      const hasPriorGoogleAudit = (priorAudit ?? []).some((row) => {
+        const d = row.details as Record<string, unknown> | null;
+        return d?.provider === 'google' || d?.email_replaced === true;
+      });
+      emailReplaced = detectReplacedUnconfirmedEmail({
+        isGoogle: true,
+        identities: user.identities,
+        confirmationSentAt: user.confirmation_sent_at,
+        hasEmailSignUpAudit,
+        hasPriorGoogleAudit,
+      });
       await admin.rpc('auth_audit', {
         p_user: user.id, p_action: isNew ? 'auth.sign_up' : 'auth.sign_in', p_ip: meta.ip, p_ua: meta.ua,
-        p_details: { method: 'oauth', provider: 'google', portal: 'customer' },
+        p_details: { method: 'oauth', provider: 'google', portal: 'customer', ...(emailReplaced ? { email_replaced: true } : {}) },
       });
     } else if (await isStaffUser(user.id).catch(() => false)) {
       // staff who confirmed an email link continue in the staff flow
@@ -104,7 +126,8 @@ export async function GET(req: NextRequest) {
       const { data: inv } = await sb.rpc('ds_team_invites_for_me');
       hasInvites = Array.isArray(inv) && inv.length > 0;
     }
-    return to(callbackDestination({ next: url.searchParams.get('next'), home, odsOn, isMember: !!member, hasProfile: !!profile, hasInvites }));
+    const dest = callbackDestination({ next: url.searchParams.get('next'), home, odsOn, isMember: !!member, hasProfile: !!profile, hasInvites });
+    return to(emailReplaced ? withEmailReplacedNotice(dest) : dest);
   }
   return to(safeNext);
 }

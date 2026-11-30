@@ -1,12 +1,17 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { localTodayIso } from '@/lib/brand-projects';
 import { money, withCurrency } from '@/lib/format';
 import { ConfirmChargeCurrency } from './confirm-charge-currency';
 import { REQUEST_FIELDS, COUNTRY_OPTIONS, requestSchema, type RequestType, type RequestValues, type Field } from './request-schema';
+
+const subscribeNoop = () => () => {};
+const getClientToday = () => localTodayIso();
+const getServerToday = () => '';
 
 type Props = {
   type: RequestType; action: (type: string, values: RequestValues, productId: string | null, idem: string) => Promise<{ ok: boolean; error?: string; redirect?: string }>;
@@ -23,13 +28,17 @@ const FOLLOW: Partial<Record<RequestType, string>> = { sourcing: 'Sourcing', sam
 export function RequestForm({ type, action, defaults, productId, feeCents, feeLabel, serviceName, balanceCents, creditCents = 0, walletEnabled, currency, mode, loginHref }: Props) {
   const router = useRouter();
   const sections = REQUEST_FIELDS[type];
-  const schema = useMemo(() => requestSchema(type), [type]);
+  const minDate = useSyncExternalStore(subscribeNoop, getClientToday, getServerToday);
   const initial = useMemo(() => {
     const v: RequestValues = {};
     sections.forEach((s) => s.fields.forEach((f) => (v[f.name] = defaults[f.name] ?? '')));
     return v;
   }, [sections, defaults]);
-  const { register, trigger, getValues, reset, formState: { errors } } = useForm<RequestValues>({ resolver: zodResolver(schema), defaultValues: initial, mode: 'onTouched' });
+  const { register, trigger, getValues, reset, formState: { errors } } = useForm<RequestValues>({
+    resolver: (values, ctx, opts) => zodResolver(requestSchema(type, minDate || localTodayIso()))(values, ctx, opts),
+    defaultValues: initial,
+    mode: 'onTouched',
+  });
   // ADDON-36 (H5): what a signed-out visitor typed survives sign-in / sign-up (sessionStorage, this tab only)
   const draftKey = `octopus:request:${type}`;
   useEffect(() => {
@@ -61,7 +70,13 @@ export function RequestForm({ type, action, defaults, productId, feeCents, feeLa
 
   const onConfirm = async () => {
     const valid = await trigger();
-    if (!valid) return { ok: false, error: 'Please complete the highlighted fields, then try again.' };
+    if (!valid) {
+      const checked = requestSchema(type, minDate || localTodayIso()).safeParse(getValues());
+      const pastErr = !checked.success
+        ? checked.error.issues.find((i) => i.message === 'You cannot submit a request for a date in the past.')?.message
+        : undefined;
+      return { ok: false, error: pastErr ?? 'Please complete the highlighted fields, then try again.' };
+    }
     const r = await action(type, getValues(), productId, idem);
     if (r.ok && r.redirect) { router.push(r.redirect); return { ok: true }; }
     return { ok: false, error: r.error ?? 'Could not submit the request.' };
@@ -75,7 +90,7 @@ export function RequestForm({ type, action, defaults, productId, feeCents, feeLa
             <h2 className="text-xl font-semibold mb-4 flex items-center gap-4">{s.title}<span className="flex-1 h-px bg-line" aria-hidden /></h2>
             <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
               {s.fields.map((f) => {
-                return <FieldInput key={f.name} f={{ ...f, label: withCurrency(f.label, currency) }} reg={register(f.name)} error={errors[f.name]?.message as string | undefined} />;
+                return <FieldInput key={f.name} f={{ ...f, label: withCurrency(f.label, currency) }} reg={register(f.name)} error={errors[f.name]?.message as string | undefined} minDate={f.kind === 'date' ? minDate || undefined : undefined} />;
               })}
             </div>
           </div>
@@ -109,7 +124,7 @@ export function RequestForm({ type, action, defaults, productId, feeCents, feeLa
   );
 }
 
-function FieldInput({ f, reg, error }: { f: Field; reg: UseFormRegisterReturn; error?: string }) {
+function FieldInput({ f, reg, error, minDate }: { f: Field; reg: UseFormRegisterReturn; error?: string; minDate?: string }) {
   const id = `rq-${f.name}`;
   const describedBy = [error && `${id}-err`, f.hint && `${id}-hint`].filter(Boolean).join(' ') || undefined;
   const common = { id, 'aria-invalid': !!error, 'aria-describedby': describedBy, 'aria-required': f.required, ...reg };
@@ -126,7 +141,7 @@ function FieldInput({ f, reg, error }: { f: Field; reg: UseFormRegisterReturn; e
             : f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
       ) : (
-        <input {...common} type={f.kind === 'date' ? 'date' : 'text'} inputMode={f.kind === 'int' ? 'numeric' : f.kind === 'money' ? 'decimal' : undefined}
+        <input {...common} type={f.kind === 'date' ? 'date' : 'text'} min={f.kind === 'date' ? minDate : undefined} inputMode={f.kind === 'int' ? 'numeric' : f.kind === 'money' ? 'decimal' : undefined}
           placeholder={f.placeholder} className="input" />
       )}
       {f.hint && !error && <p id={`${id}-hint`} className="text-[12px] text-muted mt-1">{f.hint}</p>}

@@ -57,6 +57,11 @@ describe('mapDbError', () => {
     expect(mapDbError({ message: 'WALLET_INSUFFICIENT: available 10 needed 20' })).toMatch(/not enough available in your wallet/i);
     expect(mapDbError({ message: 'MAKER_CANNOT_APPROVE' })).toMatch(/maker/i);
     expect(mapDbError({ message: 'INVALID_TRANSITION: shipped → confirmed' })).toMatch(/not allowed/i);
+    expect(mapDbError({ message: 'NEEDED_BY_PAST' })).toBe('You cannot submit a request for a date in the past.');
+    expect(mapDbError({ message: 'BRAND_NAME_REQUIRED' })).toBe('Enter your brand or label name.');
+    expect(mapDbError({ message: 'ARTWORK_ROUTE_REQUIRED' })).toBe('Choose how you want to send artwork.');
+    expect(mapDbError({ message: 'NEEDED_BY_INVALID' })).toBe('Enter a valid needed-by date.');
+    expect(mapDbError({ message: 'INVALID_DATE' })).toBe('Enter a valid date.');
   });
   it('falls back to the raw message or a generic one', () => {
     expect(mapDbError({ message: 'something odd' })).toBe('something odd');

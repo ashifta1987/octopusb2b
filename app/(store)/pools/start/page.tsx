@@ -15,6 +15,7 @@ import { StartPoolForm } from '@/components/store/pools/start-form';
 import type { AddressOpt } from '@/components/store/pools/join-form';
 import { poolSettings } from '@/components/store/pools/shared';
 import { factoryLabel } from '@/lib/factory-label';
+import { isPoolCardEnabled } from '@/lib/pool-card';
 
 export const metadata: Metadata = { title: 'Start a group-buying pool', robots: { index: false } };
 
@@ -54,11 +55,12 @@ async function Content({ searchParams }: { searchParams: SP }) {
       : <Notice tone="amber">Complete your company profile to start a pool. <Link href={`/onboarding?next=${encodeURIComponent(next)}`} className="underline font-semibold">Finish onboarding</Link></Notice>);
   }
   const sb = await createClient();
-  const [{ data: addr }, st, balance, open] = await Promise.all([
+  const [{ data: addr }, st, balance, open, cardEnabled] = await Promise.all([
     sb.from('addresses').select('id, label, line1, city, country').eq('org_id', s.org.id).order('is_default', { ascending: false }).order('created_at'),
     getSettings(),
     getWalletFunds(product.currency),
     listOpenPools({ productId: product.id, sort: 'filled', limit: 1 }),
+    isPoolCardEnabled(sb),
   ]);
   const existing = open.items[0];
   const u = unitOne(product.unit);
@@ -85,7 +87,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
       <StartPoolForm
         product={{ id: product.id, title: product.title, unit: product.unit, unitOne: u, moq: Math.max(1, product.moq), tiers: product.tiers, currency: product.currency }}
         rules={{ minDays: rules.minDays, maxDays: rules.maxDays, defaultDays: rules.defaultDays, depositPct: rules.depositPct, minPledge: product.pool_minimum_pledge ?? rules.minPledgeDefault, maxBuyers: rules.maxBuyers }}
-        addresses={(addr ?? []) as AddressOpt[]} walletEnabled={st.wallet_enabled} walletBalance={balance.balance} walletCredit={balance.credit} company={s.org.name}
+        addresses={(addr ?? []) as AddressOpt[]} walletEnabled={st.wallet_enabled} cardEnabled={cardEnabled} walletBalance={balance.balance} walletCredit={balance.credit} company={s.org.name}
       />
     </div>,
   );

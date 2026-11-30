@@ -14,27 +14,32 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 export type StartPoolProps = {
   product: { id: string; title: string; unit: string; unitOne: string; moq: number; tiers: PoolTier[]; currency: string };
   rules: { minDays: number; maxDays: number; defaultDays: number; depositPct: number; minPledge: number; maxBuyers: number };
-  addresses: AddressOpt[]; walletEnabled: boolean; walletBalance: number; walletCredit?: number; company: string;
+  addresses: AddressOpt[]; walletEnabled: boolean; cardEnabled?: boolean; walletBalance: number; walletCredit?: number; company: string;
 };
 
 /** Start a pool (SPEC §18): target (≥ MOQ, quick picks for the next tiers), deadline, minimum pledge, and the starter's own pledge. */
-export function StartPoolForm({ product: pr, rules, addresses, walletEnabled, walletBalance, walletCredit = 0, company }: StartPoolProps) {
+export function StartPoolForm({ product: pr, rules, addresses, walletEnabled, cardEnabled = false, walletBalance, walletCredit = 0, company }: StartPoolProps) {
   const router = useRouter();
   const picks = [...new Set([pr.moq, ...pr.tiers.map((t) => t.min_qty).filter((q) => q >= pr.moq)])].sort((a, b) => a - b).slice(0, 4);
   const [target, setTarget] = useState(String(picks[1] ?? pr.moq));
   const [days, setDays] = useState(String(rules.defaultDays));
   const [minPledge, setMinPledge] = useState(String(Math.min(rules.minPledge, pr.moq)));
   const [qty, setQty] = useState(String(Math.max(Math.min(rules.minPledge, pr.moq), Math.round(pr.moq / 5))));
+  const [variant, setVariant] = useState('');
+  const [maxUnitPrice, setMaxUnitPrice] = useState('');
+  const [rolloverNext, setRolloverNext] = useState(false);
   const [addressId, setAddressId] = useState<string>(addresses[0]?.id ?? 'new');
   const [na, setNa] = useState<Record<string, string>>({ country: '' });
-  const [paySource, setPay] = useState<'wallet' | 'card'>(walletEnabled ? 'wallet' : 'card');
+  const showPayRadios = cardEnabled && walletEnabled;
+  const [payChoice, setPay] = useState<'wallet' | 'card'>(walletEnabled || !cardEnabled ? 'wallet' : 'card');
+  const paySource: 'wallet' | 'card' = !cardEnabled ? 'wallet' : walletEnabled ? payChoice : 'card';
   const [terms, setTerms] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const values = {
-    productId: pr.id, targetQty: target, days, minPledge, qty, addressId: addressId === 'none' ? '' : addressId,
+    productId: pr.id, targetQty: target, days, minPledge, qty, variant, maxUnitPrice, rolloverNext, addressId: addressId === 'none' ? '' : addressId,
     newAddress: addressId === 'new' ? { label: na.label, line1: na.line1 ?? '', city: na.city ?? '', postal_code: na.postal_code, country: na.country ?? '' } : undefined,
     paySource, terms,
   };
@@ -105,6 +110,23 @@ export function StartPoolForm({ product: pr, rules, addresses, walletEnabled, wa
       <section className="card p-6 space-y-4" aria-labelledby="s2">
         <h2 id="s2" className="text-[18px] font-bold">2 · Your own pledge</h2>
         <div>{num('qty', `Your pledge (${pr.unit})`, qty, setQty, 'You pay for what you pledge.')}{e1('qty')}</div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="variant" className="label">Variant <span className="text-bad" aria-hidden>*</span></label>
+            <input id="variant" name="variant" maxLength={120} className="input" value={variant} onChange={(e) => setVariant(e.target.value)} placeholder="Colour, plug or size" aria-invalid={showErrors && !!issues.variant} />
+            {e1('variant')}
+          </div>
+          <div>
+            <label htmlFor="maxUnitPrice" className="label">Target unit price (indicative) ({pr.currency})</label>
+            <input id="maxUnitPrice" name="maxUnitPrice" inputMode="decimal" className="input mono" value={maxUnitPrice} onChange={(e) => setMaxUnitPrice(e.target.value)} placeholder="e.g. 3.15" aria-invalid={showErrors && !!issues.maxUnitPrice} />
+            <div className="text-[12px] text-muted mt-1">Leave empty for any pooled factory tier</div>
+            {e1('maxUnitPrice')}
+          </div>
+        </div>
+        <label className="flex items-center gap-2.5 text-[13px] cursor-pointer">
+          <input type="checkbox" checked={rolloverNext} onChange={(e) => setRolloverNext(e.target.checked)} className="w-4 h-4 accent-coral" />
+          <span>Roll into the next pool if this one misses its deadline</span>
+        </label>
         <div>
           <label htmlFor="start-ship" className="label">Ship to</label>
           <select id="start-ship" className="input" value={addressId} onChange={(e) => setAddressId(e.target.value)}>
@@ -119,20 +141,39 @@ export function StartPoolForm({ product: pr, rules, addresses, walletEnabled, wa
           <div className="flex justify-between"><dt>{rules.depositPct}% deposit now (held in escrow)</dt><dd className="mono font-semibold">{money(m.deposit, pr.currency)}</dd></div>
           <div className="flex justify-between"><dt>Price if the pool fills</dt><dd className="mono font-semibold">{money(m.final, pr.currency)} / {pr.unitOne}{m.savingPct > 0 && <span className="text-ok"> (−{m.savingPct}%)</span>}</dd></div>
         </dl>
-        <fieldset>
-          <legend className="label">Pay deposit from</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className={`flex items-center gap-3 rounded-[10px] border-2 px-4 py-3 ${paySource === 'wallet' ? 'border-coral-text bg-tint/40' : 'border-line'} ${!walletEnabled ? 'opacity-50' : 'cursor-pointer'}`}>
-              <input type="radio" name="spay" checked={paySource === 'wallet'} disabled={!walletEnabled} onChange={() => setPay('wallet')} className="accent-coral" />
-              <span><b>Wallet</b> · <span className="mono">{money(walletBalance, pr.currency)}</span>{walletCredit > 0 && <> · credit <span className="mono">{money(walletCredit, pr.currency)}</span></>}</span>
-            </label>
-            <label className={`flex items-center gap-3 rounded-[10px] border-2 px-4 py-3 cursor-pointer ${paySource === 'card' ? 'border-coral-text bg-tint/40' : 'border-line'}`}>
-              <input type="radio" name="spay" checked={paySource === 'card'} onChange={() => setPay('card')} className="accent-coral" />
-              <b>Bank transfer</b>
-            </label>
+        {showPayRadios ? (
+          <fieldset>
+            <legend className="label">Pay deposit from</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className={`flex items-center gap-3 rounded-[10px] border-2 px-4 py-3 cursor-pointer ${paySource === 'wallet' ? 'border-coral-text bg-tint/40' : 'border-line'}`}>
+                <input type="radio" name="spay" checked={paySource === 'wallet'} onChange={() => setPay('wallet')} className="accent-coral" />
+                <span><b>Wallet</b> · <span className="mono">{money(walletBalance, pr.currency)}</span>{walletCredit > 0 && <> · credit <span className="mono">{money(walletCredit, pr.currency)}</span></>}</span>
+              </label>
+              <label className={`flex items-center gap-3 rounded-[10px] border-2 px-4 py-3 cursor-pointer ${paySource === 'card' ? 'border-coral-text bg-tint/40' : 'border-line'}`}>
+                <input type="radio" name="spay" checked={paySource === 'card'} onChange={() => setPay('card')} className="accent-coral" />
+                <b>Card</b>
+              </label>
+            </div>
+            {paySource === 'wallet' && walletBalance + walletCredit < m.deposit && <p className="text-[12px] text-bad mt-1.5">Wallet balance is below the deposit. <Link href="/account/wallet" className="underline">Top up</Link> or pay by card.</p>}
+          </fieldset>
+        ) : (
+          <div>
+            <div className="label">Pay deposit from</div>
+            <div className="rounded-[10px] border-2 border-coral-text bg-tint/40 px-4 py-3 text-[14px]">
+              {paySource === 'wallet' ? (
+                <span>
+                  <b>Wallet</b> · <span className="mono">{money(walletBalance, pr.currency)}</span>
+                  {walletCredit > 0 && <> · credit <span className="mono">{money(walletCredit, pr.currency)}</span></>}
+                  {!walletEnabled && ' (wallet switched off)'}
+                </span>
+              ) : (
+                <b>Card</b>
+              )}
+            </div>
+            {paySource === 'wallet' && !walletEnabled && <p className="text-[12px] text-bad mt-1.5">Wallet payments are switched off right now.</p>}
+            {paySource === 'wallet' && walletEnabled && walletBalance + walletCredit < m.deposit && <p className="text-[12px] text-bad mt-1.5">Wallet balance is below the deposit. <Link href="/account/wallet" className="underline">Top up your wallet</Link> to pledge.</p>}
           </div>
-          {paySource === 'wallet' && walletBalance + walletCredit < m.deposit && <p className="text-[12px] text-bad mt-1.5">Wallet balance is below the deposit. <Link href="/account/wallet" className="underline">Top up</Link> or pay by bank transfer.</p>}
-        </fieldset>
+        )}
         <div>
           <label className="flex items-start gap-2.5 text-[13px] cursor-pointer">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-0.5 w-4 h-4 accent-coral" />
@@ -144,11 +185,15 @@ export function StartPoolForm({ product: pr, rules, addresses, walletEnabled, wa
         {!parsed.success ? (
           <button type="button" className="btn btn-primary w-full" onClick={() => setShowErrors(true)}>Open pool · pay {money(m.deposit, pr.currency)} deposit</button>
         ) : paySource === 'wallet' ? (
-          <ConfirmCharge label={`Open pool · pay ${money(m.deposit, pr.currency)} deposit`} title="Open the pool — deposit from your wallet" priceCents={m.deposit}
-            balanceCents={walletBalance} creditCents={walletCredit} walletEnabled currency={pr.currency} buttonClass="btn btn-primary w-full" onConfirm={submit} />
+          walletEnabled ? (
+            <ConfirmCharge label={`Open pool · pay ${money(m.deposit, pr.currency)} deposit`} title="Open the pool — deposit from your wallet" priceCents={m.deposit}
+              balanceCents={walletBalance} creditCents={walletCredit} walletEnabled currency={pr.currency} buttonClass="btn btn-primary w-full" onConfirm={submit} />
+          ) : (
+            <button type="button" className="btn btn-primary w-full" disabled>Wallet payments switched off</button>
+          )
         ) : (
           <button type="button" className="btn btn-primary w-full" disabled={pending} onClick={() => {
-            if (!window.confirm(`Open the pool and reserve your ${fmt(q)} ${pr.unit} pledge? Pay the ${money(m.deposit, pr.currency)} deposit by bank transfer; your pledge counts once Octopus confirms it.`)) return;
+            if (!window.confirm(`Open the pool and reserve your ${fmt(q)} ${pr.unit} pledge? Pay the ${money(m.deposit, pr.currency)} deposit by card; your pledge counts once payment succeeds.`)) return;
             setErr(null); start(async () => { await submit(); });
           }}>{pending ? 'Opening…' : `Open pool · reserve ${money(m.deposit, pr.currency)} deposit`}</button>
         )}

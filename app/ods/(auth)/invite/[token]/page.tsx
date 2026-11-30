@@ -10,6 +10,7 @@ import { acceptTeamInvite } from '../actions';
 export const metadata = { title: 'Team invitation · Octopus B2B', robots: { index: false, follow: false } };
 
 type Params = Promise<{ token: string }>;
+type SP = Promise<{ notice?: string }>;
 
 /**
  * /invite/<token> (Part 3.2, States-Auth). Served here by proxy.ts only when the ODS theme is on (off → today's Dropship
@@ -17,7 +18,7 @@ type Params = Promise<{ token: string }>;
  * CONFIRMED e-mail (ds_team_invites_for_me). So the token is only used to come back to this URL after sign-in — it is
  * never shown, never looked up and never trusted. /invite/me is the token-less entry used by /auth/callback and setup.
  */
-export default function Page({ params }: { params: Params }) {
+export default function Page({ params, searchParams }: { params: Params; searchParams: SP }) {
   return (
     <Suspense
       fallback={
@@ -29,13 +30,14 @@ export default function Page({ params }: { params: Params }) {
         </main>
       }
     >
-      <Invite params={params} />
+      <Invite params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Invite({ params }: { params: Params }) {
-  const { token } = await params;
+async function Invite({ params, searchParams }: { params: Params; searchParams: SP }) {
+  const [{ token }, sp] = await Promise.all([params, searchParams]);
+  const emailReplaced = sp.notice === 'email-replaced';
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(token)) notFound();
   const returnTo = `/invite/${token}`;
   const [sb, social] = await Promise.all([createClient(), getCustomerSocialProviders()]);
@@ -50,7 +52,7 @@ async function Invite({ params }: { params: Params }) {
     sb.rpc('ds_team_invites_for_me'),
   ]);
   const invites = (Array.isArray(inv) ? inv : []) as InviteItem[];
-  if (member) return <InviteView state="wrong-account" reason="has-company" signedInAs={email} returnTo={returnTo} google={social.google} />;
-  if (!invites.length) return <InviteView state="wrong-account" reason="other-email" signedInAs={email} returnTo={returnTo} google={social.google} />;
-  return <InviteView state="invite" invites={invites} signedInAs={email} returnTo={returnTo} google={social.google} accept={acceptTeamInvite} />;
+  if (member) return <InviteView state="wrong-account" reason="has-company" signedInAs={email} returnTo={returnTo} google={social.google} emailReplaced={emailReplaced} />;
+  if (!invites.length) return <InviteView state="wrong-account" reason="other-email" signedInAs={email} returnTo={returnTo} google={social.google} emailReplaced={emailReplaced} />;
+  return <InviteView state="invite" invites={invites} signedInAs={email} returnTo={returnTo} google={social.google} accept={acceptTeamInvite} emailReplaced={emailReplaced} />;
 }

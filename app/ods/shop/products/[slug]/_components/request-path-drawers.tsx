@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,6 +23,7 @@ import { COUNTRY_OPTIONS } from '@/app/ods/_lib/countries';
 import { uploadFile } from '@/app/account/sourcing/actions';
 import { joinPool, startPool } from '@/app/(store)/pool/actions';
 import { createBrandProject, type BrandPayload } from '@/app/(store)/request/brand/actions';
+import { BRAND_SURFACES, localTodayIso, validateBrandFields } from '@/lib/brand-projects';
 import { priceForQuantity } from '../../_lib/price';
 import type {
   OpenPoolSummary,
@@ -39,6 +40,9 @@ const newKey = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `k${Date.now()}${Math.random().toString(36).slice(2)}`;
+const subscribeNoop = () => () => {};
+const getClientToday = () => localTodayIso();
+const getServerToday = () => '';
 
 export const DRAFT_KEY = (slug: string) => `octopus.pp.draft:${slug}`;
 
@@ -120,13 +124,6 @@ export const PATH_META: Record<
 
 const RFQ_CUSTOM_OPTIONS = ['Logo print', 'Retail box', 'Custom colour', 'Manual', 'Market certification'] as const;
 const CERT_OPTIONS = ['CE', 'FCC', 'RoHS', 'FDA', 'UL', 'ISO 9001'] as const;
-const BRAND_SURFACES = [
-  { id: 'Product print', method: 'pad' as const },
-  { id: 'Retail box', method: 'box' as const },
-  { id: 'Manual', method: 'inserts' as const },
-  { id: 'Master carton marks', method: 'box' as const },
-  { id: 'Barcode / EAN', method: 'inserts' as const },
-] as const;
 
 type DoneState = {
   ref: string;
@@ -278,11 +275,15 @@ export function RequestPathDrawers({
   const [poolVariant, setPoolVariant] = useState(() => String(dVals.variant ?? ''));
   const [poolMaxPrice, setPoolMaxPrice] = useState(() => String(dVals.maxPrice ?? ''));
   const [poolRollover, setPoolRollover] = useState(() => (typeof dVals.rollover === 'boolean' ? dVals.rollover : true));
-  const [poolAddressId, setPoolAddressId] = useState<string>(actor.addresses?.[0]?.id ?? 'new');
+  const [poolAddressId, setPoolAddressId] = useState<string>(actor.addresses?.[0]?.id ?? 'none');
   const [poolNewLine1, setPoolNewLine1] = useState(() => String(dVals.line1 ?? ''));
   const [poolNewCity, setPoolNewCity] = useState(() => String(dVals.city ?? ''));
   const [poolNewCountry, setPoolNewCountry] = useState(() => String(dVals.country ?? actor.country ?? ''));
-  const [poolPaySource, setPoolPaySource] = useState<'wallet' | 'card'>(actor.walletEnabled ? 'wallet' : 'card');
+  const poolCardEnabled = Boolean(actor.cardEnabled);
+  const poolWalletEnabled = Boolean(actor.walletEnabled);
+  const showPoolPayRadios = poolCardEnabled && poolWalletEnabled;
+  const [poolPayChoice, setPoolPaySource] = useState<'wallet' | 'card'>(poolWalletEnabled || !poolCardEnabled ? 'wallet' : 'card');
+  const poolPaySource: 'wallet' | 'card' = !poolCardEnabled ? 'wallet' : poolWalletEnabled ? poolPayChoice : 'card';
   const [poolTermsOk, setPoolTermsOk] = useState(true);
 
   // ── 5.3 Sample state ──
@@ -311,6 +312,7 @@ export function RequestPathDrawers({
   const [brandCountry, setBrandCountry] = useState(() => String(dVals.country ?? actor.country ?? ''));
   const [brandDest, setBrandDest] = useState<'bulk' | 'warehouse'>(() => (dVals.dest === 'warehouse' ? 'warehouse' : 'bulk'));
   const [brandFiles, setBrandFiles] = useState<File[]>([]);
+  const brandMinDate = useSyncExternalStore(subscribeNoop, getClientToday, getServerToday);
 
   // ── 5.5 Dropship state ──
   const [dsChannel, setDsChannel] = useState<'shopify' | 'woocommerce' | 'wix' | 'amazon' | 'ebay' | 'tiktok' | 'other'>(
@@ -465,10 +467,13 @@ export function RequestPathDrawers({
     if (isNew && (!Number.isInteger(daysNum) || daysNum < p.poolRules.minDays || daysNum > p.poolRules.maxDays)) {
       errs.poolDays = `Duration must be between ${p.poolRules.minDays} and ${p.poolRules.maxDays} days.`;
     }
+    if (!poolVariant.trim()) {
+      errs.poolVariant = 'Enter the variant (e.g. colour, plug, or size).';
+    }
     if (poolMaxPrice.trim() && !/^\d+(\.\d{1,2})?$/.test(poolMaxPrice.trim())) {
       errs.poolMaxPrice = 'Enter a valid US$ amount (e.g. 3.10), or leave empty.';
     }
-    const useNewAddr = poolAddressId === 'new' || (actor.addresses ?? []).length === 0;
+    const useNewAddr = poolAddressId === 'new';
     if (useNewAddr && poolNewLine1.trim().length < 3) {
       errs.poolNewLine1 = 'Enter your delivery street address.';
     }
@@ -517,7 +522,7 @@ export function RequestPathDrawers({
             addressId: 'new' as const,
             newAddress: { line1: poolNewLine1.trim(), city: poolNewCity.trim(), country: poolNewCountry },
           }
-        : { addressId: poolAddressId };
+        : { addressId: poolAddressId === 'none' ? '' : poolAddressId };
       if (isNew) {
         const res = await startPool({
           productId: p.id,
@@ -528,7 +533,7 @@ export function RequestPathDrawers({
           ...addrPayload,
           paySource: poolPaySource,
           terms: true,
-          variant: poolVariant.trim() || undefined,
+          variant: poolVariant.trim(),
           maxUnitPrice: poolMaxPrice.trim() || undefined,
           rolloverNext: poolRollover,
         });
@@ -541,7 +546,10 @@ export function RequestPathDrawers({
         setDone({
           ref: code || 'MOQ Pool',
           headline: `Pool ${code} started & quantity reserved`,
-          body: `Your commitment of ${commitQty.toLocaleString('en-US')} ${p.unitPlural} is locked with a refundable Wallet hold while other buyers join. Charged only when target fills; refunded in full on expiry.`,
+          body:
+            poolPaySource === 'wallet'
+              ? `Your commitment of ${commitQty.toLocaleString('en-US')} ${p.unitPlural} is locked with a refundable Wallet hold while other buyers join. Charged only when target fills; refunded in full on expiry.`
+              : `Your commitment of ${commitQty.toLocaleString('en-US')} ${p.unitPlural} is reserved while other buyers join.`,
           trackHref: code ? `/shop/pools/${encodeURIComponent(code)}` : '/account/pools',
           trackLabel: code ? `View pool ${code}` : 'Open MOQ pools',
         });
@@ -554,7 +562,7 @@ export function RequestPathDrawers({
           paySource: poolPaySource,
           terms: true,
           termsId: actor.termsId ?? null,
-          variant: poolVariant.trim() || undefined,
+          variant: poolVariant.trim(),
           maxUnitPrice: poolMaxPrice.trim() || undefined,
           rolloverNext: poolRollover,
         });
@@ -661,9 +669,10 @@ export function RequestPathDrawers({
     e.preventDefault();
     setGlobalErr(null);
     const errs: Record<string, string> = {};
-    if (!brandName.trim()) {
-      errs.brandName = 'Enter your brand or label name.';
-    }
+    const vErrs = validateBrandFields({ brandName, artworkRoute: brandArtworkRoute, neededBy: brandNeededBy }, brandMinDate || localTodayIso());
+    if (vErrs.brandName) errs.brandName = vErrs.brandName;
+    if (vErrs.artworkRoute) errs.brandArtworkRoute = vErrs.artworkRoute;
+    if (vErrs.neededBy) errs.brandNeededBy = vErrs.neededBy;
     const q = Number(brandQty.replace(/,/g, ''));
     if (brandQty.trim() && (!Number.isInteger(q) || q <= 0)) {
       errs.brandQty = 'Enter a whole number quantity above 0.';
@@ -737,10 +746,18 @@ export function RequestPathDrawers({
           bulk_country: brandDest === 'bulk' ? brandCountry || actor.country || 'US' : undefined,
           stores: [],
           note: noteLines.join(' · '),
+          brand_name: brandName.trim(),
+          needed_by: brandNeededBy.trim() || undefined,
+          artwork_route: brandArtworkRoute,
+          brand_carriers: brandSurfaces,
         };
         const res = await createBrandProject(payload);
         if (!res.ok) {
-          setGlobalErr(res.error);
+          if (res.code === 'BRAND_NAME_REQUIRED') setFieldErrors({ brandName: res.error });
+          else if (res.code === 'ARTWORK_ROUTE_REQUIRED') setFieldErrors({ brandArtworkRoute: res.error });
+          else if (res.code === 'NEEDED_BY_INVALID' || res.code === 'NEEDED_BY_PAST') setFieldErrors({ brandNeededBy: res.error });
+          else if (res.code === 'BULK_COUNTRY_REQUIRED') setFieldErrors({ brandCountry: res.error });
+          else setGlobalErr(res.error);
           return;
         }
         onClearDraft?.();
@@ -1269,7 +1286,7 @@ export function RequestPathDrawers({
                   className={INPUT_CLS}
                 />
               </FieldWrap>
-              <FieldWrap id={`${uid}-pool-variant`} label="Variant">
+              <FieldWrap id={`${uid}-pool-variant`} label="Variant" required error={fieldErrors.poolVariant}>
                 <input
                   id={`${uid}-pool-variant`}
                   name="variant"
@@ -1282,7 +1299,7 @@ export function RequestPathDrawers({
               </FieldWrap>
             </div>
 
-            <FieldWrap id={`${uid}-pool-max`} label={`Maximum unit price you accept (${p.currency})`} hint="Leave empty for any pooled factory tier" error={fieldErrors.poolMaxPrice}>
+            <FieldWrap id={`${uid}-pool-max`} label={`Target unit price (indicative) (${p.currency})`} hint="Leave empty for any pooled factory tier" error={fieldErrors.poolMaxPrice}>
               <input
                 id={`${uid}-pool-max`}
                 name="maxUnitPrice"
@@ -1299,20 +1316,19 @@ export function RequestPathDrawers({
               Roll into the next pool if this one misses its deadline
             </label>
 
-            {(actor.addresses ?? []).length > 0 ? (
-              <FieldWrap id={`${uid}-pool-addr`} label="Delivery address">
-                <select id={`${uid}-pool-addr`} value={poolAddressId} onChange={(e) => setPoolAddressId(e.target.value)} className={INPUT_CLS}>
-                  {(actor.addresses ?? []).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {[a.label, a.line1, a.city, a.country].filter(Boolean).join(' · ')}
-                    </option>
-                  ))}
-                  <option value="new">+ Add a new delivery address</option>
-                </select>
-              </FieldWrap>
-            ) : null}
+            <FieldWrap id={`${uid}-pool-addr`} label="Delivery address">
+              <select id={`${uid}-pool-addr`} value={poolAddressId} onChange={(e) => setPoolAddressId(e.target.value)} className={INPUT_CLS}>
+                {(actor.addresses ?? []).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {[a.label, a.line1, a.city, a.country].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+                <option value="new">+ Add a new delivery address</option>
+                <option value="none">Decide later (at settlement)</option>
+              </select>
+            </FieldWrap>
 
-            {poolAddressId === 'new' || (actor.addresses ?? []).length === 0 ? (
+            {poolAddressId === 'new' ? (
               <div className="grid gap-3 rounded-[12px] border border-[#DCE4EF] bg-[#F5F8FC] p-3.5">
                 <FieldWrap id={`${uid}-pool-line1`} label="Street address" required error={fieldErrors.poolNewLine1}>
                   <input id={`${uid}-pool-line1`} value={poolNewLine1} onChange={(e) => setPoolNewLine1(e.target.value)} placeholder="Street, building, warehouse" className={INPUT_CLS} />
@@ -1328,7 +1344,7 @@ export function RequestPathDrawers({
               </div>
             ) : null}
 
-            {actor.walletEnabled ? (
+            {showPoolPayRadios ? (
               <div className="flex flex-wrap gap-3 text-[13px]">
                 <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2">
                   <input type="radio" name="poolPay" checked={poolPaySource === 'wallet'} onChange={() => setPoolPaySource('wallet')} className="size-4 accent-[#2A5E5B]" />
@@ -1336,10 +1352,23 @@ export function RequestPathDrawers({
                 </label>
                 <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2">
                   <input type="radio" name="poolPay" checked={poolPaySource === 'card'} onChange={() => setPoolPaySource('card')} className="size-4 accent-[#2A5E5B]" />
-                  Reserve via bank transfer
+                  Pay deposit with Card
                 </label>
               </div>
-            ) : null}
+            ) : (
+              <p className="m-0 rounded-[10px] border border-[#DCE4EF] bg-[#F5F8FC] px-3.5 py-2.5 text-[13px] text-[#1A174A]">
+                {poolPaySource === 'wallet' ? (
+                  <>
+                    Deposit reserved from your <span className="font-semibold">Wallet</span>
+                    {!poolWalletEnabled ? ' (wallet switched off)' : ''}.
+                  </>
+                ) : (
+                  <>
+                    Deposit paid with <span className="font-semibold">Card</span>.
+                  </>
+                )}
+              </p>
+            )}
 
             <FieldWrap id={`${uid}-pool-terms`} label="Group Buy Terms" error={fieldErrors.poolTermsOk}>
               <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[13px] text-[#231F20]">
@@ -1513,8 +1542,16 @@ export function RequestPathDrawers({
               <FieldWrap id={`${uid}-br-qty`} label={`Quantity (${p.unitPlural})`} error={fieldErrors.brandQty}>
                 <input id={`${uid}-br-qty`} type="number" min={1} value={brandQty} onChange={(e) => setBrandQty(e.target.value)} className={INPUT_CLS} />
               </FieldWrap>
-              <FieldWrap id={`${uid}-br-date`} label="Needed-by date">
-                <input id={`${uid}-br-date`} type="date" value={brandNeededBy} onChange={(e) => setBrandNeededBy(e.target.value)} className={INPUT_CLS} />
+              <FieldWrap id={`${uid}-br-date`} label="Needed-by date" error={fieldErrors.brandNeededBy}>
+                <input
+                  id={`${uid}-br-date`}
+                  name="neededBy"
+                  type="date"
+                  min={brandMinDate || undefined}
+                  value={brandNeededBy}
+                  onChange={(e) => setBrandNeededBy(e.target.value)}
+                  className={INPUT_CLS}
+                />
               </FieldWrap>
             </div>
 
@@ -1578,6 +1615,11 @@ export function RequestPathDrawers({
                   </label>
                 ))}
               </div>
+              {fieldErrors.brandArtworkRoute ? (
+                <p role="alert" className="m-0 mt-1.5 text-[12px] font-semibold text-[#B42318]" data-testid="err-brand-artwork-route">
+                  {fieldErrors.brandArtworkRoute}
+                </p>
+              ) : null}
             </fieldset>
 
             <div className="grid gap-3 sm:grid-cols-2">

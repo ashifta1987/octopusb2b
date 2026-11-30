@@ -24,6 +24,7 @@ import { parts } from '@/components/store/seo';
 import { getShopViewer } from '@/lib/shop/data';
 import { ROLE_REASON, shopCan, type ShopRole } from '@/lib/shop/shared';
 import { poolSettings } from '@/components/store/pools/shared';
+import { isPoolCardEnabled } from '@/lib/pool-card';
 import { toSourcingCard } from '../../_lib/cards';
 import { buildProductQuestions } from '../[slug]/_components/product-content';
 import { PRODUCT_COLS, PRODUCT_FACTORY_COLS } from './columns';
@@ -106,9 +107,10 @@ async function loadOrgAddressesAndTerms(sb: Awaited<ReturnType<typeof createClie
 export async function getShopActor(): Promise<ShopActor> {
   const [v, { settings }, sb] = await Promise.all([getShopViewer(), getStoreContent(), createClient()]);
   const canAct = shopCan(v.role);
-  const [{ addresses, termsId }, managerName] = await Promise.all([
+  const [{ addresses, termsId }, managerName, cardEnabled] = await Promise.all([
     loadOrgAddressesAndTerms(sb, v.org.id),
     resolveActorManagerName(v.org.id),
+    isPoolCardEnabled(sb),
   ]);
   return {
     signedIn: true,
@@ -119,6 +121,7 @@ export async function getShopActor(): Promise<ShopActor> {
     cartCount: v.quoteCount,
     walletAvailableCents: v.wallet ? Number(v.wallet.available_cents) : null,
     walletEnabled: settings.wallet_enabled !== false,
+    cardEnabled,
     managerName,
     addresses,
     termsId,
@@ -140,6 +143,7 @@ export async function getPublicProductActor(): Promise<ShopActor> {
       cartCount: 0,
       walletAvailableCents: null,
       walletEnabled,
+      cardEnabled: false,
       managerName: null,
       addresses: [],
       termsId: null,
@@ -147,11 +151,12 @@ export async function getPublicProductActor(): Promise<ShopActor> {
     };
   }
   const sb = await createClient();
-  const [ctx, member, { addresses, termsId }, managerName] = await Promise.all([
+  const [ctx, member, { addresses, termsId }, managerName, cardEnabled] = await Promise.all([
     getAccountContext(s.org.id),
     sb.from('org_members').select('member_role').eq('org_id', s.org.id).eq('user_id', s.userId).maybeSingle(),
     loadOrgAddressesAndTerms(sb, s.org.id),
     resolveActorManagerName(s.org.id),
+    isPoolCardEnabled(sb),
   ]);
   const role = ((member.data?.member_role as string | undefined) ?? null) as ShopRole;
   const canAct = shopCan(role);
@@ -164,6 +169,7 @@ export async function getPublicProductActor(): Promise<ShopActor> {
     cartCount: 0,
     walletAvailableCents: ctx.wallet ? Number(ctx.wallet.available_cents) : null,
     walletEnabled,
+    cardEnabled,
     managerName,
     addresses,
     termsId,

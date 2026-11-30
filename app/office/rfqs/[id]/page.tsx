@@ -9,6 +9,7 @@ import { one } from '@/components/backoffice/server-utils';
 import { QuoteForm } from '@/components/backoffice/quote-form';
 import { sendQuote } from '@/components/backoffice/quote-actions';
 import { fmtDate, money, COUNTRY_NAMES } from '@/lib/format';
+import { formatDate } from '@octopus/ui/format';
 import { getCurrencyContext } from '@/lib/currency';
 import { MessageForm } from '@/components/account/sourcing-forms';
 
@@ -19,7 +20,7 @@ async function OfficeRfqContent({ params }: { params: Promise<{ id: string }> })
   const s = await requireStaff('requests', 'view', `/office/rfqs/${id}`);
   const sb = await createClient();
   const { data: r } = await sb.from('rfqs')
-    .select('id, code, title, details, quantity, unit, target_price_cents, destination_country, destination_city, incoterm, status, fee_minor, currency, created_at, expires_at, organizations(city, country, kyc_status), categories(name), products(id, title, slug, product_specs(name, value, sort))')
+    .select('id, code, title, details, quantity, unit, target_price_cents, needed_by, destination_country, destination_city, incoterm, status, fee_minor, currency, created_at, expires_at, organizations(city, country, kyc_status), categories(name), products(id, title, slug, product_specs(name, value, sort))')
     .eq('id', id).maybeSingle();
   if (!r) notFound();
   const [{ data: quoteRows }, { data: sups }, cx] = await Promise.all([
@@ -53,6 +54,7 @@ async function OfficeRfqContent({ params }: { params: Promise<{ id: string }> })
               <div><dt className="text-sm text-muted">Quantity</dt><dd className="font-semibold">{r.quantity.toLocaleString()} {r.unit}</dd></div>
               <div><dt className="text-sm text-muted">Target price</dt><dd className="font-semibold">{r.target_price_cents ? `${money(r.target_price_cents, r.currency)} / ${r.unit}` : '—'}</dd></div>
               <div><dt className="text-sm text-muted">Incoterm</dt><dd className="font-semibold">{r.incoterm ?? '—'}</dd></div>
+              <div><dt className="text-sm text-muted">Needed by</dt><dd className="font-semibold" data-testid="rfq-needed-by">{r.needed_by ? formatDate(r.needed_by) : 'Not set'}</dd></div>
               <div><dt className="text-sm text-muted">Customer</dt><dd className="font-semibold">{[org?.city, org?.country ? COUNTRY_NAMES[org.country] ?? org.country : null].filter(Boolean).join(', ') || '—'}</dd><dd className="text-xs text-muted">KYC {org?.kyc_status?.replace('_', ' ')}</dd></div>
               <div><dt className="text-sm text-muted">Ship to</dt><dd className="font-semibold">{[r.destination_city, r.destination_country].filter(Boolean).join(', ') || '—'}</dd></div>
               <div><dt className="text-sm text-muted">Category</dt><dd className="font-semibold">{one(r.categories as unknown as { name: string } | null)?.name ?? '—'}</dd></div>

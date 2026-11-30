@@ -9,8 +9,9 @@ import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
 import { Icon } from '@octopus/ui/icon';
 import { onboardingHref } from '@/lib/signup-service';
-import { checkCustomerSignupEmail, staffRedirectAfterCustomerSignIn } from '@/lib/staff/customer-guard';
-import { customerSignIn, customerSignUp } from '@/app/(auth)/actions';
+import { staffRedirectAfterCustomerSignIn } from '@/lib/staff/customer-guard';
+import { customerSignIn, customerSignUp, precheckCustomerEmailCodeSignup } from '@/app/(auth)/actions';
+import { OdsGoogleButton } from './google-button';
 
 type Step = 'email' | 'password' | 'create' | 'verify';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -23,7 +24,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
  * No magic link is invented: the code e-mail also carries Supabase's confirmation link, handled by /auth/callback.
  * Phones: same, full width.
  */
-export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: { next: string; initialEmail?: string; initialStep?: Step }) {
+export function EmailSignIn({ next, initialEmail = '', initialStep = 'email', google = false }: { next: string; initialEmail?: string; initialStep?: Step; google?: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(initialStep);
   const [email, setEmail] = useState(initialEmail);
@@ -31,6 +32,7 @@ export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: 
   const [code, setCode] = useState('');
   const [codeMode, setCodeMode] = useState<'login' | 'signup'>('login');
   const [err, setErr] = useState<string | null>(null);
+  const [accountExists, setAccountExists] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const callback = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
@@ -40,6 +42,7 @@ export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: 
   };
   const reset = (s: Step) => {
     setErr(null);
+    setAccountExists(false);
     setInfo(null);
     setPassword('');
     setStep(s);
@@ -75,15 +78,20 @@ export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: 
   async function signUp(e: FormEvent) {
     e.preventDefault();
     setErr(null);
+    setAccountExists(false);
     if (password.length < 8 || !/\d/.test(password)) return setErr('Password needs at least 8 characters, with a number.');
     setBusy(true);
     try {
-      const r = await customerSignUp({ email, password, next });
-      if (!r.ok) return setErr(r.error);
+      const cleanEmail = email.trim().toLowerCase();
+      const r = await customerSignUp({ email: cleanEmail, password, next });
+      if (!r.ok) {
+        if (r.code === 'ACCOUNT_EXISTS') setAccountExists(true);
+        return setErr(r.error);
+      }
       if (r.redirect) return go(r.redirect);
       setCodeMode('signup');
       setStep('verify');
-      setInfo(`We sent a 6-digit code to ${email}.`);
+      setInfo(`We sent a 6-digit code to ${cleanEmail}.`);
     } catch {
       setErr('We couldn’t create your account. Please try again in a moment.');
     } finally {
@@ -93,21 +101,24 @@ export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: 
 
   async function emailCode(mode: 'login' | 'signup') {
     setErr(null);
+    setAccountExists(false);
     setBusy(true);
+    const cleanEmail = email.trim().toLowerCase();
     if (mode === 'signup') {
-      const guard = await checkCustomerSignupEmail(email);
-      if (!guard.ok) {
+      const pre = await precheckCustomerEmailCodeSignup({ email: cleanEmail });
+      if (!pre.ok) {
         setBusy(false);
-        return setErr(guard.error);
+        if (pre.code === 'ACCOUNT_EXISTS') setAccountExists(true);
+        return setErr(pre.error);
       }
     }
     const { createClient } = await import('@/lib/supabase/client');
-    const { error } = await createClient().auth.signInWithOtp({ email, options: { emailRedirectTo: callback(), shouldCreateUser: mode === 'signup' } });
+    const { error } = await createClient().auth.signInWithOtp({ email: cleanEmail, options: { emailRedirectTo: callback(), shouldCreateUser: mode === 'signup' } });
     setBusy(false);
     if (error) return setErr(error.message);
     setCodeMode(mode);
     setStep('verify');
-    setInfo(`We sent a 6-digit code to ${email}.`);
+    setInfo(`We sent a 6-digit code to ${cleanEmail}.`);
   }
 
   async function verify(e: FormEvent) {
@@ -170,6 +181,14 @@ export function EmailSignIn({ next, initialEmail = '', initialStep = 'email' }: 
           </Link>
         ) : null}
         {errorLine}
+        {accountExists ? (
+          <div className="flex flex-col gap-3 rounded-ods-control border border-ods-line bg-ods-canvas p-3.5" data-testid="existing-account-actions">
+            <OdsGoogleButton next={next} enabled={google} text="continue" testId="signup-google-signin" />
+            <Link href="/forgot" className="inline-flex min-h-ods-control items-center self-start text-ods-small font-semibold text-ods-blue underline underline-offset-2">
+              Forgot password?
+            </Link>
+          </div>
+        ) : null}
         <Button type="submit" variant="primary" fullWidth loading={busy} loadingText="Please wait…" data-testid="email-submit">
           {creating ? 'Create my account' : 'Sign in'}
         </Button>

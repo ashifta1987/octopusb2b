@@ -54,9 +54,12 @@ export type RequestDetailVM = {
   statusName: RequestStatusName;
   createdAt: string;
   unit: string | null;
+  currency?: string;
+  targetPriceCents?: number | null;
+  neededBy?: string | null;
   steps: { label: string; status: 'done' | 'current' | 'upcoming' | 'error' }[];
   details: [string, string][];
-  lines: { no: number; title: string; quantity: number; unit: string; notes: string | null }[];
+  lines: { no: number; title: string; quantity: number; unit: string; targetMinor?: number | null; notes: string | null }[];
   quotes: QuoteVM[];
   expiresSoon: { code: string; until: string } | null;
   order: { ref: string; statusName: string } | null;
@@ -77,7 +80,7 @@ export async function loadRequestDetail(ref: string): Promise<RequestDetailVM | 
   const sb = await createClient();
   const col = UUID_RE.test(ref) ? 'id' : 'code';
   const [{ data: rfq }, { data: svc }] = await Promise.all([
-    sb.from('rfqs').select('id, code, product_id, title, details, quantity, unit, target_price_cents, destination_country, destination_city, incoterm, status, fee_minor, expires_at, created_at, currency').eq(col, ref).maybeSingle(),
+    sb.from('rfqs').select('id, code, product_id, title, details, quantity, unit, target_price_cents, needed_by, destination_country, destination_city, incoterm, status, fee_minor, expires_at, created_at, currency').eq(col, ref).maybeSingle(),
     sb.from('service_requests').select('id, code, service_code, status, details, fee_minor, paid_via, created_at, currency').eq(col, ref).maybeSingle(),
   ]);
   if (!rfq && !svc) return null;
@@ -97,12 +100,12 @@ export async function loadRequestDetail(ref: string): Promise<RequestDetailVM | 
   let quotes: Q[] = [];
   let order = null as { id: string; code: string; status: string; created_at: string } | null;
   let docs: { id: string; doc_type: string; number: string; created_at: string }[] = [];
-  let lines: { line_no: number; title: string; quantity: number; unit: string; notes: string | null }[] = [];
+  let lines: { line_no: number; title: string; quantity: number; unit: string; target_price_minor: number | null; notes: string | null }[] = [];
   if (kind === 'rfq') {
     const [{ data: q }, { data: o }, { data: ln }] = await Promise.all([
       sb.from('quotes').select('id, code, unit_price_cents, quantity, incoterm, lead_time_days, shipping_cents, notes, status, valid_until, created_at, currency, moq, sample_price_cents').eq('rfq_id', id).order('unit_price_cents'),
       sb.from('orders').select('id, code, status, created_at').eq('rfq_id', id).maybeSingle(),
-      sb.from('rfq_lines').select('line_no, title, quantity, unit, notes').eq('rfq_id', id).order('line_no'),
+      sb.from('rfq_lines').select('line_no, title, quantity, unit, target_price_minor, notes').eq('rfq_id', id).order('line_no'),
     ]);
     quotes = (q ?? []) as Q[];
     order = o as typeof order;
@@ -178,9 +181,19 @@ export async function loadRequestDetail(ref: string): Promise<RequestDetailVM | 
     statusName,
     createdAt: req.created_at as string,
     unit: (req.unit as string | null) ?? null,
+    currency: (req.currency as string | null) ?? 'USD',
+    targetPriceCents: kind === 'rfq' ? (req.target_price_cents == null ? null : Number(req.target_price_cents)) : undefined,
+    neededBy: kind === 'rfq' ? ((req.needed_by as string | null) ?? null) : undefined,
     steps: requestSteps(kind, statusName, { hasOrder: !!order, quotes: quotes.length, rawService: kind === 'service' ? (req.status as string) : undefined }),
     details,
-    lines: lines.map((l) => ({ no: l.line_no, title: l.title, quantity: Number(l.quantity), unit: l.unit, notes: l.notes })),
+    lines: lines.map((l) => ({
+      no: l.line_no,
+      title: l.title,
+      quantity: Number(l.quantity),
+      unit: l.unit,
+      targetMinor: l.target_price_minor == null ? null : Number(l.target_price_minor),
+      notes: l.notes,
+    })),
     quotes: quoteVMs,
     expiresSoon,
     order: order ? { ref: order.code, statusName: orderStatusName(order.status) } : null,

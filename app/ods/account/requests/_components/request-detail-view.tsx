@@ -12,7 +12,7 @@ import { OdsButton } from '../../orders/_components/ods-button';
 import { curLabel, dateText, units } from '../../orders/_lib/commerce-format';
 import { KV, PageHead, PanelError } from '../../orders/_components/commerce-ui';
 import type { RequestDetailVM, QuoteVM } from '../_lib/loaders';
-import type { RequestTab } from '../_lib/request-logic';
+import { formatRfqTargetPrice, RFQ_TARGET_PRICE_HINT, type RequestTab } from '../_lib/request-logic';
 import { AcceptQuoteButton, DeclineQuoteButton, MarkQuotesViewed, RequestFileUpload, RequestMessageForm, type RequestActions } from './quote-actions';
 
 /** ODS /account/requests/[ref] (6.4, Match: C_Sourcing detail). Presentational; actions are TODAY's server actions. */
@@ -80,18 +80,32 @@ export function RequestDetailView({ req: r, tab, actions, demo }: { req: Request
                 <span className="whitespace-pre-line">{v}</span>
               </KV>
             ))}
+            {r.kind === 'rfq' ? (
+              <>
+                <KV k="Needed by">
+                  <span data-testid="rfq-needed-by">{r.neededBy ? dateText(r.neededBy) : 'Not set'}</span>
+                </KV>
+                <KV k="Target unit price (indicative)">
+                  <span className="font-semibold text-ods-navy tabular-nums" data-testid="rfq-target-price">
+                    {r.targetPriceCents != null ? <Money amount={units(r.targetPriceCents)} currency={curLabel(r.currency)} /> : 'Not set'}
+                  </span>
+                  <span className="mt-0.5 block text-ods-small text-ods-slate">{RFQ_TARGET_PRICE_HINT}</span>
+                </KV>
+              </>
+            ) : null}
           </dl>
         </Card>
         {r.lines.length > 1 ? (
           <Card title={`Products in this request (${r.lines.length})`} headingLevel={2} bodyClassName="p-0">
             <div className="overflow-x-auto" role="region" aria-label="Products in this request" tabIndex={0}>
-              <table className="w-full min-w-[420px] border-collapse text-ods-table" data-testid="rfq-lines">
+              <table className="w-full min-w-[540px] border-collapse text-ods-table" data-testid="rfq-lines">
                 <caption className="sr-only">Products in this request</caption>
                 <thead>
                   <tr className="h-ods-head border-y border-ods-line bg-ods-canvas text-ods-label text-ods-slate">
                     <th scope="col" className="px-4 text-start font-semibold">#</th>
                     <th scope="col" className="px-3 text-start font-semibold">Product</th>
                     <th scope="col" className="px-3 text-end font-semibold">Quantity</th>
+                    <th scope="col" className="px-3 text-end font-semibold">Target unit price (indicative)</th>
                     <th scope="col" className="px-4 text-start font-semibold">Notes</th>
                   </tr>
                 </thead>
@@ -103,12 +117,18 @@ export function RequestDetailView({ req: r, tab, actions, demo }: { req: Request
                       <td className="px-3 text-end tabular-nums whitespace-nowrap">
                         {l.quantity.toLocaleString('en-US')} {l.unit}
                       </td>
+                      <td className="px-3 text-end tabular-nums whitespace-nowrap" data-testid={`rfq-line-target-${l.no}`}>
+                        {formatRfqTargetPrice(l.targetMinor, r.currency)}
+                      </td>
                       <td className="px-4 text-ods-slate">{l.notes || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            <p className="m-0 border-t border-ods-line px-4 py-2.5 text-ods-small text-ods-slate">
+              Target unit price (indicative): {RFQ_TARGET_PRICE_HINT}
+            </p>
           </Card>
         ) : null}
       </div>

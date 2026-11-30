@@ -50,6 +50,7 @@ export async function runPoolPriceFixChecks(db, ctx) {
     await db.query(`insert into profiles(id, full_name, email) values ($1, $2, $3) on conflict (id) do nothing`, [uid, `PoolPrice ${tag}`, mail]);
     const org = (await one(`insert into organizations(name, country, is_seed) values ($1, 'AE', true) returning id`, [`TEST · PoolPrice ${tag} ${stamp}`])).id;
     await db.query(`insert into org_members(org_id, user_id, member_role) values ($1, $2, 'owner')`, [org, uid]);
+    const addr = (await one(`insert into addresses(org_id, label, line1, city, country, is_default) values ($1, 'WH', 'Plot 1', 'Dubai', 'AE', true) returning id`, [org])).id;
     await db.query(
       `select post_journal($1, jsonb_build_array(
          jsonb_build_object('account', cash_account('USD'), 'debit', 200000, 'credit', 0),
@@ -57,7 +58,7 @@ export async function runPoolPriceFixChecks(db, ctx) {
        $3, 'topup', 'organization', $2)`,
       [`PoolPrice fund ${tag}`, org, `ppfix-fund-${tag}-${stamp}`],
     );
-    return { uid, org };
+    return { uid, org, addr };
   };
 
   await owner();
@@ -95,13 +96,13 @@ export async function runPoolPriceFixChecks(db, ctx) {
 
   // Cross tier 2 (1000 -> 300c) and tier 3 (5000 -> 200c)
   await as(A.uid);
-  const pA = (await one(`select public.join_pool($1, 1000, null, 'wallet') id`, [poolId])).id;
+  const pA = (await one(`select public.join_pool($1, 1000, $2, 'wallet', null, 'Standard') id`, [poolId, A.addr])).id;
   await owner();
   state = await one(`select filled_qty, pool_price_minor from pools where id = $1`, [poolId]);
   ok(Number(state.filled_qty) === 1000 && Number(state.pool_price_minor) === 300, `join_pool(1000) drops price to tier 2 = 300c (${state.pool_price_minor})`);
 
   await as(B.uid);
-  const pB = (await one(`select public.join_pool($1, 4000, null, 'wallet') id`, [poolId])).id;
+  const pB = (await one(`select public.join_pool($1, 4000, $2, 'wallet', null, 'Standard') id`, [poolId, B.addr])).id;
   await owner();
   state = await one(`select filled_qty, pool_price_minor from pools where id = $1`, [poolId]);
   ok(Number(state.filled_qty) === 5000 && Number(state.pool_price_minor) === 200, `join_pool(+4000=5000) drops price to tier 3 = 200c (${state.pool_price_minor})`);
@@ -120,8 +121,14 @@ export async function runPoolPriceFixChecks(db, ctx) {
   ok(Number(state.filled_qty) === 0 && Number(state.pool_price_minor) === 500, `withdraw_pledge(1000) recomputes filled_qty=0, pool_price_minor=500c (${state.pool_price_minor})`);
 
   // Expire unpaid pending pledge via run_credit_and_saas_overdue_check(): filled_qty drops 1000->0 AND pool_price_minor drops 300->500c
+  await owner();
+  await db.query(
+    `insert into payment_provider_settings (provider, display_name, enabled, methods, priority, legal_entity_id, fee_mode, fee_bp, fee_fixed_cents)
+     values ('mock', 'Mock (test)', true, array['card', 'local_transfer']::text[], 1, current_legal_entity_id(), 'absorb', 290, 30)
+     on conflict (provider) do update set enabled = true, methods = array['card', 'local_transfer']::text[]`,
+  );
   await as(C.uid);
-  const pC = (await one(`select public.join_pool($1, 1000, null, 'card') id`, [poolId])).id;
+  const pC = (await one(`select public.join_pool($1, 1000, $2, 'card', null, 'Standard') id`, [poolId, C.addr])).id;
   await owner();
   state = await one(`select filled_qty, pool_price_minor from pools where id = $1`, [poolId]);
   ok(Number(state.filled_qty) === 1000 && Number(state.pool_price_minor) === 300, `pending join_pool(1000) sets filled_qty=1000, pool_price_minor=300c`);

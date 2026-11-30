@@ -118,6 +118,7 @@ export type ShopActor = {
   cartCount: number;
   walletAvailableCents?: number | null;
   walletEnabled?: boolean;
+  cardEnabled?: boolean;
   managerName?: string | null;
   addresses?: ActorAddress[];
   termsId?: string | null;

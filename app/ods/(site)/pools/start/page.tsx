@@ -16,6 +16,7 @@ import { getPoolStartProduct, listOpenPools } from '@/components/store/data';
 import { getSettings, getWalletFunds } from '@/components/account/data';
 import type { AddressOpt } from '@/components/store/pools/join-form';
 import { poolSettings } from '@/components/store/pools/shared';
+import { isPoolCardEnabled } from '@/lib/pool-card';
 import { Container } from '../../_components/blocks';
 import { OdsStartPoolForm } from './_components/start-pool-form';
 
@@ -112,11 +113,12 @@ async function Content({ searchParams }: { searchParams: SP }) {
   }
 
   const sb = await createClient();
-  const [{ data: addr }, st, balance, open] = await Promise.all([
+  const [{ data: addr }, st, balance, open, cardEnabled] = await Promise.all([
     sb.from('addresses').select('id, label, line1, city, country').eq('org_id', s.org.id).order('is_default', { ascending: false }).order('created_at'),
     getSettings(),
     getWalletFunds(product.currency),
     listOpenPools({ productId: product.id, sort: 'filled', limit: 1 }),
+    isPoolCardEnabled(sb),
   ]);
   const existing = open.items[0];
   const u = unitSingle(product.unit);
@@ -178,6 +180,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
         }}
         addresses={(addr ?? []) as AddressOpt[]}
         walletEnabled={st.wallet_enabled}
+        cardEnabled={cardEnabled}
         walletBalance={balance.balance}
         walletCredit={balance.credit}
         company={s.org.name}

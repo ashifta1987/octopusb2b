@@ -6,7 +6,13 @@
 import { TYPE_LABEL, isSourcingType, type SourcingType } from '@/lib/sourcing';
 import type { StepStatus } from '@octopus/ui/selection-logic';
 import { requestStatusName } from '../../_lib/status';
-import { hrefWith, one, type SearchParamsRecord } from '../../orders/_lib/commerce-format';
+import { hrefWith, moneyText, one, type SearchParamsRecord } from '../../orders/_lib/commerce-format';
+
+export const RFQ_TARGET_PRICE_HINT = "Indicative only — the supplier's quote sets the final price.";
+
+export function formatRfqTargetPrice(minor: number | null | undefined, currency?: string | null): string {
+  return minor != null ? moneyText(Number(minor), currency) : 'Not set';
+}
 
 export const REQUEST_STATUS_NAMES = ['Draft', 'Sent', 'Quoting', 'Quote ready', 'Accepted', 'Closed'] as const;
 export type RequestStatusName = (typeof REQUEST_STATUS_NAMES)[number];

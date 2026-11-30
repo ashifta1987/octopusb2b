@@ -35,9 +35,21 @@ try {
     }
     x.org = (await sql(`select org_id from org_members where user_id=$1`, [x.uid]))[0].org_id;
     x.sb = await signIn(x.email, trace);
+    const existingAddr = (await sql(`select id from addresses where org_id=$1 order by is_default desc, created_at limit 1`, [x.org]))[0];
+    if (existingAddr) x.addr = existingAddr.id;
+    else {
+      const { data: addr } = await x.sb.from('addresses').insert({ org_id: x.org, label: x.company, line1: '10 Harbor Rd', city, country, is_default: true }).select('id').single();
+      x.addr = addr.id;
+    }
     await fund(x.sb, 500000);
   }
   A.sb = await signIn(A.email, trace);
+  const addrA = (await sql(`select id from addresses where org_id=$1 order by is_default desc, created_at limit 1`, [A.org]))[0];
+  if (addrA) A.addr = addrA.id;
+  else {
+    const { data: insA } = await A.sb.from('addresses').insert({ org_id: A.org, label: A.company, line1: '10 Canal St', city: 'Amsterdam', country: 'NL', is_default: true }).select('id').single();
+    A.addr = insA.id;
+  }
   remember((s) => { s.orgB = B.org; s.orgC = C.org; });
   const [prod] = await sql(`select id, moq from products where slug=$1`, [SLUG]);
   const tiers = await sql(`select min_qty, unit_price_cents from price_tiers where product_id=$1 order by min_qty`, [prod.id]);
@@ -47,11 +59,11 @@ try {
   // 1 · A starts the pool, B and C join (three browsers' sessions, same trace)
   const t0 = Date.now();
   const qA = Math.round(target * 0.4), qB = Math.round(target * 0.4), qC = target - qA - qB;
-  const { data: poolId, error: oe } = await A.sb.rpc('open_pool', { p_product: prod.id, p_target_qty: target, p_deadline: new Date(Date.now() + 7 * 864e5).toISOString(), p_min_pledge: Math.min(qC, qA), p_address: null, p_qty: qA, p_pay_source: 'wallet' });
+  const { data: poolId, error: oe } = await A.sb.rpc('open_pool', { p_product: prod.id, p_target_qty: target, p_deadline: new Date(Date.now() + 7 * 864e5).toISOString(), p_min_pledge: Math.min(qC, qA), p_address: A.addr, p_qty: qA, p_pay_source: 'wallet', p_variant: 'Standard' });
   check(!oe && poolId, 'A opened the pool and pledged (deposit from wallet)', oe?.message ?? poolId);
   remember((s) => { s.poolId = poolId; });
   const [pool] = await sql(`select code from pools where id=$1`, [poolId]);
-  const { error: be } = await B.sb.rpc('join_pool', { p_pool: poolId, p_qty: qB, p_address: null, p_pay_source: 'wallet', p_terms: null });
+  const { error: be } = await B.sb.rpc('join_pool', { p_pool: poolId, p_qty: qB, p_address: B.addr, p_pay_source: 'wallet', p_terms: null, p_variant: 'Standard' });
   check(!be, 'B (DE) joined', be?.message);
   // public pool page before it fills: participants are code + country only
   const page = await (await browser.newContext({ extraHTTPHeaders: { 'x-trace-id': trace } })).newPage();
@@ -63,7 +75,7 @@ try {
   const leaks = [A.company, B.company, C.company, 'QA Trace', '@demo.octopusb2b.com'].filter((s) => pubText.includes(s));
   check(leaks.length === 0 && /Germany|\bDE\b|Netherlands|\bNL\b|🇩🇪|🇳🇱/.test(pubText), '/pool/[code] shows buyer code + country only (no names/e-mails)', leaks.join(', ') || 'no identities');
   await page.screenshot({ path: 'docs/qa/2026-11-01-trace/chain-06-pool-page.png' });
-  const { error: ce } = await C.sb.rpc('join_pool', { p_pool: poolId, p_qty: qC, p_address: null, p_pay_source: 'wallet', p_terms: null });
+  const { error: ce } = await C.sb.rpc('join_pool', { p_pool: poolId, p_qty: qC, p_address: C.addr, p_pay_source: 'wallet', p_terms: null, p_variant: 'Standard' });
   check(!ce, 'C (US) joined → pool filled', ce?.message);
   const pubView = await sql(`select * from pool_public_view where pool_id=$1`, [poolId]);
   r.public_view_columns = Object.keys(pubView[0] ?? {});
@@ -111,7 +123,7 @@ try {
   r.e2e_ms = Date.now() - t0;
 
   // 4 · negative: an under-filled pool expires and refunds
-  const { data: pool2, error: p2e } = await B.sb.rpc('open_pool', { p_product: prod.id, p_target_qty: target, p_deadline: new Date(Date.now() + 4 * 864e5).toISOString(), p_min_pledge: null, p_address: null, p_qty: Math.round(target * 0.2), p_pay_source: 'wallet' });
+  const { data: pool2, error: p2e } = await B.sb.rpc('open_pool', { p_product: prod.id, p_target_qty: target, p_deadline: new Date(Date.now() + 4 * 864e5).toISOString(), p_min_pledge: null, p_address: B.addr, p_qty: Math.round(target * 0.2), p_pay_source: 'wallet', p_variant: 'Standard' });
   check(!p2e, 'B opened a second pool that will under-fill', p2e?.message);
   await sql(`update pools set deadline_at = now() - interval '1 minute' where id=$1`, [pool2]);
   const [{ job_pools: jp2 }] = await sql(`select job_pools()`);

@@ -10,7 +10,15 @@ function readSaved(): string {
   }
 }
 
-export function savedPools(raw: string): Record<string, { qty: number; savedAt: string }> {
+export type SavedPoolEntry = {
+  qty: number;
+  variant?: string;
+  maxUnitPrice?: string;
+  rolloverNext?: boolean;
+  savedAt: string;
+};
+
+export function savedPools(raw: string): Record<string, SavedPoolEntry> {
   try {
     return raw ? JSON.parse(raw) : {};
   } catch {
@@ -19,7 +27,7 @@ export function savedPools(raw: string): Record<string, { qty: number; savedAt: 
 }
 
 /** Shared client-only saved pool storage (mirrors components/store/pools/join-form without pulling zod/ConfirmCharge). */
-export function writeSaved(code: string, entry: { qty: number; savedAt: string } | null) {
+export function writeSaved(code: string, entry: SavedPoolEntry | null) {
   const all = savedPools(readSaved());
   if (entry) all[code] = entry;
   else delete all[code];

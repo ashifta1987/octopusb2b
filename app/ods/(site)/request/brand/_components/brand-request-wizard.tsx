@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Check, FileText, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
@@ -11,6 +11,15 @@ import { Icon } from '@octopus/ui/icon';
 import { buttonClass } from '@octopus/ui/styles';
 import { cx } from '@octopus/ui/cx';
 import { createClient } from '@/lib/supabase/client';
+import {
+  BRAND_ARTWORK_ROUTE,
+  BRAND_ARTWORK_ROUTE_OPTIONS,
+  BRAND_SURFACES,
+  localTodayIso,
+  validateBrandFields,
+  type BrandArtworkRoute,
+  type BrandFieldErrors,
+} from '@/lib/brand-projects';
 import type { BrandProduct, MethodOpt } from '@/components/store/brand-request';
 import { createBrandProject, type BrandPayload } from '@/app/(store)/request/brand/actions';
 
@@ -33,6 +42,9 @@ const MARKETS: [string, string][] = [
 const STORES = ['Shopify', 'WooCommerce', 'Not yet'];
 const LOGO = /\.(svg|ai|eps|pdf|png)$/i;
 const STEP_NAMES = ['Product', 'Brand', 'Delivery and stores'];
+const subscribeNoop = () => () => {};
+const getClientToday = () => localTodayIso();
+const getServerToday = () => '';
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -119,6 +131,11 @@ export function OdsBrandRequestWizard({
   const [useLink, setUseLink] = useState(Boolean(initialDsModel && !initialProduct));
   const [qty, setQty] = useState('');
   const [markets, setMarkets] = useState<string[]>([]);
+  const [brandName, setBrandName] = useState('');
+  const [neededBy, setNeededBy] = useState('');
+  const minDate = useSyncExternalStore(subscribeNoop, getClientToday, getServerToday);
+  const [artworkRoute, setArtworkRoute] = useState<BrandArtworkRoute | ''>('');
+  const [brandCarriers, setBrandCarriers] = useState<string[]>([]);
   const [method, setMethod] = useState(initialMethod ?? '');
   const [packaging, setPackaging] = useState('');
   const [colours, setColours] = useState('');
@@ -130,14 +147,17 @@ export function OdsBrandRequestWizard({
   const [note, setNote] = useState(defaultDsNote);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<BrandFieldErrors>({});
   const [done, setDone] = useState<string | null>(null);
 
   const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const product = products.find((p) => p.id === productId) ?? null;
   const qtyOk = qty === '' || (/^\d+$/.test(qty) && +qty > 0);
+  const todayIso = minDate || localTodayIso();
+  const neededByLiveErr = neededBy.trim() ? validateBrandFields({ brandName: 'ok', artworkRoute: 'send_ready', neededBy }, todayIso).neededBy : undefined;
   const reasons = [
     [!(useLink ? /^https?:\/\/\S+/.test(link) : productId) && (useLink ? 'Paste a product link starting with https://' : 'Choose a product'), !qtyOk && 'Enter the quantity as a whole number', markets.length === 0 && 'Choose at least one target market'].filter(Boolean) as string[],
-    [!method && 'Choose a branding method', !packaging && 'Choose packaging', files.length === 0 && 'Upload your logo'].filter(Boolean) as string[],
+    [!brandName.trim() && 'Enter your brand name', !method && 'Choose a branding method', !artworkRoute && 'Choose an artwork route', !packaging && 'Choose packaging', files.length === 0 && 'Upload your logo', neededByLiveErr].filter(Boolean) as string[],
     [!dest && 'Choose where your stock goes', dest === 'bulk' && !bulkCountry && 'Choose the country for the bulk shipment', stores.length === 0 && 'Tell us about your store'].filter(Boolean) as string[],
   ];
 
@@ -172,6 +192,13 @@ export function OdsBrandRequestWizard({
   async function send() {
     if (!orgId) return;
     setErr(null);
+    const vErrs = validateBrandFields({ brandName, artworkRoute, neededBy }, todayIso);
+    if (Object.keys(vErrs).length > 0) {
+      setFieldErrors(vErrs);
+      setStep(1);
+      return;
+    }
+    setFieldErrors({});
     const paths: string[] = [];
     try {
       const sb = createClient();
@@ -188,6 +215,10 @@ export function OdsBrandRequestWizard({
         product_link: useLink ? link : undefined,
         quantity: qty || undefined,
         markets,
+        brand_name: brandName.trim(),
+        needed_by: neededBy.trim() || undefined,
+        artwork_route: artworkRoute as BrandArtworkRoute,
+        brand_carriers: brandCarriers,
         method,
         packaging,
         colours: colours || undefined,
@@ -198,7 +229,12 @@ export function OdsBrandRequestWizard({
         note: note || undefined,
       };
       const r = await createBrandProject(payload);
-      if (!r.ok) throw new Error(r.error);
+      if (!r.ok) {
+        if (r.code === 'BRAND_NAME_REQUIRED') { setFieldErrors({ brandName: r.error }); setStep(1); }
+        else if (r.code === 'ARTWORK_ROUTE_REQUIRED') { setFieldErrors({ artworkRoute: r.error }); setStep(1); }
+        else if (r.code === 'NEEDED_BY_INVALID' || r.code === 'NEEDED_BY_PAST') { setFieldErrors({ neededBy: r.error }); setStep(1); }
+        throw new Error(r.error);
+      }
       setDone(r.ref);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not send the request.');
@@ -349,6 +385,90 @@ export function OdsBrandRequestWizard({
 
         {step === 1 ? (
           <div className="flex flex-col gap-6">
+            <div className="grid gap-4 ods-tablet:grid-cols-2">
+              <Field id="mb-brand-name" label="Brand name" required error={fieldErrors.brandName}>
+                <Input
+                  name="brandName"
+                  maxLength={120}
+                  value={brandName}
+                  onChange={(e) => {
+                    setBrandName(e.target.value);
+                    if (fieldErrors.brandName) setFieldErrors((x) => ({ ...x, brandName: undefined }));
+                  }}
+                  placeholder="e.g. Nordik Home"
+                />
+              </Field>
+              <Field id="mb-needed-by" label="Needed-by date" error={fieldErrors.neededBy ?? neededByLiveErr}>
+                <Input
+                  name="neededBy"
+                  type="date"
+                  min={minDate || undefined}
+                  value={neededBy}
+                  onChange={(e) => {
+                    setNeededBy(e.target.value);
+                    if (fieldErrors.neededBy) setFieldErrors((x) => ({ ...x, neededBy: undefined }));
+                  }}
+                />
+              </Field>
+            </div>
+
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="mb-2 text-ods-label font-semibold text-ods-navy">
+                Artwork route{' '}
+                <span aria-hidden="true" className="text-ods-danger">
+                  *
+                </span>
+              </legend>
+              <div className="grid gap-3 ods-tablet:grid-cols-3">
+                {BRAND_ARTWORK_ROUTE_OPTIONS.map((opt) => (
+                  <OdsRadioCard
+                    key={opt.value}
+                    name="artworkRoute"
+                    value={opt.value}
+                    checked={artworkRoute === opt.value}
+                    onChange={() => {
+                      setArtworkRoute(opt.value);
+                      if (fieldErrors.artworkRoute) setFieldErrors((x) => ({ ...x, artworkRoute: undefined }));
+                    }}
+                    title={opt.label}
+                  />
+                ))}
+              </div>
+              {fieldErrors.artworkRoute ? (
+                <p className="m-0 mt-1.5 text-ods-small font-medium text-ods-danger" role="alert">
+                  {fieldErrors.artworkRoute}
+                </p>
+              ) : null}
+            </fieldset>
+
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="mb-2 text-ods-label font-semibold text-ods-navy">What carries the brand</legend>
+              <div className="grid gap-2 ods-tablet:grid-cols-2" data-testid="brand-carriers">
+                {BRAND_SURFACES.map((s) => {
+                  const on = brandCarriers.includes(s.id);
+                  return (
+                    <label
+                      key={s.id}
+                      className={cx(
+                        'flex min-h-11 cursor-pointer items-center gap-3 rounded-ods-card border px-4 py-2.5 text-ods-body transition-colors',
+                        on ? 'border-ods-blue bg-ods-blue-tint text-ods-navy ring-1 ring-ods-blue' : 'border-ods-line-strong bg-ods-surface text-ods-navy hover:border-ods-navy',
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        name="brandCarriers"
+                        value={s.id}
+                        checked={on}
+                        onChange={() => toggle(brandCarriers, s.id, setBrandCarriers)}
+                        className="size-4 shrink-0 accent-ods-blue"
+                      />
+                      <span className="font-medium">{s.id}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
             <fieldset className="m-0 border-0 p-0">
               <legend className="mb-2 text-ods-label font-semibold text-ods-navy">
                 Branding method{' '}
@@ -533,9 +653,18 @@ export function OdsBrandRequestWizard({
               <div>
                 {section('Brand', 1)}
                 <p className="m-0 mt-2 text-ods-table text-ods-text">
-                  {[...methods, { key: 'unsure', name: 'Not sure yet' }].find((m) => m.key === method)?.name} · {PACKAGING.find((p) => p.key === packaging)?.name} ·{' '}
-                  {files.length} logo file{files.length === 1 ? '' : 's'}
-                  {colours ? ` · ${colours}` : ''}
+                  {[
+                    brandName.trim(),
+                    [...methods, { key: 'unsure', name: 'Not sure yet' }].find((m) => m.key === method)?.name,
+                    artworkRoute ? BRAND_ARTWORK_ROUTE[artworkRoute] : '',
+                    brandCarriers.length ? brandCarriers.join(', ') : '',
+                    PACKAGING.find((p) => p.key === packaging)?.name,
+                    `${files.length} logo file${files.length === 1 ? '' : 's'}`,
+                    colours,
+                    neededBy ? `Needed by ${neededBy}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
             </div>

@@ -30,7 +30,8 @@ try {
     await db.query(`select post_journal('test funding', jsonb_build_array(
         jsonb_build_object('account', cash_account('USD'), 'debit', 100000, 'credit', 0),
         jsonb_build_object('account', wallet_account($1,'USD'), 'debit', 0, 'credit', 100000, 'org', $1)), 'test-fund-' || $1::text)`, [org]);
-    buyers.push({ u, org, c });
+    const addr = (await one(`insert into addresses(org_id, label, line1, city, country, is_default) values ($1, 'HQ', '12 Port St', 'City', $2, true) returning id`, [org, c])).id;
+    buyers.push({ u, org, c, addr });
   }
   // the demo bolt product (seed data); on staging (no seed): any live product, given the bolt's MOQ and tiers
   // (1,000 / 5,000 / 10,000) inside this rolled-back transaction (19 Nov 2026)
@@ -47,15 +48,15 @@ try {
 
   // A opens a pool targeting tier 2 (5 × MOQ) and pledges
   await as(A.u);
-  const pool = (await one(`select open_pool($1, $2, now() + interval '7 days', 500, null, 2000) v`, [prod.id, tiers[1].min_qty])).v;
+  const pool = (await one(`select open_pool($1, $2, now() + interval '7 days', 500, $3, 2000, 'wallet', 'Standard') v`, [prod.id, tiers[1].min_qty, A.addr])).v;
   let p = await one(`select id, code, status, filled_qty, currency from pools where id=$1`, [pool]);   // customer-safe columns (195)
   ok(p.status === 'open' && p.filled_qty === 2000 && p.currency === 'USD', `pool ${p.code} opened from the product, A pledged 2000`);
-  await expectErr(() => db.query(`select join_pool($1, 100)`, [pool]), 'PLEDGE_BELOW_MINIMUM', 'pledge below the minimum is refused');
+  await expectErr(() => db.query(`select join_pool($1, 100, $2, 'wallet', null, 'Standard')`, [pool, A.addr]), 'PLEDGE_BELOW_MINIMUM', 'pledge below the minimum is refused');
 
-  await as(B.u); await db.query(`select join_pool($1, 2000)`, [pool]);
+  await as(B.u); await db.query(`select join_pool($1, 2000, $2, 'wallet', null, 'Standard')`, [pool, B.addr]);
   // withdraw + rejoin before fill works and refunds the deposit
   await as(C.u);
-  const w = (await one(`select join_pool($1, 500) v`, [pool])).v;
+  const w = (await one(`select join_pool($1, 500, $2, 'wallet', null, 'Standard') v`, [pool, C.addr])).v;
   const balBefore = Number((await one(`select my_wallet_balance('USD') v`)).v);
   await db.query(`select withdraw_pledge($1)`, [w]);
   ok(Number((await one(`select my_wallet_balance('USD') v`)).v) > balBefore, 'withdrawing before fill refunds the deposit to the wallet');
@@ -63,11 +64,11 @@ try {
   // currency-mismatched pledges are rejected
   await sys(); await db.query(`update site_settings set value='"CNY"' where key='platform_currency'`);
   await as(C.u);
-  await expectErr(() => db.query(`select join_pool($1, 1000)`, [pool]), 'POOL_CURRENCY_MISMATCH', 'pledge in a currency-mismatched pool is rejected');
+  await expectErr(() => db.query(`select join_pool($1, 1000, $2, 'wallet', null, 'Standard')`, [pool, C.addr]), 'POOL_CURRENCY_MISMATCH', 'pledge in a currency-mismatched pool is rejected');
   await sys(); await db.query(`update site_settings set value='"USD"' where key='platform_currency'`);
 
   // C fills the pool
-  await as(C.u); await db.query(`select join_pool($1, 1000)`, [pool]);
+  await as(C.u); await db.query(`select join_pool($1, 1000, $2, 'wallet', null, 'Standard')`, [pool, C.addr]);
   ok(Number((await one(`select filled_qty from pools where id=$1`, [pool])).filled_qty) === 5000, 'pool reaches its 5,000 target');
 
   // anonymity: public participants show buyer code + country only
@@ -112,8 +113,8 @@ try {
 
   // expiry refunds everyone; cancel after lock refunds what was paid
   await as(A.u);
-  const pool2 = (await one(`select open_pool($1, $2, now() + interval '4 days', null, null, 1000) v`, [prod.id, tiers[2].min_qty])).v;
-  await as(B.u); await db.query(`select join_pool($1, 400)`, [pool2]);
+  const pool2 = (await one(`select open_pool($1, $2, now() + interval '4 days', null, $3, 1000, 'wallet', 'Standard') v`, [prod.id, tiers[2].min_qty, A.addr])).v;
+  await as(B.u); await db.query(`select join_pool($1, 400, $2, 'wallet', null, 'Standard')`, [pool2, B.addr]);
   await sys(); await db.query(`update pools set deadline_at = now() - interval '1 minute' where id=$1`, [pool2]);
   const before = Number((await one(`select wallet_balance($1,'USD') v`, [B.org])).v);
   await db.query(`select job_pools()`);
@@ -125,7 +126,7 @@ try {
 
   // admin controls
   await as(A.u);
-  const pool3 = (await one(`select open_pool($1, null, null, null, null, 1500) v`, [prod.id])).v;
+  const pool3 = (await one(`select open_pool($1, null, null, null, $2, 1500, 'wallet', 'Standard') v`, [prod.id, A.addr])).v;
   await expectErr(() => db.query(`select cancel_pool($1,'x')`, [pool3]), 'FORBIDDEN', 'customers cannot cancel pools');
   await as(admin, true);
   await db.query(`select extend_pool_deadline($1, now() + interval '20 days')`, [pool3]);

@@ -30,13 +30,13 @@ try {
 
   // ── customers submit ──
   await as(cA, 'aal1');
-  const pA = (await one(`select create_brand_project($1) r`, [JSON.stringify({ product_link: 'https://example.com/a', quantity: '500', method: 'box', packaging: 'gift_box', stock_destination: 'bulk', bulk_country: 'AU', logo_paths: [`${oA}/logo.svg`] })])).r;
+  const pA = (await one(`select create_brand_project($1) r`, [JSON.stringify({ product_link: 'https://example.com/a', brand_name: 'Brand A', artwork_route: 'send_ready', quantity: '500', method: 'box', packaging: 'gift_box', stock_destination: 'bulk', bulk_country: 'AU', logo_paths: [`${oA}/logo.svg`] })])).r;
   ok(pA.needs_manager === true, `A (no account manager) submits ${pA.ref}: needs_manager`);
   const myA = (await db.query(`select title, link from my_notifications()`)).rows;
   ok(myA.some((n) => n.title === `Brand project received · ${pA.ref}`), 'A gets "Brand project received"');
   ok(!myA.some((n) => /New brand project/.test(n.title)), 'A does not see the staff alert');
   await as(cB, 'aal1');
-  const pB = (await one(`select create_brand_project($1) r`, [JSON.stringify({ product_link: 'https://example.com/b', quantity: '100', method: 'pad', packaging: 'standard', stock_destination: 'warehouse', logo_paths: [] })])).r;
+  const pB = (await one(`select create_brand_project($1) r`, [JSON.stringify({ product_link: 'https://example.com/b', brand_name: 'Brand B', artwork_route: 'logo_only', quantity: '100', method: 'pad', packaging: 'standard', stock_destination: 'warehouse', logo_paths: [] })])).r;
   ok(pB.needs_manager === false, `B (has account manager) submits ${pB.ref}`);
   // ── Admin notifications ──
   await db.query('reset role');

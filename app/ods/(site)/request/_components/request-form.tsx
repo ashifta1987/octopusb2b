@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form';
@@ -8,9 +8,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select, Textarea } from '@octopus/ui/components/input';
 import { buttonClass } from '@octopus/ui/styles';
+import { localTodayIso } from '@/lib/brand-projects';
 import { money, withCurrency } from '@/lib/format';
 import { COUNTRY_OPTIONS, REQUEST_FIELDS, requestSchema, type Field as RequestFieldCfg, type RequestType, type RequestValues } from '@/components/store/request-schema';
 import { OdsConfirmCharge } from '../../_components/confirm-charge-modal';
+
+const subscribeNoop = () => () => {};
+const getClientToday = () => localTodayIso();
+const getServerToday = () => '';
 
 type Props = {
   type: RequestType;
@@ -59,7 +64,7 @@ export function OdsRequestForm({
 }: Props) {
   const router = useRouter();
   const sections = REQUEST_FIELDS[type];
-  const schema = useMemo(() => requestSchema(type), [type]);
+  const minDate = useSyncExternalStore(subscribeNoop, getClientToday, getServerToday);
   const initial = useMemo(() => {
     const v: RequestValues = {};
     sections.forEach((s) => s.fields.forEach((f) => (v[f.name] = defaults[f.name] ?? '')));
@@ -72,7 +77,11 @@ export function OdsRequestForm({
     getValues,
     reset,
     formState: { errors },
-  } = useForm<RequestValues>({ resolver: zodResolver(schema), defaultValues: initial, mode: 'onTouched' });
+  } = useForm<RequestValues>({
+    resolver: (values, ctx, opts) => zodResolver(requestSchema(type, minDate || localTodayIso()))(values, ctx, opts),
+    defaultValues: initial,
+    mode: 'onTouched',
+  });
 
   const draftKey = `octopus:request:${type}`;
   useEffect(() => {
@@ -133,7 +142,13 @@ export function OdsRequestForm({
 
   const onConfirm = async () => {
     const valid = await trigger();
-    if (!valid) return { ok: false, error: 'Please complete the highlighted fields, then try again.' };
+    if (!valid) {
+      const checked = requestSchema(type, minDate || localTodayIso()).safeParse(getValues());
+      const pastErr = !checked.success
+        ? checked.error.issues.find((i) => i.message === 'You cannot submit a request for a date in the past.')?.message
+        : undefined;
+      return { ok: false, error: pastErr ?? 'Please complete the highlighted fields, then try again.' };
+    }
     const r = await action(type, getValues(), productId, idem);
     if (r.ok && r.redirect) {
       router.push(r.redirect);
@@ -158,6 +173,7 @@ export function OdsRequestForm({
                   f={{ ...f, label: withCurrency(f.label, currency) }}
                   reg={register(f.name)}
                   error={errors[f.name]?.message as string | undefined}
+                  minDate={f.kind === 'date' ? minDate || undefined : undefined}
                 />
               ))}
             </div>
@@ -215,7 +231,7 @@ export function OdsRequestForm({
   );
 }
 
-function OdsFieldInput({ f, reg, error }: { f: RequestFieldCfg; reg: UseFormRegisterReturn; error?: string }) {
+function OdsFieldInput({ f, reg, error, minDate }: { f: RequestFieldCfg; reg: UseFormRegisterReturn; error?: string; minDate?: string }) {
   const id = `rq-${f.name}`;
   return (
     <div className={f.full ? 'ods-tablet:col-span-2 ods-desktop:col-span-3' : ''}>
@@ -241,6 +257,7 @@ function OdsFieldInput({ f, reg, error }: { f: RequestFieldCfg; reg: UseFormRegi
           <Input
             {...reg}
             type={f.kind === 'date' ? 'date' : 'text'}
+            min={f.kind === 'date' ? minDate : undefined}
             inputMode={f.kind === 'int' ? 'numeric' : f.kind === 'money' ? 'decimal' : undefined}
             placeholder={f.placeholder}
           />

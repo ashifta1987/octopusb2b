@@ -89,7 +89,14 @@ export const REQUEST_FIELDS: Record<RequestType, Section[]> = {
 
 export const COUNTRY_OPTIONS = Object.entries(COUNTRY_NAMES).sort((a, b) => a[1].localeCompare(b[1]));
 
-function fieldSchema(f: Field) {
+export function isValidIsoDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === d;
+}
+
+function fieldSchema(f: Field, minDate?: string) {
   const req = (s: z.ZodString) => (f.required ? s.min(1, `${f.label} is required`) : s);
   switch (f.kind) {
     case 'int':
@@ -97,8 +104,12 @@ function fieldSchema(f: Field) {
         f.max ? `Enter a whole number from 1 to ${f.max}` : 'Enter a whole number above 0');
     case 'money':
       return req(z.string().trim()).refine((v) => v === '' || /^\d+(\.\d{1,3})?$/.test(v), 'Enter an amount like 0.25');
-    case 'date':
-      return req(z.string().trim()).refine((v) => v === '' || !Number.isNaN(Date.parse(v)), 'Enter a valid date');
+    case 'date': {
+      const valid = req(z.string().trim()).refine((v) => v === '' || isValidIsoDate(v), 'Enter a valid date');
+      return minDate
+        ? valid.refine((v) => v === '' || v >= minDate, 'You cannot submit a request for a date in the past.')
+        : valid;
+    }
     case 'country':
       return req(z.string().trim()).refine((v) => v === '' || v in COUNTRY_NAMES, 'Choose a country');
     case 'select':
@@ -110,9 +121,9 @@ function fieldSchema(f: Field) {
   }
 }
 
-export function requestSchema(type: RequestType) {
+export function requestSchema(type: RequestType, minDate?: string) {
   const shape: Record<string, z.ZodType<string, string>> = {};
-  REQUEST_FIELDS[type].forEach((s) => s.fields.forEach((f) => (shape[f.name] = fieldSchema(f))));
+  REQUEST_FIELDS[type].forEach((s) => s.fields.forEach((f) => (shape[f.name] = fieldSchema(f, minDate))));
   return z.object(shape);
 }
 export type RequestValues = Record<string, string>;

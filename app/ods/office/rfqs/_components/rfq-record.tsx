@@ -130,6 +130,7 @@ export function OverviewPanel({ r }: { r: RfqRecordVM }) {
             ['Quantity (line 1)', `${formatNumber(r.quantity)} ${r.unit}`],
             ['Target price', r.targetMinor ? <Money amount={r.targetMinor / 100} currency={currencyLabel(r.currency)} suffix={` / ${r.unit}`} /> : '—'],
             ['Incoterm', r.incoterm ?? '—'],
+            ['Needed by', <span key="nb" data-testid="rfq-needed-by">{r.neededBy ? date(r.neededBy) : 'Not set'}</span>],
             ['Customer', <span key="c">{r.customer.place || '—'} <span className="text-ods-small text-ods-slate">· KYC {humanize(r.customer.kyc)}</span></span>],
             ['Ship to', r.shipTo || '—'],
             ['Category', r.category ?? '—'],

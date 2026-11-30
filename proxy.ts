@@ -312,6 +312,41 @@ async function route(request: NextRequest) {
 
   // ODS T6/T7: My account (incl. Dropshipping, T7) on the new theme (area "account"); pages without an ODS version keep today's page
   if (user && under(path, '/account')) {
+    // BUG-4: real HTTP 404 (before response streaming starts) for unknown or another org's pledge under /account/pools/[id]
+    const pledgeMatch = path.match(/^\/account\/pools\/([^/]+)$/);
+    if (pledgeMatch) {
+      let decoded = '';
+      try {
+        decoded = decodeURIComponent(pledgeMatch[1]);
+      } catch {
+        decoded = '';
+      }
+      const { data: member } = await supabase
+        .from('org_members')
+        .select('org_id')
+        .eq('user_id', user.sub as string)
+        .limit(1)
+        .maybeSingle();
+      if (member?.org_id) {
+        const missing = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decoded)
+          ? true
+          : await supabase
+              .from('pool_pledges')
+              .select('id')
+              .eq('id', decoded)
+              .eq('org_id', member.org_id as string)
+              .maybeSingle()
+              .then((r) => !r.error && !r.data);
+        if (missing) {
+          const url = request.nextUrl.clone();
+          url.pathname = '/account-not-found/404';
+          url.search = '';
+          const res = NextResponse.rewrite(url, { request: { headers: request.headers } });
+          response.cookies.getAll().forEach((c) => res.cookies.set(c));
+          return res;
+        }
+      }
+    }
     const target = odsAccountKeepsLegacy(path, request.nextUrl.searchParams) ? null : (odsAccountRewritePath(path) ?? odsDropshipRewritePath(path));
     const renamed = odsAccountRedirect(path);
     const fallback = odsAccountOffFallback(path);

@@ -38,6 +38,7 @@ export type OdsJoinPoolProps = {
   pool: { id: string; code: string; currency: string; min_pledge: number; filled_qty: number; target_qty: number; deposit_pct: number; tiers: PoolTier[]; unit: string; unitOne: string };
   addresses: AddressOpt[];
   walletEnabled: boolean;
+  cardEnabled?: boolean;
   walletBalance: number;
   walletCredit?: number;
   termsId: string | null;
@@ -47,16 +48,24 @@ export type OdsJoinPoolProps = {
 /**
  * ODS public Join Pool form (`/pool/[code]`). Reuses `joinSchema` and `joinPool` server action.
  */
-export function OdsJoinPoolForm({ pool, addresses, walletEnabled, walletBalance, walletCredit = 0, termsId, company }: OdsJoinPoolProps) {
+export function OdsJoinPoolForm({ pool, addresses, walletEnabled, cardEnabled = false, walletBalance, walletCredit = 0, termsId, company }: OdsJoinPoolProps) {
   const router = useRouter();
   const savedRaw = useSyncExternalStore(subscribeStorage, readSaved, () => '');
   const saved = savedPools(savedRaw)[pool.code];
   const defaultQty = Math.max(pool.min_pledge, Math.min(Math.max(pool.target_qty - pool.filled_qty, pool.min_pledge), pool.min_pledge * 5));
   const [qtyInput, setQty] = useState<string | null>(null);
   const qtyStr = qtyInput ?? String(saved?.qty ?? defaultQty);
+  const [variantInput, setVariant] = useState<string | null>(null);
+  const variant = variantInput ?? saved?.variant ?? '';
+  const [maxPriceInput, setMaxPrice] = useState<string | null>(null);
+  const maxUnitPrice = maxPriceInput ?? saved?.maxUnitPrice ?? '';
+  const [rolloverInput, setRollover] = useState<boolean | null>(null);
+  const rolloverNext = rolloverInput ?? saved?.rolloverNext ?? false;
   const [addressId, setAddressId] = useState<string>(addresses[0]?.id ?? 'new');
   const [na, setNa] = useState<Record<string, string>>({ country: '' });
-  const [paySource, setPay] = useState<'wallet' | 'card'>(walletEnabled ? 'wallet' : 'card');
+  const showPayRadios = cardEnabled && walletEnabled;
+  const [payChoice, setPay] = useState<'wallet' | 'card'>(walletEnabled || !cardEnabled ? 'wallet' : 'card');
+  const paySource: 'wallet' | 'card' = !cardEnabled ? 'wallet' : walletEnabled ? payChoice : 'card';
   const [terms, setTerms] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -79,6 +88,9 @@ export function OdsJoinPoolForm({ pool, addresses, walletEnabled, walletBalance,
   const values: Record<string, unknown> = {
     poolId: pool.id,
     qty: qtyStr as unknown as number,
+    variant,
+    maxUnitPrice,
+    rolloverNext,
     addressId: addressId === 'none' ? '' : addressId,
     newAddress: addressId === 'new' ? { label: na.label, line1: na.line1 ?? '', city: na.city ?? '', postal_code: na.postal_code, country: na.country ?? '' } : undefined,
     paySource,
@@ -131,6 +143,21 @@ export function OdsJoinPoolForm({ pool, addresses, walletEnabled, walletBalance,
         />
       </Field>
 
+      <Field id="pledge-variant" label="Variant" required error={showErrors ? issues.variant : undefined}>
+        <Input name="variant" maxLength={120} placeholder="Colour, plug or size" value={variant} onChange={(e) => setVariant(e.target.value)} />
+      </Field>
+
+      <Field
+        id="pledge-max-price"
+        label={`Target unit price (indicative) (${pool.currency})`}
+        hint="Leave empty for any pooled factory tier"
+        error={showErrors ? issues.maxUnitPrice : undefined}
+      >
+        <Input name="maxUnitPrice" inputMode="decimal" placeholder="e.g. 3.15" value={maxUnitPrice} onChange={(e) => setMaxPrice(e.target.value)} />
+      </Field>
+
+      <Checkbox checked={rolloverNext} onCheckedChange={(v) => setRollover(v)} label="Roll into the next pool if this one misses its deadline" />
+
       <Field id="ship-to" label="Ship to">
         <Select value={addressId} onChange={(e) => setAddressId(e.target.value)}>
           {addresses.map((a) => (
@@ -170,36 +197,59 @@ export function OdsJoinPoolForm({ pool, addresses, walletEnabled, walletBalance,
         ) : null}
       </dl>
 
-      <RadioCards
-        legend="Pay deposit from"
-        name="pay"
-        columns={1}
-        value={paySource}
-        onValueChange={(v) => setPay(v as 'wallet' | 'card')}
-        options={[
-          {
-            value: 'wallet',
-            label: 'Wallet',
-            description: (
-              <>
-                Balance {money(walletBalance, pool.currency)}
-                {walletCredit > 0 ? ` · credit ${money(walletCredit, pool.currency)}` : ''}
-              </>
-            ),
-            disabled: !walletEnabled,
-            disabledReason: walletEnabled ? undefined : 'Wallet switched off',
-          },
-          { value: 'card', label: 'Bank transfer', description: 'Reserved now; confirmed when payment arrives.' },
-        ]}
-      />
+      {showPayRadios ? (
+        <RadioCards
+          legend="Pay deposit from"
+          name="pay"
+          columns={1}
+          value={paySource}
+          onValueChange={(v) => setPay(v as 'wallet' | 'card')}
+          options={[
+            {
+              value: 'wallet',
+              label: 'Wallet',
+              description: (
+                <>
+                  Balance {money(walletBalance, pool.currency)}
+                  {walletCredit > 0 ? ` · credit ${money(walletCredit, pool.currency)}` : ''}
+                </>
+              ),
+            },
+            { value: 'card', label: 'Card', description: 'Pay your deposit by card.' },
+          ]}
+        />
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <div className="text-ods-label font-semibold text-ods-navy">Pay deposit from</div>
+          <div className="rounded-ods-control border-2 border-ods-blue bg-ods-blue-tint px-4 py-3 text-ods-table text-ods-navy">
+            {paySource === 'wallet' ? (
+              <div>
+                <div className="font-semibold">Wallet</div>
+                <div className="text-ods-small text-ods-slate tabular-nums">
+                  Balance {money(walletBalance, pool.currency)}
+                  {walletCredit > 0 ? ` · credit ${money(walletCredit, pool.currency)}` : ''}
+                  {!walletEnabled ? ' (wallet switched off)' : ''}
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="font-semibold">Card</div>
+                <div className="text-ods-small text-ods-slate">Pay your deposit by card.</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
-      {paySource === 'wallet' && insufficient ? (
+      {paySource === 'wallet' && !walletEnabled ? (
+        <p className="m-0 text-ods-small text-ods-danger">Wallet payments are switched off right now.</p>
+      ) : paySource === 'wallet' && insufficient ? (
         <p className="m-0 text-ods-small text-ods-danger">
           {walletCredit > 0 ? 'Your wallet balance plus credit limit is below the deposit.' : 'Your wallet balance is below the deposit.'}{' '}
           <Link href="/account/wallet" className="font-semibold underline underline-offset-4">
             Top up
-          </Link>{' '}
-          or pay by bank transfer.
+          </Link>
+          {cardEnabled ? ' or pay by card.' : ' your wallet to pledge.'}
         </p>
       ) : null}
 
@@ -230,17 +280,23 @@ export function OdsJoinPoolForm({ pool, addresses, walletEnabled, walletBalance,
           Join pool · pay {money(m.deposit, pool.currency)} deposit
         </Button>
       ) : paySource === 'wallet' ? (
-        <OdsConfirmCharge
-          label={`Join pool · pay ${money(m.deposit, pool.currency)} deposit`}
-          title={`Join ${pool.code} — deposit from your wallet`}
-          priceCents={m.deposit}
-          balanceCents={walletBalance}
-          creditCents={walletCredit}
-          walletEnabled
-          currency={pool.currency}
-          fullWidth
-          onConfirm={submit}
-        />
+        walletEnabled ? (
+          <OdsConfirmCharge
+            label={`Join pool · pay ${money(m.deposit, pool.currency)} deposit`}
+            title={`Join ${pool.code} — deposit from your wallet`}
+            priceCents={m.deposit}
+            balanceCents={walletBalance}
+            creditCents={walletCredit}
+            walletEnabled
+            currency={pool.currency}
+            fullWidth
+            onConfirm={submit}
+          />
+        ) : (
+          <Button variant="primary" fullWidth disabled disabledReason="Wallet payments are switched off right now.">
+            Wallet payments switched off
+          </Button>
+        )
       ) : (
         <Button
           variant="primary"
@@ -254,7 +310,7 @@ export function OdsJoinPoolForm({ pool, addresses, walletEnabled, walletBalance,
         </Button>
       )}
 
-      <Button variant="secondary" fullWidth onClick={() => writeSaved(pool.code, { qty, savedAt: new Date().toISOString() })}>
+      <Button variant="secondary" fullWidth onClick={() => writeSaved(pool.code, { qty, variant, maxUnitPrice: maxUnitPrice || undefined, rolloverNext, savedAt: new Date().toISOString() })}>
         {saved && saved.qty === qty ? '✓ Saved on this device' : 'Save, decide later'}
       </Button>
 
@@ -292,12 +348,12 @@ export function OdsJoinPoolForm({ pool, addresses, walletEnabled, walletBalance,
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ods-slate">Deposit to pay by bank transfer</dt>
+              <dt className="text-ods-slate">Deposit to pay by card</dt>
               <dd className="m-0 font-semibold text-ods-navy tabular-nums">{money(m.deposit, pool.currency)}</dd>
             </div>
           </dl>
           <p className="m-0 text-ods-small text-ods-slate">
-            Nothing is taken from your wallet. Pay the deposit using the details in your account; your pledge counts as paid once Octopus confirms it.
+            Nothing is taken from your wallet. Your pledge counts as paid once card payment is confirmed.
           </p>
           {err ? (
             <p className="m-0 text-ods-small font-medium text-ods-danger" role="alert">

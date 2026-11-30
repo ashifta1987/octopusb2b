@@ -1,8 +1,17 @@
 'use client';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Icon, NewBadge, Notice } from '@/components/ds';
+import {
+  BRAND_ARTWORK_ROUTE,
+  BRAND_ARTWORK_ROUTE_OPTIONS,
+  BRAND_SURFACES,
+  localTodayIso,
+  validateBrandFields,
+  type BrandArtworkRoute,
+  type BrandFieldErrors,
+} from '@/lib/brand-projects';
 import { createBrandProject, type BrandPayload } from '@/app/(store)/request/brand/actions';
 
 export type BrandProduct = { id: string; title: string; image_url: string | null };
@@ -18,6 +27,9 @@ const MARKETS: [string, string][] = [['AE', 'UAE'], ['SA', 'Saudi Arabia'], ['KW
 const STORES = ['Shopify', 'WooCommerce', 'Not yet'];
 const LOGO = /\.(svg|ai|eps|pdf|png)$/i;
 const STEP_NAMES = ['Product', 'Brand', 'Delivery and stores'];
+const subscribeNoop = () => () => {};
+const getClientToday = () => localTodayIso();
+const getServerToday = () => '';
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" aria-pressed={on} onClick={onClick} className={`inline-flex items-center min-h-11 px-4 rounded-full border text-[14px] font-medium ${on ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-line-strong hover:border-ink'}`}>{children}</button>;
@@ -48,6 +60,11 @@ export function BrandRequestWizard({ products, methods, initialProduct, initialM
   const [useLink, setUseLink] = useState(Boolean(initialDsModel && !initialProduct));
   const [qty, setQty] = useState('');
   const [markets, setMarkets] = useState<string[]>([]);
+  const [brandName, setBrandName] = useState('');
+  const [neededBy, setNeededBy] = useState('');
+  const minDate = useSyncExternalStore(subscribeNoop, getClientToday, getServerToday);
+  const [artworkRoute, setArtworkRoute] = useState<BrandArtworkRoute | ''>('');
+  const [brandCarriers, setBrandCarriers] = useState<string[]>([]);
   const [method, setMethod] = useState(initialMethod ?? '');
   const [packaging, setPackaging] = useState('');
   const [colours, setColours] = useState('');
@@ -59,14 +76,17 @@ export function BrandRequestWizard({ products, methods, initialProduct, initialM
   const [note, setNote] = useState(defaultDsNote);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<BrandFieldErrors>({});
   const [done, setDone] = useState<string | null>(null);
 
   const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const product = products.find((p) => p.id === productId) ?? null;
   const qtyOk = qty === '' || (/^\d+$/.test(qty) && +qty > 0);
+  const todayIso = minDate || localTodayIso();
+  const neededByLiveErr = neededBy.trim() ? validateBrandFields({ brandName: 'ok', artworkRoute: 'send_ready', neededBy }, todayIso).neededBy : undefined;
   const reasons = [
     [!(useLink ? /^https?:\/\/\S+/.test(link) : productId) && (useLink ? 'Paste a product link starting with https://' : 'Choose a product'), !qtyOk && 'Enter the quantity as a whole number', markets.length === 0 && 'Choose at least one target market'].filter(Boolean) as string[],
-    [!method && 'Choose a branding method', !packaging && 'Choose packaging', files.length === 0 && 'Upload your logo'].filter(Boolean) as string[],
+    [!brandName.trim() && 'Enter your brand name', !method && 'Choose a branding method', !artworkRoute && 'Choose an artwork route', !packaging && 'Choose packaging', files.length === 0 && 'Upload your logo', neededByLiveErr].filter(Boolean) as string[],
     [!dest && 'Choose where your stock goes', dest === 'bulk' && !bulkCountry && 'Choose the country for the bulk shipment', stores.length === 0 && 'Tell us about your store'].filter(Boolean) as string[],
   ];
 
@@ -87,6 +107,13 @@ export function BrandRequestWizard({ products, methods, initialProduct, initialM
   async function send() {
     if (!orgId) return;
     setErr(null);
+    const vErrs = validateBrandFields({ brandName, artworkRoute, neededBy }, todayIso);
+    if (Object.keys(vErrs).length > 0) {
+      setFieldErrors(vErrs);
+      setStep(1);
+      return;
+    }
+    setFieldErrors({});
     const paths: string[] = [];
     try {
       const sb = createClient();
@@ -100,11 +127,17 @@ export function BrandRequestWizard({ products, methods, initialProduct, initialM
       setBusy('Sending your request…');
       const payload: BrandPayload = {
         product_id: useLink ? null : productId, product_link: useLink ? link : undefined, quantity: qty || undefined, markets,
-        method, packaging, colours: colours || undefined, logo_paths: paths, stock_destination: dest as 'warehouse' | 'bulk',
+        brand_name: brandName.trim(), needed_by: neededBy.trim() || undefined, artwork_route: artworkRoute as BrandArtworkRoute,
+        brand_carriers: brandCarriers, method, packaging, colours: colours || undefined, logo_paths: paths, stock_destination: dest as 'warehouse' | 'bulk',
         bulk_country: dest === 'bulk' ? bulkCountry : undefined, stores, note: note || undefined,
       };
       const r = await createBrandProject(payload);
-      if (!r.ok) throw new Error(r.error);
+      if (!r.ok) {
+        if (r.code === 'BRAND_NAME_REQUIRED') { setFieldErrors({ brandName: r.error }); setStep(1); }
+        else if (r.code === 'ARTWORK_ROUTE_REQUIRED') { setFieldErrors({ artworkRoute: r.error }); setStep(1); }
+        else if (r.code === 'NEEDED_BY_INVALID' || r.code === 'NEEDED_BY_PAST') { setFieldErrors({ neededBy: r.error }); setStep(1); }
+        throw new Error(r.error);
+      }
       setDone(r.ref);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not send the request.');
@@ -176,6 +209,83 @@ export function BrandRequestWizard({ products, methods, initialProduct, initialM
 
         {step === 1 && (
           <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="mb-brand-name" className="label">Brand name <span className="text-bad" aria-hidden>*</span></label>
+                <input
+                  id="mb-brand-name"
+                  name="brandName"
+                  maxLength={120}
+                  className="input"
+                  value={brandName}
+                  onChange={(e) => {
+                    setBrandName(e.target.value);
+                    if (fieldErrors.brandName) setFieldErrors((x) => ({ ...x, brandName: undefined }));
+                  }}
+                  placeholder="e.g. Nordik Home"
+                />
+                {fieldErrors.brandName && <p className="text-[13px] text-bad mt-1.5" role="alert">{fieldErrors.brandName}</p>}
+              </div>
+              <div>
+                <label htmlFor="mb-needed-by" className="label">Needed-by date</label>
+                <input
+                  id="mb-needed-by"
+                  name="neededBy"
+                  type="date"
+                  min={minDate || undefined}
+                  className="input"
+                  value={neededBy}
+                  onChange={(e) => {
+                    setNeededBy(e.target.value);
+                    if (fieldErrors.neededBy) setFieldErrors((x) => ({ ...x, neededBy: undefined }));
+                  }}
+                />
+                {(fieldErrors.neededBy ?? neededByLiveErr) && <p className="text-[13px] text-bad mt-1.5" role="alert">{fieldErrors.neededBy ?? neededByLiveErr}</p>}
+              </div>
+            </div>
+            <fieldset>
+              <legend className="label">Artwork route <span className="text-bad" aria-hidden>*</span></legend>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {BRAND_ARTWORK_ROUTE_OPTIONS.map((opt) => (
+                  <RadioCard
+                    key={opt.value}
+                    name="artworkRoute"
+                    value={opt.value}
+                    checked={artworkRoute === opt.value}
+                    onChange={() => {
+                      setArtworkRoute(opt.value);
+                      if (fieldErrors.artworkRoute) setFieldErrors((x) => ({ ...x, artworkRoute: undefined }));
+                    }}
+                    title={opt.label}
+                  />
+                ))}
+              </div>
+              {fieldErrors.artworkRoute && <p className="text-[13px] text-bad mt-1.5" role="alert">{fieldErrors.artworkRoute}</p>}
+            </fieldset>
+            <fieldset>
+              <legend className="label">What carries the brand</legend>
+              <div className="grid gap-2 sm:grid-cols-2" data-testid="brand-carriers">
+                {BRAND_SURFACES.map((s) => {
+                  const on = brandCarriers.includes(s.id);
+                  return (
+                    <label
+                      key={s.id}
+                      className={`flex min-h-11 items-center gap-3 rounded-[12px] border px-4 py-2.5 cursor-pointer text-[15px] ${on ? 'border-ink bg-tint shadow-[inset_0_0_0_1px_var(--ink)]' : 'border-line-strong bg-white hover:border-ink'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        name="brandCarriers"
+                        value={s.id}
+                        checked={on}
+                        onChange={() => toggle(brandCarriers, s.id, setBrandCarriers)}
+                        className="w-4 h-4 accent-ink"
+                      />
+                      <span className="font-medium text-ink">{s.id}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
             <fieldset><legend className="label">Branding method <span className="text-bad" aria-hidden>*</span></legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 {[...methods, { key: 'unsure', name: 'Not sure yet', body: 'Your account manager recommends what works for this product.', moq: null, days: null }].map((m) => (
@@ -225,7 +335,7 @@ export function BrandRequestWizard({ products, methods, initialProduct, initialM
 
             <div className="rounded-[12px] border border-line p-4 space-y-4" data-testid="brand-summary">
               <div>{section('Product', 0)}<p className="mt-2 text-[14px] text-black">{useLink ? link : product?.title}{qty ? ` · ${(+qty).toLocaleString('en-US')} units` : ''} · {markets.map((m) => MARKETS.find(([c]) => c === m)?.[1]).join(', ')}</p></div>
-              <div>{section('Brand', 1)}<p className="mt-2 text-[14px] text-black">{[...methods, { key: 'unsure', name: 'Not sure yet' }].find((m) => m.key === method)?.name} · {PACKAGING.find((p) => p.key === packaging)?.name} · {files.length} logo file{files.length === 1 ? '' : 's'}{colours ? ` · ${colours}` : ''}</p></div>
+              <div>{section('Brand', 1)}<p className="mt-2 text-[14px] text-black">{[brandName.trim(), [...methods, { key: 'unsure', name: 'Not sure yet' }].find((m) => m.key === method)?.name, artworkRoute ? BRAND_ARTWORK_ROUTE[artworkRoute] : '', brandCarriers.length ? brandCarriers.join(', ') : '', PACKAGING.find((p) => p.key === packaging)?.name, `${files.length} logo file${files.length === 1 ? '' : 's'}`, colours, neededBy ? `Needed by ${neededBy}` : ''].filter(Boolean).join(' · ')}</p></div>
             </div>
             <div className="rounded-[12px] bg-pearl border border-line p-4 text-[14px]">
               <div className="flex justify-between font-semibold text-ink"><span className="flex items-center gap-2">Make My Brand request <NewBadge /></span><span>Free</span></div>

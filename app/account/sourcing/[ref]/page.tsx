@@ -7,6 +7,7 @@ import { getSiteContent } from '@/lib/content';
 import { parts } from '@/components/store/seo';
 import { PageHeader, Card, EmptyState, Notice, Money, FactoryBadge } from '@/components/ui';
 import { fmtDate, money, COUNTRY_NAMES, humanize } from '@/lib/format';
+import { formatDate } from '@octopus/ui/format';
 import { getSettings, latestTermsId, quoteFactoryMap } from '@/components/account/data';
 import { RealtimeRefresh } from '@/components/account/realtime-refresh';
 import { ApproveQuoteButton } from '@/components/account/approve-quote';
@@ -18,6 +19,7 @@ import { DeclineQuoteButton } from '@/components/account/decline-quote';
 import { STATUS_TONE, TYPE_LABEL, rfqStatus, serviceStatus, serviceType, timelineStep, type SourcingStatus } from '@/lib/sourcing';
 import { rfqLabel } from '@/components/account/sourcing-data';
 import { sourceStatusLabels } from '@/lib/status-labels';
+import { RFQ_TARGET_PRICE_HINT } from '@/app/ods/account/requests/_lib/request-logic';
 
 export const metadata = { title: 'Sourcing request' };
 
@@ -36,7 +38,7 @@ async function SourcingDetailContent({ params }: { params: Promise<{ ref: string
   const sb = await createClient();
   const col = UUID.test(ref) ? 'id' : 'code';
   const [{ data: rfq }, { data: svc }] = await Promise.all([
-    sb.from('rfqs').select('id, code, org_id, product_id, category_id, title, details, quantity, unit, target_price_cents, destination_country, destination_city, incoterm, status, fee_minor, expires_at, created_by, created_at, updated_at, currency').eq(col, ref).maybeSingle(),
+    sb.from('rfqs').select('id, code, org_id, product_id, category_id, title, details, quantity, unit, target_price_cents, needed_by, destination_country, destination_city, incoterm, status, fee_minor, expires_at, created_by, created_at, updated_at, currency').eq(col, ref).maybeSingle(),
     sb.from('service_requests').select('id, code, org_id, service_code, product_id, order_id, status, details, fee_minor, paid_via, report_path, created_by, created_at, updated_at, currency, fx_rate_id').eq(col, ref).maybeSingle(),
   ]);
   if (!rfq && !svc) notFound();
@@ -61,12 +63,12 @@ async function SourcingDetailContent({ params }: { params: Promise<{ ref: string
   let order = null as { id: string; code: string; status: string } | null;
   let docs: { id: string; doc_type: string; number: string; created_at: string }[] = [];
   // CH-1: a request sent from the Shop quote list carries several products (rfq_lines; line 1 = the request row)
-  let lines: { line_no: number; product_id: string | null; title: string; quantity: number; unit: string; notes: string | null }[] = [];
+  let lines: { line_no: number; product_id: string | null; title: string; quantity: number; unit: string; target_price_minor: number | null; notes: string | null }[] = [];
   if (kind === 'rfq') {
     const [{ data: q }, { data: o }, { data: ln }] = await Promise.all([
       sb.from('quotes').select('id, code, unit_price_cents, quantity, incoterm, lead_time_days, shipping_cents, notes, status, valid_until, created_at, currency, moq, sample_price_cents').eq('rfq_id', id).order('unit_price_cents'),
       sb.from('orders').select('id, code, status').eq('rfq_id', id).maybeSingle(),
-      sb.from('rfq_lines').select('line_no, product_id, title, quantity, unit, notes').eq('rfq_id', id).order('line_no'),
+      sb.from('rfq_lines').select('line_no, product_id, title, quantity, unit, target_price_minor, notes').eq('rfq_id', id).order('line_no'),
     ]);
     lines = (ln ?? []) as typeof lines;
     quotes = ((q ?? []) as Quote[]).map((x) => ({ ...x, unit_price_cents: Number(x.unit_price_cents), shipping_cents: Number(x.shipping_cents), sample_price_cents: x.sample_price_cents == null ? null : Number(x.sample_price_cents), total: Number(x.unit_price_cents) * x.quantity + Number(x.shipping_cents) }));
@@ -139,7 +141,15 @@ async function SourcingDetailContent({ params }: { params: Promise<{ ref: string
                 <Item k="Quantity">{Number(req.quantity).toLocaleString('en-US')} {req.unit as string}</Item>
                 <Item k="Destination">{req.destination_country ? `${COUNTRY_NAMES[req.destination_country as string] ?? req.destination_country}${req.destination_city ? `, ${req.destination_city}` : ''}` : '—'}</Item>
                 <Item k="Incoterm">{(req.incoterm as string) || '—'}</Item>
-                <Item k="Target price">{req.target_price_cents ? <Money cents={Number(req.target_price_cents)} currency={req.currency as string} /> : '—'}</Item>
+                <Item k="Target unit price (indicative)">
+                  <span data-testid="rfq-target-price">
+                    {req.target_price_cents != null ? <Money cents={Number(req.target_price_cents)} currency={req.currency as string} /> : <span className="text-muted font-normal">Not set</span>}
+                  </span>
+                  <span className="block text-[12px] font-normal text-muted mt-0.5">{RFQ_TARGET_PRICE_HINT}</span>
+                </Item>
+                <Item k="Needed by">
+                  <span data-testid="rfq-needed-by">{req.needed_by ? formatDate(req.needed_by as string) : <span className="text-muted font-normal">Not set</span>}</span>
+                </Item>
                 <Item k="Expires">{req.expires_at ? fmtDate(req.expires_at as string) : '—'}</Item>
                 {req.details && <div className="sm:col-span-2"><dt className="text-[12px] text-muted">Details</dt><dd className="whitespace-pre-line">{req.details as string}</dd></div>}
               </> : Object.entries(details).filter(([, v]) => v !== '' && v != null).map(([k, v]) => (
@@ -152,20 +162,24 @@ async function SourcingDetailContent({ params }: { params: Promise<{ ref: string
           {lines.length > 1 && (
             <Card title={`Products in this request (${lines.length})`}>
               <div className="overflow-x-auto px-2 pb-4" tabIndex={0} role="region" aria-label="Products in this request">
-                <table className="w-full border-collapse min-w-[480px]" data-testid="rfq-lines">
-                  <thead><tr><th scope="col" className="th">#</th><th scope="col" className="th">Product</th><th scope="col" className="th">Quantity</th><th scope="col" className="th">Notes</th></tr></thead>
+                <table className="w-full border-collapse min-w-[540px]" data-testid="rfq-lines">
+                  <thead><tr><th scope="col" className="th">#</th><th scope="col" className="th">Product</th><th scope="col" className="th">Quantity</th><th scope="col" className="th">Target unit price (indicative)</th><th scope="col" className="th">Notes</th></tr></thead>
                   <tbody>
                     {lines.map((l) => (
                       <tr key={l.line_no}>
                         <td className="td mono">{l.line_no}</td>
                         <td className="td">{l.title}</td>
                         <td className="td mono whitespace-nowrap">{Number(l.quantity).toLocaleString('en-US')} {l.unit}</td>
+                        <td className="td mono whitespace-nowrap" data-testid={`rfq-line-target-${l.line_no}`}>
+                          {l.target_price_minor != null ? <Money cents={Number(l.target_price_minor)} currency={req.currency as string} /> : <span className="text-muted">Not set</span>}
+                        </td>
                         <td className="td text-muted">{l.notes || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              <p className="px-6 pb-3 text-xs text-muted">Target unit price (indicative): {RFQ_TARGET_PRICE_HINT}</p>
             </Card>
           )}
 

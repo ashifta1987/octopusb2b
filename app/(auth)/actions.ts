@@ -11,16 +11,18 @@ import { BRAND } from '@/lib/brand';
 import { safeNext as safeSameSiteNext } from '@/lib/safe-next';
 import { isShopEnabled, customerHome } from '@/lib/shop/flag';
 import { formatCompanyEmailFooter, UAE_ENTITY } from '@/lib/company-entity';
+import { findAuthUserByEmail } from '@/lib/auth-user-lookup';
+import { DUPLICATE_SIGNUP_MESSAGE, isObfuscatedExistingSignup } from '@/lib/customer-auth-gaps';
 
 /**
- * Customer authentication (SPEC §4.1, ADDON-22): email + password only — no Google / social sign-in.
+ * Customer authentication (SPEC §4.1, ADDON-22): email + password + Google OAuth.
  * Server-side so every attempt is rate-limited per IP, counted for the 5-strikes lockout and written to audit_log
  * with the user id and IP.
  */
 
 export type AuthResult =
   | { ok: true; redirect?: string; verify?: boolean }
-  | { ok: false; error: string; lockedUntil?: string | null; remaining?: number | null };
+  | { ok: false; error: string; code?: 'ACCOUNT_EXISTS'; lockedUntil?: string | null; remaining?: number | null };
 
 const Email = z.string().trim().toLowerCase().email().max(254);
 const LOGIN_LIMIT = 10;          // attempts per IP per minute (ADDON-22)
@@ -72,8 +74,8 @@ async function audit(uid: string | null, action: string, meta: { ip: string | nu
 }
 
 async function userIdByEmail(email: string): Promise<string | null> {
-  const { data } = await createAdminClient().from('profiles').select('id').ilike('email', email).limit(1).maybeSingle();
-  return (data?.id as string | undefined) ?? null;
+  const user = await findAuthUserByEmail(email);
+  return user?.id ?? null;
 }
 
 async function sendLockoutAlert(email: string, ip: string | null, minutes: number) {
@@ -165,9 +167,33 @@ export async function customerSignUp(input: { email: string; password: string; n
     options: { emailRedirectTo: `${await siteOrigin()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) return { ok: false, error: error.message };
+  if (isObfuscatedExistingSignup(data)) {
+    return { ok: false, code: 'ACCOUNT_EXISTS', error: DUPLICATE_SIGNUP_MESSAGE };
+  }
   await audit(data.user?.id ?? null, 'auth.sign_up', meta, { method: 'password', provider: 'email' });
   if (data.session) return { ok: true, redirect: onboardingHref(next, landing) };
   return { ok: true, verify: true };
+}
+
+/**
+ * Pre-check for client-side `signInWithOtp({ shouldCreateUser: true })` from the sign-up flow:
+ * keeps the `signup` IP rate limit + staff guard and detects an already-confirmed account (e.g. Google-only)
+ * so the UI can steer to Google / Forgot password instead of silently sending a login OTP.
+ */
+export async function precheckCustomerEmailCodeSignup(input: { email: string }): Promise<AuthResult> {
+  const e = Email.safeParse(input.email);
+  if (!e.success) return { ok: false, error: 'Enter a valid email address.' };
+  const email = e.data;
+  const meta = await getRequestMeta();
+  const limited = await rateLimited('signup', meta.ip);
+  if (limited) return { ok: false, error: limited };
+  const guard = await checkCustomerSignupEmail(email);
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const existing = await findAuthUserByEmail(email);
+  if (existing && (existing.email_confirmed_at || existing.confirmed_at)) {
+    return { ok: false, code: 'ACCOUNT_EXISTS', error: DUPLICATE_SIGNUP_MESSAGE };
+  }
+  return { ok: true };
 }
 
 export type ResetState = { sent: boolean; error?: string } | null;

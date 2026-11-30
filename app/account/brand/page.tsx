@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { requireCustomer } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { fmtDate, COUNTRY_NAMES } from '@/lib/format';
+import { BRAND_ARTWORK_ROUTE } from '@/lib/brand-projects';
+import { formatDate } from '@octopus/ui/format';
 import { PageSkeleton } from '@/components/shell/skeletons';
 import { Pill, Icon, NewBadge } from '@/components/ds';
 
@@ -24,7 +26,7 @@ async function BrandProjects({ searchParams }: { searchParams: Promise<{ project
   const s = await requireCustomer('/account/brand');
   const sp = await searchParams;
   const sb = await createClient();
-  const { data, error } = await sb.from('brand_projects').select('id, ref, product_id, product_link, quantity, method, packaging, logo_paths, stock_destination, bulk_country, status, created_at')
+  const { data, error } = await sb.from('brand_projects').select('id, ref, product_id, product_link, quantity, method, packaging, colours, brand_name, needed_by, artwork_route, brand_carriers, logo_paths, stock_destination, bulk_country, status, created_at')
     .eq('org_id', s.org!.id).order('created_at', { ascending: false });
   if (error) throw new Error(`Could not load your brand projects: ${error.message}`);
   const rows = data ?? [];
@@ -69,9 +71,14 @@ async function BrandProjects({ searchParams }: { searchParams: Promise<{ project
                   <span className="text-[13px] text-muted">Sent {fmtDate(r.created_at as string)}</span>
                 </div>
                 <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 text-[14px]">
+                  <div><dt className="k">Brand name</dt><dd className="mt-0.5">{(r.brand_name as string) || '—'}</dd></div>
                   <div><dt className="k">Product</dt><dd className="mt-0.5">{p ? <Link href={`/p/${p.slug}`} className="text-coral-text font-semibold">{p.title as string}</Link> : (r.product_link as string) ?? '—'}</dd></div>
                   <div><dt className="k">Quantity</dt><dd className="mt-0.5">{r.quantity ? `${Number(r.quantity).toLocaleString('en-US')} units` : 'Your account manager confirms the minimum'}</dd></div>
                   <div><dt className="k">Branding and packaging</dt><dd className="mt-0.5">{[METHOD[r.method as string], PACK[r.packaging as string]].filter(Boolean).join(' · ') || '—'}</dd></div>
+                  <div><dt className="k">Artwork route</dt><dd className="mt-0.5">{r.artwork_route ? (BRAND_ARTWORK_ROUTE[r.artwork_route as string] ?? (r.artwork_route as string)) : '—'}</dd></div>
+                  <div><dt className="k">What carries the brand</dt><dd className="mt-0.5">{((r.brand_carriers ?? []) as string[]).length ? ((r.brand_carriers ?? []) as string[]).join(', ') : '—'}</dd></div>
+                  <div><dt className="k">Product colourway</dt><dd className="mt-0.5">{(r.colours as string) || '—'}</dd></div>
+                  <div><dt className="k">Needed-by date</dt><dd className="mt-0.5">{r.needed_by ? (formatDate(r.needed_by as string) || (r.needed_by as string)) : '—'}</dd></div>
                   <div><dt className="k">Stock goes to</dt><dd className="mt-0.5">{r.stock_destination === 'bulk' ? `Bulk to ${COUNTRY_NAMES[r.bulk_country as string] ?? r.bulk_country}` : 'Octopus warehouse, order by order'}</dd></div>
                 </dl>
                 {logos.length > 0 && (

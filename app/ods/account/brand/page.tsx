@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { PageWrap } from '../_services/ui';
 import { requireAccount } from '../_lib/loaders';
 import { createClient } from '@/lib/supabase/server';
-import { BRAND_METHOD, BRAND_PACK } from '@/lib/brand-projects';
+import { BRAND_ARTWORK_ROUTE, BRAND_METHOD, BRAND_PACK } from '@/lib/brand-projects';
 import { COUNTRY_NAMES } from '@/lib/format';
 import { BRAND_TABS, pickTab } from '../_services/logic';
 import { BrandView, type BrandProject, type BrandState } from './_components/brand-view';
@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: 'Make My Brand' };
 
 type Row = {
   id: string; ref: string; product_id: string | null; product_link: string | null; quantity: number | null; method: string | null; packaging: string | null;
+  colours: string | null; brand_name: string | null; needed_by: string | null; artwork_route: string | null; brand_carriers: string[] | null;
   logo_paths: string[] | null; stock_destination: string | null; bulk_country: string | null; status: string; created_at: string;
 };
 
@@ -32,7 +33,7 @@ export default function BrandPage({ searchParams }: { searchParams: Promise<{ ta
 async function load(orgId: string): Promise<BrandState> {
   const sb = await createClient();
   const { data, error } = await sb.from('brand_projects')
-    .select('id, ref, product_id, product_link, quantity, method, packaging, logo_paths, stock_destination, bulk_country, status, created_at')
+    .select('id, ref, product_id, product_link, quantity, method, packaging, colours, brand_name, needed_by, artwork_route, brand_carriers, logo_paths, stock_destination, bulk_country, status, created_at')
     .eq('org_id', orgId).order('created_at', { ascending: false });
   if (error) return { kind: 'error' };
   const rows = (data ?? []) as Row[];
@@ -51,6 +52,11 @@ async function load(orgId: string): Promise<BrandState> {
       id: r.id, ref: r.ref, status: r.status, createdAt: r.created_at,
       product: p ? { title: p.title, href: p.slug ? `/p/${p.slug}` : null } : null, productLink: r.product_link,
       quantity: r.quantity ? Number(r.quantity) : null,
+      brandName: r.brand_name ?? null,
+      neededBy: r.needed_by ?? null,
+      artworkRoute: r.artwork_route ? (BRAND_ARTWORK_ROUTE[r.artwork_route] ?? r.artwork_route) : null,
+      brandCarriers: r.brand_carriers ?? [],
+      colours: r.colours ?? null,
       branding: [BRAND_METHOD[r.method ?? ''], BRAND_PACK[r.packaging ?? '']].filter(Boolean).join(' · '),
       destination: r.stock_destination === 'bulk' ? `Bulk to ${COUNTRY_NAMES[r.bulk_country ?? ''] ?? r.bulk_country ?? '—'}` : 'Octopus warehouse, order by order',
       logos: (r.logo_paths ?? []).map((path) => ({ path, name: path.split('/').pop()!.replace(/^[0-9a-f-]{36}-/, ''), url: signed.get(path) ?? null })),

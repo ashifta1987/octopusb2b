@@ -13,6 +13,7 @@ export const newAddressSchema = z.object({
 const paySource = z.enum(['wallet', 'card']);
 const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, 'Invalid id');
 const maxUnitPrice = z.string().trim().regex(/^(\d+(\.\d{1,2})?)?$/, 'Enter an amount like 3.10, or leave empty').optional();
+const requiredVariant = z.string().trim().min(1, 'Enter the variant (e.g. colour, plug, or size)').max(120, 'Keep the variant to 120 characters or fewer');
 
 /** Join form. `minPledge` comes from the pool. Address: an existing id, a new address, or none. */
 export function joinSchema(minPledge: number) {
@@ -25,7 +26,7 @@ export function joinSchema(minPledge: number) {
       paySource,
       terms: z.literal(true, { message: 'Please agree to the Group Buy Terms' }),
       termsId: uuid.nullable().optional(),
-      variant: z.string().trim().max(120).optional(),
+      variant: requiredVariant,
       maxUnitPrice,
       rolloverNext: z.boolean().optional(),
     })
@@ -45,7 +46,7 @@ export function startSchema(o: { moq: number; minDays: number; maxDays: number }
       newAddress: newAddressSchema.optional(),
       paySource,
       terms: z.literal(true, { message: 'Please agree to the Group Buy Terms' }),
-      variant: z.string().trim().max(120).optional(),
+      variant: requiredVariant,
       maxUnitPrice,
       rolloverNext: z.boolean().optional(),
     })

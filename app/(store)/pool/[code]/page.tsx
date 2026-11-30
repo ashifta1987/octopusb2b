@@ -18,6 +18,7 @@ import { Countdown } from '@/components/store/pools/countdown';
 import { JoinPoolForm, type AddressOpt } from '@/components/store/pools/join-form';
 import { WithdrawButton, CopyLinkButton } from '@/components/store/pools/pool-actions';
 import { fillTone, pct, poolSettings, priceAt, type PoolSettings } from '@/components/store/pools/shared';
+import { isPoolCardEnabled } from '@/lib/pool-card';
 
 type Params = Promise<{ code: string }>;
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -280,13 +281,14 @@ async function JoinPanel({ pool: p, rules, termsId }: { pool: PoolDetail; rules:
       : <Notice tone="amber">Complete your company profile to join. <Link href={`/onboarding?next=${encodeURIComponent(next)}`} className="underline font-semibold">Finish onboarding</Link></Notice>;
   }
   const sb = await createClient();
-  const [{ data: mine }, { data: addr }, settings, balance, ctx] = await Promise.all([
+  const [{ data: mine }, { data: addr }, settings, balance, ctx, cardEnabled] = await Promise.all([
     sb.from('pool_pledge_mine_view').select('id, qty, status, deposit_minor, balance_minor, currency, pay_source, order_id, order_code, order_total_minor, order_paid_minor, balance_due_at, pool_status')
       .eq('pool_id', p.id).eq('org_id', s.org.id).in('status', ACTIVE).order('joined_at', { ascending: false }).limit(1).maybeSingle(),
     sb.from('addresses').select('id, label, line1, city, country').eq('org_id', s.org.id).order('is_default', { ascending: false }).order('created_at'),
     getSettings(),
     getWalletFunds(p.currency),
     getCurrencyContext(),
+    isPoolCardEnabled(sb),
   ]);
   if (mine) return <MyPledgeCard pledge={mine as MyPledge} pool={p} />;
   if (p.status !== 'open') return <p className="text-[14px] text-muted">This pool is {humanize(p.status).toLowerCase()} and no longer takes pledges. <Link href="/pools" className="text-coral-text font-semibold">See open pools</Link>.</p>;
@@ -296,7 +298,7 @@ async function JoinPanel({ pool: p, rules, termsId }: { pool: PoolDetail; rules:
   return (
     <JoinPoolForm
       pool={{ id: p.id, code: p.code, currency: p.currency, min_pledge: p.min_pledge, filled_qty: p.filled_qty, target_qty: p.target_qty, deposit_pct: p.deposit_pct, tiers: p.tiers, unit: p.product.unit, unitOne: unitOne(p.product.unit) }}
-      addresses={(addr ?? []) as AddressOpt[]} walletEnabled={settings.wallet_enabled} walletBalance={balance.balance} walletCredit={balance.credit} termsId={termsId} company={s.org.name}
+      addresses={(addr ?? []) as AddressOpt[]} walletEnabled={settings.wallet_enabled} cardEnabled={cardEnabled} walletBalance={balance.balance} walletCredit={balance.credit} termsId={termsId} company={s.org.name}
     />
   );
 }

@@ -20,6 +20,7 @@ import { getSettings, getWalletFunds } from '@/components/account/data';
 import { Countdown } from '@/components/store/pools/countdown';
 import type { AddressOpt } from '@/components/store/pools/join-form';
 import { pct, poolSettings, priceAt, type PoolSettings } from '@/components/store/pools/shared';
+import { isPoolCardEnabled } from '@/lib/pool-card';
 import { Container } from '../../_components/blocks';
 import { OdsCopyLinkButton, OdsJoinPoolForm, OdsWithdrawButton } from './_components/join-pool-form';
 
@@ -410,7 +411,7 @@ async function JoinPanel({ pool: p, rules, termsId }: { pool: PoolDetail; rules:
   }
 
   const sb = await createClient();
-  const [{ data: mine }, { data: addr }, settings, balance, ctx] = await Promise.all([
+  const [{ data: mine }, { data: addr }, settings, balance, ctx, cardEnabled] = await Promise.all([
     sb
       .from('pool_pledge_mine_view')
       .select('id, qty, status, deposit_minor, balance_minor, currency, pay_source, order_id, order_code, order_total_minor, order_paid_minor, balance_due_at, pool_status')
@@ -424,6 +425,7 @@ async function JoinPanel({ pool: p, rules, termsId }: { pool: PoolDetail; rules:
     getSettings(),
     getWalletFunds(p.currency),
     getCurrencyContext(),
+    isPoolCardEnabled(sb),
   ]);
 
   if (mine) return <MyPledgeCard pledge={mine as MyPledge} pool={p} />;
@@ -472,6 +474,7 @@ async function JoinPanel({ pool: p, rules, termsId }: { pool: PoolDetail; rules:
       }}
       addresses={(addr ?? []) as AddressOpt[]}
       walletEnabled={settings.wallet_enabled}
+      cardEnabled={cardEnabled}
       walletBalance={balance.balance}
       walletCredit={balance.credit}
       termsId={termsId}

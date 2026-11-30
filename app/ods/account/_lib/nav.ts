@@ -18,6 +18,7 @@ export const ACCOUNT_PATHS = {
   action: '/account/action',
   requests: '/account/requests',
   orders: '/account/orders',
+  pools: '/account/pools',
   turnkey: '/account/turnkey',
   warehouse: '/account/warehouse',
   shipping: '/account/shipping',
@@ -42,7 +43,7 @@ export const ACCOUNT_PATHS = {
 
 export type AccountNavId =
   | 'home' | 'action'
-  | 'requests' | 'orders' | 'turnkey' | 'warehouse' | 'shipping' | 'brand' | 'dropship'
+  | 'requests' | 'orders' | 'pools' | 'turnkey' | 'warehouse' | 'shipping' | 'brand' | 'dropship'
   | 'wallet' | 'invoices'
   | 'settings' | 'support';
 
@@ -94,6 +95,7 @@ export function buildAccountNav({ counts, started, dropshipChildren }: AccountNa
       items: [
         { id: 'requests', label: 'Sourcing requests', href: ACCOUNT_PATHS.requests, count: counts.requests || undefined, notStarted: !started.sourcing },
         { id: 'orders', label: 'Orders', href: ACCOUNT_PATHS.orders, count: counts.orders || undefined },
+        { id: 'pools', label: 'Group buys', href: ACCOUNT_PATHS.pools },
         { id: 'turnkey', label: 'Turnkey projects', href: ACCOUNT_PATHS.turnkey, notStarted: !started.turnkey },
         { id: 'warehouse', label: 'Warehouse (3PL)', href: ACCOUNT_PATHS.warehouse, notStarted: !started.warehouse },
         { id: 'shipping', label: 'Shipping', href: ACCOUNT_PATHS.shipping, notStarted: !started.shipping },
@@ -130,6 +132,7 @@ const PREFIXES: [RegExp, AccountNavId][] = [
   [/^\/account\/action(\/|$)/, 'action'],
   [/^\/account\/(requests|sourcing|rfqs|services)(\/|$)/, 'requests'],
   [/^\/account\/orders(\/|$)/, 'orders'],
+  [/^\/account\/pools(\/|$)/, 'pools'],
   [/^\/account\/turnkey(\/|$)/, 'turnkey'],
   [/^\/account\/warehouse(\/|$)/, 'warehouse'],
   [/^\/account\/shipping(\/|$)/, 'shipping'],
@@ -157,4 +160,4 @@ export function bottomNavCurrent(path: string | null | undefined): 'home' | 'req
 }
 
 /** The phone More sheet: every sidebar item that is not in the bottom bar (+ Browse products, New request, Sign out). */
-export const MORE_SHEET_IDS: readonly AccountNavId[] = ['action', 'turnkey', 'warehouse', 'shipping', 'brand', 'dropship', 'invoices', 'settings', 'support'];
+export const MORE_SHEET_IDS: readonly AccountNavId[] = ['action', 'pools', 'turnkey', 'warehouse', 'shipping', 'brand', 'dropship', 'invoices', 'settings', 'support'];

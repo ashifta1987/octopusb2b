@@ -346,6 +346,7 @@ try {
     'pools.final_price_minor', // customer group-buy tier final price
     'pool_pledge_mine_view.pool_price_minor',
     'pool_pledge_mine_view.final_price_minor',
+    'brand_projects.brand_carriers', // migration 273: where the buyer's brand goes (Logo on product, Retail box…) — buyer's own choice, not a shipping carrier
   ]);
   await as(supportUid, 'aal2');
   const sweepLeaks = [];

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Info, Users } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
+import { Checkbox } from '@octopus/ui/components/checkbox';
 import { Field } from '@octopus/ui/components/field';
+import { Input } from '@octopus/ui/components/input';
 import { Icon } from '@octopus/ui/icon';
 import { Money } from '@octopus/ui/components/money';
 import { QuantityStepper } from '@octopus/ui/components/number-input';
@@ -26,6 +28,8 @@ export type PoolJoinFormProps = {
   /** T5a: Join pool adds a pool line to the cart (deposit held at checkout) and opens the mini-cart. Without it, or while the
    *  cart isn't set up ('cart-not-ready'), Join pool continues to today's join step as in T4. */
   cartAdd?: CartAddFn;
+  /** Whether a card payment provider is currently enabled for pool deposits. */
+  cardEnabled?: boolean;
   /** Fixtures: no navigation, a sample message instead. */
   demo?: boolean;
   headingLevel?: 2 | 3;
@@ -39,9 +43,9 @@ export type PoolJoinFormProps = {
  * T5a: Join pool → cartAdd({ kind: 'pool', refId: pool id, qty }) + the mini-cart. Fallback (no cart yet): TODAY's join flow: the chosen units are stored with today's
  * "Save, decide later" helper (writeSaved → localStorage `octopus.pools.saved`, which today's JoinPoolForm reads as its
  * starting quantity) and the browser goes to `/pool/<code>#join-h`, where the existing form takes the delivery address,
- * the deposit payment (wallet with ConfirmCharge, or bank transfer) and the Group Buy Terms, and calls joinPool().
+ * the deposit payment (wallet with ConfirmCharge, or card when enabled) and the Group Buy Terms, and calls joinPool().
  */
-export function PoolJoinForm({ pool, step: stepProp, initialUnits, continueHref, cartAdd, demo, headingLevel = 2 }: PoolJoinFormProps) {
+export function PoolJoinForm({ pool, step: stepProp, initialUnits, continueHref, cartAdd, cardEnabled = false, demo, headingLevel = 2 }: PoolJoinFormProps) {
   const mini = useMiniCart();
   const [pending, start] = useTransition();
   const [cartHref, setCartHref] = useState<string | null>(null);
@@ -49,6 +53,11 @@ export function PoolJoinForm({ pool, step: stepProp, initialUnits, continueHref,
   const router = useRouter();
   const step = poolStep(stepProp);
   const [units, setUnits] = useState(() => initialUnits ?? snapUnits(defaultUnits(pool), { min: pool.minPledge, step }));
+  const [variant, setVariant] = useState('');
+  const [maxUnitPrice, setMaxUnitPrice] = useState('');
+  const [rolloverNext, setRolloverNext] = useState(false);
+  const [variantErr, setVariantErr] = useState<string | null>(null);
+  const [maxPriceErr, setMaxPriceErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const totals = joinTotals(pool, units);
   const cur = currencyPrefix(pool.currency);
@@ -71,6 +80,42 @@ export function PoolJoinForm({ pool, step: stepProp, initialUnits, continueHref,
           data-testid="join-units"
         />
       </Field>
+      <div className="grid gap-3 ods-tablet:grid-cols-2">
+        <Field id={`shop-pool-var-${pool.id}`} label="Variant" required error={variantErr}>
+          <Input
+            name="variant"
+            maxLength={120}
+            placeholder="Colour, plug or size"
+            value={variant}
+            onChange={(e) => {
+              setVariant(e.target.value);
+              if (variantErr) setVariantErr(null);
+            }}
+          />
+        </Field>
+        <Field
+          id={`shop-pool-max-${pool.id}`}
+          label={`Target unit price (indicative) (${pool.currency})`}
+          hint="Leave empty for any pooled factory tier"
+          error={maxPriceErr}
+        >
+          <Input
+            name="maxUnitPrice"
+            inputMode="decimal"
+            placeholder="e.g. 3.15"
+            value={maxUnitPrice}
+            onChange={(e) => {
+              setMaxUnitPrice(e.target.value);
+              if (maxPriceErr) setMaxPriceErr(null);
+            }}
+          />
+        </Field>
+      </div>
+      <Checkbox
+        checked={rolloverNext}
+        onCheckedChange={setRolloverNext}
+        label="Roll into the next pool if this one misses its deadline"
+      />
       {totals ? (
         <dl className="m-0 flex flex-col gap-2 text-ods-body">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -116,18 +161,41 @@ export function PoolJoinForm({ pool, step: stepProp, initialUnits, continueHref,
           className="self-start"
           data-testid="join-submit"
           onClick={() => {
+            if (!variant.trim()) {
+              setVariantErr('Enter the variant (e.g. colour, plug, or size).');
+              return;
+            }
+            if (maxUnitPrice.trim() && !/^\d+(\.\d{1,2})?$/.test(maxUnitPrice.trim())) {
+              setMaxPriceErr('Enter an amount like 3.10, or leave empty');
+              return;
+            }
+            setVariantErr(null);
+            setMaxPriceErr(null);
             if (demo) {
               setNote(`Sample: this would continue to the join step for ${formatNumber(units)} ${u(units)}.`);
               return;
             }
             const legacy = () => {
-              writeSaved(pool.code, { qty: units, savedAt: new Date().toISOString() });
+              writeSaved(pool.code, {
+                qty: units,
+                variant: variant.trim(),
+                maxUnitPrice: maxUnitPrice.trim() || undefined,
+                rolloverNext,
+                savedAt: new Date().toISOString(),
+              });
               router.push(continueHref);
             };
             if (!cartAdd) return legacy();
             start(async () => {
               setNote(null);
               setCartHref(null);
+              writeSaved(pool.code, {
+                qty: units,
+                variant: variant.trim(),
+                maxUnitPrice: maxUnitPrice.trim() || undefined,
+                rolloverNext,
+                savedAt: new Date().toISOString(),
+              });
               const r = await cartAdd({ kind: 'pool', refId: pool.id, qty: units });
               if (isCartNotReady(r)) return legacy();
               if (!r.ok) return setNote(r.message);
@@ -140,7 +208,11 @@ export function PoolJoinForm({ pool, step: stepProp, initialUnits, continueHref,
         >
           Join pool
         </Button>
-        <p className="m-0 text-ods-small text-ods-slate">Next you choose the delivery address and how to pay the deposit, and accept the Group Buy Terms.</p>
+        <p className="m-0 text-ods-small text-ods-slate">
+          {cardEnabled
+            ? 'Next you can add a delivery address, choose wallet or card for the deposit, and accept the Group Buy Terms.'
+            : 'Next you can add a delivery address, pay the deposit from your wallet, and accept the Group Buy Terms.'}
+        </p>
         <p role="status" aria-live="polite" className={note ? 'm-0 text-ods-small text-ods-slate' : 'sr-only'}>
           {note ?? ''}
           {note && cartHref ? (

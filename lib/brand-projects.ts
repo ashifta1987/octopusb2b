@@ -6,6 +6,66 @@ import { COUNTRY_NAMES } from '@/lib/format';
  */
 export const BRAND_METHOD: Record<string, string> = { pad: 'Pad or silk print', laser: 'Laser engraving', uv: 'UV print', box: 'Branded colour box', inserts: 'Inserts and manuals', unsure: 'Not sure yet' };
 export const BRAND_PACK: Record<string, string> = { standard: 'Plain box with your label', colour_box: 'Branded colour box', gift_box: 'Premium gift box', unsure: 'Not sure yet' };
+export type BrandArtworkRoute = 'send_ready' | 'design_for_me' | 'logo_only';
+export const BRAND_ARTWORK_ROUTE_OPTIONS: readonly { value: BrandArtworkRoute; label: string }[] = [
+  { value: 'send_ready', label: 'Send print-ready artwork' },
+  { value: 'design_for_me', label: 'Design it for me' },
+  { value: 'logo_only', label: 'Logo only' },
+] as const;
+export const BRAND_ARTWORK_ROUTE: Record<string, string> = {
+  send_ready: 'Send print-ready artwork',
+  design_for_me: 'Design it for me',
+  logo_only: 'Logo only',
+};
+export const BRAND_SURFACES = [
+  { id: 'Product print', method: 'pad' as const },
+  { id: 'Retail box', method: 'box' as const },
+  { id: 'Manual', method: 'inserts' as const },
+  { id: 'Master carton marks', method: 'box' as const },
+  { id: 'Barcode / EAN', method: 'inserts' as const },
+] as const;
+
+export type BrandFieldErrors = Partial<Record<'brandName' | 'artworkRoute' | 'neededBy', string>>;
+
+/** Local calendar date YYYY-MM-DD in the caller's timezone. */
+export function localTodayIso(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Validates Make My Brand fields added in migration 273 (pure, unit-tested). */
+export function validateBrandFields(
+  input: { brandName: string; artworkRoute: string; neededBy?: string },
+  todayIso: string = localTodayIso(),
+): BrandFieldErrors {
+  const errs: BrandFieldErrors = {};
+  const name = input.brandName.trim();
+  if (!name) {
+    errs.brandName = 'Enter your brand or label name.';
+  } else if (name.length > 120) {
+    errs.brandName = 'Keep the brand name to 120 characters or fewer.';
+  }
+  if (!['send_ready', 'design_for_me', 'logo_only'].includes(input.artworkRoute)) {
+    errs.artworkRoute = 'Choose how you want to send artwork.';
+  }
+  const nb = (input.neededBy ?? '').trim();
+  if (nb) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nb)) {
+      errs.neededBy = 'Enter a valid needed-by date.';
+    } else {
+      const [y, m, d] = nb.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) {
+        errs.neededBy = 'Enter a valid needed-by date.';
+      } else if (nb < todayIso) {
+        errs.neededBy = 'You cannot submit a request for a date in the past.';
+      }
+    }
+  }
+  return errs;
+}
 export const BRAND_STEPS = ['submitted', 'proof', 'sample', 'quoted', 'production', 'stocked'] as const;
 export const BRAND_STATUS_LABEL: Record<string, string> = {
   submitted: 'Submitted', proof: 'Proof', sample: 'Sample', quoted: 'Quoted', production: 'In production', stocked: 'Stocked', closed: 'Closed',

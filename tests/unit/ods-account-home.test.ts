@@ -17,6 +17,8 @@ describe('ODS T6 · account nav', () => {
     expect(accountNavCurrent('/account/requests/RFQ-1042')).toBe('requests');
     expect(accountNavCurrent('/account/sourcing')).toBe('requests');
     expect(accountNavCurrent('/account/orders/abc')).toBe('orders');
+    expect(accountNavCurrent('/account/pools')).toBe('pools');
+    expect(accountNavCurrent('/account/pools/0b9c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3')).toBe('pools');
     expect(accountNavCurrent('/account/ledger')).toBe('wallet');
     expect(accountNavCurrent('/account/kyc')).toBe('settings');
     expect(accountNavCurrent('/account/dropship/catalogue')).toBe('dropship');
@@ -37,7 +39,7 @@ describe('ODS T6 · account nav', () => {
     expect(groups.map((g) => g.label)).toEqual(['Overview', 'Services', 'Money', 'Account']);
     const flat = groups.flatMap((g) => g.items);
     expect(flat.map((i) => i.label)).toEqual([
-      'Home', 'Action needed', 'Sourcing requests', 'Orders', 'Turnkey projects', 'Warehouse (3PL)', 'Shipping', 'Make My Brand', 'Dropshipping', 'Wallet', 'Invoices', 'Team and settings', 'Support',
+      'Home', 'Action needed', 'Sourcing requests', 'Orders', 'Group buys', 'Turnkey projects', 'Warehouse (3PL)', 'Shipping', 'Make My Brand', 'Dropshipping', 'Wallet', 'Invoices', 'Team and settings', 'Support',
     ]);
     expect(flat.find((i) => i.id === 'action')?.count).toBe(3);
     expect(flat.find((i) => i.id === 'requests')?.count).toBeUndefined();

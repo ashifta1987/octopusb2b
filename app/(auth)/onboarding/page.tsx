@@ -9,6 +9,7 @@ import { COUNTRY_NAMES, mapDbError } from '@/lib/format';
 import { z } from 'zod';
 import Link from 'next/link';
 import { emailIsStaff, isStaffUser } from '@/lib/staff/server';
+import { EMAIL_REPLACED_MESSAGE } from '@/lib/customer-auth-gaps';
 
 export const metadata = { title: 'Create your profile' };
 
@@ -47,11 +48,11 @@ async function refuseStaff(userId: string, email: string | null) {
 }
 
 /** Create profile — required before anything else (SPEC §4.1 step 2). */
-export default function OnboardingPage(props: { searchParams: Promise<{ error?: string; next?: string }> }) {
+export default function OnboardingPage(props: { searchParams: Promise<{ error?: string; next?: string; notice?: string }> }) {
   return <Suspense fallback={<main className="min-h-screen bg-pearl" />}><Onboarding {...props} /></Suspense>;
 }
 
-async function Onboarding({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
+async function Onboarding({ searchParams }: { searchParams: Promise<{ error?: string; next?: string; notice?: string }> }) {
   const s = await getSession();
   const landing = customerHome(await isShopEnabled());
   const next = safeAccountNext((await searchParams).next, landing);
@@ -72,7 +73,7 @@ async function Onboarding({ searchParams }: { searchParams: Promise<{ error?: st
       </main>
     );
   }
-  const { error } = await searchParams;
+  const { error, notice } = await searchParams;
   const types = ['Importer / wholesaler', 'Retailer / e-commerce', 'Contractor / end user', 'Distributor', 'Manufacturer', 'Other'];
   return (
     <main className="min-h-screen bg-pearl px-6 py-10">
@@ -83,6 +84,12 @@ async function Onboarding({ searchParams }: { searchParams: Promise<{ error?: st
         </div>
         <h1 className="text-[28px] font-semibold">Create your profile</h1>
         <p className="text-muted mt-1">We need a few details before you can request quotes or place orders.</p>
+        {notice === 'email-replaced' && (
+          <div role="status" data-testid="email-replaced-notice" className="mt-4 rounded-[12px] border border-line bg-tint px-4 py-3 text-[14px] text-ink">
+            {EMAIL_REPLACED_MESSAGE}{' '}
+            <Link href="/forgot" className="font-semibold underline text-coral-text">Forgot password?</Link>
+          </div>
+        )}
         <form action={save} className="card p-6 mt-6 grid gap-5 sm:grid-cols-2">
           <input type="hidden" name="next" value={next} />
           <div className="sm:col-span-2"><label className="label" htmlFor="full_name">Full name</label><input id="full_name" name="full_name" required className="input" defaultValue={s.profile?.full_name ?? ''} /></div>

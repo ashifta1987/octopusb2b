@@ -84,6 +84,8 @@ test('26 · Make My Brand request: 3 steps, private logo upload, MB reference, p
   await w.getByRole('button', { name: 'UAE', exact: true }).click();
   await w.getByLabel('Quantity (units)').fill('500');
   await w.getByTestId('brand-next').click();
+  await w.locator('input[name="brandName"]').fill('Nova Home');
+  await w.locator('input[name="artworkRoute"][value="logo_only"]').check();
   await w.locator('input[name="method"][value="laser"]').check();
   await w.locator('input[name="packaging"][value="colour_box"]').check();
   await page.locator('#mb-logo').setInputFiles({ name: 'nova-logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>') });

@@ -12,7 +12,7 @@ import { completeSetup, finishMemberProfile } from './actions';
 
 export const metadata = { title: 'Set up your company · Octopus B2B', robots: { index: false, follow: false } };
 
-type SP = Promise<{ next?: string }>;
+type SP = Promise<{ next?: string; notice?: string }>;
 
 /**
  * /welcome/setup (Part 4.5). Served here by proxy.ts only when the ODS theme is on for the visitor AND they are signed in
@@ -53,12 +53,13 @@ async function Setup({ searchParams }: { searchParams: SP }) {
     sb.from('profiles').select('id').eq('id', user.id).maybeSingle(),
     sb.from('org_members').select('org_id').eq('user_id', user.id).limit(1).maybeSingle(),
   ]);
+  const emailReplaced = sp.notice === 'email-replaced';
   const identity = identityFrom(user);
   if (member && profile) redirect(next);
-  if (member) return <SetupMemberView identity={identity} next={next} action={finishMemberProfile} />;
+  if (member) return <SetupMemberView identity={identity} next={next} action={finishMemberProfile} emailReplaced={emailReplaced} />;
 
   const { data: invites } = await sb.rpc('ds_team_invites_for_me');
   if (Array.isArray(invites) && invites.length) redirect(INVITE_FOR_ME);
 
-  return <SetupView identity={identity} next={next} countries={await getSetupCountries()} action={completeSetup} />;
+  return <SetupView identity={identity} next={next} countries={await getSetupCountries()} action={completeSetup} emailReplaced={emailReplaced} />;
 }

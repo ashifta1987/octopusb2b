@@ -178,6 +178,9 @@ export function Workspace({
   const tabEls = useRef(new Map<string, HTMLElement>());
   const widths = useRef(new Map<string, number>());
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  // last value handed to setHiddenIds: an unchanged measurement must not schedule a render at all — during a pending
+  // navigation transition each render replays the queued 'open', which re-runs the layout effect → endless loop (React #185)
+  const hiddenRef = useRef<string[]>([]);
 
   const measure = useCallback(() => {
     const strip = stripRef.current;
@@ -200,7 +203,10 @@ export function Workspace({
       // keep at least the active tab
       if (hidden.length === tabs.length) hidden = tabs.filter((t) => t.id !== activeId).map((t) => t.id);
     }
-    setHiddenIds((prev) => (prev.length === hidden.length && prev.every((x, i) => x === hidden[i]) ? prev : hidden));
+    const prev = hiddenRef.current;
+    if (prev.length === hidden.length && prev.every((x, i) => x === hidden[i])) return;
+    hiddenRef.current = hidden;
+    setHiddenIds(hidden);
   }, []);
 
   useLayoutEffect(() => {

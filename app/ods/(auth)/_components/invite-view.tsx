@@ -6,7 +6,8 @@ import { buttonClass } from '@octopus/ui/styles';
 import { formatDate } from '@octopus/ui/format';
 import { SignOutButton } from '@octopus/ui/components/auth-broadcast';
 import { ROLE_LABELS } from '@/lib/dropship-ds12-shared';
-import type { AcceptInviteResult } from '../invite/actions';
+import { AcceptInviteResult } from '../invite/actions';
+import { EMAIL_REPLACED_MESSAGE } from '@/lib/customer-auth-gaps';
 import { AuthNotice } from './notice';
 import { OdsGoogleButton } from './google-button';
 import { InviteAccept } from './invite-accept';
@@ -28,6 +29,7 @@ export type InviteViewProps = {
   headingLevel?: 1 | 2;
   /** fixtures: no header/main landmarks */
   embedded?: boolean;
+  emailReplaced?: boolean;
 };
 
 /**
@@ -35,7 +37,7 @@ export type InviteViewProps = {
  * Customer team invitations are matched by the signed-in, CONFIRMED e-mail (ds_team_invites_for_me) — the token in the URL
  * is never shown and never trusted (real invite tokens come with invite e-mails later).
  */
-export function InviteView({ state, returnTo, google, invites = [], signedInAs, reason = 'other-email', accept, headingLevel = 1, embedded }: InviteViewProps) {
+export function InviteView({ state, returnTo, google, invites = [], signedInAs, reason = 'other-email', accept, headingLevel = 1, embedded, emailReplaced }: InviteViewProps) {
   const H = `h${headingLevel}` as 'h1' | 'h2';
   const Main = embedded ? 'div' : 'main';
   const loginHref = `/login?next=${encodeURIComponent(returnTo)}&state=invite`;
@@ -137,6 +139,21 @@ export function InviteView({ state, returnTo, google, invites = [], signedInAs, 
       <SetupHeader step={false} embedded={embedded} signedIn={state !== 'signed-out'} />
       <Main id={embedded ? undefined : 'main'} className="flex-1 px-ods-pad-page py-8 ods-tablet:py-12">
         <div className="mx-auto flex w-full max-w-[560px] flex-col gap-5 rounded-ods-card border border-ods-line bg-ods-surface p-5 shadow-ods-card ods-tablet:p-8" data-testid="invite-state" data-state={state} data-reason={state === 'wrong-account' ? reason : undefined}>
+          {emailReplaced ? (
+            <AuthNotice
+              tone="info"
+              title="Google sign-in linked"
+              testId="email-replaced-notice"
+              state="email-replaced"
+              action={
+                <Link href="/forgot" className="inline-flex min-h-ods-control items-center font-semibold text-ods-navy underline underline-offset-2">
+                  Forgot password?
+                </Link>
+              }
+            >
+              {EMAIL_REPLACED_MESSAGE}
+            </AuthNotice>
+          ) : null}
           {body}
         </div>
       </Main>

@@ -5,6 +5,7 @@ import { connection } from 'next/server';
 import { nowIso } from '@/lib/core/account';
 import { Skeleton } from '@octopus/ui/components/states';
 import { getShopViewer } from '@/lib/shop/data';
+import { isPoolCardEnabled } from '@/lib/pool-card';
 import { subscribePoolAlerts } from '@/app/(store)/pools/actions';
 import { loadJoinState, loadPool, resolvePoolCode } from '../_lib/loaders';
 import { PoolPageView } from '../_components/pool-page-view';
@@ -37,6 +38,9 @@ async function Content({ params }: { params: Params }) {
   if (!pool) notFound();
   await connection();
   const now = Date.parse(nowIso());
-  const join = await loadJoinState(pool, { orgId: viewer.org.id, role: viewer.role }, now);
-  return <PoolPageView pool={pool} now={now} join={join} email={viewer.session.email ?? null} notifyAction={subscribePoolAlerts} cartAdd={cartAdd} />;
+  const [join, cardEnabled] = await Promise.all([
+    loadJoinState(pool, { orgId: viewer.org.id, role: viewer.role }, now),
+    isPoolCardEnabled(),
+  ]);
+  return <PoolPageView pool={pool} now={now} join={join} email={viewer.session.email ?? null} notifyAction={subscribePoolAlerts} cartAdd={cartAdd} cardEnabled={cardEnabled} />;
 }

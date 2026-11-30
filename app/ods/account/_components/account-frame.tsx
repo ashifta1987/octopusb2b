@@ -47,6 +47,7 @@ export const ACCOUNT_NAV_ICONS: Record<AccountNavId, LucideIcon> = {
   action: Flag,
   requests: Box,
   orders: Truck,
+  pools: Users,
   turnkey: Layers,
   warehouse: Package,
   shipping: Truck,

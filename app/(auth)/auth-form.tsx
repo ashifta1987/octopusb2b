@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { onboardingHref } from '@/lib/signup-service';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/cn';
-import { checkCustomerSignupEmail, staffRedirectAfterCustomerSignIn } from '@/lib/staff/customer-guard';
-import { customerSignIn, customerSignUp } from './actions';
+import { staffRedirectAfterCustomerSignIn } from '@/lib/staff/customer-guard';
+import { customerSignIn, customerSignUp, precheckCustomerEmailCodeSignup } from './actions';
 
 type Step = 'email' | 'verify';
 
@@ -21,13 +21,14 @@ export function AuthForm({ initialMode, next, initialError, google = false, desi
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(initialError ?? null);
+  const [accountExists, setAccountExists] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const callback = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   // Google (customers only, owner decision 5 Nov 2026) — Supabase OAuth; /auth/callback blocks staff emails
   async function signInWithGoogle() {
-    setErr(null); setBusy(true);
+    setErr(null); setAccountExists(false); setBusy(true);
     const redirectTo = `${window.location.origin}/auth/callback?via=google&next=${encodeURIComponent(mode === 'signup' ? onboardingHref(next) : next)}`;
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } });
     if (error) { setBusy(false); setErr(/not enabled/i.test(error.message) ? 'Google sign-in is not available right now. Use your email instead.' : error.message); }
@@ -36,17 +37,21 @@ export function AuthForm({ initialMode, next, initialError, google = false, desi
   // Email + password go through server actions: per-IP rate limit, 5-strikes lockout and audit log (ADDON-22).
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setErr(null); setInfo(null); setBusy(true);
+    setErr(null); setAccountExists(false); setInfo(null); setBusy(true);
     try {
+      const normalized = email.trim().toLowerCase();
       if (mode === 'signup') {
         if (password.length < 8 || !/\d/.test(password)) throw new Error('Password needs at least 8 characters, with a number.');
-        const r = await customerSignUp({ email, password, next });
-        if (!r.ok) throw new Error(r.error);
+        const r = await customerSignUp({ email: normalized, password, next });
+        if (!r.ok) {
+          if (r.code === 'ACCOUNT_EXISTS') setAccountExists(true);
+          throw new Error(r.error);
+        }
         if (r.redirect) return router.push(r.redirect);
         setStep('verify');
-        setInfo(`We sent a 6-digit code to ${email}.`);
+        setInfo(`We sent a 6-digit code to ${normalized}.`);
       } else {
-        const r = await customerSignIn({ email, password, next });
+        const r = await customerSignIn({ email: normalized, password, next });
         if (!r.ok) {
           const until = r.lockedUntil ? new Date(r.lockedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
           throw new Error(r.error + (until ? ` Try again after ${until}.` : '') + (typeof r.remaining === 'number' && r.remaining > 0 && r.remaining < 3 ? ` ${r.remaining} attempt${r.remaining === 1 ? '' : 's'} left before the account is locked.` : ''));
@@ -57,15 +62,20 @@ export function AuthForm({ initialMode, next, initialError, google = false, desi
   }
 
   async function emailCode() {
-    setErr(null); setBusy(true);
+    setErr(null); setAccountExists(false); setBusy(true);
+    const normalized = email.trim().toLowerCase();
     if (mode === 'signup') {
-      const guard = await checkCustomerSignupEmail(email);
-      if (!guard.ok) { setBusy(false); return setErr(guard.error); }
+      const pre = await precheckCustomerEmailCodeSignup({ email: normalized });
+      if (!pre.ok) {
+        setBusy(false);
+        if (pre.code === 'ACCOUNT_EXISTS') setAccountExists(true);
+        return setErr(pre.error);
+      }
     }
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: callback(), shouldCreateUser: mode === 'signup' } });
+    const { error } = await sb.auth.signInWithOtp({ email: normalized, options: { emailRedirectTo: callback(), shouldCreateUser: mode === 'signup' } });
     setBusy(false);
     if (error) return setErr(error.message);
-    setStep('verify'); setInfo(`We sent a 6-digit code to ${email}.`);
+    setStep('verify'); setInfo(`We sent a 6-digit code to ${normalized}.`);
   }
 
   async function verify(e: React.FormEvent) {
@@ -91,7 +101,7 @@ export function AuthForm({ initialMode, next, initialError, google = false, desi
       )}
       {!design && <div className="grid grid-cols-2 bg-fill rounded-[10px] p-1 mb-7" role="tablist">
         {(['signup', 'login'] as const).map((m) => (
-          <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setStep('email'); setErr(null); }}
+          <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setStep('email'); setErr(null); setAccountExists(false); }}
             className={cn('min-h-11 rounded-[8px] font-semibold', mode === m ? 'bg-white shadow-sm text-ink' : 'text-muted')}>{m === 'signup' ? 'Sign up' : 'Log in'}</button>
         ))}
       </div>}
@@ -123,6 +133,18 @@ export function AuthForm({ initialMode, next, initialError, google = false, desi
               {mode === 'signup' && <p className="text-sm text-muted mt-2">At least 8 characters, with a number.</p>}
             </div>
             {err && <p className="text-sm text-bad" role="alert">{err}</p>}
+            {accountExists && (
+              <div className="rounded-[10px] border border-line bg-pearl p-3.5 space-y-2.5" data-testid="existing-account-actions">
+                <button type="button" onClick={signInWithGoogle} disabled={busy || !google} title={!google ? 'Google sign-in is not available right now.' : undefined} className="btn btn-ghost w-full min-h-11">
+                  Continue with Google
+                </button>
+                <div className="text-center">
+                  <Link href="/forgot" className="inline-flex min-h-9 items-center text-sm font-semibold text-coral-text underline">
+                    Forgot password?
+                  </Link>
+                </div>
+              </div>
+            )}
             <button className={cn('btn btn-primary w-full min-h-[50px]', design && 'min-h-[54px] text-[17px]')} disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account with email' : 'Log in'}</button>
             <button type="button" onClick={emailCode} disabled={!email || busy} className="w-full min-h-11 text-sm font-semibold text-coral-text disabled:opacity-50">Email me a 6-digit code instead</button>
           </form>

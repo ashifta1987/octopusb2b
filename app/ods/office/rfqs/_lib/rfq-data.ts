@@ -12,7 +12,7 @@ import 'server-only';
  * Supplier names: ONLY when suppliers:view (withSuppliers = today's helper; otherwise never called).
  */
 import { createClient } from '@/lib/supabase/server';
-import { withSuppliers } from '@/components/backoffice/hidden-columns';
+import { withHiddenColumns, withSuppliers } from '@/components/backoffice/hidden-columns';
 import { one } from '@/components/backoffice/server-utils';
 import { COUNTRY_NAMES } from '@/lib/format';
 import type { DivisionScope } from '@/lib/divisions/scope';
@@ -96,14 +96,17 @@ export async function loadRfqList(scope: DivisionScope, query: RfqQuery, nowMs: 
   const kpisP = loadRfqKpis(scope, nowMs).catch(() => ({ counts: null, late48: null }) as RfqKpis);
   const q = sb
     .from('rfqs')
-    .select('id, code, title, quantity, unit, target_price_cents, currency, destination_country, destination_city, status, created_at, expires_at, org_id, assigned_to, organizations(name, city, country), quotes(id, status)');
+    .select('id, code, title, quantity, unit, target_price_cents, currency, destination_country, destination_city, status, created_at, expires_at, org_id, organizations(name, city, country), quotes(id, status)');
   const { data, error } = await (scope.all ? q : q.eq('division_id', scope.division.id))
     .in('status', [...TAB_STATUSES[query.f]])
     .order('created_at', { ascending: tabAscending(query.f) })
     .limit(200);
   const kpis = await kpisP;
   if (error) return { ok: false, error: 'We couldn’t load the requests. Try again.', kpis };
-  const rows = (data ?? []) as Record<string, unknown>[];
+  // rfqs.assigned_to is customer-hidden (migration 195): the session read can't select it, so merge it via the service
+  // role for the rows RLS already returned (owner is optional — on failure it shows as unassigned)
+  const rows = await withHiddenColumns('rfqs', (data ?? []) as Record<string, unknown>[], 'assigned_to')
+    .catch(() => (data ?? []) as Record<string, unknown>[]);
   const ids = rows.map((r) => r.id as string);
   const [lines, owners] = await Promise.all([linesByRfq(sb, ids).catch(() => null), ownerNames(sb, rows.map((r) => (r.assigned_to as string | null) ?? null)).catch(() => new Map<string, string>())]);
   return { ok: true, kpis, updatedAt: new Date(nowMs).toISOString(), rows: rows.map((r) => toRow(r, lines, owners, nowMs)) };
@@ -164,6 +167,7 @@ export type RfqRecordVM = {
   status: string;
   createdAt: string;
   expiresAt: string | null;
+  neededBy?: string | null;
   quantity: number;
   unit: string;
   targetMinor: number | null;
@@ -188,12 +192,14 @@ export type SupplierOption = { id: string; label: string; disabled?: boolean };
 /** Today's record read + customer name / owner / lines / order. null → notFound (RLS hides it or it doesn't exist). */
 export async function loadRfqRecord(id: string): Promise<RfqRecordVM | null> {
   const sb = await createClient();
-  const { data: r } = await sb
+  const { data: rr } = await sb
     .from('rfqs')
-    .select('id, code, title, details, quantity, unit, target_price_cents, destination_country, destination_city, incoterm, status, fee_minor, currency, created_at, expires_at, org_id, assigned_to, product_id, organizations(name, city, country, kyc_status), categories(name), products(id, title, slug, product_specs(name, value, sort))')
+    .select('id, code, title, details, quantity, unit, target_price_cents, needed_by, destination_country, destination_city, incoterm, status, fee_minor, currency, created_at, expires_at, org_id, product_id, organizations(name, city, country, kyc_status), categories(name), products(id, title, slug, product_specs(name, value, sort))')
     .eq('id', id)
     .maybeSingle();
-  if (!r) return null;
+  if (!rr) return null;
+  // rfqs.assigned_to is customer-hidden (migration 195): merged via the service role for this RLS-visible row only
+  const r = (await withHiddenColumns('rfqs', [rr as Record<string, unknown>], 'assigned_to').catch(() => [rr as Record<string, unknown>]))[0] as typeof rr & { assigned_to?: string | null };
   const [ln, ord, owners] = await Promise.all([
     sb.from('rfq_lines').select('line_no, title, quantity, unit, target_price_minor, customisation, notes, product_id').eq('rfq_id', id).order('line_no'),
     sb.from('orders').select('id, code, status').eq('rfq_id', id).maybeSingle(),
@@ -211,6 +217,7 @@ export async function loadRfqRecord(id: string): Promise<RfqRecordVM | null> {
     status: rfqStatusName(r.status as string),
     createdAt: r.created_at as string,
     expiresAt: (r.expires_at as string | null) ?? null,
+    neededBy: (r.needed_by as string | null) ?? null,
     quantity: base.quantity,
     unit: base.unit,
     targetMinor: base.target_price_cents,

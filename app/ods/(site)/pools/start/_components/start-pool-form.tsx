@@ -25,6 +25,7 @@ export type StartPoolProps = {
   rules: { minDays: number; maxDays: number; defaultDays: number; depositPct: number; minPledge: number; maxBuyers: number };
   addresses: AddressOpt[];
   walletEnabled: boolean;
+  cardEnabled?: boolean;
   walletBalance: number;
   walletCredit?: number;
   company: string;
@@ -34,16 +35,21 @@ export type StartPoolProps = {
  * ODS Start a pool form (`/pools/start`): uses ODS Card/Field/Input/Select/RadioCards/Checkbox/Modal
  * and calls the exact existing `startPool` action.
  */
-export function OdsStartPoolForm({ product: pr, rules, addresses, walletEnabled, walletBalance, walletCredit = 0, company }: StartPoolProps) {
+export function OdsStartPoolForm({ product: pr, rules, addresses, walletEnabled, cardEnabled = false, walletBalance, walletCredit = 0, company }: StartPoolProps) {
   const router = useRouter();
   const picks = [...new Set([pr.moq, ...pr.tiers.map((t) => t.min_qty).filter((q) => q >= pr.moq)])].sort((a, b) => a - b).slice(0, 4);
   const [target, setTarget] = useState(String(picks[1] ?? pr.moq));
   const [days, setDays] = useState(String(rules.defaultDays));
   const [minPledge, setMinPledge] = useState(String(Math.min(rules.minPledge, pr.moq)));
   const [qty, setQty] = useState(String(Math.max(Math.min(rules.minPledge, pr.moq), Math.round(pr.moq / 5))));
+  const [variant, setVariant] = useState('');
+  const [maxUnitPrice, setMaxUnitPrice] = useState('');
+  const [rolloverNext, setRolloverNext] = useState(false);
   const [addressId, setAddressId] = useState<string>(addresses[0]?.id ?? 'new');
   const [na, setNa] = useState<Record<string, string>>({ country: '' });
-  const [paySource, setPay] = useState<'wallet' | 'card'>(walletEnabled ? 'wallet' : 'card');
+  const showPayRadios = cardEnabled && walletEnabled;
+  const [payChoice, setPay] = useState<'wallet' | 'card'>(walletEnabled || !cardEnabled ? 'wallet' : 'card');
+  const paySource: 'wallet' | 'card' = !cardEnabled ? 'wallet' : walletEnabled ? payChoice : 'card';
   const [terms, setTerms] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [confirmTransfer, setConfirmTransfer] = useState(false);
@@ -56,6 +62,9 @@ export function OdsStartPoolForm({ product: pr, rules, addresses, walletEnabled,
     days,
     minPledge,
     qty,
+    variant,
+    maxUnitPrice,
+    rolloverNext,
     addressId: addressId === 'none' ? '' : addressId,
     newAddress: addressId === 'new' ? { label: na.label, line1: na.line1 ?? '', city: na.city ?? '', postal_code: na.postal_code, country: na.country ?? '' } : undefined,
     paySource,
@@ -147,6 +156,17 @@ export function OdsStartPoolForm({ product: pr, rules, addresses, walletEnabled,
             <Input inputMode="numeric" className="tabular-nums" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d]/g, ''))} />
           </Field>
 
+          <div className="grid gap-4 ods-tablet:grid-cols-2">
+            <Field id="variant" label="Variant" required error={errOf('variant')}>
+              <Input name="variant" maxLength={120} placeholder="Colour, plug or size" value={variant} onChange={(e) => setVariant(e.target.value)} />
+            </Field>
+            <Field id="maxUnitPrice" label={`Target unit price (indicative) (${pr.currency})`} hint="Leave empty for any pooled factory tier" error={errOf('maxUnitPrice')}>
+              <Input name="maxUnitPrice" inputMode="decimal" placeholder="e.g. 3.15" value={maxUnitPrice} onChange={(e) => setMaxUnitPrice(e.target.value)} />
+            </Field>
+          </div>
+
+          <Checkbox checked={rolloverNext} onCheckedChange={setRolloverNext} label="Roll into the next pool if this one misses its deadline" />
+
           <Field id="start-ship" label="Ship to">
             <Select value={addressId} onChange={(e) => setAddressId(e.target.value)}>
               {addresses.map((a) => (
@@ -183,35 +203,58 @@ export function OdsStartPoolForm({ product: pr, rules, addresses, walletEnabled,
             </div>
           </dl>
 
-          <RadioCards
-            legend="Pay deposit from"
-            name="spay"
-            value={paySource}
-            onValueChange={(v) => setPay(v as 'wallet' | 'card')}
-            options={[
-              {
-                value: 'wallet',
-                label: 'Wallet',
-                description: (
-                  <>
-                    Balance {money(walletBalance, pr.currency)}
-                    {walletCredit > 0 ? ` · credit ${money(walletCredit, pr.currency)}` : ''}
-                  </>
-                ),
-                disabled: !walletEnabled,
-                disabledReason: walletEnabled ? undefined : 'Wallet switched off',
-              },
-              { value: 'card', label: 'Bank transfer', description: 'Reserve now and transfer by bank.' },
-            ]}
-          />
+          {showPayRadios ? (
+            <RadioCards
+              legend="Pay deposit from"
+              name="spay"
+              value={paySource}
+              onValueChange={(v) => setPay(v as 'wallet' | 'card')}
+              options={[
+                {
+                  value: 'wallet',
+                  label: 'Wallet',
+                  description: (
+                    <>
+                      Balance {money(walletBalance, pr.currency)}
+                      {walletCredit > 0 ? ` · credit ${money(walletCredit, pr.currency)}` : ''}
+                    </>
+                  ),
+                },
+                { value: 'card', label: 'Card', description: 'Pay your deposit by card.' },
+              ]}
+            />
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <div className="text-ods-label font-semibold text-ods-navy">Pay deposit from</div>
+              <div className="rounded-ods-control border-2 border-ods-blue bg-ods-blue-tint px-4 py-3 text-ods-table text-ods-navy">
+                {paySource === 'wallet' ? (
+                  <div>
+                    <div className="font-semibold">Wallet</div>
+                    <div className="text-ods-small text-ods-slate tabular-nums">
+                      Balance {money(walletBalance, pr.currency)}
+                      {walletCredit > 0 ? ` · credit ${money(walletCredit, pr.currency)}` : ''}
+                      {!walletEnabled ? ' (wallet switched off)' : ''}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="font-semibold">Card</div>
+                    <div className="text-ods-small text-ods-slate">Pay your deposit by card.</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
-          {paySource === 'wallet' && walletBalance + walletCredit < m.deposit ? (
+          {paySource === 'wallet' && !walletEnabled ? (
+            <p className="m-0 text-ods-small text-ods-danger">Wallet payments are switched off right now.</p>
+          ) : paySource === 'wallet' && walletBalance + walletCredit < m.deposit ? (
             <p className="m-0 text-ods-small text-ods-danger">
               Wallet balance is below the deposit.{' '}
               <Link href="/account/wallet" className="font-semibold underline underline-offset-4">
                 Top up
-              </Link>{' '}
-              or pay by bank transfer.
+              </Link>
+              {cardEnabled ? ' or pay by card.' : ' your wallet to pledge.'}
             </p>
           ) : null}
 
@@ -242,17 +285,23 @@ export function OdsStartPoolForm({ product: pr, rules, addresses, walletEnabled,
               Open pool · pay {money(m.deposit, pr.currency)} deposit
             </Button>
           ) : paySource === 'wallet' ? (
-            <OdsConfirmCharge
-              label={`Open pool · pay ${money(m.deposit, pr.currency)} deposit`}
-              title="Open the pool — deposit from your wallet"
-              priceCents={m.deposit}
-              balanceCents={walletBalance}
-              creditCents={walletCredit}
-              walletEnabled
-              currency={pr.currency}
-              fullWidth
-              onConfirm={submit}
-            />
+            walletEnabled ? (
+              <OdsConfirmCharge
+                label={`Open pool · pay ${money(m.deposit, pr.currency)} deposit`}
+                title="Open the pool — deposit from your wallet"
+                priceCents={m.deposit}
+                balanceCents={walletBalance}
+                creditCents={walletCredit}
+                walletEnabled
+                currency={pr.currency}
+                fullWidth
+                onConfirm={submit}
+              />
+            ) : (
+              <Button variant="primary" fullWidth disabled disabledReason="Wallet payments are switched off right now.">
+                Wallet payments switched off
+              </Button>
+            )
           ) : (
             <Button variant="primary" fullWidth loading={pending} loadingText="Opening…" onClick={() => setConfirmTransfer(true)}>
               Open pool · reserve {money(m.deposit, pr.currency)} deposit
@@ -288,7 +337,7 @@ export function OdsStartPoolForm({ product: pr, rules, addresses, walletEnabled,
         }
       >
         <p className="m-0 text-ods-body text-ods-text">
-          Open the pool and reserve your {fmt(q)} {pr.unit} pledge? Pay the {money(m.deposit, pr.currency)} deposit by bank transfer; your pledge counts once Octopus confirms it.
+          Open the pool and reserve your {fmt(q)} {pr.unit} pledge? Pay the {money(m.deposit, pr.currency)} deposit by card; your pledge counts once payment is confirmed.
         </p>
       </Modal>
     </form>

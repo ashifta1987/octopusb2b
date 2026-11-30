@@ -15,6 +15,7 @@ export type BrandProject = {
   id: string; ref: string; status: string; createdAt: string;
   product: { title: string; href: string | null } | null; productLink: string | null;
   quantity: number | null; branding: string; destination: string;
+  brandName?: string | null; neededBy?: string | null; artworkRoute?: string | null; brandCarriers?: string[]; colours?: string | null;
   logos: { path: string; name: string; url: string | null }[];
 };
 export type BrandState = { kind: 'ready'; projects: BrandProject[] } | { kind: 'loading' } | { kind: 'error' };
@@ -24,9 +25,14 @@ const STEPS = [['submitted', 'Submitted'], ['proof', 'Proof'], ['sample', 'Sampl
 function ProjectFacts({ p }: { p: BrandProject }) {
   return (
     <Facts items={[
+      ['Brand name', p.brandName || '—'],
       ['Product', p.product ? (p.product.href ? <TextLink href={p.product.href}>{p.product.title}</TextLink> : p.product.title) : p.productLink ?? '—'],
       ['Quantity', p.quantity ? `${formatNumber(p.quantity)} units` : 'Your account manager confirms the minimum'],
       ['Branding and packaging', p.branding || '—'],
+      ['Artwork route', p.artworkRoute || '—'],
+      ['What carries the brand', p.brandCarriers?.length ? p.brandCarriers.join(', ') : '—'],
+      ['Product colourway', p.colours || '—'],
+      ['Needed-by date', p.neededBy ? (formatDate(p.neededBy) || p.neededBy) : '—'],
       ['Stock goes to', p.destination],
     ]} />
   );
