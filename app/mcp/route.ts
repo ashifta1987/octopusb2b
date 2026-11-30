@@ -211,7 +211,7 @@ const handler = createMcpHandler((server) => {
             let q = supabase
                 .from(cfg.table)
                 .select(cfg.columns)
-                .eq("status", "published")
+                .eq("status", "live")
                 .order("sort_rank")
                 .limit(limit);
 
