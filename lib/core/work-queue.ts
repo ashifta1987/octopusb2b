@@ -21,10 +21,12 @@ const ago = (iso: string) => {
 };
 const orgName = (o: unknown) => ((Array.isArray(o) ? o[0] : o) as { name?: string } | null)?.name ?? 'Customer';
 
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
 /** `scope` (divisions step 4): one division narrows every list and count; company-wide items (wallet top-ups) show under "All divisions" only. */
-export async function getWorkQueue(s: Session, scope?: DivisionScope) {
+export async function getWorkQueue(s: Session, scope?: DivisionScope, client?: ServerClient) {
   const div = scope && !scope.all ? scope.division : null;
-  const sb = await createClient();
+  const sb = client ?? await createClient();
   const isOwner = s.isAdmin;
   const isManager = s.roles.includes('account_manager');
   const today = new Date(); today.setHours(23, 59, 59, 999);

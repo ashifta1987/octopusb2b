@@ -2,6 +2,8 @@ import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { supabase, ok, fail } from "@/lib/mcp/supabase";
 import { TABLES, MAX_ROWS, centsToUsd } from "@/lib/mcp/config";
+import { resolveSession } from "@/lib/mcp/session";
+import { getWorkQueue } from "@/lib/core/work-queue";
 
 type Row = Record<string, unknown>;
 
@@ -223,6 +225,98 @@ const handler = createMcpHandler((server) => {
             const { data, error } = await q;
             if (error) return fail(error.message);
             return ok({ count: data?.length ?? 0, projects: data ?? [] });
+        }
+    );
+    server.registerTool(
+        "get_work_queue",
+        {
+            title: "Get the back office work queue",
+            description:
+                "Everything customers are currently waiting on across Sourcing, Dropshipping, 3PL warehouse " +
+                "and Make My Brand — the same list and the same four headline counts shown on the Work queue " +
+                "page of the Octopus B2B back office. Use this whenever the user asks what is pending, what " +
+                "needs approval, what is late, or what they should work on. Returns, per item: the customer, " +
+                "the service, the reference (e.g. RFQ-1009), the item and quantity, a plain-language next " +
+                "action, the due date and how long it has been waiting. Counts and ages are as of now.",
+            inputSchema: z.object({
+                service: z
+                    .enum(["sourcing", "dropship", "warehouse", "brand", "wallet"])
+                    .optional()
+                    .describe("Only items for one service line"),
+                owner_only: z
+                    .boolean()
+                    .optional()
+                    .describe("Only items that need the owner's approval"),
+                late_only: z.boolean().optional().describe("Only items that are due today or overdue"),
+                limit: z.number().int().min(1).max(MAX_ROWS).default(25),
+            }),
+        },
+        async ({ service, owner_only, late_only, limit }) => {
+            const session = await resolveSession();
+            const { items, stats } = await getWorkQueue(session, undefined, supabase);
+
+            let rows = items;
+            if (service) rows = rows.filter((i) => i.service === service);
+            if (owner_only) rows = rows.filter((i) => i.owner);
+            if (late_only) rows = rows.filter((i) => i.late);
+
+            // Headline counts are always for the whole queue, never the filtered view —
+            // they must match the Today strip on the Work queue page, so use the same stats it renders.
+            // ("Waiting for customer" there is quoted RFQs awaiting the buyer, not items labelled "Waiting".)
+            const summary = {
+                open_items: stats.open,
+                need_owner_approval: stats.needOwner,
+                waiting_for_customer: stats.waitingCustomer,
+                due_today_or_late: stats.dueOrLate,
+            };
+
+            return ok({
+                summary,
+                showing: Math.min(rows.length, limit),
+                of: rows.length,
+                items: rows.slice(0, limit).map((i) => ({
+                    reference: i.ref,
+                    customer: i.customer,
+                    service: i.service,
+                    item: i.item,
+                    what_is_needed: i.needed,
+                    due: i.due,
+                    due_label: i.dueLabel,
+                    age: i.age,
+                    late: i.late,
+                    needs_owner_approval: i.owner,
+                })),
+            });
+        }
+    );
+
+    server.registerTool(
+        "get_integrations_health",
+        {
+            title: "Integrations health",
+            description:
+                "Configuration state of the Octopus B2B integrations (Octopus Dropship, YunExpress, 4PX and " +
+                "any others), plus the count of bank transfers waiting to be confirmed. Use when the user asks " +
+                "whether an integration is connected, why shipping rates are unavailable, or what is not set up yet.",
+            inputSchema: z.object({}),
+        },
+        async () => {
+            const { data, error } = await supabase
+                .from("integrations")
+                .select("code, name, status, updated_at")
+                .order("code");
+            if (error) return fail(error.message);
+
+            const { count } = await supabase
+                .from("wallet_topups")
+                .select("id", { count: "exact", head: true })
+                .eq("status", "pending")
+                .eq("method", "bank_transfer");
+
+            return ok({
+                integrations: data ?? [],
+                bank_transfers_to_confirm: count ?? 0,
+            });
         }
     );
 });
