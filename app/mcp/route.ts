@@ -10,11 +10,15 @@ type Row = Record<string, unknown>;
 /**
  * Octopus B2B — remote MCP server (READ ONLY)
  *
- * Endpoint: https://hostoctopus.com/mcp
+ * Endpoint: https://www.hostoctopus.com/mcp
  * Auth:     shared secret in the x-api-key header
- * Built for mcp-handler v2 / @modelcontextprotocol/server v2 / zod 4.
  *
- * No insert, update, delete or RPC call anywhere in this file.
+ * Catalogue tools are public-facing data. get_work_queue and
+ * get_integrations_health read BACK-OFFICE data and run as the owner via
+ * resolveSession() — the shared key therefore unlocks owner-level business
+ * data, not just the catalogue. Treat OCTOPUS_MCP_KEY as an owner password.
+ *
+ * Still no insert, update, delete or RPC call anywhere in this file.
  */
 
 const handler = createMcpHandler((server) => {
@@ -301,6 +305,7 @@ const handler = createMcpHandler((server) => {
             inputSchema: z.object({}),
         },
         async () => {
+            await resolveSession();
             const { data, error } = await supabase
                 .from("integrations")
                 .select("code, name, status, updated_at")
