@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireStaff } from '@/lib/auth';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 
 export async function runPaymentReconciliationAction(): Promise<{
   ok: boolean;
@@ -32,7 +32,8 @@ export async function runCreditAndSaasOverdueCheckAction(): Promise<{
   error?: string;
 }> {
   await requireStaff('finance', 'view', '/admin/finance/receivables');
-  const sb = await createClient();
+  // Migration 277 revokes this system job from signed-in users; staff run it through the service role after the check above.
+  const sb = createAdminClient();
   const { data, error } = await sb.rpc('run_credit_and_saas_overdue_check');
   if (error) return { ok: false, error: error.message };
   revalidatePath('/admin/finance/receivables');
