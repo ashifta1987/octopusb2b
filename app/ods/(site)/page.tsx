@@ -146,7 +146,15 @@ export default async function HomePage() {
 
       {/* 6 · How it works */}
       <Section id="how-it-works" eyebrow="How it works" title="How it works" intro="From sign-up to delivery in four steps.">
-        <Steps steps={HOW_IT_WORKS_STEPS} />
+        <Steps
+          steps={HOW_IT_WORKS_STEPS}
+          photos={[
+            { src: '/images/marketing/07-request.webp', alt: 'A buyer submitting a sourcing request on a laptop' },
+            { src: '/images/marketing/08-source.webp', alt: 'Octopus B2B staff comparing two product samples' },
+            { src: '/images/marketing/09-inspect.webp', alt: 'Quality inspector measuring a component with digital calipers against a checklist' },
+            { src: '/images/marketing/10-ship.webp', alt: 'Cartons wrapped on a pallet ready for export' },
+          ]}
+        />
       </Section>
 
       {/* 7 · Two tabs */}
@@ -156,6 +164,16 @@ export default async function HomePage() {
 
       {/* 8 · MOQ pools explained */}
       <Section id="pools" eyebrow="MOQ pools" title="MOQ pools: the bulk price without the bulk order" intro="Factories have minimums. Pools let several buyers share one order, and everyone pays the bulk price.">
+        <Image
+          src="/images/marketing/11-moq-allocation.webp"
+          alt="One bulk carton split into smaller parcels tagged per buyer"
+          width={1160}
+          height={450}
+          loading="lazy"
+          sizes="(max-width:1280px) 100vw, 1160px"
+          className="mb-6 block aspect-[1160/450] h-auto w-full rounded-ods-card object-cover"
+          data-testid="pools-section-photo"
+        />
         <div className="grid items-start gap-6 ods-desktop:grid-cols-2">
           <article aria-labelledby="pool-example-title" className="rounded-ods-card border border-ods-line bg-ods-surface p-ods-pad-card shadow-ods-card">
             <div className="flex items-start justify-between gap-3">
@@ -200,6 +218,16 @@ export default async function HomePage() {
           <h2 id="quality-title" className="mt-1 max-w-[720px] text-ods-h1 font-bold text-white">
             You see the product and the full cost before you pay in full
           </h2>
+          <Image
+            src="/images/marketing/12-order-summary.webp"
+            alt="An order summary on a phone beside the finished product"
+            width={1160}
+            height={450}
+            loading="lazy"
+            sizes="(max-width:1280px) 100vw, 1160px"
+            className="mt-8 block aspect-[1160/450] h-auto w-full rounded-ods-card object-cover"
+            data-testid="quality-section-photo"
+          />
           <ul className="mt-8 grid gap-4 ods-desktop:grid-cols-3">
             {[
               { icon: ShieldCheck, title: 'Quality checked', body: 'We inspect every order before you pay the balance. You get a report with photos and can ask for fixes.' },

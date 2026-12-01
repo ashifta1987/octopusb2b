@@ -47,21 +47,59 @@ export function Section({
   );
 }
 
-export function Steps({ steps }: { steps: { title: string; body: string }[] }) {
+/** Full-bleed page hero photo (2480 × 900), above the page heading. Above the fold, so preloaded. */
+export function HeroPhoto({ src, alt, testId = 'hero-photo' }: { src: string; alt: string; testId?: string }) {
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={2480}
+      height={900}
+      preload
+      quality={85}
+      sizes="100vw"
+      className="block aspect-[2480/900] h-auto w-full object-cover"
+      data-testid={testId}
+    />
+  );
+}
+
+export type StepPhoto = { src: string; alt: string };
+
+/** Numbered step cards. Optional `photos` (762 × 536, one per step, same order) sit at the top of each card. */
+export function Steps({ steps, photos }: { steps: { title: string; body: string }[]; photos?: StepPhoto[] }) {
   return (
     <ol className={cx('grid gap-4 ods-tablet:grid-cols-2', steps.length === 3 ? 'ods-desktop:grid-cols-3' : 'ods-desktop:grid-cols-4')}>
-      {steps.map((s, i) => (
-        <li key={s.title} className="rounded-ods-card border border-ods-line bg-ods-surface p-ods-pad-card shadow-ods-card">
-          <span aria-hidden className="grid size-9 place-items-center rounded-full border-2 border-ods-navy text-ods-label font-bold text-ods-navy">
-            {i + 1}
-          </span>
-          <h3 className="mt-3 text-ods-body font-bold text-ods-navy">
-            <span className="sr-only">Step {i + 1}: </span>
-            {s.title}
-          </h3>
-          <p className="mt-1 text-ods-table text-ods-slate">{s.body}</p>
-        </li>
-      ))}
+      {steps.map((s, i) => {
+        const photo = photos?.[i];
+        return (
+          <li key={s.title} className={cx('overflow-hidden rounded-ods-card border border-ods-line bg-ods-surface shadow-ods-card', !photo && 'p-ods-pad-card')}>
+            {photo ? (
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                width={762}
+                height={536}
+                quality={82}
+                loading="lazy"
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 381px"
+                className="block aspect-[762/536] h-auto w-full object-cover"
+                data-testid="step-photo"
+              />
+            ) : null}
+            <div className={photo ? 'p-ods-pad-card' : undefined}>
+              <span aria-hidden className="grid size-9 place-items-center rounded-full border-2 border-ods-navy text-ods-label font-bold text-ods-navy">
+                {i + 1}
+              </span>
+              <h3 className="mt-3 text-ods-body font-bold text-ods-navy">
+                <span className="sr-only">Step {i + 1}: </span>
+                {s.title}
+              </h3>
+              <p className="mt-1 text-ods-table text-ods-slate">{s.body}</p>
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -132,7 +170,7 @@ const SERVICE_CARD_PHOTOS: Partial<Record<SiteService['slug'], { src: string; al
   pools: { src: '/images/marketing/moq-pools.webp', alt: 'Shared cartons tagged for different buyers in a group order' },
   warehouse: { src: '/images/marketing/3pl.webp', alt: 'Octopus B2B warehouse staff packing an order' },
   dropship: { src: '/images/marketing/dropshipping.webp', alt: 'A dropship order being confirmed on a phone beside a parcel' },
-  // TODO(turnkey photo): no photo supplied yet for Turnkey projects — the card stays as it is. Do not reuse another image.
+  turnkey: { src: '/images/marketing/06-turnkey-card.webp', alt: 'Octopus B2B project manager inspecting newly installed gym equipment' },
 };
 
 /** "Six ways to work with us": 3×2 cards (2 on tablets, 1 on phones). */

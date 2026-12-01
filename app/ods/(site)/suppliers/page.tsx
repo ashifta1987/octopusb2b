@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
@@ -9,7 +10,7 @@ import { Icon } from '@octopus/ui/icon';
 import { buttonClass } from '@octopus/ui/styles';
 import { block, getSiteContent } from '@/lib/content';
 import { parts } from '@/components/store/seo';
-import { Container, FinalCta, Steps } from '../_components/blocks';
+import { Container, FinalCta, HeroPhoto, Steps } from '../_components/blocks';
 import { OdsSupplierApplyForm } from './_components/apply-form';
 
 export const metadata: Metadata = {
@@ -30,6 +31,14 @@ const STEPS =
   'Review|We check your licence and product range, usually within 3 working days.;' +
   'Audit|A sourcing lead visits or video-audits the factory.;' +
   'Go live|We list your products as a verified factory (buyers see only your country and region, never your company name or code) and start sending RFQs.';
+
+/** "What you get" photos, keyed by the card heading (762 × 536). A heading not listed here keeps the plain card. */
+const OFFER_PHOTOS: Record<string, { src: string; alt: string }> = {
+  'Buyers you would not reach alone': { src: '/images/marketing/suppliers-buyer-reach.webp', alt: 'Buyers you would not reach alone' },
+  'Paid through escrow': { src: '/images/marketing/suppliers-escrow.webp', alt: 'Paid through escrow' },
+  'We handle the export work': { src: '/images/marketing/suppliers-export.webp', alt: 'We handle the export work' },
+  'No listing fee': { src: '/images/marketing/suppliers-no-listing-fee.webp', alt: 'Applying to sell on Octopus B2B' },
+};
 
 /** `/suppliers` — ODS public supplier recruitment page with exact CMS copy blocks and ApplyForm. */
 export default function SuppliersPage() {
@@ -71,6 +80,7 @@ async function Content() {
 
   return (
     <div data-testid="suppliers-page">
+      <HeroPhoto src="/images/marketing/hero-suppliers.webp" alt="A factory partner meeting an Octopus B2B sourcing agent" />
       <section aria-labelledby="sup-h" className="bg-[linear-gradient(135deg,var(--ods-navy-dark)_0%,var(--ods-navy)_55%,var(--ods-navy-hover)_100%)] text-white">
         <Container className="py-12 ods-tablet:py-18">
           <Breadcrumbs
@@ -98,11 +108,31 @@ async function Content() {
             What you get
           </h2>
           <div className="mt-6 grid gap-4 ods-tablet:grid-cols-2 ods-desktop:grid-cols-4">
-            {offer.map(([t, b]) => (
-              <Card key={t} title={t} headingLevel={3}>
-                <p className="m-0 text-ods-table text-ods-slate">{b}</p>
-              </Card>
-            ))}
+            {offer.map(([t, b]) => {
+              const photo = OFFER_PHOTOS[t?.trim() ?? ''];
+              return photo ? (
+                <article key={t} className="min-w-0 overflow-hidden rounded-ods-card border border-ods-line bg-ods-surface shadow-ods-card" data-testid="offer-card">
+                  <Image
+                    src={photo.src}
+                    alt={photo.alt}
+                    width={762}
+                    height={536}
+                    quality={82}
+                    loading="lazy"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 381px"
+                    className="block aspect-[762/536] h-auto w-full object-cover"
+                  />
+                  <div className="p-ods-pad-card">
+                    <h3 className="m-0 mb-3 text-ods-h2">{t}</h3>
+                    <p className="m-0 text-ods-table text-ods-slate">{b}</p>
+                  </div>
+                </article>
+              ) : (
+                <Card key={t} title={t} headingLevel={3}>
+                  <p className="m-0 text-ods-table text-ods-slate">{b}</p>
+                </Card>
+              );
+            })}
           </div>
         </Container>
       </section>

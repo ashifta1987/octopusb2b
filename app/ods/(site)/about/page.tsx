@@ -12,7 +12,7 @@ import { block, getSiteContent, type Branch } from '@/lib/content';
 import { getHomeLiveData } from '@/components/store/home/live-data';
 import { copy, fill, hasToken, n } from '@/components/store/home/shared';
 import { siteImage } from '@/lib/site-images';
-import { Container, FinalCta } from '../_components/blocks';
+import { Container, HeroPhoto, FinalCta } from '../_components/blocks';
 
 export const metadata: Metadata = {
   title: 'About Octopus B2B',
@@ -116,6 +116,7 @@ async function AboutContent() {
 
   return (
     <div data-testid="about-page">
+      <HeroPhoto src="/images/marketing/hero-about.webp" alt="Octopus B2B sourcing office in China" />
       <section aria-labelledby="about-h" className="bg-[linear-gradient(135deg,var(--ods-navy-dark)_0%,var(--ods-navy)_55%,var(--ods-navy-hover)_100%)] text-white">
         <Container className="grid items-center gap-10 py-12 ods-tablet:py-18 ods-desktop:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <div className="min-w-0">
@@ -228,6 +229,33 @@ async function AboutContent() {
               <p className="m-0 text-center text-ods-body text-ods-slate">{t('about.offices.empty', 'Office details are being updated.')}</p>
             </Card>
           )}
+        </Container>
+      </section>
+
+      {/* Illustrative office concepts (not photographs of the premises) — originally specced for the home page. */}
+      <section aria-labelledby="teams-h" className="bg-ods-canvas py-12" data-testid="about-office-concepts">
+        <Container>
+          <h2 id="teams-h" className="m-0 text-ods-h1 font-bold text-ods-navy">
+            Three offices, one team
+          </h2>
+          <ul className="m-0 mt-6 grid list-none gap-4 p-0 ods-tablet:grid-cols-3">
+            {OFFICE_CONCEPTS.map((c) => (
+              <li key={c.heading} className="min-w-0 overflow-hidden rounded-ods-card border border-ods-line bg-ods-surface shadow-ods-card">
+                <Image
+                  src={c.src}
+                  alt={`Illustration of the Octopus B2B ${c.city} office`}
+                  width={762}
+                  height={536}
+                  quality={82}
+                  loading="lazy"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 381px"
+                  className="block aspect-[762/536] h-auto w-full object-cover"
+                />
+                <h3 className="m-0 p-ods-pad-card text-ods-h2 font-bold text-ods-navy">{c.heading}</h3>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 mt-4 text-ods-small text-ods-slate">Illustrative — our teams in Shenzhen, Dubai and Hong Kong.</p>
         </Container>
       </section>
 
@@ -374,10 +402,38 @@ async function AboutContent() {
   );
 }
 
+/** One photo per city card, matched by city name (762 × 536); the card order stays as stored. */
+const CITY_PHOTOS: Record<string, { src: string; alt: string }> = {
+  shenzhen: { src: '/images/marketing/about-shenzhen.webp', alt: 'Electronics sourcing in Shenzhen' },
+  foshan: { src: '/images/marketing/about-foshan.webp', alt: 'Furniture and ceramics sourcing in Foshan' },
+  ningbo: { src: '/images/marketing/about-ningbo.webp', alt: 'Hardware sourcing and export through Ningbo' },
+  yiwu: { src: '/images/marketing/about-yiwu.webp', alt: 'Small-commodities sourcing in Yiwu' },
+};
+
+const OFFICE_CONCEPTS = [
+  { src: '/images/marketing/19-shenzhen-office-concept.webp', heading: 'China', city: 'Shenzhen' },
+  { src: '/images/marketing/20-dubai-office-concept.webp', heading: 'Dubai', city: 'Dubai' },
+  { src: '/images/marketing/21-hong-kong-office-concept.webp', heading: 'Hong Kong', city: 'Hong Kong' },
+];
+
 function OfficeCard({ o }: { o: Branch }) {
   const specs = (o.specialities ?? []).filter(Boolean);
+  const photo = CITY_PHOTOS[(o.city ?? o.name ?? '').trim().toLowerCase()];
   return (
-    <Card as="article" className={`flex flex-col ${o.is_hq ? 'border-2 border-ods-navy' : ''}`}>
+    <Card as="article" className={`flex flex-col overflow-hidden ${o.is_hq ? 'border-2 border-ods-navy' : ''}`}>
+      {photo ? (
+        <Image
+          src={photo.src}
+          alt={photo.alt}
+          width={762}
+          height={536}
+          quality={82}
+          loading="lazy"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 381px"
+          className="-mx-[var(--ods-pad-card)] -mt-[var(--ods-pad-card)] mb-4 block aspect-[762/536] h-auto w-[calc(100%+2*var(--ods-pad-card))] max-w-none object-cover"
+          data-testid="city-photo"
+        />
+      ) : null}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           {o.province ? <span className="text-ods-small font-semibold tracking-wide text-ods-slate uppercase">{o.province}</span> : <span />}

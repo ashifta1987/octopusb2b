@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Check } from 'lucide-react';
 import { Icon } from '@octopus/ui/icon';
 import { getSiteData } from '@/lib/ods-site';
-import { Countries, Faq, FinalCta, Section, Steps } from '../_components/blocks';
+import { Countries, Faq, FinalCta, HeroPhoto, Section, Steps } from '../_components/blocks';
 import { shippingFaq } from '../_components/copy';
 import { PageHeader } from '../_components/page-header';
 
@@ -17,6 +17,7 @@ export default async function ShippingPage() {
   const { settings } = await getSiteData();
   return (
     <>
+      <HeroPhoto src="/images/marketing/hero-shipping.webp" alt="Containers being loaded for export from China" />
       <PageHeader
         title="Shipping and duties"
         intro="See the cost delivered to your country before you order: product, shipping and duties."

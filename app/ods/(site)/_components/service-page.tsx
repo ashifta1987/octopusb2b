@@ -6,13 +6,27 @@ import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Icon } from '@octopus/ui/icon';
 import { cx } from '@octopus/ui/cx';
 import type { SiteSettings } from '@/lib/ods-site';
-import { Container, ExampleTag, Facts, Faq, FinalCta, Section, Steps } from './blocks';
+import { Container, ExampleTag, Facts, Faq, FinalCta, HeroPhoto, Section, Steps } from './blocks';
 import { GoogleCta } from './google-cta';
 import { SITE_SERVICES, type SiteService } from './services';
 
 /** Full-bleed photo above the service hero (2480 × 900 sources in public/images/marketing). One entry per service once its file is supplied. */
 const SERVICE_HERO_PHOTOS: Partial<Record<SiteService['slug'], { src: string; alt: string }>> = {
+  sourcing: { src: '/images/marketing/hero-sourcing.webp', alt: 'Octopus B2B sourcing office in China' },
+  brand: { src: '/images/marketing/hero-brand.webp', alt: 'Branded packaging being prepared for a customer' },
+  pools: { src: '/images/marketing/hero-pools.webp', alt: 'Warehouse aisle of pooled cartons awaiting allocation' },
+  warehouse: { src: '/images/marketing/hero-warehouse.webp', alt: 'Octopus B2B third-party logistics warehouse' },
   dropship: { src: '/images/marketing/hero-dropship.webp', alt: 'Octopus B2B fulfilment team scanning a dropship parcel' },
+  turnkey: { src: '/images/marketing/hero-turnkey.webp', alt: 'A completed turnkey laundromat installation' },
+};
+
+/** Photos for the Example cards, keyed by service then card title (762 × 536). Cards without one keep the icon tile. */
+const EXAMPLE_PHOTOS: Partial<Record<SiteService['slug'], Record<string, { src: string; alt: string }>>> = {
+  brand: {
+    'Logo print': { src: '/images/marketing/brand-logo-print.webp', alt: 'Logo print' },
+    'Colour box': { src: '/images/marketing/brand-colour-box.webp', alt: 'Colour box' },
+    'Labels and inserts': { src: '/images/marketing/brand-labels-and-inserts.webp', alt: 'Labels and inserts' },
+  },
 };
 
 /**
@@ -26,19 +40,7 @@ export function ServicePage({ service: s, settings, afterHero }: { service: Site
   const heroPhoto = SERVICE_HERO_PHOTOS[s.slug];
   return (
     <div data-testid="service-page" data-service={s.slug}>
-      {heroPhoto ? (
-        <Image
-          src={heroPhoto.src}
-          alt={heroPhoto.alt}
-          width={2480}
-          height={900}
-          preload
-          quality={85}
-          sizes="100vw"
-          className="block aspect-[2480/900] h-auto w-full object-cover"
-          data-testid="service-hero-photo"
-        />
-      ) : null}
+      {heroPhoto ? <HeroPhoto src={heroPhoto.src} alt={heroPhoto.alt} testId="service-hero-photo" /> : null}
       <section aria-labelledby="service-title" className={cx('text-white', s.cls.bg)}>
         <Container className="py-12 ods-tablet:py-18">
           <Breadcrumbs
@@ -103,9 +105,23 @@ export function ServicePage({ service: s, settings, afterHero }: { service: Site
         <ul className="grid gap-4 ods-tablet:grid-cols-3">
           {s.examples.map((e) => (
             <li key={e.title} className="flex flex-col overflow-hidden rounded-ods-card border border-ods-line bg-ods-surface shadow-ods-card">
-              <div aria-hidden className={cx('grid h-24 place-items-center', s.cls.tint, s.cls.text)}>
-                <Icon icon={s.icon} size="xl" />
-              </div>
+              {EXAMPLE_PHOTOS[s.slug]?.[e.title] ? (
+                <Image
+                  src={EXAMPLE_PHOTOS[s.slug]![e.title]!.src}
+                  alt={EXAMPLE_PHOTOS[s.slug]![e.title]!.alt}
+                  width={762}
+                  height={536}
+                  quality={82}
+                  loading="lazy"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 381px"
+                  className="block aspect-[762/536] h-auto w-full object-cover"
+                  data-testid="example-photo"
+                />
+              ) : (
+                <div aria-hidden className={cx('grid h-24 place-items-center', s.cls.tint, s.cls.text)}>
+                  <Icon icon={s.icon} size="xl" />
+                </div>
+              )}
               <div className="flex flex-1 flex-col p-ods-pad-card">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-ods-body font-bold text-ods-navy">{e.title}</h3>
