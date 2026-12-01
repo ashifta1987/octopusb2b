@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight, Check, ChevronDown } from 'lucide-react';
@@ -124,6 +125,16 @@ export function ServiceIconTile({ s, size = 'md' }: { s: SiteService; size?: 'md
   );
 }
 
+/** Card photos for "Six ways to work with us" (762 × 536 sources in public/images/marketing). */
+const SERVICE_CARD_PHOTOS: Partial<Record<SiteService['slug'], { src: string; alt: string }>> = {
+  sourcing: { src: '/images/marketing/sourcing.webp', alt: 'Octopus B2B staff photographing a product sample' },
+  brand: { src: '/images/marketing/make-my-brand.webp', alt: "Branded and plain packaging boxes for a customer's product" },
+  pools: { src: '/images/marketing/moq-pools.webp', alt: 'Shared cartons tagged for different buyers in a group order' },
+  warehouse: { src: '/images/marketing/3pl.webp', alt: 'Octopus B2B warehouse staff packing an order' },
+  dropship: { src: '/images/marketing/dropshipping.webp', alt: 'A dropship order being confirmed on a phone beside a parcel' },
+  // TODO(turnkey photo): no photo supplied yet for Turnkey projects — the card stays as it is. Do not reuse another image.
+};
+
 /** "Six ways to work with us": 3×2 cards (2 on tablets, 1 on phones). */
 export function ServiceCards({ settings, headingLevel = 3 }: { settings: SiteSettings; headingLevel?: 3 | 2 }) {
   const H = headingLevel === 2 ? 'h2' : 'h3';
@@ -131,8 +142,22 @@ export function ServiceCards({ settings, headingLevel = 3 }: { settings: SiteSet
     <ul className="grid gap-4 ods-tablet:grid-cols-2 ods-desktop:grid-cols-3">
       {SITE_SERVICES.map((s) => {
         const f = settings.facts[s.slug];
+        const photo = SERVICE_CARD_PHOTOS[s.slug];
         return (
           <li key={s.slug} data-service={s.slug} className="flex flex-col overflow-hidden rounded-ods-card border border-ods-line bg-ods-surface shadow-ods-card">
+            {photo ? (
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                width={762}
+                height={536}
+                quality={82}
+                loading="lazy"
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 381px"
+                className="block aspect-[762/536] h-auto w-full object-cover"
+                data-testid="service-card-photo"
+              />
+            ) : null}
             <span aria-hidden className={cx('h-1', s.cls.bar)} />
             <div className="flex flex-1 flex-col p-ods-pad-card">
               <div className="flex items-center gap-3">

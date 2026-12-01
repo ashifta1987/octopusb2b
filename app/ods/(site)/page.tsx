@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ClipboardCheck, CreditCard, Lock, ShieldCheck, Truck, Wallet } from 'lucide-react';
 import { Icon } from '@octopus/ui/icon';
@@ -71,9 +72,23 @@ export default async function HomePage() {
     <div data-testid="ods-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationLd(data)).replace(/</g, '\\u003c') }} />
 
-      {/* 2 · Hero (navy gradient allowed here, Part 2.2) */}
-      <section aria-labelledby="hero-title" className="bg-[linear-gradient(135deg,var(--ods-navy-dark)_0%,var(--ods-navy)_55%,var(--ods-navy-hover)_100%)] text-white">
-        <Container className="grid items-center gap-12 py-12 ods-tablet:py-18 ods-desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      {/* 2 · Hero (navy gradient allowed here, Part 2.2) — factory photo full-bleed behind the content, with a legibility overlay */}
+      <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-[linear-gradient(135deg,var(--ods-navy-dark)_0%,var(--ods-navy)_55%,var(--ods-navy-hover)_100%)] text-white">
+        <Image
+          src="/images/marketing/factory-hero.webp"
+          alt="Octopus B2B inspectors checking production quality at a partner factory in China"
+          fill
+          preload
+          sizes="100vw"
+          quality={85}
+          className="-z-20 object-cover object-center ods-tablet:object-right"
+          data-testid="home-hero-photo"
+        />
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 bg-[rgba(10,15,40,0.8)] ods-tablet:bg-[linear-gradient(to_right,rgba(10,15,40,0.85)_0%,rgba(10,15,40,0.55)_45%,rgba(10,15,40,0.15)_100%)]"
+        />
+        <Container className="relative z-10 grid items-center gap-12 py-12 ods-tablet:py-18 ods-desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div>
             <p className="inline-flex rounded-ods-pill bg-white/10 px-3 py-1 text-ods-label font-semibold text-white">For companies buying from China</p>
             <h1 id="hero-title" className="mt-4 text-ods-display leading-[var(--ods-leading-display)] font-bold tracking-tight text-white">

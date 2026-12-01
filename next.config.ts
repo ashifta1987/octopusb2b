@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // brand kit step 4: pictures from the media store (public site-media bucket) through next/image
   images: {
     remotePatterns: [{ protocol: 'https', hostname: '*.supabase.co', pathname: '/storage/v1/object/public/site-media/**' }],
+    // Next 16 allows only [75] by default; 82 (service card photos) and 85 (home hero photo) are used on the marketing pages
+    qualities: [75, 82, 85],
   },
   // authInterrupts: forbidden() → 403 page for another supplier's product in the distributor portal (item 3, 8 Nov 2026)
   experimental: { serverActions: { bodySizeLimit: '6mb' }, authInterrupts: true, optimizePackageImports: ['lucide-react', '@octopus/ui'] },
