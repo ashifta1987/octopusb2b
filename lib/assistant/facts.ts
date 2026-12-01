@@ -1,4 +1,5 @@
 import 'server-only';
+import { safeTrackingEvents } from '@/lib/tracking/customer-events';
 import { serviceName } from '@/lib/service-names';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fmtDate, humanize, money } from '@/lib/format';
@@ -64,8 +65,8 @@ export async function getShipmentFacts(sb: SupabaseClient, trackingOrOrderCode: 
 
   const sh = shipments[0];
   const carrier = await customerCarrier(sb);
-  const { data: ev } = await sb.from('tracking_events').select('status, description, location, occurred_at').eq('shipment_id', sh.id).order('occurred_at', { ascending: false }).limit(5);
-  const events = (ev ?? []) as { status: string; description: string | null; location: string | null; occurred_at: string }[];
+  // Owner decision (1 Dec 2026): buyer-safe tracking only — the assistant must never read raw carrier text.
+  const events = (await safeTrackingEvents([sh.id])).slice(0, 5).map(({ status, description, location, occurred_at }) => ({ status, description, location, occurred_at }));
   const last = events[0];
   const lines = [
     order ? `Order ${order.code} · ${order.quantity.toLocaleString('en-US')} × ${order.title} (order status: ${humanize(order.status)})` : null,

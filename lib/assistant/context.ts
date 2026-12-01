@@ -6,6 +6,7 @@ import { redactText } from './redact';
 import type { ContextCounts } from './types';
 import { factoryLabel, type FactoryInfo } from '@/lib/factory-label';
 import { customerCarrier } from './facts';
+import { safeTrackingEvents } from '@/lib/tracking/customer-events';
 
 /**
  * Context payload for Octo, built only from the customer's OWN rows via their RLS-scoped client (SPEC §20.1, §20.6).
@@ -48,7 +49,8 @@ export async function buildContext(sb: SupabaseClient, orgId: string): Promise<{
 
   const [quotes, events, ledger] = await Promise.all([
     openRfqIds.length ? sb.from('quotes').select('id, rfq_id, code, unit_price_cents, currency, lead_time_days, status, valid_until').in('rfq_id', openRfqIds) : Promise.resolve({ data: [] as Row[] }),
-    shipRows.length ? sb.from('tracking_events').select('shipment_id, description, status, location, occurred_at').in('shipment_id', shipRows.map((x) => s(x.id))).order('occurred_at', { ascending: false }).limit(25) : Promise.resolve({ data: [] as Row[] }),
+    // Owner decision (1 Dec 2026): the assistant reads buyer-safe tracking only — it paraphrases, so it must never see raw carrier text.
+    safeTrackingEvents(shipRows.map((x) => s(x.id))).then((data) => ({ data: data.slice(0, 25) as unknown as Row[] })),
     walletRows.length ? sb.from('ledger_entries').select('account_id, debit_cents, credit_cents, currency').in('account_id', walletRows.map((w) => s(w.account_id))).gte('created_at', since).limit(1000) : Promise.resolve({ data: [] as Row[] }),
   ]);
   const quoteRows = (quotes.data ?? []) as Row[];
