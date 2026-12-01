@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Icon } from '@octopus/ui/icon';
@@ -19,7 +20,7 @@ const SERVICE_HERO_PHOTOS: Partial<Record<SiteService['slug'], { src: string; al
  * What you pay (settings text only) → Example cards (labelled Example, no prices) → FAQ → final CTA.
  * Used by /services/[name] and /turnkey (owner decision D4).
  */
-export function ServicePage({ service: s, settings }: { service: SiteService; settings: SiteSettings }) {
+export function ServicePage({ service: s, settings, afterHero }: { service: SiteService; settings: SiteSettings; afterHero?: ReactNode }) {
   const f = settings.facts[s.slug];
   const others = SITE_SERVICES.filter((o) => o.slug !== s.slug);
   const heroPhoto = SERVICE_HERO_PHOTOS[s.slug];
@@ -62,6 +63,8 @@ export function ServicePage({ service: s, settings }: { service: SiteService; se
           <p className="mt-4 text-ods-small text-white/85">Free to join with your Google account · Opens the shop in a new tab</p>
         </Container>
       </section>
+
+      {afterHero}
 
       <Section id="how" title="How it works" intro={`${s.name} in ${s.steps.length} steps.`}>
         <Steps steps={s.steps} />
