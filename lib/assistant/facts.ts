@@ -46,6 +46,9 @@ export async function getShipmentFacts(sb: SupabaseClient, trackingOrOrderCode: 
     const col = /^SHP-/i.test(q) ? 'code' : 'tracking_no';
     const { data: sh } = await sb.from('shipments').select(shipCols).eq(col, col === 'code' ? q.toUpperCase() : q).limit(1);
     shipments = (sh ?? []) as ShipmentRow[];
+    // No confirmation oracle: a carrier number only finds a B2B freight shipment. For a dropship (or unclear) shipment a
+    // carrier-number lookup answers "not found", so typing a 4PX number never confirms the carrier.
+    if (col === 'tracking_no' && shipments[0] && !carrierDetailAllowed(shipments[0] as unknown as { id: string; order_id?: string | null; store_order_id?: string | null })) shipments = [];
     if (shipments[0]?.order_id) {
       const { data } = await sb.from('orders').select(orderCols).eq('id', shipments[0].order_id).maybeSingle();
       order = data as OrderRow | null;

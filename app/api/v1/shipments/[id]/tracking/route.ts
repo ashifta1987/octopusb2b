@@ -15,6 +15,9 @@ export const GET = apiRoute<{ id: string }>({ scopes: ['shipments:read', 'orders
     .eq('org_id', ctx.orgId)
     .maybeSingle();
   if (!s) return problem(404, 'NOT_FOUND', 'Shipment not found.');
+  // No confirmation oracle: a carrier number only finds a B2B freight shipment; for dropship it is "not found", exactly
+  // like an unknown number, so a merchant cannot learn the carrier by guessing numbers. Use the id or SHP- code instead.
+  if (col === 'tracking_no' && !carrierDetailAllowed(s)) return problem(404, 'NOT_FOUND', 'Shipment not found.');
   const [{ data: events }, { data: order }, carrier] = await Promise.all([
     // Buyer-safe events only (migration 279): our status wording, no raw carrier description or location.
     ctx.sb.rpc('tracking_events_public', { p_shipment: s.id }),
