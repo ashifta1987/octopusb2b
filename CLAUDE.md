@@ -35,3 +35,9 @@ Also read `AGENTS.md` (Next.js version notes). The section below is copied verba
 **A new function is private unless its migration grants it.** Only `postgres` and `service_role` can execute it by default.
 If signed-in users must call it, add `revoke all on function … from public, anon; grant execute on function … to authenticated;` in the same migration.
 "permission denied for function" for signed-in users means a missing grant. See `docs/RUNBOOK-database-changes.md`.
+
+## Database types
+
+`types/supabase.ts` holds the generated types for the `public` schema, generated from staging on 1 Dec 2026, including
+migrations up to 280. Read column and function names from it; don't guess them. Agents don't regenerate it: there is no
+management token on purpose. Ask the owner to regenerate after schema changes, using the commands in `.env.example`.
