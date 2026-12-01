@@ -41,6 +41,15 @@ export function fourPxStatus(code: string): CarrierTrackingEvent['status'] {
   return 'info';
 }
 
+/**
+ * Does a 4PX refusal of a cancel mean "nothing left to cancel" (already cancelled / voided / no such order)?
+ * Deliberately narrow: "cannot be cancelled" (e.g. already picked up) is NOT a match. Wording NOT VERIFIED with 4PX.
+ */
+export function fourPxAlreadyCancelled(message: string): boolean {
+  if (/can ?not be cancel|cannot cancel|unable to cancel|无法取消|不能取消/i.test(message)) return false;
+  return /already (been )?(cancel|void)|has been (cancel|void)|is (cancel|void)|does not exist|not exist|no such order|order not found|已取消|已作废|已撤销|不存在/i.test(message);
+}
+
 /** C0 · DDP → 'P' (sender pays duties), DAP → 'U' (receiver pays). Domestic / unknown → 'U'. Confirm the codes with 4PX. */
 export function fourPxDutyType(d: 'DDP' | 'DAP' | null | undefined): 'P' | 'U' {
   return d === 'DDP' ? 'P' : 'U';
@@ -124,16 +133,31 @@ export class FourPxAdapter implements CarrierAdapter {
     });
     const trackingNo = (created['4px_tracking_no'] || created.logistics_channel_no || '').toUpperCase();
     if (!trackingNo) throw new CarrierError('CARRIER_REFUSED', '4PX created the order but returned no tracking number.');
-    const label = await this.call<{ label_url_info?: { logistics_label?: string } }>('ds.xms.label.get', { request_no: trackingNo, response_label_format: 'PDF', label_size: 'label_100x150' });
-    const url = label.label_url_info?.logistics_label;
-    if (!url) throw new CarrierError('CARRIER_REFUSED', '4PX returned no label file.');
-    const pdfRes = await this.fetchImpl(url, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
-    if (!pdfRes || !pdfRes.ok) throw new CarrierError('CARRIER_UNREACHABLE', 'The 4PX label file could not be downloaded.');
-    return { trackingNo, pdf: new Uint8Array(await pdfRes.arrayBuffer()), carrierRef: created.ds_consignment_no };
+    // From here on 4PX holds a billable order: any failure carries the tracking number so the caller cancels it (fix 4).
+    try {
+      const label = await this.call<{ label_url_info?: { logistics_label?: string } }>('ds.xms.label.get', { request_no: trackingNo, response_label_format: 'PDF', label_size: 'label_100x150' });
+      const url = label.label_url_info?.logistics_label;
+      if (!url) throw new CarrierError('CARRIER_REFUSED', '4PX returned no label file.');
+      const pdfRes = await this.fetchImpl(url, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+      if (!pdfRes || !pdfRes.ok) throw new CarrierError('CARRIER_UNREACHABLE', 'The 4PX label file could not be downloaded.');
+      return { trackingNo, pdf: new Uint8Array(await pdfRes.arrayBuffer()), carrierRef: created.ds_consignment_no };
+    } catch (e) {
+      const ce = e instanceof CarrierError ? e : new CarrierError('CARRIER_UNREACHABLE', 'The 4PX label could not be fetched.');
+      throw new CarrierError(ce.code, ce.message, trackingNo);
+    }
   }
 
+  /**
+   * Idempotent: cancelling an order 4PX has already cancelled / voided (or never kept) counts as done, so a repeated or late
+   * cancel never fails the caller. Other refusals (e.g. already picked up) still throw. Refusal wording NOT VERIFIED with 4PX.
+   */
   async cancelLabel(trackingNo: string): Promise<void> {
-    await this.call('ds.xms.order.cancel', { request_no: trackingNo, cancel_reason: 'Label voided at the warehouse' });
+    try {
+      await this.call('ds.xms.order.cancel', { request_no: trackingNo, cancel_reason: 'Label voided at the warehouse' });
+    } catch (e) {
+      if (e instanceof CarrierError && e.code === 'CARRIER_REFUSED' && fourPxAlreadyCancelled(e.message)) return;
+      throw e;
+    }
   }
 
   /**

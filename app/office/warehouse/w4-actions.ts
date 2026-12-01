@@ -2,7 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireWarehouseStaff } from '@/lib/warehouse';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { logIntegration } from '@/lib/adapters/traced';
+import { sha256 } from '@/lib/trace';
 import { cleanDbError } from '@/lib/warehouse-inbound';
 import { CarrierError, getCarrierAdapter } from '@/lib/carriers';
 import type { LabelCustoms } from '@/lib/carriers/types';
@@ -128,6 +130,38 @@ export async function decideRulesAction(id: string, decision: 'approve' | 'rejec
 }
 
 // ───────── labels ─────────
+type AdapterRef = { carrier: Carrier; mode: 'sandbox' | 'live'; credentialEnv: string | null };
+/**
+ * Fix 4 · cancel a carrier order that we will not use (label failed after the carrier created it, label PDF not saved,
+ * database refused the label, or staff voided it). Live accounts only (sandbox orders do not exist at a carrier).
+ * Idempotent: a cancel already confirmed in integration_logs is not sent or logged again; the adapter treats "already
+ * cancelled" as done. Never throws — every attempt writes integration_logs, and a failure also shows in System health.
+ */
+async function cancelCarrierOrder(ref: AdapterRef, accountId: string, trackingNo: string, why: string): Promise<boolean> {
+  if (ref.mode !== 'live') return true;
+  const request = { action: 'cancel', trackingNo };
+  const admin = createAdminClient();
+  const { data: prior } = await admin.from('integration_logs').select('id').eq('integration_code', ref.carrier).eq('endpoint', 'order.cancel')
+    .eq('request_sha', sha256(JSON.stringify(request))).eq('status', 200).limit(1);
+  if (prior && prior.length > 0) return true;
+  const started = Date.now();
+  try {
+    await getCarrierAdapter(ref).cancelLabel(trackingNo);
+    await logIntegration({ code: ref.carrier, direction: 'out', endpoint: 'order.cancel', status: 200, request, durationMs: Date.now() - started,
+      summary: `Carrier order ${trackingNo} cancelled (or was already cancelled): ${why}` });
+    return true;
+  } catch (e) {
+    const msg = e instanceof CarrierError ? e.message : 'unexpected error';
+    await logIntegration({ code: ref.carrier, direction: 'out', endpoint: 'order.cancel', status: 502, request, durationMs: Date.now() - started,
+      summary: `Cancel FAILED for carrier order ${trackingNo} (${why}): ${msg}` });
+    await admin.rpc('c5_carrier_error_record', { p_account: accountId, p_message: `Cancel failed for ${trackingNo} — cancel it with the carrier so it is not billed. ${msg}`.slice(0, 300) })
+      .then(() => undefined, () => undefined);
+    return false;
+  }
+}
+const cancelNote = (cancelled: boolean, trackingNo: string) => (cancelled
+  ? ` The carrier order ${trackingNo} was cancelled.`
+  : ` The carrier order ${trackingNo} could NOT be cancelled — ask the carrier to cancel it so it is not billed.`);
 type Plan = {
   ok: boolean; message?: string; parcel_id: string; seq: number; parcels: number; order_id: string; order_code: string; reference: string; warehouse_code: string;
   weight_g: number | null; dg: string[]; service_id: string; service_code: string; service_name: string; carrier: Carrier; account_id: string; account_name: string;
@@ -163,7 +197,7 @@ export async function createLabelAction(parcelId: string): Promise<W4Result> {
   }
   const a = plan.ship_to.address ?? {};
   let label: { trackingNo: string; pdf: Uint8Array };
-  const adapterRef = { carrier: plan.carrier, mode: plan.mode, credentialEnv: plan.credential_env };
+  const adapterRef: AdapterRef = { carrier: plan.carrier, mode: plan.mode, credentialEnv: plan.credential_env };
   try {
     const adapter = getCarrierAdapter(adapterRef);
     label = await adapter.createLabel({
@@ -182,17 +216,26 @@ export async function createLabelAction(parcelId: string): Promise<W4Result> {
     const why = e instanceof CarrierError ? e.message : 'The carrier could not make the label. Try again.';
     // CONN S5: a refused label shows in System health (carrier failures); never a key
     await sb.rpc('c5_carrier_error_record', { p_account: plan.account_id, p_message: why }).then(() => undefined, () => undefined);
+    // Fix 4: the carrier created the order before failing → cancel it so it is not billed
+    if (e instanceof CarrierError && e.createdTrackingNo) {
+      const cancelled = await cancelCarrierOrder(adapterRef, plan.account_id, e.createdTrackingNo, `label for ${plan.order_code} parcel ${plan.seq} failed: ${why}`);
+      return { ok: false, error: why + cancelNote(cancelled, e.createdTrackingNo) };
+    }
     return { ok: false, error: why };
   }
   const path = labelPath(plan.warehouse_code, plan.order_code, plan.seq, label.trackingNo.toUpperCase());
   const up = await sb.storage.from('wh-labels').upload(path, label.pdf, { contentType: 'application/pdf', upsert: false });
-  if (up.error) return { ok: false, error: `The label PDF could not be saved (${up.error.message}).` };
+  if (up.error) {
+    const cancelled = await cancelCarrierOrder(adapterRef, plan.account_id, label.trackingNo, `label PDF for ${plan.order_code} parcel ${plan.seq} not saved`);
+    return { ok: false, error: `The label PDF could not be saved (${up.error.message}).${plan.mode === 'live' ? cancelNote(cancelled, label.trackingNo) : ''}` };
+  }
   const { data, error } = await sb.rpc('wh_label_record', {
     p_parcel: parcelId, p_service: plan.service_id, p_rule_version: plan.rule_version_id, p_tracking_no: label.trackingNo, p_label_path: path, p_reason: plan.reason,
   });
   if (error) {
-    if (plan.mode === 'live') await getCarrierAdapter(adapterRef).cancelLabel(label.trackingNo).catch(() => undefined);
-    return fail(error.message);
+    const cancelled = await cancelCarrierOrder(adapterRef, plan.account_id, label.trackingNo, `label for ${plan.order_code} parcel ${plan.seq} refused by the database`);
+    const r = fail(error.message);
+    return plan.mode === 'live' ? { ...r, error: `${r.error ?? ''}${cancelNote(cancelled, label.trackingNo)}` } : r;
   }
   const d = data as { tracking_no: string; sandbox: boolean; order_status: string; service_name: string; parcel: number };
   return done(`${d.sandbox ? 'SANDBOX label' : 'Label'} ${d.tracking_no} made for ${plan.order_code} parcel ${d.parcel} with ${d.service_name} (${plan.reason}). Print it, stick it on and scan it at Label check.`,
@@ -223,7 +266,7 @@ export async function voidLabelAction(shipmentId: string, reason: string): Promi
   if (!d.sandbox) {
     const { data: acc } = await sb.from('wh_carrier_accounts').select('carrier, mode, credential_env').eq('id', d.account_id).maybeSingle();
     const cancelled = acc
-      ? await getCarrierAdapter({ carrier: acc.carrier as Carrier, mode: acc.mode as 'live', credentialEnv: acc.credential_env }).cancelLabel(d.tracking_no).then(() => true, () => false)
+      ? await cancelCarrierOrder({ carrier: acc.carrier as Carrier, mode: acc.mode as 'live', credentialEnv: acc.credential_env }, d.account_id, d.tracking_no, `label voided by staff: ${reason.trim()}`)
       : false;
     note = cancelled ? ' The carrier was told.' : ' Tell the carrier too: the cancellation did not go through.';
   }
