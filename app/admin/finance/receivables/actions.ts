@@ -39,15 +39,24 @@ export async function runCreditAndSaasOverdueCheckAction(): Promise<{
   // Migration 277 revokes this system job from signed-in users; staff run it through the service role after the check above.
   const sb = createAdminClient();
   const { data, error } = await sb.rpc('run_credit_and_saas_overdue_check');
-  // Record who ran it, when (created_at) and what it did — including a failed run.
-  await sb.from('audit_log').insert({
+  // Record who ran it, when (created_at) and what it did — including a failed run. Same service-role connection as the
+  // job (bypasses RLS, so the row is not filtered). A failed audit write is never silent: it is logged and shown to staff.
+  const { error: auditError } = await sb.from('audit_log').insert({
     actor_id: s.userId,
     action: 'finance.overdue_check_run',
     entity: 'finance',
     entity_id: null,
     details: error ? { ok: false, error: error.message } : { ok: true, result: data },
   });
+  if (auditError) {
+    console.error('finance.overdue_check_run audit write failed', auditError.message);
+  }
   if (error) return { ok: false, error: error.message };
+  if (auditError) {
+    revalidatePath('/admin/finance/receivables');
+    revalidatePath('/admin/finance/credit');
+    return { ok: false, error: `The overdue check ran, but its audit record could not be saved: ${auditError.message}` };
+  }
   revalidatePath('/admin/finance/receivables');
   revalidatePath('/admin/finance/credit');
   const res = data as {
