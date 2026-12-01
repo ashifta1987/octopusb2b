@@ -45,10 +45,10 @@
   --site-h3: 20px; --site-h3-lh: 1.3;
   --site-body: 16px; --site-body-lh: 1.6;
   --site-label: 11px;
-  /* ODS type tokens follow the site scale, so existing components inside the wrapper take it too */
+  /* Only the hero size and body follow the site scale automatically. ODS uses h1/h2 for page and CARD titles
+     (28/21px), and the guide's H1/H2 are page and SECTION headings, so re-pointing --ods-h1/--ods-h2 would blow
+     every card title up to 34px. The ported markup applies .site-h1/.site-h2/.site-h3 (below) where the guide means them. */
   --ods-display: var(--site-h1); --ods-leading-display: var(--site-h1-lh);
-  --ods-h1: var(--site-h1);
-  --ods-h2: var(--site-h2);
   --ods-text-body: var(--site-body); --ods-leading-body: var(--site-body-lh);
 
   /* the root's inherited values were computed from the ODS tokens, so re-declare them here */
@@ -62,14 +62,11 @@
   [data-brand="site"] { --site-h1: 50px; --site-h2: 34px; }
 }
 
-/* headings: layered like the ODS base, after it in source order, so utilities still win */
-@layer base {
-  [data-brand="site"] h1 { font-size: var(--site-h1); line-height: var(--site-h1-lh); font-weight: 800; letter-spacing: -0.02em; }
-  [data-brand="site"] h2 { font-size: var(--site-h2); line-height: var(--site-h2-lh); font-weight: 800; letter-spacing: -0.015em; }
-  [data-brand="site"] h3 { font-size: var(--site-h3); line-height: var(--site-h3-lh); font-weight: 700; letter-spacing: -0.01em; }
-}
-
 @layer components {
+  /* the guide's heading scale, applied by the ported markup (utilities still win: they are a later layer) */
+  [data-brand="site"] .site-h1 { font-size: var(--site-h1); line-height: var(--site-h1-lh); font-weight: 800; letter-spacing: -0.02em; }
+  [data-brand="site"] .site-h2 { font-size: var(--site-h2); line-height: var(--site-h2-lh); font-weight: 800; letter-spacing: -0.015em; }
+  [data-brand="site"] .site-h3 { font-size: var(--site-h3); line-height: var(--site-h3-lh); font-weight: 700; letter-spacing: -0.01em; }
   /* label: 11 uppercase, +0.06em, Jost 600. Numbers: Jost 600, tabular */
   [data-brand="site"] .site-label {
     font-family: var(--site-font-label); font-size: var(--site-label); font-weight: 600;
