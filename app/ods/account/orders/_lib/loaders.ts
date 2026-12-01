@@ -38,6 +38,7 @@ import {
   type OrderSource,
 } from './order-logic';
 import type { OrderDefectVM, OrderDetailVM, OrderHoldVM, OrderPaymentPanelVM } from './order-types';
+import { customerTrackingEvents } from '@/lib/tracking/customer-events';
 
 async function divisionCodes(sb: Awaited<ReturnType<typeof createClient>>): Promise<Map<string, string>> {
   const { data } = await sb.from('divisions').select('id, code');
@@ -115,7 +116,7 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
   const [docs, events, shipments, pi, divRow, holdRow, resRow, providerRows, payRows, tickets, rfq, settings, funds, content, creditData, defectRows] = await Promise.all([
     safe(sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, due_at, created_at').eq('order_id', id).in('doc_type', [...CUSTOMER_DOC_TYPES]).order('created_at')),
     safe(sb.from('order_events').select('id, kind, title, body, created_at').eq('order_id', id).order('created_at', { ascending: false })),
-    safe(sb.from('shipments').select('id, code, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at').eq('order_id', id).order('created_at', { ascending: false })),
+    safe(sb.from('shipments').select('id, code, order_id, store_order_id, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at').eq('order_id', id).order('created_at', { ascending: false })),
     safe(sb.from('proforma_invoices').select('number').eq('order_id', id).maybeSingle()),
     o.division_id ? safe(sb.from('divisions').select('code').eq('id', o.division_id).maybeSingle()) : Promise.resolve(null),
     safe(sb.from('escrow_holds').select('id, amount_cents, released_cents, refunded_cents, currency, release_rule, milestone_label, status, dispute_reason').eq('order_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()),
@@ -259,9 +260,11 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
   let tracking: OrderDetailVM['tracking'] = [];
   let shippingFailed = shipments === null;
   if (ship) {
-    const t = await safe(sb.from('tracking_events').select('id, status, description, location, occurred_at').eq('shipment_id', ship.id).order('occurred_at', { ascending: false }));
-    if (t === null) shippingFailed = true;
-    tracking = ((t ?? []) as { id: string; status: string; description: string | null; location: string | null; occurred_at: string }[]).map((x) => ({
+    // Safe wording by default; B2B freight shipments keep the carrier's scan text (documented exception, lib/tracking/customer-events)
+    const sh = ship as unknown as { id: string; order_id: string | null; store_order_id: string | null };
+    const { events: t, failed } = await customerTrackingEvents(sb, [{ id: sh.id, order_id: sh.order_id, store_order_id: sh.store_order_id }], { allowB2bCarrierDetail: true });
+    if (failed) shippingFailed = true;
+    tracking = t.map((x) => ({
       id: x.id,
       title: x.description || humanize(x.status),
       location: x.location,
