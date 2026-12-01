@@ -1,0 +1,87 @@
+/*
+ * Public site v2 — brand system v1 scoped to the introduction site (owner brief, 2 Dec 2026, decisions 0.1–0.5).
+ *
+ * Applies ONLY under [data-brand="site"], the wrapper in app/ods/(site)/layout.tsx. The Shop, My account, Back Office,
+ * Warehouse OS and the portals are untouched: they never carry that attribute, and tokens.css / theme.css are not edited.
+ *
+ * No new hex values. Every colour is an alias from an ODS token name to the brand variables that app/globals.css
+ * already defines (ADDON-46/48, the single source of truth). Because theme.css maps utilities with `@theme inline`
+ * (bg-ods-canvas → background-color: var(--ods-canvas)), every existing ODS component inside the wrapper restyles by
+ * itself. design/site-v2/brand.css is the reference for which token goes where. It is not copied in.
+ */
+
+[data-brand="site"] {
+  /* ── 02 · four brand colours → ODS names ─────────────────────────────────────────────────────────────────── */
+  --ods-navy: var(--ink);              /* Octopus Ink: headings, header bar, footer, dark buttons */
+  --ods-navy-dark: var(--ink);
+  --ods-navy-hover: var(--ink-2);      /* brand.css --ink-hover */
+  --ods-canvas: var(--pearl);          /* Aqua Pearl on every screen; cards stay white (--ods-surface unchanged) */
+  --ods-text: var(--black);            /* Trench Black body text */
+  --ods-blue: var(--coral);            /* Coral Blue fills, white text on top (4.52:1) */
+  --ods-blue-hover: var(--coral-text);
+  --ods-blue-tint: var(--tint);        /* brand.css --coral-tint */
+  --ods-line: var(--line);             /* brand.css --border */
+  --ods-line-strong: var(--line-strong); /* brand.css --ghost */
+  --ods-slate: var(--muted);           /* muted text, labels: 5.85:1 on Pearl */
+
+  /* ── no brand equivalent (decision 0.3) ──────────────────────────────────────────────────────────────────── */
+  --ods-teal: var(--on-ink-link);      /* teal was only ever a highlight on navy, which is what this tint is for */
+  /* services are told apart by icon and name (the four-colour rule), so all six become Ink; tiles take the coral tint */
+  --svc-sourcing: var(--ink); --svc-pools: var(--ink); --svc-dropship: var(--ink);
+  --svc-3pl: var(--ink); --svc-turnkey: var(--ink); --svc-brand: var(--ink);
+  --svc-sourcing-tint: var(--tint); --svc-pools-tint: var(--tint); --svc-dropship-tint: var(--tint);
+  --svc-3pl-tint: var(--tint); --svc-turnkey-tint: var(--tint); --svc-brand-tint: var(--tint);
+  --ods-focus: var(--focus);           /* #3C66A8 on light surfaces: 5.62:1 on Pearl. Ink surfaces: see below */
+  /* status colours (--ods-success/warning/danger/info) are untouched: "status only, unchanged" */
+
+  /* ── 04 · typefaces (deliverable 2): Figtree → Degular / Degular Display, Jost → Futura ──────────────────────
+     Loaded in packages/ui/src/fonts.ts as --font-site-text / --font-site-label, put on this wrapper only. */
+  --ods-font: var(--font-site-text), Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --site-font-label: var(--font-site-label), Jost, system-ui, sans-serif;
+
+  /* ── 04 · type scale from the guide (phone values first; desktop from 761px, as in brand.css) ────────────── */
+  --site-h1: 33px; --site-h1-lh: 1.05;   /* desktop 50 */
+  --site-h2: 25px; --site-h2-lh: 1.12;   /* desktop 34 */
+  --site-h3: 20px; --site-h3-lh: 1.3;
+  --site-body: 16px; --site-body-lh: 1.6;
+  --site-label: 11px;
+  /* ODS type tokens follow the site scale, so existing components inside the wrapper take it too */
+  --ods-display: var(--site-h1); --ods-leading-display: var(--site-h1-lh);
+  --ods-h1: var(--site-h1);
+  --ods-h2: var(--site-h2);
+  --ods-text-body: var(--site-body); --ods-leading-body: var(--site-body-lh);
+
+  /* the root's inherited values were computed from the ODS tokens, so re-declare them here */
+  font-family: var(--ods-font);
+  color: var(--ods-text);
+  background-color: var(--ods-canvas);
+  font-size: var(--ods-text-body);
+  line-height: var(--ods-leading-body);
+}
+@media (min-width: 761px) {
+  [data-brand="site"] { --site-h1: 50px; --site-h2: 34px; }
+}
+
+/* headings: layered like the ODS base, after it in source order, so utilities still win */
+@layer base {
+  [data-brand="site"] h1 { font-size: var(--site-h1); line-height: var(--site-h1-lh); font-weight: 800; letter-spacing: -0.02em; }
+  [data-brand="site"] h2 { font-size: var(--site-h2); line-height: var(--site-h2-lh); font-weight: 800; letter-spacing: -0.015em; }
+  [data-brand="site"] h3 { font-size: var(--site-h3); line-height: var(--site-h3-lh); font-weight: 700; letter-spacing: -0.01em; }
+}
+
+@layer components {
+  /* label: 11 uppercase, +0.06em, Jost 600. Numbers: Jost 600, tabular */
+  [data-brand="site"] .site-label {
+    font-family: var(--site-font-label); font-size: var(--site-label); font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  [data-brand="site"] .num,
+  [data-brand="site"] .site-num { font-family: var(--site-font-label); font-weight: 600; font-variant-numeric: tabular-nums; }
+}
+
+/* focus ring on Ink surfaces: --focus (#3C66A8) is too weak on Ink, and so is Coral (~3.5:1); --on-ink-link is ~9:1.
+   Ink sections carry data-surface="ink" (announcement bar, page head, Ink bands, CTA band, footer). Unlayered,
+   because the ODS focus rule it overrides is unlayered. */
+[data-brand="site"] .on-ink :focus-visible,
+[data-brand="site"] [data-surface="ink"] :focus-visible,
+[data-brand="site"] [data-surface="ink"]:focus-visible { outline-color: var(--on-ink-link); }

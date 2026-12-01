@@ -6,6 +6,8 @@
 @import "../packages/ui/src/bridge-dropship.css";
 /* ODS T8: today's staff pages restyled with the ODS compact tokens, only inside the ODS Back Office frame (.ods-office) */
 @import "../packages/ui/src/bridge-office.css";
+/* public site v2: brand system v1 aliases, scoped to [data-brand="site"] only (app/ods/(site)/layout.tsx) */
+@import "../packages/ui/src/brand-site.css";
 
 /*
  * Octopus B2B brand tokens (ADDON-46 brand system, values from ADDON-48 Part 1) — the ONE source of truth.
