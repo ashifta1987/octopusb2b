@@ -29,6 +29,10 @@ export const OG_TEXT: Record<OgKey, { title: string; description: string }> = {
     title: 'Source, store and sell from China',
     description: 'Sourcing, branding, group buying, warehousing and dropshipping — one account, verified factories, and the landed cost before you pay.',
   },
+  // /services/sourcing description says "before you pay anything".
+  // This is only true while current_service_price('rfq') == 0.
+  // The fee was US$5.00 until 28 Nov 2026. If an RFQ fee is ever set
+  // above zero, this line must change.
   sourcing: {
     title: 'Product sourcing from verified China factories',
     description: 'Send one request and get quotes with unit price, MOQ, lead time and landed cost — before you pay anything.',
