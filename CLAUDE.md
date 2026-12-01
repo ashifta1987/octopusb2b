@@ -29,3 +29,9 @@ Also read `AGENTS.md` (Next.js version notes). The section below is copied verba
 8. **Verify before coding.** Check every partner method name against the
    partner's current documentation. Both 4PX and YunExpress version their APIs,
    and endpoint availability is gated per merchant account.
+
+## Database function permissions (since migration 278, 1 Dec 2026)
+
+**A new function is private unless its migration grants it.** Only `postgres` and `service_role` can execute it by default.
+If signed-in users must call it, add `revoke all on function … from public, anon; grant execute on function … to authenticated;` in the same migration.
+"permission denied for function" for signed-in users means a missing grant. See `docs/RUNBOOK-database-changes.md`.
