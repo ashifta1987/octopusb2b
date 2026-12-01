@@ -106,7 +106,8 @@ export default async function HomePage() {
             </div>
             <p className="mt-4 text-ods-small text-white/80">Free to join with your Google account · Opens the shop in a new tab</p>
           </div>
-          <div className="hidden ods-desktop:block">
+          {/* Shop preview hidden at every width (owner, 1 Dec 2026): on desktop it covered the people in the hero photo. Restore with `hidden ods-desktop:block`. */}
+          <div className="hidden">
             <ShopPicture />
           </div>
         </Container>
