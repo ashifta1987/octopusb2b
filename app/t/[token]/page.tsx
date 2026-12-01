@@ -76,7 +76,7 @@ function WarehouseTracking({ t, brand }: { t: PublicTracking; brand?: ReactNode 
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-sm m-0">
               {numbered.map((p) => (
                 <div key={p.seq}>
-                  <dt className="text-slate-600">{t.parcels.length > 1 ? `Parcel ${p.seq} tracking number` : 'Tracking number'}</dt>
+                  <dt className="text-slate-600">{t.parcels.length > 1 ? `Parcel ${p.seq} shipment reference` : 'Shipment reference'}</dt>
                   <dd className="font-mono font-medium text-slate-900 mt-0.5 ml-0" data-testid={`tracking-number-${p.seq}`}>
                     {p.tracking_no}{t.parcels.length > 1 && p.status ? <span className="font-sans text-slate-600"> · {PARCEL_STATUS[p.status] ?? p.status}</span> : null}
                   </dd>
@@ -157,7 +157,7 @@ async function Guarded({ params }: { params: Promise<{ token: string }> }) {
 
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-sm">
             <div>
-              <dt className="text-slate-500">Tracking number</dt>
+              <dt className="text-slate-500">Shipment reference</dt>
               <dd className="font-mono font-medium text-slate-900 mt-0.5" data-testid="tracking-number">
                 {t.tracking_no ?? 'Assigned at dispatch'}
               </dd>

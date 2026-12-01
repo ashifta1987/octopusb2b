@@ -57,7 +57,7 @@ async function load(orgId: string): Promise<ShippingState> {
       return {
         id: `s-${x.id}`, kind: 'order', code: x.code, title: x.orders?.title ?? 'Order shipment',
         ref: x.orders ? { label: x.orders.code, href: `/account/orders/${x.order_id}` } : null,
-        carrier: carrierDetailAllowed(x) ? carriers.get(x.carrier_code) ?? null : null /* dropship: never the carrier */, service: x.service_code, trackingNo: x.tracking_no, trackingHref: null,
+        carrier: carrierDetailAllowed(x) ? carriers.get(x.carrier_code) ?? null : null /* dropship: never the carrier */, service: x.service_code, trackingNo: carrierDetailAllowed(x) ? x.tracking_no : x.code /* dropship: our reference, never the carrier's number */, trackingHref: null,
         group: g.group, status: { label: g.label, tone: g.tone },
         lastEvent: e ? { text: [e.description || g.label, e.location].filter(Boolean).join(' · '), at: e.occurred_at } : null,
         eta: x.eta, updatedAt: e?.occurred_at ?? x.last_event_at ?? x.created_at,

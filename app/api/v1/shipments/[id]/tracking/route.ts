@@ -2,6 +2,7 @@ import { apiRoute, isUuid } from '@/lib/api/handler';
 import { json, problem } from '@/lib/api/problem';
 import { serviceName } from '@/lib/service-names';
 import { getCustomerCarrierLabel } from '@/lib/carrier-label.server';
+import { carrierDetailAllowed } from '@/lib/tracking/customer-events';
 
 /** GET /api/v1/shipments/{id|SHP-code|tracking_no}/tracking — shipment status and carrier events (newest first). */
 export const GET = apiRoute<{ id: string }>({ scopes: ['shipments:read', 'orders:read'] }, async ({ ctx, params }) => {
@@ -9,7 +10,7 @@ export const GET = apiRoute<{ id: string }>({ scopes: ['shipments:read', 'orders
   const col = isUuid(id) ? 'id' : id.toUpperCase().startsWith('SHP-') ? 'code' : 'tracking_no';
   const { data: s } = await ctx.sb
     .from('shipments')
-    .select('id, code, order_id, service_code, tracking_no, status, eta, parcels, weight_kg, last_event_at, created_at')
+    .select('id, code, order_id, store_order_id, service_code, tracking_no, status, eta, parcels, weight_kg, last_event_at, created_at')
     .eq(col, id)
     .eq('org_id', ctx.orgId)
     .maybeSingle();
@@ -20,5 +21,8 @@ export const GET = apiRoute<{ id: string }>({ scopes: ['shipments:read', 'orders
     ctx.sb.from('orders').select('code').eq('id', s.order_id).eq('org_id', ctx.orgId).maybeSingle(),
     getCustomerCarrierLabel(),
   ]);
-  return json({ data: { ...s, service: serviceName(s.service_code), carrier, order_code: order?.code ?? null, events: (events as unknown[] | null) ?? [] } }); // white-label: only the approved public carrier label (decision 3)
+  // Dropship shipments: our reference instead of the carrier's number (the number names the carrier); B2B freight keeps the AWB.
+  const { store_order_id: _so, ...pub } = s;
+  void _so;
+  return json({ data: { ...pub, tracking_no: carrierDetailAllowed(s) ? s.tracking_no : s.code, service: serviceName(s.service_code), carrier, order_code: order?.code ?? null, events: (events as unknown[] | null) ?? [] } }); // white-label: only the approved public carrier label (decision 3)
 });

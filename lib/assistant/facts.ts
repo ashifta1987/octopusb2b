@@ -1,5 +1,5 @@
 import 'server-only';
-import { safeTrackingEvents } from '@/lib/tracking/customer-events';
+import { carrierDetailAllowed, safeTrackingEvents } from '@/lib/tracking/customer-events';
 import { serviceName } from '@/lib/service-names';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fmtDate, humanize, money } from '@/lib/format';
@@ -30,7 +30,7 @@ type OrderRow = { id: string; code: string; title: string; quantity: number; sta
 
 export async function getShipmentFacts(sb: SupabaseClient, trackingOrOrderCode: string): Promise<Fact> {
   const q = trackingOrOrderCode.trim();
-  const shipCols = 'id, code, order_id, service_code, tracking_no, status, eta, last_event_at, created_at';
+  const shipCols = 'id, code, order_id, store_order_id, service_code, tracking_no, status, eta, last_event_at, created_at';
   let order: OrderRow | null = null;
   let shipments: ShipmentRow[] = [];
   const orderCols = 'id, code, title, quantity, status, total_cents, currency';
@@ -63,7 +63,9 @@ export async function getShipmentFacts(sb: SupabaseClient, trackingOrOrderCode: 
     };
   }
 
-  const sh = shipments[0];
+  const sh0 = shipments[0];
+  // Dropship (or unclear) shipments show our reference, never the carrier's number; B2B freight keeps the real AWB.
+  const sh = { ...sh0, tracking_no: carrierDetailAllowed(sh0 as { id: string; order_id?: string | null; store_order_id?: string | null }) ? sh0.tracking_no : sh0.code };
   const carrier = await customerCarrier(sb);
   // Owner decision (1 Dec 2026): buyer-safe tracking only — the assistant must never read raw carrier text.
   const events = (await safeTrackingEvents([sh.id])).slice(0, 5).map(({ status, description, location, occurred_at }) => ({ status, description, location, occurred_at }));
