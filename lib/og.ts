@@ -31,7 +31,7 @@ export const OG_TEXT: Record<OgKey, { title: string; description: string }> = {
   },
   sourcing: {
     title: 'Product sourcing from verified China factories',
-    description: 'Send one request and get quotes with unit price, MOQ, lead time and landed cost — before any deposit leaves escrow.',
+    description: 'Send one request and get quotes with unit price, MOQ, lead time and landed cost — before you pay anything.',
   },
   brand: {
     title: 'Make My Brand — your logo, your packaging',
