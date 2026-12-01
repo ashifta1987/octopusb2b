@@ -26,5 +26,27 @@ try {
     ok = ok && found;
   }
   await db.query('reset role');
+  await q(`select set_config('request.jwt.claims', '', true)`);
+  // not reachable by a merchant: seed a real dropship merchant (request_dropship_access) and try the same carrier number
+  const [m] = await q(`select m.user_id from org_members m
+      where not exists (select 1 from user_roles r where r.user_id = m.user_id) and not exists (select 1 from suppliers x where x.user_id = m.user_id) limit 1`);
+  await q(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: m.user_id, role: 'authenticated' })]);
+  await db.query('set local role authenticated');
+  await db.query('savepoint merchant');
+  await q(`select public.request_dropship_access('woocommerce', 'test-store.example.com', 'Under 100', array['AE'])`);
+  let refused = false;
+  try { await q(`select public.wh_orders_board(null, null, null, '4PX3000282001CN')`); } catch (e) { refused = /FORBIDDEN/.test(e.message); }
+  await db.query('rollback to savepoint merchant');
+  await db.query('reset role');
+  console.log(`${refused ? '✔' : '✘'} a dropship merchant calling the search with the carrier number is refused (FORBIDDEN)`);
+  ok = ok && refused;
+  if (!process.argv.includes('--before')) {
+    // the lookup can use indexes (forced: staging is too small for the planner to bother on its own)
+    await db.query('set local enable_seqscan = off');
+    const plan = (await q(`explain select s.order_id from public.wh_shipments s where s.code = 'WS-1' or s.tracking_no = 'WS-1'`)).map((r) => r['QUERY PLAN']).join(' | ');
+    const usesIdx = /wh_shipments_tracking_no_idx/.test(plan) && /wh_shipments_code_key/.test(plan);
+    console.log(`${usesIdx ? '✔' : '✘'} index lookup for both WS- code and carrier number: ${plan.slice(0, 220)}`);
+    ok = ok && usesIdx;
+  }
 } catch (e) { ok = false; console.log('✘ error', e.message); }
 finally { await db.query('rollback'); await db.end(); console.log(ok ? 'PASSED (rolled back)' : 'FAILED (rolled back)'); }

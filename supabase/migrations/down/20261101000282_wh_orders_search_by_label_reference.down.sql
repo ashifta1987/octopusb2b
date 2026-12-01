@@ -1,4 +1,4 @@
--- Undo 282: restore wh_orders_board exactly as before.
+-- Undo 282: restore wh_orders_board exactly as before and drop the tracking-number index.
 
 CREATE OR REPLACE FUNCTION public.wh_orders_board(p_warehouse text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_q text DEFAULT NULL::text)
  RETURNS jsonb
@@ -37,3 +37,5 @@ begin
          and exists (select 1 from public.dropship_handoffs h where h.store_order_id = so.id and h.handoff_type = 'warehouse_pick_pack')
          and public.wh_dropship_is_ready(so.id)), '[]'::jsonb) else '[]'::jsonb end);
 end $function$;
+
+drop index if exists public.wh_shipments_tracking_no_idx;
