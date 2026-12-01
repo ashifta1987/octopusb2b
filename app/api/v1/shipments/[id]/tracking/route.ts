@@ -15,9 +15,10 @@ export const GET = apiRoute<{ id: string }>({ scopes: ['shipments:read', 'orders
     .maybeSingle();
   if (!s) return problem(404, 'NOT_FOUND', 'Shipment not found.');
   const [{ data: events }, { data: order }, carrier] = await Promise.all([
-    ctx.sb.from('tracking_events').select('status, description, location, occurred_at').eq('shipment_id', s.id).eq('org_id', ctx.orgId).order('occurred_at', { ascending: false }),
+    // Buyer-safe events only (migration 279): our status wording, no raw carrier description or location.
+    ctx.sb.rpc('tracking_events_public', { p_shipment: s.id }),
     ctx.sb.from('orders').select('code').eq('id', s.order_id).eq('org_id', ctx.orgId).maybeSingle(),
     getCustomerCarrierLabel(),
   ]);
-  return json({ data: { ...s, service: serviceName(s.service_code), carrier, order_code: order?.code ?? null, events: events ?? [] } }); // white-label: only the approved public carrier label (decision 3)
+  return json({ data: { ...s, service: serviceName(s.service_code), carrier, order_code: order?.code ?? null, events: (events as unknown[] | null) ?? [] } }); // white-label: only the approved public carrier label (decision 3)
 });
