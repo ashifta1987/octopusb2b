@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
-import type { Metadata } from 'next';
+import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getSiteData } from '@/lib/ods-site';
+import { OG_IMAGES } from '@/lib/og';
 import { ServicePage } from '../../_components/service-page';
 import { siteService } from '../../_components/services';
 
@@ -15,11 +16,20 @@ export function generateStaticParams() {
   return NAMES.map((name) => ({ name }));
 }
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Params }, parent: ResolvingMetadata): Promise<Metadata> {
   const { name } = await params;
   const s = find(name);
   if (!s) return { title: 'Not found', robots: { index: false } };
-  return { title: s.name, description: s.line, alternates: { canonical: `/services/${name}` } };
+  // og:title / og:description stay the inherited ones (metadata merges shallowly, so spread the parent's); only the image is per service
+  const { openGraph, twitter } = await parent;
+  const og = OG_IMAGES[name as (typeof NAMES)[number]];
+  return {
+    title: s.name,
+    description: s.line,
+    alternates: { canonical: `/services/${name}` },
+    openGraph: { ...(openGraph as Metadata['openGraph']), images: [og] },
+    twitter: { ...(twitter as Metadata['twitter']), images: [og] },
+  };
 }
 
 /** params are URL data: read inside <Suspense> so navigations stay instant (Cache Components). Prerendered per name. */

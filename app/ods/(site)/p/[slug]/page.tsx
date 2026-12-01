@@ -7,6 +7,7 @@ import { JsonLd } from '@/components/store/seo';
 import { Container } from '../../_components/blocks';
 import { getPublicProductActor, loadProductPage, loadProductRow } from '../../../shop/products/_lib/data';
 import { ProductPageView } from '../../../shop/products/[slug]/_components/product-view';
+import { OG_DEFAULT } from '@/lib/og';
 import {
   buildBreadcrumbJsonLd,
   buildFaqJsonLd,
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       description,
       type: 'website',
       url: `/p/${p.slug}`,
-      images: p.images[0]?.url ? [p.images[0].url] : undefined,
+      images: p.images[0]?.url ? [p.images[0].url] : [OG_DEFAULT],
     },
   };
 }

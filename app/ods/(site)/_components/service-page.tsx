@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
@@ -8,6 +9,11 @@ import { Container, ExampleTag, Facts, Faq, FinalCta, Section, Steps } from './b
 import { GoogleCta } from './google-cta';
 import { SITE_SERVICES, type SiteService } from './services';
 
+/** Full-bleed photo above the service hero (2480 × 900 sources in public/images/marketing). One entry per service once its file is supplied. */
+const SERVICE_HERO_PHOTOS: Partial<Record<SiteService['slug'], { src: string; alt: string }>> = {
+  dropship: { src: '/images/marketing/hero-dropship.webp', alt: 'Octopus B2B fulfilment team scanning a dropship parcel' },
+};
+
 /**
  * One service page (Part 4.2): hero in the service colour (name, one line, Continue with Google) → How it works →
  * What you pay (settings text only) → Example cards (labelled Example, no prices) → FAQ → final CTA.
@@ -16,8 +22,22 @@ import { SITE_SERVICES, type SiteService } from './services';
 export function ServicePage({ service: s, settings }: { service: SiteService; settings: SiteSettings }) {
   const f = settings.facts[s.slug];
   const others = SITE_SERVICES.filter((o) => o.slug !== s.slug);
+  const heroPhoto = SERVICE_HERO_PHOTOS[s.slug];
   return (
     <div data-testid="service-page" data-service={s.slug}>
+      {heroPhoto ? (
+        <Image
+          src={heroPhoto.src}
+          alt={heroPhoto.alt}
+          width={2480}
+          height={900}
+          preload
+          quality={85}
+          sizes="100vw"
+          className="block aspect-[2480/900] h-auto w-full object-cover"
+          data-testid="service-hero-photo"
+        />
+      ) : null}
       <section aria-labelledby="service-title" className={cx('text-white', s.cls.bg)}>
         <Container className="py-12 ods-tablet:py-18">
           <Breadcrumbs

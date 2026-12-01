@@ -5,6 +5,7 @@ import { ClipboardCheck, CreditCard, Lock, ShieldCheck, Truck, Wallet } from 'lu
 import { Icon } from '@octopus/ui/icon';
 import { buttonClass } from '@octopus/ui/styles';
 import { brandName, formatUnits, getSiteData, type SiteData } from '@/lib/ods-site';
+import { OG_IMAGES } from '@/lib/og';
 import { Container, Countries, ExampleTag, Faq, FinalCta, Section, ServiceCards, Steps, TwoTabs } from './_components/blocks';
 import { ComparisonTable } from './_components/comparison-table';
 import { GoogleCta } from './_components/google-cta';
@@ -20,8 +21,8 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: '/' },
   robots: { index: true, follow: true },
-  openGraph: { type: 'website', title: TITLE, description: DESCRIPTION, url: '/', images: [{ url: '/images/ods/octopus-b2b-logo.png', width: 640, height: 166, alt: 'Octopus B2B' }] },
-  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: ['/images/ods/octopus-b2b-logo.png'] },
+  openGraph: { type: 'website', title: TITLE, description: DESCRIPTION, url: '/', images: [OG_IMAGES.home] },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: [OG_IMAGES.home] },
 };
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
