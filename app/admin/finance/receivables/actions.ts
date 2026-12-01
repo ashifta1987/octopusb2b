@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireStaff } from '@/lib/auth';
+import { can, requireStaff } from '@/lib/auth';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 
 export async function runPaymentReconciliationAction(): Promise<{
@@ -31,10 +31,22 @@ export async function runCreditAndSaasOverdueCheckAction(): Promise<{
   expiredPledges?: number;
   error?: string;
 }> {
-  await requireStaff('finance', 'view', '/admin/finance/receivables');
+  const s = await requireStaff('finance', 'view', '/admin/finance/receivables');
+  // This job blocks customers and suspends SaaS accounts, so viewing finance is not enough: it needs finance approve or edit.
+  if (!can(s, 'finance', 'approve') && !can(s, 'finance', 'edit')) {
+    return { ok: false, error: 'You need Finance approve or edit permission to run the overdue check.' };
+  }
   // Migration 277 revokes this system job from signed-in users; staff run it through the service role after the check above.
   const sb = createAdminClient();
   const { data, error } = await sb.rpc('run_credit_and_saas_overdue_check');
+  // Record who ran it, when (created_at) and what it did — including a failed run.
+  await sb.from('audit_log').insert({
+    actor_id: s.userId,
+    action: 'finance.overdue_check_run',
+    entity: 'finance',
+    entity_id: null,
+    details: error ? { ok: false, error: error.message } : { ok: true, result: data },
+  });
   if (error) return { ok: false, error: error.message };
   revalidatePath('/admin/finance/receivables');
   revalidatePath('/admin/finance/credit');
