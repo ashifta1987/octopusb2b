@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getSiteData } from '@/lib/ods-site';
-import { OG_IMAGES } from '@/lib/og';
+import { shareMetadata } from '@/lib/og';
 import { ServicePage } from '../../_components/service-page';
 import { siteService } from '../../_components/services';
 
@@ -20,15 +20,11 @@ export async function generateMetadata({ params }: { params: Params }, parent: R
   const { name } = await params;
   const s = find(name);
   if (!s) return { title: 'Not found', robots: { index: false } };
-  // og:title / og:description stay the inherited ones (metadata merges shallowly, so spread the parent's); only the image is per service
-  const { openGraph, twitter } = await parent;
-  const og = OG_IMAGES[name as (typeof NAMES)[number]];
   return {
     title: s.name,
     description: s.line,
     alternates: { canonical: `/services/${name}` },
-    openGraph: { ...(openGraph as Metadata['openGraph']), images: [og] },
-    twitter: { ...(twitter as Metadata['twitter']), images: [og] },
+    ...(await shareMetadata(name as (typeof NAMES)[number], `/services/${name}`, parent)),
   };
 }
 

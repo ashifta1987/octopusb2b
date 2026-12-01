@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
+import type { Metadata, ResolvingMetadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ClipboardCheck, CreditCard, Lock, ShieldCheck, Truck, Wallet } from 'lucide-react';
 import { Icon } from '@octopus/ui/icon';
 import { buttonClass } from '@octopus/ui/styles';
 import { brandName, formatUnits, getSiteData, type SiteData } from '@/lib/ods-site';
-import { OG_IMAGES } from '@/lib/og';
+import { shareMetadata } from '@/lib/og';
 import { Container, Countries, ExampleTag, Faq, FinalCta, Section, ServiceCards, Steps, TwoTabs } from './_components/blocks';
 import { ComparisonTable } from './_components/comparison-table';
 import { GoogleCta } from './_components/google-cta';
@@ -16,14 +16,15 @@ const TITLE = 'Octopus B2B — Source, store and sell from China';
 const DESCRIPTION =
   'One account for sourcing from verified factories, MOQ pools, dropshipping, warehouse storage, turnkey projects and your own brand. Free to join with Google.';
 
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
-  alternates: { canonical: '/' },
-  robots: { index: true, follow: true },
-  openGraph: { type: 'website', title: TITLE, description: DESCRIPTION, url: '/', images: [OG_IMAGES.home] },
-  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: [OG_IMAGES.home] },
-};
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  return {
+    title: { absolute: TITLE },
+    description: DESCRIPTION,
+    alternates: { canonical: '/' },
+    robots: { index: true, follow: true },
+    ...(await shareMetadata('home', '/', parent)),
+  };
+}
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 

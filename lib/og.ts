@@ -4,6 +4,8 @@
  * Routes without their own image fall back to `home` (never the bare logo).
  * Absolute URLs come from `metadataBase` in app/layout.tsx.
  */
+import type { Metadata, ResolvingMetadata } from 'next';
+
 export type OgImage = { url: string; width: number; height: number; alt: string };
 
 const og = (file: string, alt: string): OgImage => ({ url: `/images/og/${file}`, width: 1200, height: 630, alt });
@@ -20,3 +22,49 @@ export const OG_IMAGES = {
 
 export type OgKey = keyof typeof OG_IMAGES;
 export const OG_DEFAULT = OG_IMAGES.home;
+
+/** Social strings (og:/twitter: title + description) for the routes with their own share image. <title> is separate. */
+export const OG_TEXT: Record<OgKey, { title: string; description: string }> = {
+  home: {
+    title: 'Source, store and sell from China',
+    description: 'Sourcing, branding, group buying, warehousing and dropshipping — one account, verified factories, and the landed cost before you pay.',
+  },
+  sourcing: {
+    title: 'Product sourcing from verified China factories',
+    description: 'Send one request and get quotes with unit price, MOQ, lead time and landed cost — before any deposit leaves escrow.',
+  },
+  brand: {
+    title: 'Make My Brand — your logo, your packaging',
+    description: 'Logo printing, full-colour retail boxes, labels and inserts. Proofs and samples before production runs.',
+  },
+  pools: {
+    title: 'MOQ pools — the bulk price without the bulk order',
+    description: 'Share a factory minimum with other buyers. Pay a deposit held in escrow and the balance only when the pool fills.',
+  },
+  warehouse: {
+    title: 'Warehouse and 3PL in China',
+    description: 'Store goods in our China warehouse, then pick, pack and ship worldwide. Storage, handling and duty quoted up front.',
+  },
+  dropship: {
+    title: 'Dropshipping from China',
+    description: 'Push products to your store and we fulfil each order from China. No stock to buy and no minimums.',
+  },
+  turnkey: {
+    title: 'Turnkey projects set up from China',
+    description: 'Gyms, laundromats, cafés and more — equipment sourced, inspected and shipped as one project.',
+  },
+};
+
+/**
+ * openGraph + twitter for one route. Metadata merges shallowly (a page's openGraph replaces the parent's), so the
+ * parent's type / siteName / locale / card are carried forward and only title, description, url and image are set here.
+ */
+export async function shareMetadata(key: OgKey, url: string, parent: ResolvingMetadata): Promise<Pick<Metadata, 'openGraph' | 'twitter'>> {
+  const { openGraph, twitter } = await parent;
+  const { title, description } = OG_TEXT[key];
+  const image = OG_IMAGES[key];
+  return {
+    openGraph: { ...(openGraph as Metadata['openGraph']), title, description, url, images: [image] },
+    twitter: { ...(twitter as Metadata['twitter']), title, description, images: [image] },
+  };
+}
