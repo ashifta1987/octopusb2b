@@ -39,5 +39,10 @@ If signed-in users must call it, add `revoke all on function … from public, an
 ## Database types
 
 `types/supabase.ts` holds the generated types for the `public` schema, generated from staging on 1 Dec 2026, including
-migrations up to 280. Read column and function names from it; don't guess them. Agents don't regenerate it: there is no
-management token on purpose. Ask the owner to regenerate after schema changes, using the commands in `.env.example`.
+migrations up to 280.
+**It reflects STAGING and may run ahead of production.** Functions and columns from migrations not yet on live already
+appear in it (for example `tracking_events_public`, `tracking_event_public_label` and `whitelabel_blocked_terms` from
+integration batch 1). Before writing code on `main` that calls something new, check that its migration is listed in
+`public._migrations` on live, or that its branch has been released.
+Read column and function names from it; don't guess them. Agents don't regenerate it: there is no management token on
+purpose. Ask the owner to regenerate after schema changes, using the commands in `.env.example`.
