@@ -99,3 +99,11 @@
 [data-brand="site"] .on-ink :focus-visible,
 [data-brand="site"] [data-surface="ink"] :focus-visible,
 [data-brand="site"] [data-surface="ink"]:focus-visible { outline-color: var(--on-ink-link); }
+
+/* Contrast (brand guide's own table): Coral #4977BC is a FILL colour — white on it is 4.52:1 — but as small text on
+   Aqua Pearl it is 4.42:1 and fails. --ods-blue → Coral is right for buttons and fills, so wherever an existing
+   component uses the ODS blue AS TEXT, it takes Coral text #3C66A8 (5.62:1 on Pearl) instead. Unlayered on purpose: it
+   has to beat the Tailwind utility layer, inside the public site only. */
+[data-brand="site"] .text-ods-blue,
+[data-brand="site"] .hover\:text-ods-blue:hover,
+[data-brand="site"] .group:hover .group-hover\:text-ods-blue { color: var(--coral-text); }
