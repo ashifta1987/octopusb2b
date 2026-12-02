@@ -18,9 +18,12 @@ export function GoogleCta({
   testId,
   className,
   fullWidth,
+  look,
   children = 'Continue with Google',
 }: {
   variant?: ButtonVariant;
+  /** site v2: a full site button class (e.g. 'site-btn site-btn--on-ink') used instead of the ODS buttonClass */
+  look?: string;
   testId?: string;
   className?: string;
   fullWidth?: boolean;
@@ -33,7 +36,7 @@ export function GoogleCta({
       href={user ? '/shop' : SIGN_IN_TO_SHOP}
       data-cta="google"
       data-testid={testId}
-      className={cx(buttonClass(variant, 'md', fullWidth), className)}
+      className={cx(look ?? buttonClass(variant, 'md', fullWidth), look && fullWidth ? 'w-full' : undefined, className)}
     >
       {user ? 'Go to my shop' : children}
     </NamedTabLink>

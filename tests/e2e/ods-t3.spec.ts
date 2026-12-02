@@ -68,14 +68,16 @@ test.describe('ODS T3 · Part 4.1 introduction page', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await open(page, '/');
     await expect(page.getByTestId('ods-home')).toBeVisible();
-    await expect(page.locator('h1')).toContainText('Source, store and sell from China');
+    // public site v2 (2 Dec 2026): new hero headline; the page title (SEO) is unchanged
+    await expect(page.locator('h1')).toContainText('Your sourcing office in China');
     await expect(page).toHaveTitle(/Octopus B2B — Source, store and sell from China/);
     expect(await page.locator('meta[name="description"]').getAttribute('content')).toBeTruthy();
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.some((t) => /"Organization"/.test(t)), 'Organization JSON-LD').toBe(true);
     expect(await page.locator('meta[name="robots"][content*="noindex"]').count()).toBe(0);
-    // no sample data shown as real: example cards are labelled
-    await expect(page.getByText('Example', { exact: false }).first()).toBeVisible();
+    // site v2: the home page no longer shows sample products, so there is nothing to label "Example"; every figure on
+    // it is read from settings (copy.ts homeV2). The sample-label rule is still checked on the service pages.
+    expect(await page.getByText('Example', { exact: true }).count()).toBe(0);
   });
   test('every Continue with Google CTA → /login?next=/shop in the octopus-shop tab (desktop), same tab on phones', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1000 });

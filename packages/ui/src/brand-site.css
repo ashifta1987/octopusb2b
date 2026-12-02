@@ -74,6 +74,23 @@
   }
   [data-brand="site"] .num,
   [data-brand="site"] .site-num { font-family: var(--site-font-label); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* 05 · buttons: one Coral button per section, white on Ink (brand.css .btn, aliased to the globals.css brand names).
+     Ink overlays use color-mix on the brand variables / the white keyword, so no new colour values enter the codebase. */
+  [data-brand="site"] .site-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding-inline: 20px; border: 1.5px solid transparent; border-radius: 10px;
+    font-family: var(--ods-font); font-weight: 700; font-size: 15px; white-space: nowrap; cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+  }
+  [data-brand="site"] .site-btn--coral { background: var(--coral); color: white; }            /* white on coral 4.52:1 */
+  [data-brand="site"] .site-btn--coral:hover { background: var(--coral-text); }
+  [data-brand="site"] .site-btn--ghost { background: white; color: var(--ink); border-color: var(--line-strong); }
+  [data-brand="site"] .site-btn--ghost:hover { border-color: var(--ink); }
+  [data-brand="site"] .site-btn--on-ink { background: white; color: var(--ink); }
+  [data-brand="site"] .site-btn--on-ink:hover { background: var(--tint); }
+  [data-brand="site"] .site-btn--ghost-ink { background: transparent; color: white; border-color: color-mix(in srgb, white 45%, transparent); }
+  [data-brand="site"] .site-btn--ghost-ink:hover { background: color-mix(in srgb, white 10%, transparent); }
 }
 
 /* focus ring on Ink surfaces: --focus (#3C66A8) is too weak on Ink, and so is Coral (~3.5:1); --on-ink-link is ~9:1.
