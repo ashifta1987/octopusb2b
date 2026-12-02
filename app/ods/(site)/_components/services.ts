@@ -185,12 +185,12 @@ export const siteService = (slug: string) => SITE_SERVICES.find((s) => s.slug ==
 export const FOOTER_COLUMNS = [
   { title: 'Services', links: SITE_SERVICES.map((s) => ({ label: s.name, href: s.href })) },
   {
-    title: 'Help',
+    title: 'Learn',
     links: [
       { label: 'How it works', href: '/how-it-works' },
+      { label: 'What is an MOQ?', href: '/services/pools#why' },
       { label: 'Shipping and duties', href: '/shipping' },
-      { label: 'FAQ', href: '/help#faq' },
-      { label: 'Contact us', href: '/help#contact' },
+      { label: 'Duties and HS codes', href: '/shipping#duties' },
     ],
   },
   {
@@ -198,6 +198,8 @@ export const FOOTER_COLUMNS = [
     links: [
       { label: 'About us', href: '/about' },
       { label: 'Become a supplier', href: '/suppliers' },
+      { label: 'Help and FAQ', href: '/help' },
+      { label: 'Contact', href: '/contact' },
     ],
   },
   {

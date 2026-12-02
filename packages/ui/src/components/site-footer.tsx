@@ -29,11 +29,13 @@ export type SiteFooterProps = {
  */
 export function SiteFooter({ columns, summary, legalName, tradingAs, year, localeLabel = 'English · US$', navLabel = 'Footer', className }: SiteFooterProps) {
   return (
-    <footer className={cx('bg-ods-navy-dark text-white', className)}>
+    // data-surface="ink": on the public site the focus ring switches to the on-Ink colour (brand-site.css)
+    <footer data-surface="ink" className={cx('bg-ods-navy-dark text-white', className)}>
       <div className="mx-auto max-w-ods-content px-ods-pad-page pt-12 pb-8">
         <div className="grid gap-8 ods-desktop:grid-cols-[minmax(0,1.3fr)_minmax(0,3fr)]">
           <div className="max-w-[320px]">
-            <Logo variant="white-tagline" area="public" />
+            {/* white lockup with the tagline, 48px (the Logo keeps its 200px minimum width, so it renders at 52px) */}
+            <Logo variant="white-tagline" area="public" height={48} />
             {summary ? <p className="mt-3 text-ods-label text-white/80">{summary}</p> : null}
           </div>
           <nav aria-label={navLabel}>

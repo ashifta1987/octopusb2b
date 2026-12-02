@@ -5,6 +5,8 @@ import { AuthBroadcastListener } from '@octopus/ui/components/auth-broadcast';
 import { getSession } from '@/lib/auth';
 import { UAE_ENTITY } from '@/lib/company-entity';
 import { currentYear, getSiteData } from '@/lib/ods-site';
+import { AnnouncementBar } from './_components/announcement-bar';
+import { FOOTER_SUMMARY } from './_components/copy';
 import { FOOTER_COLUMNS } from './_components/services';
 import { SiteHeader, SiteHeaderFallback } from './_components/site-header';
 
@@ -24,6 +26,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
+      <AnnouncementBar />
       <Suspense fallback={<SiteHeaderFallback />}>
         <SessionHeader />
       </Suspense>
@@ -49,7 +52,7 @@ async function Footer() {
   return (
     <SiteFooter
       columns={FOOTER_COLUMNS}
-      summary="Sourcing, pools, dropshipping, warehousing, turnkey projects and branding from China."
+      summary={FOOTER_SUMMARY}
       legalName={company?.legal_name || UAE_ENTITY.legal_name}
       tradingAs={company?.brand || UAE_ENTITY.trading_as}
       year={year}

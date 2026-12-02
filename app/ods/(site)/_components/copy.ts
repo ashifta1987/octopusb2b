@@ -61,3 +61,11 @@ export function helpGroups(s: SiteSettings) {
     { id: 'brand-dropship', title: 'Dropshipping and branding', items: [homeFaq(s)[5], homeFaq(s)[4]] },
   ];
 }
+
+/* ── public site v2 chrome (design/site-v2) ─────────────────────────────────────────────────────────────────── */
+export const ANNOUNCEMENT = {
+  tagline: 'Global Sourcing, Simplified · Offices in China, Dubai and Hong Kong',
+  link: { label: 'Talk to a sourcing manager', href: '/contact' },
+};
+export const FOOTER_SUMMARY =
+  'One company between you and the factory. Sourcing, pooling, dropshipping, warehousing, turnkey projects and branding, from China.';
