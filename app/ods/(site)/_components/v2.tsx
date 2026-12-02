@@ -94,6 +94,8 @@ export function Hero({
           <ul
             className={cx(
               'mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-[color-mix(in_srgb,white_18%,transparent)] bg-[color-mix(in_srgb,white_18%,transparent)]',
+              // an odd number of facts in two columns: the last one spans the row, so no empty box (one row from 860px)
+              '[&>li:last-child:nth-child(odd)]:col-span-2 min-[860px]:[&>li:last-child:nth-child(odd)]:col-span-1',
               facts.length >= 4 ? 'min-[860px]:grid-cols-4' : facts.length === 3 ? 'min-[860px]:grid-cols-3' : '',
             )}
           >
