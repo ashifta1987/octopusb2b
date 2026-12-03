@@ -34,13 +34,16 @@ const MESSAGES: Record<string, string> = {
 async function Guarded({
   searchParams,
 }: {
-  searchParams: { receipt?: string; shop?: string; error?: string };
+  searchParams: Promise<{ receipt?: string; shop?: string; error?: string }>;
 }) {
   const { session } = await requireDropshipV2Merchant('/account/dropship/stores');
 
-  const receipt = (searchParams.receipt ?? '').trim();
-  const shop = (searchParams.shop ?? '').trim().toLowerCase();
-  const error = (searchParams.error ?? '').trim();
+  // Next 16: searchParams is a Promise. Reading it without awaiting silently
+  // yields undefined for every field, which looked like "no receipt sent".
+  const sp = await searchParams;
+  const receipt = (sp.receipt ?? '').trim();
+  const shop = (sp.shop ?? '').trim().toLowerCase();
+  const error = (sp.error ?? '').trim();
   const companyName = session.org?.name ?? 'your company';
 
   const usable = Boolean(receipt) && receipt.length <= 1024 && SHOP_RE.test(shop);
@@ -106,7 +109,7 @@ async function Guarded({
 export default function Page({
   searchParams,
 }: {
-  searchParams: { receipt?: string; shop?: string; error?: string };
+  searchParams: Promise<{ receipt?: string; shop?: string; error?: string }>;
 }) {
   return (
     <Suspense fallback={<div className="ds-card">Loading…</div>}>
