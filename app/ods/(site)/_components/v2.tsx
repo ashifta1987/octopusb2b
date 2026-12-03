@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, Globe, Info, MessageCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronDown, ChevronRight, Globe, Info, MessageCircle } from 'lucide-react';
 import { cx } from '@octopus/ui/cx';
 import { Icon } from '@octopus/ui/icon';
 import type { SiteSettings } from '@/lib/ods-site';
@@ -112,11 +112,11 @@ export function Hero({
   );
 }
 
-/** "Importing goes wrong in six predictable ways": scrolls inside its own box on phones (data-testid kept). */
-export function ProblemTable({ head, rows, hint }: { head: readonly [string, string, string]; rows: [string, string, string][]; hint: string }) {
+/** Data table (`.tbl`): scrolls inside its own box on narrow screens; first column is the row header. */
+export function DataTable({ head, rows, hint, testId }: { head: readonly string[]; rows: string[][]; hint: string; testId?: string }) {
   return (
     <>
-      <div data-testid="comparison-table" tabIndex={0} role="region" aria-label={head.join(', ')} className="overflow-x-auto rounded-[14px] border border-line bg-white">
+      <div data-testid={testId} tabIndex={0} role="region" aria-label={head.join(', ')} className="overflow-x-auto rounded-[14px] border border-line bg-white">
         <table className="w-full min-w-[720px] border-collapse text-[15px]">
           <thead>
             <tr>
@@ -128,13 +128,16 @@ export function ProblemTable({ head, rows, hint }: { head: readonly [string, str
             </tr>
           </thead>
           <tbody>
-            {rows.map(([a, b, c]) => (
-              <tr key={a} className="group">
+            {rows.map(([first, ...rest]) => (
+              <tr key={first} className="group">
                 <th scope="row" className="border-b border-fill px-4 py-3.5 text-start align-top font-bold text-ink group-last:border-b-0 group-hover:bg-tint-2">
-                  {a}
+                  {first}
                 </th>
-                <td className="border-b border-fill px-4 py-3.5 align-top text-black group-last:border-b-0 group-hover:bg-tint-2">{b}</td>
-                <td className="border-b border-fill px-4 py-3.5 align-top text-black group-last:border-b-0 group-hover:bg-tint-2">{c}</td>
+                {rest.map((c, i) => (
+                  <td key={i} className="border-b border-fill px-4 py-3.5 align-top text-black group-last:border-b-0 group-hover:bg-tint-2">
+                    {c}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -143,6 +146,11 @@ export function ProblemTable({ head, rows, hint }: { head: readonly [string, str
       <p className="mt-2.5 text-[13.5px] text-muted min-[1060px]:hidden">{hint}</p>
     </>
   );
+}
+
+/** "Importing goes wrong in six predictable ways" (home): the comparison table id stays for the e2e suite. */
+export function ProblemTable({ head, rows, hint }: { head: readonly [string, string, string]; rows: [string, string, string][]; hint: string }) {
+  return <DataTable head={head} rows={rows} hint={hint} testId="comparison-table" />;
 }
 
 /** The Octopus family: six cards, one logo only (services told apart by icon and name), facts from settings. */
@@ -156,8 +164,8 @@ export function FamilyGrid({
   settings: SiteSettings;
   lines: Record<string, string>;
   rowLabels: { minimum: string; you_pay: string; stock: string; good_for: string };
-  more: string;
-  note: string;
+  more?: string;
+  note?: string;
 }) {
   return (
     <>
@@ -171,7 +179,7 @@ export function FamilyGrid({
             [rowLabels.good_for, f.best_for],
           ];
           return (
-            <article key={s.slug} id={s.slug} className="flex scroll-mt-24 flex-col overflow-hidden rounded-[14px] border border-line bg-white transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-coral">
+            <article key={s.slug} id={more ? s.slug : undefined} className="flex scroll-mt-24 flex-col overflow-hidden rounded-[14px] border border-line bg-white transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-coral">
               <div className="flex items-center gap-[13px] px-[22px] pt-[22px]">
                 <span aria-hidden className="grid size-[46px] shrink-0 place-items-center rounded-[10px] bg-tint text-coral-text">
                   <Icon icon={s.icon} size="xl" />
@@ -188,31 +196,31 @@ export function FamilyGrid({
                     </div>
                   ))}
                 </dl>
-                <Link href={s.href} className="group mt-4 inline-flex min-h-11 items-center gap-[7px] self-start font-bold text-coral-text">
-                  {more}
-                  <span className="sr-only">: {s.name}</span>
-                  <Icon icon={ArrowRight} size="sm" className="transition-transform group-hover:translate-x-[3px] rtl:-scale-x-100" />
-                </Link>
+                {more ? (
+                  <Link href={s.href} className="group mt-4 inline-flex min-h-11 items-center gap-[7px] self-start font-bold text-coral-text">
+                    {more}
+                    <span className="sr-only">: {s.name}</span>
+                    <Icon icon={ArrowRight} size="sm" className="transition-transform group-hover:translate-x-[3px] rtl:-scale-x-100" />
+                  </Link>
+                ) : null}
               </div>
             </article>
           );
         })}
       </div>
-      <p className="mt-7 flex gap-3 rounded-[10px] bg-tint p-4 text-[15px] text-ink">
-        <Icon icon={Info} size="sm" className="mt-[3px] shrink-0 text-coral-text" />
-        <span>{note}</span>
-      </p>
+      {note ? <InfoNote className="mt-7">{note}</InfoNote> : null}
     </>
   );
 }
 
 /** Full-bleed photo band with an Ink fade (`.band`). */
-export function PhotoBand({ id, img, alt, title, body }: { id: string; img: string; alt: string; title: string; body: string }) {
+export function PhotoBand({ id, img, alt, title, body, label }: { id: string; img: string; alt: string; title: string; body: string; label?: string }) {
   return (
-    <section aria-labelledby={`${id}-t`} data-surface="ink" className="relative isolate grid min-h-[300px] items-end overflow-hidden">
+    <section id={id} aria-labelledby={`${id}-t`} data-surface="ink" className="relative isolate grid min-h-[300px] scroll-mt-24 items-end overflow-hidden">
       <Image src={img} alt={alt} fill sizes="100vw" quality={75} loading="lazy" className="-z-20 object-cover" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_25%,color-mix(in_srgb,var(--ink)_92%,transparent)_100%)]" />
       <Wrap className="py-9 text-on-ink">
+        {label ? <span className="site-label mb-2.5 block text-on-ink-link">{label}</span> : null}
         <h2 id={`${id}-t`} className="site-h2 max-w-[22ch] text-white">
           {title}
         </h2>
@@ -223,7 +231,15 @@ export function PhotoBand({ id, img, alt, title, body }: { id: string; img: stri
 }
 
 /** Teaching blocks: photo + explanation + takeaway, alternating sides on wide screens. */
-export function TeachBlocks({ blocks }: { blocks: { img: string; alt: string; label: string; title: string; body: string[]; takeaway: string }[] }) {
+export function TeachBlocks({
+  blocks,
+  onInk = false,
+  startReversed = false,
+}: {
+  blocks: { img: string; alt: string; label: string; title: string; body: string[]; takeaway: string }[];
+  onInk?: boolean;
+  startReversed?: boolean;
+}) {
   return (
     <div className="grid gap-14">
       {blocks.map((b, i) => (
@@ -236,17 +252,19 @@ export function TeachBlocks({ blocks }: { blocks: { img: string; alt: string; la
             sizes="(min-width: 900px) 560px, 100vw"
             quality={75}
             loading="lazy"
-            className={cx('h-auto w-full rounded-[14px]', i % 2 === 1 && 'min-[900px]:order-2')}
+            className={cx('h-auto w-full rounded-[14px]', (i + (startReversed ? 1 : 0)) % 2 === 1 && 'min-[900px]:order-2')}
           />
           <div>
-            <span className="site-label block text-coral-text">{b.label}</span>
-            <h3 className="site-h2 mt-2.5 text-ink">{b.title}</h3>
+            <span className={cx('site-label block', onInk ? 'text-on-ink-link' : 'text-coral-text')}>{b.label}</span>
+            <h3 className={cx('site-h2 mt-2.5', onInk ? 'text-white' : 'text-ink')}>{b.title}</h3>
             {b.body.map((p, j) => (
-              <p key={j} className={cx('text-[17px] leading-[1.6] text-muted', j === 0 ? 'mt-3.5' : 'mt-3')}>
+              <p key={j} className={cx('text-[17px] leading-[1.6]', onInk ? 'text-on-ink' : 'text-muted', j === 0 ? 'mt-3.5' : 'mt-3')}>
                 {p}
               </p>
             ))}
-            <p className="mt-5 rounded-[10px] bg-tint px-[18px] py-4 text-[15px] font-semibold text-ink">{b.takeaway}</p>
+            <p className={cx('mt-5 rounded-[10px] px-[18px] py-4 text-[15px] font-semibold', onInk ? 'bg-[color-mix(in_srgb,white_10%,transparent)] text-white' : 'bg-tint text-ink')}>
+              {b.takeaway}
+            </p>
           </div>
         </div>
       ))}
@@ -272,14 +290,14 @@ export function PeopleRow({ cards }: { cards: { img: string; alt: string; title:
 }
 
 /** Delivery countries as pills, from settings (honest empty state). */
-export function CountryPills({ countries, empty, elsewhere }: { countries: string[]; empty: string; elsewhere: string }) {
+export function CountryPills({ countries, empty, elsewhere, href = '/shipping#countries' }: { countries: string[]; empty: string; elsewhere: string; href?: string }) {
   const pill = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-[14.5px] font-semibold text-ink hover:border-ink';
   return (
     <ul className="flex flex-wrap gap-2.5">
       {countries.length ? (
         countries.map((c) => (
           <li key={c}>
-            <Link href="/shipping#countries" className={pill}>
+            <Link href={href} className={pill}>
               <Icon icon={Globe} size="sm" className="text-coral-text" />
               {c}
             </Link>
@@ -333,5 +351,201 @@ export function CtaBand({ title, body, children }: { title: string; body: string
         <div className="flex flex-wrap gap-3">{children}</div>
       </Wrap>
     </section>
+  );
+}
+
+/** Info note (`.info`): coral tint box with an icon; `warn` for the amber variant (status colour, not decoration). */
+export function InfoNote({ children, warn = false, onInk = false, className }: { children: ReactNode; warn?: boolean; onInk?: boolean; className?: string }) {
+  return (
+    <p
+      className={cx(
+        'flex gap-3 rounded-[10px] p-4 text-[15px]',
+        warn ? 'bg-warn-bg text-warn' : onInk ? 'bg-[color-mix(in_srgb,white_10%,transparent)] text-white' : 'bg-tint text-ink',
+        className,
+      )}
+    >
+      <Icon icon={warn ? AlertTriangle : Info} size="sm" className={cx('mt-[3px] shrink-0', warn ? 'text-warn' : onInk ? 'text-on-ink-link' : 'text-coral-text')} />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Ink page head (`.phead`): breadcrumbs, H1, lede, optional buttons. */
+export function InkPageHead({ crumbs, title, lede, children }: { crumbs: { label: string; href?: string }[]; title: string; lede: string; children?: ReactNode }) {
+  return (
+    <section aria-labelledby="page-title" data-surface="ink" className="bg-ink text-on-ink">
+      <Wrap className="py-10 min-[761px]:py-16">
+        <nav aria-label="Breadcrumb">
+          <ol className="flex flex-wrap items-center gap-1.5 text-[13.5px]">
+            {crumbs.map((c, i) => (
+              <li key={c.label} className="flex items-center gap-1.5">
+                {i > 0 ? <Icon icon={ChevronRight} size="xs" className="rtl:-scale-x-100" /> : null}
+                {c.href ? (
+                  <Link href={c.href} className="inline-flex min-h-11 items-center hover:text-white hover:underline">
+                    {c.label}
+                  </Link>
+                ) : (
+                  <span aria-current="page" className="font-semibold text-white">
+                    {c.label}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <h1 id="page-title" className="site-h1 mt-3.5 max-w-[18ch] text-white">
+          {title}
+        </h1>
+        <p className="mt-4 max-w-[60ch] text-[18px] leading-[1.55] text-on-ink">{lede}</p>
+        {children ? <div className="mt-[26px] flex flex-wrap gap-3">{children}</div> : null}
+      </Wrap>
+    </section>
+  );
+}
+
+/** Light fact strip (`.facts--light`) under a page head. */
+export function FactStripLight({ facts }: { facts: { big: string; small: string }[] }) {
+  return (
+    <section aria-label="Key facts" className="bg-white py-9 min-[761px]:py-12">
+      <Wrap>
+        <ul
+          className={cx(
+            'grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-line bg-line',
+            '[&>li:last-child:nth-child(odd)]:col-span-2 min-[860px]:[&>li:last-child:nth-child(odd)]:col-span-1',
+            facts.length >= 4 ? 'min-[860px]:grid-cols-4' : facts.length === 3 ? 'min-[860px]:grid-cols-3' : '',
+          )}
+        >
+          {facts.map((f) => (
+            <li key={f.small} className="bg-white p-[18px]">
+              <strong className="site-num block text-[26px] leading-tight tracking-[-0.01em] text-ink">{f.big}</strong>
+              <span className="mt-1 block text-[13px] leading-[1.4] text-muted">{f.small}</span>
+            </li>
+          ))}
+        </ul>
+      </Wrap>
+    </section>
+  );
+}
+
+/** Numbered journey (`.steps` / `.step`): photo + number + body + tags, alternating sides on wide screens. */
+export function JourneySteps({ steps }: { steps: { img: string; alt: string; title: string; body: string; tags: string[] }[] }) {
+  return (
+    <ol className="grid gap-0.5">
+      {steps.map((st, i) => (
+        <li
+          key={st.title}
+          className={cx(
+            'grid overflow-hidden border border-line bg-white first:rounded-t-[14px] last:rounded-b-[14px]',
+            i % 2 === 0 ? 'min-[820px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)]' : 'min-[820px]:grid-cols-[minmax(0,1fr)_minmax(0,300px)]',
+          )}
+        >
+          <div className={cx('relative min-h-[190px]', i % 2 === 1 && 'min-[820px]:order-2')}>
+            <Image src={st.img} alt={st.alt} fill sizes="(min-width: 820px) 300px, 100vw" quality={75} loading="lazy" className="object-cover" />
+          </div>
+          <div className="flex flex-col justify-center p-[26px] min-[761px]:p-[34px]">
+            <span className="inline-flex items-center gap-2.5">
+              <b aria-hidden className="site-num grid size-8 place-items-center rounded-full bg-coral text-[14px] text-white">
+                {i + 1}
+              </b>
+              <span className="site-label text-muted">
+                Step {i + 1} of {steps.length}
+              </span>
+            </span>
+            <h3 className="site-h3 mt-3 text-ink">{st.title}</h3>
+            <p className="mt-2.5 text-muted">{st.body}</p>
+            {st.tags.length ? (
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {st.tags.map((t) => (
+                  <li key={t} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-pearl px-3 py-1.5 text-[13px] font-semibold text-black">
+                    <Icon icon={Check} size="xs" className="text-coral-text" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Three translucent cards on an Ink section (money moments). */
+export function InkCards({ cards }: { cards: { label: string; big: string; body: string }[] }) {
+  return (
+    <div className="grid grid-cols-1 gap-5 min-[700px]:grid-cols-2 min-[1000px]:grid-cols-3">
+      {cards.map((c) => (
+        <div key={c.label} className="rounded-[14px] border border-[color-mix(in_srgb,white_16%,transparent)] bg-[color-mix(in_srgb,white_7%,transparent)] p-[26px]">
+          <span className="site-label block text-on-ink-link">{c.label}</span>
+          <p className="site-num mt-2.5 text-[30px] leading-tight text-white">{c.big}</p>
+          <p className="mt-2.5 text-on-ink">{c.body}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Two-column key/value table on an Ink section (MOQ Pool "What you pay"). */
+export function InkKeyValues({ rows }: { rows: [string, string][] }) {
+  return (
+    <div className="overflow-hidden rounded-[14px] border border-[color-mix(in_srgb,white_16%,transparent)] bg-[color-mix(in_srgb,white_7%,transparent)]">
+      <table className="w-full border-collapse text-[15px]">
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k} className="group">
+              <th scope="row" className="border-b border-[color-mix(in_srgb,white_12%,transparent)] px-4 py-3.5 text-start align-top font-bold text-white group-last:border-b-0">
+                {k}
+              </th>
+              <td className="border-b border-[color-mix(in_srgb,white_12%,transparent)] px-4 py-3.5 align-top text-on-ink group-last:border-b-0">{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** White cards with a badge (EXW / FOB). */
+export function BadgeCards({ cards, weLabel }: { cards: { badge: string; title: string; body: string; we: string }[]; weLabel: string }) {
+  return (
+    <div className="grid grid-cols-1 gap-5 min-[700px]:grid-cols-2">
+      {cards.map((c) => (
+        <div key={c.badge} className="rounded-[14px] border border-line bg-white p-7">
+          <span className="site-label inline-flex rounded-full bg-tint px-2.5 py-[5px] text-coral-text">{c.badge}</span>
+          <h3 className="site-h3 mt-3.5 text-ink">{c.title}</h3>
+          <p className="mt-2.5 text-muted">{c.body}</p>
+          <p className="mt-3 text-[15px] text-black">
+            <strong>{weLabel}</strong> {c.we}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Photo cards with a short list (sea / air). */
+export function PhotoCards({ cards }: { cards: { img: string; alt: string; title: string; body: string; points: string[] }[] }) {
+  return (
+    <div className="grid grid-cols-1 gap-5 min-[700px]:grid-cols-2">
+      {cards.map((c) => (
+        <div key={c.title} className="overflow-hidden rounded-[14px] border border-line bg-white">
+          <div className="relative aspect-[16/10] w-full">
+            <Image src={c.img} alt={c.alt} fill sizes="(min-width: 700px) 50vw, 100vw" quality={75} loading="lazy" className="object-cover" />
+          </div>
+          <div className="px-[26px] pt-6 pb-7">
+            <h3 className="site-h3 text-ink">{c.title}</h3>
+            <p className="mt-2.5 text-muted">{c.body}</p>
+            <ul className="mt-3.5 grid gap-2">
+              {c.points.map((p) => (
+                <li key={p} className="flex items-center gap-2 text-[14px] text-black">
+                  <Icon icon={Check} size="sm" className="text-coral-text" />
+                  {p}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

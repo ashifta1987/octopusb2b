@@ -215,8 +215,28 @@ export async function dropshipSettings() {
     ? supRaw.map((x) => String(x).toUpperCase().trim()).filter((x) => /^[A-Z]{2}$/.test(x))
     : ['AE', 'SA', 'GB', 'US', 'DE', 'FR', 'NL', 'AU', 'CA', 'SG', 'KW', 'QA', 'BH', 'OM'];
 
+  // Step 5: how many units to put at the Octopus location for each stock LABEL.
+  // Merchants only ever see a label; these are the numbers behind it. Deliberately
+  // unset by default — the push runner parks a job for an hour rather than guessing
+  // a quantity and overselling the warehouse.
+  const sq = settings['dropship.stock_quantities'];
+  const stockQuantities = (() => {
+    if (!sq || typeof sq !== 'object' || Array.isArray(sq)) return null;
+    const r = sq as Record<string, unknown>;
+    const n = (k: string) => {
+      const v = Math.round(Number(r[k]));
+      return Number.isInteger(v) && v >= 0 ? v : null;
+    };
+    const inStock = n('in_stock');
+    const low = n('low');
+    const extended = n('extended');
+    if (inStock === null || low === null || extended === null) return null;
+    return { in_stock: inStock, low, extended };
+  })();
+
   return {
     markup: Number.isFinite(markup) && markup > 1 ? markup : 1.8,
+    stockQuantities,
     handlingDays: Number.isFinite(handling) && handling > 0 ? handling : null,
     returns:
       typeof settings['dropship.returns'] === 'string' && (settings['dropship.returns'] as string).trim()

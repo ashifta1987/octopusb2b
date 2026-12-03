@@ -6,6 +6,7 @@ import { runHsClassification } from '@/lib/hs/server';
 import { pollCarrierTracking } from '@/lib/carriers/poll';
 import { syncAfterShip } from '@/lib/integrations/aftership/sync';
 import { connectorSyncNow } from '@/lib/connectors/runtime-server';
+import { runPushQueue } from '@/lib/dropship-push-executor';
 import { ECB_SOURCE, fetchEcbDay, ratesPerUsd } from '@/lib/fx/ecb';
 
 /**
@@ -93,9 +94,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ job: str
       if (error) throw new Error(error.message);
       return json({ ok: true, job, result: data, duration_ms: Date.now() - started });
     }
+    // Step 5: the Shopify push queue — opens each store's token, runs the claimed
+    // jobs against Shopify, and reports back to ds_push_complete / ds_push_fail
+    if (job === 'dropship-push') return json({ ok: true, job, result: await runPushQueue(10), duration_ms: Date.now() - started });
     if (job === 'hs-classify') return json({ ok: true, job, result: await runHsClassification(), duration_ms: Date.now() - started });
     const fn = SQL_JOBS[job];
-    if (!fn) return problem(404, 'NOT_FOUND', `Unknown job "${job}". Jobs: ${[...Object.keys(SQL_JOBS), 'tracking-poll', 'carrier-tracking-poll', 'aftership-sync', 'hs-classify', 'connector-sync', 'fx-ecb', 'dropship-sync', 'outbox'].join(', ')}`);
+    if (!fn) return problem(404, 'NOT_FOUND', `Unknown job "${job}". Jobs: ${[...Object.keys(SQL_JOBS), 'tracking-poll', 'carrier-tracking-poll', 'aftership-sync', 'hs-classify', 'connector-sync', 'fx-ecb', 'dropship-sync', 'dropship-push', 'outbox'].join(', ')}`);
     const { data, error } = await sb.rpc(fn);
     if (error) throw new Error(error.message);
     return json({ ok: true, job, result: data ?? null, duration_ms: Date.now() - started });
