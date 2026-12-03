@@ -4,6 +4,7 @@ import { json, problem } from '@/lib/api/problem';
 import { createAdminClient } from '@/lib/supabase/server';
 import { runHsClassification } from '@/lib/hs/server';
 import { pollCarrierTracking } from '@/lib/carriers/poll';
+import { syncAfterShip } from '@/lib/integrations/aftership/sync';
 import { connectorSyncNow } from '@/lib/connectors/runtime-server';
 import { ECB_SOURCE, fetchEcbDay, ratesPerUsd } from '@/lib/fx/ecb';
 
@@ -72,6 +73,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ job: str
     if (job === 'tracking-poll') return json({ ok: true, job, result: await trackingPoll(sb), duration_ms: Date.now() - started });
     // C0: Warehouse OS live labels on the way → ask the carrier for new events (pg_cron job_carrier_tracking_poll calls this every 30 min)
     if (job === 'carrier-tracking-poll') return json({ ok: true, job, result: await pollCarrierTracking(), duration_ms: Date.now() - started });
+    // AfterShip: register dropship/B2B shipments and reconcile stale ones (pg_cron job_aftership_sync every 30 min; no-op unless AfterShip is live)
+    if (job === 'aftership-sync') return json({ ok: true, job, result: await syncAfterShip(), duration_ms: Date.now() - started });
     // HS headings for products still queued (imports over the per-run AI cap, or interrupted background runs)
     // CONN S1: connector webhooks inbox, store tasks (tracking / cancellation answers) and the hourly order catch-up (pg_cron job_connector_sync every 5 min, only when there is work)
     if (job === 'connector-sync') return json({ ok: true, job, result: await connectorSyncNow(), duration_ms: Date.now() - started });
@@ -92,7 +95,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ job: str
     }
     if (job === 'hs-classify') return json({ ok: true, job, result: await runHsClassification(), duration_ms: Date.now() - started });
     const fn = SQL_JOBS[job];
-    if (!fn) return problem(404, 'NOT_FOUND', `Unknown job "${job}". Jobs: ${[...Object.keys(SQL_JOBS), 'tracking-poll', 'carrier-tracking-poll', 'hs-classify', 'connector-sync', 'fx-ecb', 'dropship-sync', 'outbox'].join(', ')}`);
+    if (!fn) return problem(404, 'NOT_FOUND', `Unknown job "${job}". Jobs: ${[...Object.keys(SQL_JOBS), 'tracking-poll', 'carrier-tracking-poll', 'aftership-sync', 'hs-classify', 'connector-sync', 'fx-ecb', 'dropship-sync', 'outbox'].join(', ')}`);
     const { data, error } = await sb.rpc(fn);
     if (error) throw new Error(error.message);
     return json({ ok: true, job, result: data ?? null, duration_ms: Date.now() - started });
