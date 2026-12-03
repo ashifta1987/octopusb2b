@@ -3,6 +3,7 @@ import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getSiteData } from '@/lib/ods-site';
 import { shareMetadata } from '@/lib/og';
+import { PoolsPage } from '../../_components/pools-page';
 import { ServicePage } from '../../_components/service-page';
 import { siteService } from '../../_components/services';
 
@@ -42,5 +43,7 @@ async function Content({ params }: { params: Params }) {
   const s = find(name);
   if (!s) notFound();
   const { settings } = await getSiteData();
+  // site v2: the MOQ Pool has its own page (teaches what an MOQ is first); the other services keep ServicePage
+  if (name === 'pools') return <PoolsPage settings={settings} />;
   return <ServicePage service={s} settings={settings} />;
 }

@@ -1,43 +1,65 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { getSiteData } from '@/lib/ods-site';
-import { Faq, FinalCta, Section, ServiceCards, Steps, TwoTabs } from '../_components/blocks';
-import { ComparisonTable } from '../_components/comparison-table';
-import { HOW_IT_WORKS_STEPS, homeFaq } from '../_components/copy';
+import { FINAL_CTA, homeV2, howV2 } from '../_components/copy';
 import { GoogleCta } from '../_components/google-cta';
-import { PageHeader } from '../_components/page-header';
+import { CtaBand, DataTable, FamilyGrid, InfoNote, InkCards, InkPageHead, JourneySteps, PhotoBand, Sec, SiteFaq } from '../_components/v2';
 
 export const metadata: Metadata = {
   title: 'How it works',
-  description: 'From sign-up to delivery in four steps: one free account for sourcing, pools, dropshipping, warehousing, turnkey projects and branding.',
+  description: 'The whole process, stage by stage: who does what, what it costs, when money moves, and what happens if something is wrong.',
   alternates: { canonical: '/how-it-works' },
 };
 
-/** /how-it-works — info page with the Public_Home patterns (Part 3.1). */
+/** /how-it-works — public site v2 (design/site-v2/how-it-works.dc.html). Every figure is a settings read (copy.ts howV2). */
 export default async function HowItWorksPage() {
-  const { settings } = await getSiteData();
+  const { settings, company } = await getSiteData();
+  const c = howV2(settings);
+  const family = homeV2(settings).family;
   return (
     <>
-      <PageHeader title="How it works" intro="From sign-up to delivery in four steps. One account for all six services." crumbs={[{ label: 'Home', href: '/' }, { label: 'How it works' }]}>
-        <div className="mt-6">
-          <GoogleCta />
-        </div>
-      </PageHeader>
-      <Section id="steps" title="Four steps" intro="You can browse and send requests as soon as you sign in. We ask for your trade licence before your first payment.">
-        <Steps steps={HOW_IT_WORKS_STEPS} />
-      </Section>
-      <Section id="services" tone="surface" title="Six ways to work with us" intro="Use one, or combine them.">
-        <ServiceCards settings={settings} />
-      </Section>
-      <Section id="compare" title="Which one is right for you?" intro="You can change your mind later: everything sits in the same account.">
-        <ComparisonTable settings={settings} />
-      </Section>
-      <Section id="two-tabs" tone="surface" title="After you sign in: two tabs, one login" intro="Shop in one tab and manage everything in the other.">
-        <TwoTabs />
-      </Section>
-      <Section id="faq" title="Questions">
-        <Faq items={homeFaq(settings)} />
-      </Section>
-      <FinalCta />
+      <InkPageHead crumbs={[{ label: 'Home', href: '/' }, { label: 'How it works' }]} title={c.head.title} lede={c.head.lede}>
+        <GoogleCta look="site-btn site-btn--on-ink">{c.head.primary}</GoogleCta>
+        <Link href={c.head.secondary.href} className="site-btn site-btn--ghost-ink">
+          {c.head.secondary.label}
+        </Link>
+      </InkPageHead>
+
+      <Sec id="journey" tone="white" label={c.journey.eyebrow} title={c.journey.title} lede={c.journey.lede}>
+        <JourneySteps steps={c.journey.steps} />
+      </Sec>
+
+      <Sec id="money" tone="ink" label={c.money.eyebrow} title={c.money.title} lede={c.money.lede}>
+        <InkCards cards={c.money.cards} />
+        {company?.legal_name ? (
+          <InfoNote onInk className="mt-[26px]">
+            You buy from {company.legal_name}
+            {company.brand ? `, trading as ${company.brand}` : ''} — one UAE counterparty, rather than several Chinese entities your accountant has to
+            reconcile.
+          </InfoNote>
+        ) : null}
+      </Sec>
+
+      <Sec id="need" tone="white" label={c.need.eyebrow} title={c.need.title} lede={c.need.lede}>
+        <DataTable head={c.need.head} rows={c.need.rows} hint={c.need.hint} />
+      </Sec>
+
+      <Sec id="family" label={c.family.eyebrow} title={c.family.title} lede={c.family.lede}>
+        <FamilyGrid settings={settings} lines={family.lines} rowLabels={family.rowLabels} />
+      </Sec>
+
+      <PhotoBand id="team" img="/images/site-v2/life/factory-visit.webp" alt={c.team.alt} label={c.team.label} title={c.team.title} body={c.team.body} />
+
+      <Sec id="faq" tone="white" label="Common questions" title="Questions">
+        <SiteFaq items={c.faq} />
+      </Sec>
+
+      <CtaBand title={FINAL_CTA.title} body={FINAL_CTA.body}>
+        <GoogleCta look="site-btn site-btn--on-ink">{FINAL_CTA.primary}</GoogleCta>
+        <Link href={FINAL_CTA.secondary.href} className="site-btn site-btn--ghost-ink">
+          {FINAL_CTA.secondary.label}
+        </Link>
+      </CtaBand>
     </>
   );
 }
