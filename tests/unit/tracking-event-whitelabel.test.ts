@@ -21,4 +21,10 @@ describe('shipment.tracking · white-label on the way out', () => {
     expect(JSON.stringify(publicDataFor('shipment.tracking', raw))).not.toMatch(/深圳/);
     expect(publicDataFor('order.updated', raw)).toBe(raw);
   });
+  it('dropship ocean event: container, B/L and booking numbers are dropped (they name the carrier)', () => {
+    const ocean = { status: 'in_transit', description: 'In transit', location: 'Yantian', store_order_id: 'so1', container_no: 'MSCU1234567', bl_number: 'MEDU123', booking_no: 'BK1' };
+    expect(publicDataFor('shipment.tracking', ocean)).toMatchObject({ location: null, container_no: null, bl_number: null, booking_no: null });
+    // B2B (no store_order_id) keeps its container number
+    expect(publicDataFor('shipment.tracking', { ...ocean, store_order_id: null })).toMatchObject({ container_no: 'MSCU1234567', location: null });
+  });
 });
