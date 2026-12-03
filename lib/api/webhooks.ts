@@ -19,6 +19,16 @@ export function publicEventFor(eventType: string): string | null {
   return null;
 }
 
+/**
+ * White-label guard for merchant-registered webhooks: a `shipment.tracking` event never carries a location (carrier
+ * checkpoint text names hubs and couriers). The description is already the buyer-safe label at the source
+ * (system_record_tracking, migration 286); this drops the location even from older queued events.
+ */
+export function publicDataFor(type: string, data: unknown): unknown {
+  if (type !== 'shipment.tracking' || !data || typeof data !== 'object' || Array.isArray(data)) return data;
+  return { ...(data as Record<string, unknown>), location: null };
+}
+
 /** Platform-wide events have no org_id: they go to every organization's endpoints that subscribe to them. */
 export function isBroadcastEvent(publicEvent: string) {
   return publicEvent === 'settings.currency_changed';
@@ -49,7 +59,7 @@ export async function deliverWebhook(
   opts: { eventId?: string; attempt?: number; mode?: 'live' | 'test' } = {},
 ) {
   const eventId = opts.eventId ?? `evt_${crypto.randomBytes(8).toString('hex')}`;
-  const payload = { id: eventId, type, created_at: new Date().toISOString(), livemode: opts.mode !== 'test', data };
+  const payload = { id: eventId, type, created_at: new Date().toISOString(), livemode: opts.mode !== 'test', data: publicDataFor(type, data) };
   const body = JSON.stringify(payload);
   let status = 0;
   let error: string | null = null;

@@ -52,7 +52,9 @@ export function notificationFor(e: Pick<OutboxEvent, 'event_type' | 'aggregate_i
   if (t === 'pool.balance_reminder') return { title: 'Group buy balance due', body: 'Your pool filled — please pay the balance before the deadline to keep your place.', link: '/account/pools' };
   if (t === 'payment.confirmed') return { title: 'Payment confirmed', body: 'Your payment was received and matched.', link: `/account/orders/${p.order_id ?? ''}` };
   if (t.startsWith('order.')) return { title: `Order ${titleCase(t.slice(6)).toLowerCase()}`, body: `Your order status changed to ${titleCase(t.slice(6)).toLowerCase()}.`, link: `/account/orders/${id}` };
-  if (t === 'shipment.tracking') return { title: `Shipment: ${titleCase(String(p.status ?? 'update')).toLowerCase()}`, body: [p.description, p.location].filter(Boolean).join(' · '), link: `/account/orders/${p.order_id ?? ''}` };
+  // white-label: system_record_tracking (migration 286) puts only the buyer-safe label in `description`; the location is
+  // never shown here, even on older events, because carrier checkpoint text names hubs and couriers
+  if (t === 'shipment.tracking') return { title: `Shipment: ${titleCase(String(p.status ?? 'update')).toLowerCase()}`, body: String(p.description ?? 'Shipment update'), link: `/account/orders/${p.order_id ?? ''}` };
   if (t.startsWith('service_request.')) {
     // 8 Nov 2026: name the service and the request ("3PL request SRV-1042 paid") so two requests never look like one event
     const to = titleCase(String(p.to ?? t.split('.')[1])).toLowerCase();
