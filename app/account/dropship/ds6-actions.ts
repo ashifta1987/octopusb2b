@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { rpcMessage } from '@/lib/dropship-ds6';
 import { connectorPushNow } from '@/lib/connectors/runtime-server';
+import { runPushQueue } from '@/lib/dropship-push-executor';
 
 /**
  * Octopus Dropship · Step 6 + 6b merchant — server actions. Every action checks the merchant (and that the feature that
@@ -18,8 +19,19 @@ import { connectorPushNow } from '@/lib/connectors/runtime-server';
 export type ActionResult<T = Record<string, unknown>> = { ok: true; data: T; message?: string } | { ok: false; message: string; code?: string; fields?: { field: string; kind: string }[] };
 
 const Uuid = z.string().uuid();
-/** CONN S2b: start the push / unlink for a non-Shopify store right after the answer (the 5-minute job picks up anything left) */
-const kickPush = () => after(async () => { await connectorPushNow().catch(() => undefined); });
+/**
+ * Start the push / unlink right after the answer, so a merchant who presses Push
+ * does not wait for a scheduled run.
+ *
+ * Two queues, because they are different machines: connectorPushNow() is the
+ * WooCommerce path and returns immediately unless Woo is configured, while
+ * runPushQueue() is the Shopify one (Step 5). Whatever either leaves behind is
+ * picked up by its scheduled job.
+ */
+const kickPush = () => after(async () => {
+  await connectorPushNow().catch(() => undefined);
+  await runPushQueue(10).catch(() => undefined);
+});
 const Uuids = z.array(Uuid).min(1).max(200);
 
 async function rpc<T = Record<string, unknown>>(fn: string, args: Record<string, unknown>): Promise<ActionResult<T>> {
