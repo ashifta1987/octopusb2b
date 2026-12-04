@@ -15,6 +15,7 @@ import {
   type SourcingAutofill,
 } from './actions';
 import type { Removal } from '@/lib/dropship-whitelabel';
+import { HsSuggestPanel } from './hs-suggest-panel';
 import { addImagesFromSourcingAction, clearImageBrandReviewAction, copySourcingImagesForLinkAction } from './sourcing-image-actions';
 
 export type VariantRow = {
@@ -1268,7 +1269,7 @@ export function DropshipProductForm({
                 </label>
                 <input
                   id="f-hs"
-                  disabled={!canEdit || t1Locked}
+                  disabled={!canEdit}
                   value={hsCode}
                   onChange={(e) => {
                     setHsCode(e.target.value);
@@ -1280,7 +1281,7 @@ export function DropshipProductForm({
                   className="ds-input w-full mono"
                   data-testid="input-hs-code"
                 />
-                {t1Locked ? <Tier1Note field={autofill?.tier1.hsCode} testId="t1-hs" /> : null}
+                {t1Locked ? <Tier1Note field={autofill?.tier1.hsCode ? { ...autofill.tier1.hsCode, message: autofill.tier1.hsCode.value && autofill.tier1.hsCode.value.replace(/\D/g, '').length < 6 ? `From Sourcing: heading ${autofill.tier1.hsCode.value} only — not declarable; use Suggest codes` : autofill.tier1.hsCode.message } : undefined} testId="t1-hs" /> : null}
               </div>
 
               <div>
@@ -1361,6 +1362,25 @@ export function DropshipProductForm({
                 ) : null}
               </div>
             </div>
+
+            <HsSuggestPanel
+              canEdit={canEdit}
+              onUse={(code) => {
+                setHsCode(code);
+                setHsVerified(false);  // a newly chosen code is never "checked" — the tick below stays a person's action
+              }}
+              getInput={() => ({
+                productId: initial.id ?? null,
+                supplierProductId: linkedSpId || null,
+                title,
+                description,
+                specs: parseKeyValLines(specsText, '\n'),
+                category: category || null,
+                images,
+                routeCountries: [...new Set(routes.filter((r) => r.is_active).map((r) => r.destination_country))],
+                weightG: weightGNum || null,
+              })}
+            />
 
             <div className="rounded-[10px] bg-pearl px-3.5 py-2.5 text-[13px] space-y-1">
               <div className="flex flex-wrap justify-between gap-2">

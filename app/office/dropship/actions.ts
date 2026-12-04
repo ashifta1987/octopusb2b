@@ -449,7 +449,8 @@ export async function saveDropshipProduct(
     ? (linkT1.boxCm.value ? { ...linkT1.boxCm.value } : null)
     : (p.dimensions_cm ?? null);
   const physOrigin = linkT1 ? linkT1.origin.value : cleanOrigin;
-  const physHs = linkT1 ? linkT1.hsCode.value : p.hs_code?.trim() || null;
+  // HS: the person's field wins (a suggestion may refine the Sourcing heading); Sourcing only fills a blank
+  const physHs = p.hs_code?.trim() || (linkT1 ? linkT1.hsCode.value : null);
 
   const fulfilmentType =
     p.fulfilment_type ?? (p.source_type === 'own_warehouse' ? 'fast_ship' : 'extended_catalog');
