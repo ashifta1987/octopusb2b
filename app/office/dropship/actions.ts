@@ -6,7 +6,9 @@ import { z } from 'zod';
 import { requireDropshipStaff, sanitiseCsvCell } from '@/lib/dropship-staff';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { categoryNameById } from '@/lib/dropship-category';
-import { sourcingIdentifiers, whiteLabelViolations, type Identifier } from '@/lib/dropship-whitelabel';
+import { scrubText, sourcingIdentifiers, whiteLabelViolations, type Identifier, type Removal } from '@/lib/dropship-whitelabel';
+import { parseBoxCm, parseQtyPerCarton, parseWeightG, shippingBox, type BoxCm, type Parsed } from '@/lib/sourcing-parse';
+import { tier1Field, type Tier1Field } from '@/lib/dropship-autofill';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_IMAGES_PER_PRODUCT = 10;
@@ -244,16 +246,142 @@ async function linkedSourcingIdentifiers(supplierProductId: string): Promise<Ide
   return sourcingIdentifiers({ sku: prod?.sku ?? null, factoryModel: prod?.factory_model ?? null, supplierModel: sp.supplier_model ?? null });
 }
 
-/** The form asks this when a Sourcing item is linked or changed (not on page load). */
-export async function sourcingCategoryForLink(
+/**
+ * Tier 1 — physical facts of the linked Sourcing item, read live through the link (never typed in the dropship form):
+ * weight, shipping box (colour box first, product size only when there is no colour box), origin, HS code (the shared
+ * item_master value), carton data, factory MOQ. Strict readers: an unreadable value is never a number. If Sourcing is
+ * unreadable or empty but the product's shared item_master already holds a value (quotes use it), that value is KEPT and
+ * flagged — never blanked silently (plan decision E).
+ */
+export type SourcingAutofill = {
+  link: { sourcingProductId: string; sku: string | null; href: string };
+  category: string | null;
+  tier1: {
+    weightG: Tier1Field<number>;
+    boxCm: Tier1Field<BoxCm> & { source: 'colour_box' | 'product_size' };
+    origin: Tier1Field<string>;
+    hsCode: Tier1Field<string>;
+    cartonCm: Tier1Field<BoxCm>;
+    qtyPerCarton: Tier1Field<number>;
+    grossWeightG: Tier1Field<number>;
+    factoryMoq: number | null;
+  };
+  tier2: {
+    title: { text: string; removed: Removal[] };
+    description: { text: string; removed: Removal[] };
+    imageUrl: string | null;
+  };
+};
+
+async function loadSourcingAutofill(supplierProductId: string, productId: string | null): Promise<SourcingAutofill | null> {
+  const admin = createAdminClient();
+  const { data: sp } = await admin.from('supplier_products').select('product_id, supplier_model').eq('id', supplierProductId).maybeSingle();
+  if (!sp?.product_id) return null;
+  const { data: pr } = await admin
+    .from('products')
+    .select('id, sku, title, description, image_url, moq, category_id, origin_country, net_weight, colour_box_mm, product_size_mm, carton_size_mm, qty_per_carton, gross_weight, factory_model, item_id')
+    .eq('id', sp.product_id)
+    .maybeSingle();
+  if (!pr) return null;
+
+  // the shared item_master the product uses today (its first variant), else the Sourcing item's own
+  let currentItemId: string | null = null;
+  if (productId) {
+    const { data: v } = await admin.from('dropship_variants').select('item_id').eq('product_id', productId).order('sort').limit(1).maybeSingle();
+    currentItemId = v?.item_id ? String(v.item_id) : null;
+  }
+  const { data: im } = await admin
+    .from('item_master')
+    .select('weight_g, box_l_cm, box_w_cm, box_h_cm, origin_country, hs_code')
+    .eq('id', currentItemId ?? String(pr.item_id ?? '00000000-0000-0000-0000-000000000000'))
+    .maybeSingle();
+  const { data: srcIm } = pr.item_id
+    ? await admin.from('item_master').select('hs_code').eq('id', pr.item_id).maybeSingle()
+    : { data: null };
+
+  const curBox = im && im.box_l_cm && im.box_w_cm && im.box_h_cm
+    ? { l: Number(im.box_l_cm), w: Number(im.box_w_cm), h: Number(im.box_h_cm) } : null;
+  const box = shippingBox(pr.colour_box_mm, pr.product_size_mm);
+  const originRaw = String(pr.origin_country ?? '').trim().toUpperCase();
+  const originParsed: Parsed<string> = !originRaw ? { state: 'empty' } : /^[A-Z]{2}$/.test(originRaw) ? { state: 'ok', value: originRaw, raw: originRaw } : { state: 'unreadable', raw: originRaw };
+  const hs = String(srcIm?.hs_code ?? '').trim();
+  const hsParsed: Parsed<string> = hs ? { state: 'ok', value: hs, raw: hs } : { state: 'empty' };
+  const ids = sourcingIdentifiers({ sku: pr.sku, factoryModel: pr.factory_model, supplierModel: sp.supplier_model });
+
+  // Tier 2 copy goes through both scrubs: the item's identifiers here, and supplier names from the suppliers table
+  const scrubBoth = async (text: string) => {
+    const local = scrubText(text, ids);
+    const sb = await createClient();
+    const { data } = local.text ? await sb.rpc('scrub_dropship_whitelabel_text', { p_text: local.text }) : { data: null };
+    const db = data as { clean_text?: string; scrubbed?: boolean } | null;
+    if (!db?.scrubbed) return local;
+    const hits = await checkWhiteLabelStrings([local.text]);
+    return { text: String(db.clean_text ?? ''), removed: [...local.removed, ...hits.map((h) => ({ term: h, reason: 'supplier name or code' }))] };
+  };
+
+  return {
+    link: { sourcingProductId: String(pr.id), sku: pr.sku ?? null, href: `/office/products?p=${pr.id}` },
+    category: (await linkedSourcingCategory(supplierProductId))?.category ?? null,
+    tier1: {
+      weightG: tier1Field(parseWeightG(pr.net_weight), im?.weight_g ? Number(im.weight_g) : null),
+      boxCm: { ...tier1Field(box.parsed, curBox), source: box.source },
+      origin: tier1Field(originParsed, im?.origin_country ? String(im.origin_country) : null),
+      hsCode: tier1Field(hsParsed, im?.hs_code ? String(im.hs_code) : null),
+      cartonCm: tier1Field(parseBoxCm(pr.carton_size_mm), null),
+      qtyPerCarton: tier1Field(parseQtyPerCarton(pr.qty_per_carton), null),
+      grossWeightG: tier1Field(parseWeightG(pr.gross_weight), null),
+      factoryMoq: pr.moq != null ? Number(pr.moq) : null,
+    },
+    tier2: {
+      title: await scrubBoth(String(pr.title ?? '')),
+      description: await scrubBoth(String(pr.description ?? '')),
+      imageUrl: pr.image_url ? String(pr.image_url) : null,
+    },
+  };
+}
+
+/** The form calls this when a Sourcing item is linked or changed (Tier 1 + the Tier 2 proposal), and to show Tier 1 of an existing link. */
+export async function sourcingAutofillForLink(
   supplierProductId: string,
-): Promise<{ ok: true; category: string | null } | { ok: false; error: string }> {
+  productId: string | null,
+): Promise<{ ok: true; data: SourcingAutofill } | { ok: false; error: string }> {
   await requireDropshipStaff(true);
   if (!z.string().uuid().safeParse(supplierProductId).success) return { ok: false, error: 'Choose a Sourcing item.' };
-  const r = await linkedSourcingCategory(supplierProductId);
-  if (!r) return { ok: false, error: 'That Sourcing item was not found.' };
-  return { ok: true, category: r.category };
+  if (productId && !z.string().uuid().safeParse(productId).success) return { ok: false, error: 'Unknown product.' };
+  const data = await loadSourcingAutofill(supplierProductId, productId);
+  if (!data) return { ok: false, error: 'That Sourcing item was not found.' };
+  return { ok: true, data };
 }
+
+/**
+ * Tier 2 image: the Sourcing photo goes through the same clean-up as a manual upload (real image check, EXIF stripped,
+ * re-encoded, random file name) into dropship-media, and comes back flagged for review ("image check" stays a blocker).
+ * Only images already in this project's storage are fetched.
+ */
+export async function copySourcingImageAction(
+  supplierProductId: string,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const staff = await requireDropshipStaff(true);
+  const data = z.string().uuid().safeParse(supplierProductId).success ? await loadSourcingAutofill(supplierProductId, null) : null;
+  const src = data?.tier2.imageUrl;
+  if (!src) return { ok: false, error: 'The Sourcing item has no image.' };
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '');
+  if (!base || !src.startsWith(`${base}/storage/v1/object/public/`)) return { ok: false, error: 'The Sourcing image is not in our storage; upload it by hand.' };
+  const res = await fetch(src, { cache: 'no-store' });
+  if (!res.ok) return { ok: false, error: `Could not fetch the Sourcing image (${res.status}).` };
+  const raw = new Uint8Array(await res.arrayBuffer());
+  if (raw.byteLength <= 0 || raw.byteLength > MAX_IMAGE_BYTES) return { ok: false, error: 'The Sourcing image is empty or over 5 MB; upload it by hand.' };
+  const mime = await detectImageMime(raw);
+  if (!mime) return { ok: false, error: 'The Sourcing image is not a real JPG, PNG or WebP.' };
+  const re = await reencodeStripExif(raw, mime);
+  const key = `${randomUUID()}.${re.ext}`;
+  const admin = createAdminClient();
+  const up = await admin.storage.from('dropship-media').upload(key, re.bytes, { contentType: re.contentType, upsert: false });
+  if (up.error) return { ok: false, error: up.error.message };
+  await writeAudit({ actorId: staff.session.userId, action: 'dropship.image_copied_from_sourcing', entityId: 'draft', details: { key, bytes: re.bytes.byteLength } });
+  return { ok: true, url: admin.storage.from('dropship-media').getPublicUrl(key).data.publicUrl };
+}
+
 
 /** Save (create or update) a dropship product, its variants, shared item_master, routes, price tiers, and publish gate. */
 export async function saveDropshipProduct(
@@ -341,6 +469,15 @@ export async function saveDropshipProduct(
       ? p.origin_country.trim().toUpperCase()
       : null;
 
+  // Tier 1: with a Sourcing link, the physical facts come from the link (read on the server), not from the browser
+  const linkT1 = linkForGuard ? (await loadSourcingAutofill(linkForGuard, p.id ?? null))?.tier1 ?? null : null;
+  const physWeight = linkT1 ? linkT1.weightG.value : p.weight_g && p.weight_g > 0 ? p.weight_g : null;
+  const physBox: { l?: number; w?: number; h?: number } | null = linkT1
+    ? (linkT1.boxCm.value ? { ...linkT1.boxCm.value } : null)
+    : (p.dimensions_cm ?? null);
+  const physOrigin = linkT1 ? linkT1.origin.value : cleanOrigin;
+  const physHs = linkT1 ? linkT1.hsCode.value : p.hs_code?.trim() || null;
+
   const fulfilmentType =
     p.fulfilment_type ?? (p.source_type === 'own_warehouse' ? 'fast_ship' : 'extended_catalog');
 
@@ -355,7 +492,7 @@ export async function saveDropshipProduct(
         : 'draft';
 
   const cleanFlagged = (p.flagged_images ?? []).filter((u) => p.images.includes(u));
-  const safeWeightCol = p.weight_g && p.weight_g > 0 ? p.weight_g : 250;
+  const safeWeightCol = physWeight ?? 250;  // legacy NOT NULL column (default 250); the real weight is item_master.weight_g
 
   // Category follows the Sourcing link (resolved by category_id on the server, whatever the browser sent). Only an
   // unlinked product keeps a typed category.
@@ -374,13 +511,13 @@ export async function saveDropshipProduct(
     flagged_images: cleanFlagged,
     specs: p.specs,
     weight_g: safeWeightCol,
-    dimensions_cm: p.dimensions_cm ?? null,
+    dimensions_cm: physBox,
     min_order_qty: p.min_order_qty,
     product_price_cents: p.product_price_cents ?? null,
     source_type: p.source_type,
     fulfilment_type: fulfilmentType,
     visible_to_org_id: p.visible_to_org_id || null,
-    origin_country: cleanOrigin,
+    origin_country: physOrigin,
     has_battery: Boolean(p.has_battery),
     has_liquid: Boolean(p.has_liquid),
     status: intermediateStatus,
@@ -483,15 +620,15 @@ export async function saveDropshipProduct(
     .select('item_id')
     .eq('product_id', prodId);
   const itemIds = [...new Set((currentVars ?? []).map((v) => String(v.item_id)).filter(Boolean))];
-  const dims = p.dimensions_cm ?? null;
-  const cleanHs = p.hs_code?.trim() || null;
+  const dims = physBox;
+  const cleanHs = physHs;
 
   for (const itemId of itemIds) {
     const { error: imErr } = await sb.rpc('update_dropship_item_master', {
       p_item_id: itemId,
       p_hs_code: cleanHs,
-      p_origin_country: cleanOrigin,
-      p_weight_g: p.weight_g && p.weight_g > 0 ? p.weight_g : null,
+      p_origin_country: physOrigin,
+      p_weight_g: physWeight,
       p_box_l_cm: dims?.l && dims.l > 0 ? dims.l : null,
       p_box_w_cm: dims?.w && dims.w > 0 ? dims.w : null,
       p_box_h_cm: dims?.h && dims.h > 0 ? dims.h : null,

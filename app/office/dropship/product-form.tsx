@@ -1,18 +1,21 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { DsIcon } from '@/components/dropship-ui';
 import {
   saveDropshipProduct,
-  sourcingCategoryForLink,
+  sourcingAutofillForLink,
+  copySourcingImageAction,
   uploadDropshipImage,
   estimateRouteFromRateCard,
   type ProductInput,
   type PublishChecklistResult,
   type SourcingSupplierProductOption,
+  type SourcingAutofill,
 } from './actions';
+import type { Removal } from '@/lib/dropship-whitelabel';
 
 export type VariantRow = {
   id?: string | null;
@@ -145,6 +148,29 @@ function parseKeyValLines(text: string, sep = '\n'): Record<string, string> {
   return out;
 }
 
+function ScrubNote({ removed, testId }: { removed: Removal[]; testId: string }) {
+  if (!removed.length) return null;
+  return (
+    <p className="m-0 mt-1.5 text-[12px] text-warn" role="status" data-testid={testId}>
+      Removed from the Sourcing copy (merchants must never see who makes it):{' '}
+      {removed.map((r, i) => (
+        <span key={r.term}>
+          {i ? ', ' : ''}“<span className="mono">{r.term}</span>” — {r.reason}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Tier1Note({ field, testId }: { field: { state: string; message: string | null } | undefined; testId: string }) {
+  if (!field) return null;
+  return (
+    <div className={`text-[12px] mt-1 ${field.message && field.state !== 'sourcing' ? 'text-warn' : 'text-muted'}`} data-testid={testId}>
+      {field.message ?? 'From Sourcing'}
+    </div>
+  );
+}
+
 export function DropshipProductForm({
   initial,
   supplierProducts,
@@ -214,23 +240,96 @@ export function DropshipProductForm({
   const [priceTiers, setPriceTiers] = useState<PriceTierRow[]>(initial.price_tiers);
   const [uploading, setUploading] = useState(false);
 
-  // The Sourcing link the category follows (the product default, else the first variant's link)
+  // ── Sourcing link auto-fill ──
+  // Tier 1 (physical facts, category) follows the CURRENT link, read-only. Tier 2 (title, description, first image) is
+  // copied once when an item is linked or changed — after the white-label scrub — and asks before replacing edits.
+  // Tier 3 (HS-checked tick, price, fee schedule, publish) is never auto-filled. Nothing is copied on page load.
   const linkedSpId = defaultSpId || variants.find((v) => v.supplier_product_id)?.supplier_product_id || '';
-  const [categoryNote, setCategoryNote] = useState<string | null>(null);
+  const [autofill, setAutofill] = useState<SourcingAutofill | null>(null);
+  // physical facts are read-only while they follow a link (the server takes them from the link on save anyway)
+  const t1Locked = Boolean(linkedSpId && autofill);
+  const [linkMsg, setLinkMsg] = useState<string | null>(null);
+  const [scrubNotes, setScrubNotes] = useState<{ title: Removal[]; description: Removal[] }>({ title: [], description: [] });
+  const [proposal, setProposal] = useState<{ field: 'title' | 'description' | 'image'; current: string; next: string; replace: boolean }[] | null>(null);
+
+  const applyTier1 = (d: SourcingAutofill) => {
+    setAutofill(d);
+    setCategory(d.category ?? '');
+    const t = d.tier1;
+    setWeightGStr(t.weightG.value != null ? String(t.weightG.value) : '');
+    setDimL(t.boxCm.value ? String(t.boxCm.value.l) : '');
+    setDimW(t.boxCm.value ? String(t.boxCm.value.w) : '');
+    setDimH(t.boxCm.value ? String(t.boxCm.value.h) : '');
+    setOriginCountry(t.origin.value ?? '');
+    const nextHs = t.hsCode.value ?? '';
+    if (nextHs !== hsCode) setHsVerified(false);  // a different HS code is not "checked" (Tier 3 is never ticked for you)
+    setHsCode(nextHs);
+  };
+
+  // Tier 1 of an existing link is shown on load (a live read — nothing is copied into the product)
+  useEffect(() => {
+    if (!linkedSpId || !canSeeCosts) return;
+    let live = true;
+    sourcingAutofillForLink(linkedSpId, initial.id ?? null).then((r) => {
+      if (!live) return;
+      if (r.ok) applyTier1(r.data);
+      else setLinkMsg(r.error);
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const linkSourcingItem = (spId: string) => {
     setDefaultSpId(spId);
-    setCategoryNote(null);
-    if (!spId) return;
-    // Category is resolved on the server by the Sourcing record's category_id — never by name, never a default.
+    setLinkMsg(null);
+    setProposal(null);
+    if (!spId) {
+      setAutofill(null);
+      return;
+    }
     startTransition(async () => {
-      const r = await sourcingCategoryForLink(spId);
-      if (r.ok) {
-        setCategory(r.category ?? '');
-        if (!r.category) setCategoryNote('the Sourcing item has no category');
-      } else {
-        setCategory('');
-        setCategoryNote(r.error);
+      const r = await sourcingAutofillForLink(spId, initial.id ?? null);
+      if (!r.ok) {
+        setAutofill(null);
+        setLinkMsg(r.error);
+        return;
       }
+      const d = r.data;
+      applyTier1(d);
+      setScrubNotes({ title: d.tier2.title.removed, description: d.tier2.description.removed });
+      // Tier 2: fill empty fields; anything staff already wrote is only replaced after they say so
+      const ask: { field: 'title' | 'description' | 'image'; current: string; next: string; replace: boolean }[] = [];
+      const t2 = { title: d.tier2.title.text, description: d.tier2.description.text };
+      if (t2.title) { if (!title.trim()) setTitle(t2.title); else if (title.trim() !== t2.title) ask.push({ field: 'title', current: title, next: t2.title, replace: false }); }
+      if (t2.description) { if (!description.trim()) setDescription(t2.description); else if (description.trim() !== t2.description) ask.push({ field: 'description', current: description, next: t2.description, replace: false }); }
+      if (d.tier2.imageUrl) {
+        if (images.length === 0) await addSourcingImage(spId);
+        else ask.push({ field: 'image', current: `${images.length} image(s) already`, next: 'Add the Sourcing photo as the first image', replace: false });
+      }
+      setProposal(ask.length ? ask : null);
+    });
+  };
+
+  const addSourcingImage = async (spId: string) => {
+    const r = await copySourcingImageAction(spId);
+    if (r.ok) {
+      setImages((prev) => [r.url, ...prev.filter((u) => u !== r.url)].slice(0, 10));
+      setFlaggedImages((prev) => [...new Set([...prev, r.url])]);  // copied photos are reviewed before publishing
+    } else {
+      setLinkMsg(r.error);
+    }
+  };
+
+  const applyProposal = () => {
+    if (!proposal) return;
+    startTransition(async () => {
+      for (const p of proposal) {
+        if (!p.replace) continue;
+        if (p.field === 'title') setTitle(p.next);
+        if (p.field === 'description') setDescription(p.next);
+        if (p.field === 'image') await addSourcingImage(defaultSpId);
+      }
+      setProposal(null);
     });
   };
 
@@ -783,6 +882,58 @@ export function DropshipProductForm({
                 </>
               )}
             </div>
+
+            {canSeeCosts && (linkMsg || autofill) ? (
+              <div className="text-[13px] space-y-1" data-testid="sourcing-link-status">
+                {autofill ? (
+                  <p className="m-0 text-muted">
+                    Linked to{' '}
+                    <Link href={autofill.link.href} className="text-coral-text hover:underline font-medium" data-testid="sourcing-item-link">
+                      {autofill.link.sku ?? 'the Sourcing item'}
+                    </Link>
+                    . Category, weight, box size, origin and HS code follow this item; title, description and the first image
+                    were copied once and are yours to edit.
+                  </p>
+                ) : null}
+                {linkMsg ? <p className="m-0 text-bad" role="alert">{linkMsg}</p> : null}
+              </div>
+            ) : null}
+
+            {proposal ? (
+              <div className="rounded-[12px] border border-warn-line bg-warn-bg p-4 space-y-3" data-testid="sourcing-diff" role="group" aria-label="Changes from the new Sourcing item">
+                <p className="m-0 text-[14px] font-semibold text-ink">
+                  The new Sourcing item has different copy. Tick what to replace — everything else stays as you wrote it.
+                </p>
+                <ul className="m-0 p-0 list-none space-y-2">
+                  {proposal.map((d, i) => (
+                    <li key={d.field} className="text-[13px]">
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="mt-1 w-4 h-4 accent-ink"
+                          checked={d.replace}
+                          onChange={(e) => setProposal((ps) => ps?.map((x, j) => (j === i ? { ...x, replace: e.target.checked } : x)) ?? null)}
+                          data-testid={`sourcing-diff-${d.field}`}
+                        />
+                        <span>
+                          <strong className="capitalize">{d.field}</strong>
+                          <span className="block text-muted">Now: {d.current.length > 160 ? `${d.current.slice(0, 160)}…` : d.current}</span>
+                          <span className="block">New: {d.next.length > 160 ? `${d.next.slice(0, 160)}…` : d.next}</span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="ds-btn ds-btn-primary" onClick={applyProposal} disabled={pending} data-testid="sourcing-diff-apply">
+                    Replace ticked fields
+                  </button>
+                  <button type="button" className="ds-btn ds-btn-secondary" onClick={() => setProposal(null)} data-testid="sourcing-diff-keep">
+                    Keep mine
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </section>
 
           {/* 2. Details for merchants */}
@@ -805,6 +956,7 @@ export function DropshipProductForm({
                 className="ds-input w-full"
                 data-testid="input-title"
               />
+              <ScrubNote removed={scrubNotes.title} testId="scrub-note-title" />
             </div>
 
             <div>
@@ -820,6 +972,7 @@ export function DropshipProductForm({
                 className="ds-input w-full !py-2.5"
                 data-testid="input-description"
               />
+              <ScrubNote removed={scrubNotes.description} testId="scrub-note-description" />
               <p className="m-0 mt-1.5 text-[12px] text-muted">
                 White-label rule: never include supplier or factory names, supplier codes, or
                 manufacturer SKUs.
@@ -837,7 +990,7 @@ export function DropshipProductForm({
                       {category || <span className="text-muted">Not set in Sourcing</span>}
                     </div>
                     <div className="text-[12px] text-muted mt-1" data-testid="category-from-sourcing">
-                      From Sourcing (read-only){categoryNote ? ` · ${categoryNote}` : ''}
+                      From Sourcing (read-only){autofill && !autofill.category ? ' · the Sourcing item has no category' : ''}
                     </div>
                   </>
                 ) : (
@@ -1036,7 +1189,7 @@ export function DropshipProductForm({
                 </label>
                 <input
                   id="f-hs"
-                  disabled={!canEdit}
+                  disabled={!canEdit || t1Locked}
                   value={hsCode}
                   onChange={(e) => {
                     setHsCode(e.target.value);
@@ -1048,6 +1201,7 @@ export function DropshipProductForm({
                   className="ds-input w-full mono"
                   data-testid="input-hs-code"
                 />
+                {t1Locked ? <Tier1Note field={autofill?.tier1.hsCode} testId="t1-hs" /> : null}
               </div>
 
               <div>
@@ -1056,7 +1210,7 @@ export function DropshipProductForm({
                 </label>
                 <select
                   id="f-origin"
-                  disabled={!canEdit}
+                  disabled={!canEdit || t1Locked}
                   value={originCountry}
                   onChange={(e) => setOriginCountry(e.target.value)}
                   className="ds-input w-full"
@@ -1068,6 +1222,7 @@ export function DropshipProductForm({
                     </option>
                   ))}
                 </select>
+                {t1Locked ? <Tier1Note field={autofill?.tier1.origin} testId="t1-origin" /> : null}
               </div>
 
               <div>
@@ -1078,13 +1233,14 @@ export function DropshipProductForm({
                   id="f-weight"
                   type="number"
                   min={1}
-                  disabled={!canEdit}
+                  disabled={!canEdit || t1Locked}
                   value={weightGStr}
                   onChange={(e) => setWeightGStr(e.target.value)}
                   placeholder="e.g. 1450"
                   className="ds-input w-full mono"
                   data-testid="input-weight"
                 />
+                {t1Locked ? <Tier1Note field={autofill?.tier1.weightG} testId="t1-weight" /> : null}
               </div>
 
               <div>
@@ -1092,7 +1248,7 @@ export function DropshipProductForm({
                 <div className="grid grid-cols-3 gap-1.5">
                   <input
                     aria-label="Box length cm"
-                    disabled={!canEdit}
+                    disabled={!canEdit || t1Locked}
                     value={dimL}
                     onChange={(e) => setDimL(e.target.value)}
                     placeholder="L"
@@ -1101,7 +1257,7 @@ export function DropshipProductForm({
                   />
                   <input
                     aria-label="Box width cm"
-                    disabled={!canEdit}
+                    disabled={!canEdit || t1Locked}
                     value={dimW}
                     onChange={(e) => setDimW(e.target.value)}
                     placeholder="W"
@@ -1110,7 +1266,7 @@ export function DropshipProductForm({
                   />
                   <input
                     aria-label="Box height cm"
-                    disabled={!canEdit}
+                    disabled={!canEdit || t1Locked}
                     value={dimH}
                     onChange={(e) => setDimH(e.target.value)}
                     placeholder="H"
@@ -1118,6 +1274,12 @@ export function DropshipProductForm({
                     data-testid="input-box-h"
                   />
                 </div>
+                {t1Locked ? (
+                  <Tier1Note
+                    field={autofill ? { ...autofill.tier1.boxCm, message: autofill.tier1.boxCm.message ?? (autofill.tier1.boxCm.source === 'colour_box' ? 'From Sourcing (retail box)' : 'From Sourcing (product size — no retail box on file)') } : undefined}
+                    testId="t1-box"
+                  />
+                ) : null}
               </div>
             </div>
 
@@ -1133,6 +1295,23 @@ export function DropshipProductForm({
                 <span>Dropship, Shipping, 3PL</span>
               </div>
             </div>
+
+            {t1Locked && autofill ? (
+              <div className="rounded-[10px] border border-line px-3.5 py-2.5 text-[13px] space-y-1" data-testid="t1-carton">
+                <div className="font-semibold text-ink">Carton (from Sourcing, for freight)</div>
+                {[
+                  ['Carton size', autofill.tier1.cartonCm.value ? `${autofill.tier1.cartonCm.value.l} × ${autofill.tier1.cartonCm.value.w} × ${autofill.tier1.cartonCm.value.h} cm` : null, autofill.tier1.cartonCm.message],
+                  ['Units per carton', autofill.tier1.qtyPerCarton.value != null ? String(autofill.tier1.qtyPerCarton.value) : null, autofill.tier1.qtyPerCarton.message],
+                  ['Carton gross weight', autofill.tier1.grossWeightG.value != null ? `${autofill.tier1.grossWeightG.value.toLocaleString('en-US')} g` : null, autofill.tier1.grossWeightG.message],
+                  ['Factory MOQ (staff only, not the merchant minimum)', autofill.tier1.factoryMoq != null ? autofill.tier1.factoryMoq.toLocaleString('en-US') : null, null],
+                ].map(([label, value, message]) => (
+                  <div key={label as string} className="flex flex-wrap justify-between gap-2">
+                    <span className="text-muted">{label}</span>
+                    <span className={value ? 'font-medium' : 'text-warn'}>{value ?? (message || 'not set in Sourcing')}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
 
             <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
               <input
