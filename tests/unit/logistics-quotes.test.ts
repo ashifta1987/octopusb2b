@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { YunExpressAdapter, clearYunExpressTokenCache, yunExpressCurrency } from '@/lib/carriers/yunexpress';
-import { cacheKey, clearQuoteCache, getLogisticsQuotes, type QuoteAccount, type QuoteDeps } from '@/lib/logistics/quotes';
+import { cacheKey, clearQuoteCache, getLogisticsQuotes, rateCardsVia, type QuoteAccount, type QuoteDeps } from '@/lib/logistics/quotes';
 import type { CarrierAdapter, CarrierCallLog, QuoteOption } from '@/lib/carriers/types';
 
 // Task A · live freight quoting. Price-trial shape as in the YunExpress API dictionary and the live answer of 4 Dec 2026.
@@ -141,5 +141,28 @@ describe('getLogisticsQuotes (POST /api/logistics/quotes)', () => {
     await getLogisticsQuotes({ country: 'DE', weightG: 650 }, d);
     expect(calls).toBe(2);
     expect(cacheKey('a1', { country: 'DE', weightG: 601 })).not.toBe(cacheKey('a1', { country: 'DE', weightG: 701 }));
+  });
+});
+
+describe('rate-card fallback respects box size (PR 3)', () => {
+  it('a light bulky parcel reaches the rate cards with its box size (priced on billable weight by the DB)', async () => {
+    const rpc = vi.fn(async () => ({ data: [{ carrier_service_code: 'YT-STD', service_label: 'Standard', price_cents: 1060, days_min: 5, days_max: 9, billable_weight_g: 4800 }], error: null }));
+    clearQuoteCache();
+    const r = await getLogisticsQuotes({ country: 'DE', weightG: 640, lengthCm: 40, widthCm: 30, heightCm: 20 }, {
+      accounts: async () => [{ id: 'a1', carrier: 'yunexpress', name: 'FS-01', mode: 'live', credential_env: 'X' }],
+      services: async () => [],
+      rateCards: rateCardsVia({ rpc }),
+      log: async () => {},
+      adapterFor: (() => ({ carrier: 'yunexpress', mode: 'live', quote: async () => { throw new Error('down'); } })) as unknown as QuoteDeps['adapterFor'],
+    });
+    expect(rpc).toHaveBeenCalledWith('quote_carrier_rates_boxed', {
+      p_carrier_code: 'yunexpress', p_country: 'DE', p_weight_g: 640, p_parcels: 1, p_length_cm: 40, p_width_cm: 30, p_height_cm: 20,
+    });
+    expect(r.options).toEqual([expect.objectContaining({ source: 'rate_card', priceMinor: 1060 })]);
+  });
+  it('without a box size the sizes are sent as null (prices like weight only)', async () => {
+    const rpc = vi.fn(async () => ({ data: [], error: null }));
+    await rateCardsVia({ rpc })('yunexpress', { country: 'DE', weightG: 640 });
+    expect(rpc).toHaveBeenCalledWith('quote_carrier_rates_boxed', expect.objectContaining({ p_length_cm: null, p_width_cm: null, p_height_cm: null }));
   });
 });

@@ -104,7 +104,8 @@ export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Pr
     if (liveOffered.length) return liveOffered.map(tag);
 
     // Fallback: our own rate cards for this carrier (USD cents). Rate cards are curated separately from the account's
-    // services, so they are not filtered by them. NOTE: quote_carrier_rates prices by actual weight only (no box size).
+    // services, so they are not filtered by them. Priced on BILLABLE weight: the card's own volumetric divisor turns the
+    // box size into a box weight (migration 288, rateCardsVia below), so a light bulky parcel is not underpriced here.
     const cards = await deps.rateCards(a.carrier, req).catch(() => [] as RateCardRow[]);
     return cards
       .map((c): QuoteOption => ({
@@ -117,4 +118,18 @@ export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Pr
   const options = perAccount.flat();
   if (accounts.length && options.length === 0) notes.push('No price for this destination and weight: no live price and no rate card.');
   return { options, notes };
+}
+
+type RpcClient = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }> };
+
+/** Rate cards on billable weight (actual vs box weight by each card's volumetric divisor) — quote_carrier_rates_boxed, migration 288. */
+export function rateCardsVia(sb: RpcClient): QuoteDeps['rateCards'] {
+  return async (carrier, r) => {
+    const { data, error } = await sb.rpc('quote_carrier_rates_boxed', {
+      p_carrier_code: carrier, p_country: r.country, p_weight_g: r.weightG, p_parcels: 1,
+      p_length_cm: r.lengthCm ?? null, p_width_cm: r.widthCm ?? null, p_height_cm: r.heightCm ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as RateCardRow[];
+  };
 }
