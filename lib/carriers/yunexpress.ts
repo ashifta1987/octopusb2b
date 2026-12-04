@@ -314,6 +314,10 @@ export class YunExpressAdapter implements CarrierAdapter {
       country_code: country,
       weight: (Math.round(req.weightG) / 1000).toFixed(3),
       weight_unit: 'KG',
+      // MAGNETS — deliberate, do not "fix": YunExpress' price trial has goods types for batteries (E) and for
+      // liquids/cosmetics (F) but NONE for magnets, so a magnet-only parcel is quoted as ordinary goods (C). YunExpress may
+      // surcharge or refuse it at booking. Whether magnets need a special declaration is an open question for YunExpress
+      // (owner decision, 4 Dec 2026), not a code change; our own limit is wh_carrier_services.accepts_magnet.
       package_type: req.battery ? 'E' : req.liquid ? 'F' : 'C',
     };
     if (req.postcode?.trim()) query.postal_code = req.postcode.trim().slice(0, 20);
