@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import { config } from 'dotenv';
 import pg from 'pg';
-import { parseBoxCm, parseWeightG, shippingBox } from '../lib/sourcing-parse.ts';
+import { parseWeightG, shippingBox } from '../lib/sourcing-parse.ts';
 import { tier1Field } from '../lib/dropship-autofill.ts';
 import { scrubText, sourcingIdentifiers } from '../lib/dropship-whitelabel.ts';
 
