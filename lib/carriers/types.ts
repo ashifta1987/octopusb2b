@@ -62,6 +62,11 @@ export interface CarrierAdapter {
   fetchTracking(trackingNo: string): Promise<CarrierTrackingEvent[]>;
   /** CONN S4 · "Test connection": do the server credentials work? Plain words for staff; never contains a key. */
   validateCredentials(): Promise<{ ok: boolean; message: string }>;
+  /**
+   * True when a LIVE-mode adapter is pointed at the carrier's own test system (its sandbox host): labels are real carrier
+   * test waybills, nothing is billable, and its prices are test prices that must never reach a customer.
+   */
+  readonly testEndpoint?: boolean;
 }
 
 /** A carrier problem in words for staff (never contains credentials). */
