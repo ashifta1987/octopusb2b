@@ -136,9 +136,16 @@ try {
   // ── 3. up again / down again ──
   await db.query(up);
   const fnUp2 = await fnState();
+  // a function replaced again by a LATER applied migration (289 replaces get_dropship_variant_stock) comes back from this
+  // up as W7's version, not the current one: compare its arguments, grants and "no SZ-01" instead of its source
+  const appliedNames = new Set((await all(`select name from _migrations`)).map((r) => r.name));
+  const laterReplaced = new Set(FNS.filter((n) => fs.readdirSync('supabase/migrations')
+    .some((f) => f.endsWith('.sql') && f > UP_FILE && appliedNames.has(f)
+      && new RegExp(`create\\s+or\\s+replace\\s+function\\s+public\\.${n}\\s*\\(`, 'i').test(fs.readFileSync(`supabase/migrations/${f}`, 'utf8')))));
+  const fnCmp = (rows) => JSON.stringify(rows.map((f) => (laterReplaced.has(f.n) ? { ...f, d: 'replaced later' } : f)));
   const moves2 = await all(`select item_id, qty from w7_legacy_stock_moves order by item_id`);
   const fsUp2 = await stockOf('FS-01', items);
-  ok(JSON.stringify(fnUp2) === JSON.stringify(fnUp) && JSON.stringify(moves2.map((m) => [m.item_id, m.qty])) === JSON.stringify(moves.map((m) => [m.item_id, m.qty]))
+  ok(fnCmp(fnUp2) === fnCmp(fnUp) && JSON.stringify(moves2.map((m) => [m.item_id, m.qty])) === JSON.stringify(moves.map((m) => [m.item_id, m.qty]))
      && items.every((i) => fsUp2[i] === fsUp[i]) && (await one(`select status from warehouses where code = 'SZ-01'`)).status === 'closed'
      && (await one(`select count(*)::int n from site_settings where key = any ($1)`, [KEYS])).n === 0,
     'up again: same functions, same quantities moved, SZ-01 closed, settings gone');
