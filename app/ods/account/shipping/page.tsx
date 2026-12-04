@@ -5,11 +5,12 @@ import { createClient } from '@/lib/supabase/server';
 import { PageHead, PageWrap } from '../_services/ui';
 import { SHIPPING_FILTERS, pickTab, shipmentGroup, warehouseOrderGroup } from '../_services/logic';
 import { ShippingView, type ShipmentRow, type ShippingState } from './_components/shipping-view';
+import { carrierDetailAllowed, customerTrackingEvents } from '@/lib/tracking/customer-events';
 
 export const metadata: Metadata = { title: 'Shipping' };
 
 type Ship = {
-  id: string; code: string; order_id: string; carrier_code: string; service_code: string | null; tracking_no: string | null; status: string; eta: string | null;
+  id: string; code: string; order_id: string | null; store_order_id: string | null; carrier_code: string; service_code: string | null; tracking_no: string | null; status: string; eta: string | null;
   last_event_at: string | null; created_at: string; orders: { code: string; title: string } | null;
 };
 type Ev = { shipment_id: string; status: string; description: string | null; location: string | null; occurred_at: string };
@@ -36,7 +37,7 @@ export default function ShippingPage({ searchParams }: { searchParams: Promise<{
 async function load(orgId: string): Promise<ShippingState> {
   const sb = await createClient();
   const [shipRes, whRes, carrierRes] = await Promise.all([
-    sb.from('shipments').select('id, code, order_id, carrier_code, service_code, tracking_no, status, eta, last_event_at, created_at, orders(code, title)')
+    sb.from('shipments').select('id, code, order_id, store_order_id, carrier_code, service_code, tracking_no, status, eta, last_event_at, created_at, orders(code, title)')
       .eq('org_id', orgId).neq('status', 'draft').order('created_at', { ascending: false }).limit(100),
     sb.from('wh_orders').select('id, code, external_ref, status, ship_name, ship_country, shipped_at, tracking_token, created_at')
       .eq('org_id', orgId).not('shipped_at', 'is', null).order('shipped_at', { ascending: false }).limit(100),
@@ -44,8 +45,8 @@ async function load(orgId: string): Promise<ShippingState> {
   ]);
   if (shipRes.error && whRes.error) return { kind: 'error' };
   const ships = (shipRes.data ?? []) as unknown as Ship[];
-  const ids = ships.map((x) => x.id);
-  const { data: evs } = ids.length ? await sb.from('tracking_events').select('shipment_id, status, description, location, occurred_at').in('shipment_id', ids).order('occurred_at', { ascending: false }).limit(500) : { data: [] };
+  // Safe wording by default; B2B freight shipments keep the carrier's scan text (documented exception, lib/tracking/customer-events)
+  const { events: evs } = await customerTrackingEvents(sb, ships, { allowB2bCarrierDetail: true });
   const latest = new Map<string, Ev>();
   for (const e of (evs ?? []) as Ev[]) if (!latest.has(e.shipment_id)) latest.set(e.shipment_id, e);
   const carriers = new Map(((carrierRes.data ?? []) as { code: string; name: string }[]).map((c) => [c.code, c.name]));
@@ -56,7 +57,7 @@ async function load(orgId: string): Promise<ShippingState> {
       return {
         id: `s-${x.id}`, kind: 'order', code: x.code, title: x.orders?.title ?? 'Order shipment',
         ref: x.orders ? { label: x.orders.code, href: `/account/orders/${x.order_id}` } : null,
-        carrier: carriers.get(x.carrier_code) ?? null, service: x.service_code, trackingNo: x.tracking_no, trackingHref: null,
+        carrier: carrierDetailAllowed(x) ? carriers.get(x.carrier_code) ?? null : null /* dropship: never the carrier */, service: x.service_code, trackingNo: carrierDetailAllowed(x) ? x.tracking_no : x.code /* dropship: our reference, never the carrier's number */, trackingHref: null,
         group: g.group, status: { label: g.label, tone: g.tone },
         lastEvent: e ? { text: [e.description || g.label, e.location].filter(Boolean).join(' · '), at: e.occurred_at } : null,
         eta: x.eta, updatedAt: e?.occurred_at ?? x.last_event_at ?? x.created_at,

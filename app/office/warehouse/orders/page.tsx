@@ -47,8 +47,8 @@ async function Content({ searchParams }: { searchParams: Promise<{ status?: stri
               {SOURCES.filter((s) => s !== 'client').map((s) => <option key={s} value={s}>{SOURCE_TEXT[s]}</option>)}
             </select>
           </label>
-          <label className="flex flex-col text-[13px]"><span className="ds-label">Order number</span>
-            <input name="q" defaultValue={q} placeholder="WO-000123, client ref or DSO-…" className="ds-input min-h-[44px]" autoComplete="off" />
+          <label className="flex flex-col text-[13px]"><span className="ds-label">Order or label reference</span>
+            <input name="q" defaultValue={q} placeholder="WO-…, WS-… label, DSO-…, client ref or carrier number" className="ds-input min-h-[44px]" autoComplete="off" />
           </label>
           <div><button type="submit" className="ds-btn ds-btn-secondary min-h-[44px]" data-testid="wh-orders-filter">Show</button></div>
         </form>

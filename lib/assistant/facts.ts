@@ -1,4 +1,5 @@
 import 'server-only';
+import { carrierDetailAllowed, safeTrackingEvents } from '@/lib/tracking/customer-events';
 import { serviceName } from '@/lib/service-names';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fmtDate, humanize, money } from '@/lib/format';
@@ -29,7 +30,7 @@ type OrderRow = { id: string; code: string; title: string; quantity: number; sta
 
 export async function getShipmentFacts(sb: SupabaseClient, trackingOrOrderCode: string): Promise<Fact> {
   const q = trackingOrOrderCode.trim();
-  const shipCols = 'id, code, order_id, service_code, tracking_no, status, eta, last_event_at, created_at';
+  const shipCols = 'id, code, order_id, store_order_id, service_code, tracking_no, status, eta, last_event_at, created_at';
   let order: OrderRow | null = null;
   let shipments: ShipmentRow[] = [];
   const orderCols = 'id, code, title, quantity, status, total_cents, currency';
@@ -45,6 +46,9 @@ export async function getShipmentFacts(sb: SupabaseClient, trackingOrOrderCode: 
     const col = /^SHP-/i.test(q) ? 'code' : 'tracking_no';
     const { data: sh } = await sb.from('shipments').select(shipCols).eq(col, col === 'code' ? q.toUpperCase() : q).limit(1);
     shipments = (sh ?? []) as ShipmentRow[];
+    // No confirmation oracle: a carrier number only finds a B2B freight shipment. For a dropship (or unclear) shipment a
+    // carrier-number lookup answers "not found", so typing a 4PX number never confirms the carrier.
+    if (col === 'tracking_no' && shipments[0] && !carrierDetailAllowed(shipments[0] as unknown as { id: string; order_id?: string | null; store_order_id?: string | null })) shipments = [];
     if (shipments[0]?.order_id) {
       const { data } = await sb.from('orders').select(orderCols).eq('id', shipments[0].order_id).maybeSingle();
       order = data as OrderRow | null;
@@ -62,10 +66,12 @@ export async function getShipmentFacts(sb: SupabaseClient, trackingOrOrderCode: 
     };
   }
 
-  const sh = shipments[0];
+  const sh0 = shipments[0];
+  // Dropship (or unclear) shipments show our reference, never the carrier's number; B2B freight keeps the real AWB.
+  const sh = { ...sh0, tracking_no: carrierDetailAllowed(sh0 as { id: string; order_id?: string | null; store_order_id?: string | null }) ? sh0.tracking_no : sh0.code };
   const carrier = await customerCarrier(sb);
-  const { data: ev } = await sb.from('tracking_events').select('status, description, location, occurred_at').eq('shipment_id', sh.id).order('occurred_at', { ascending: false }).limit(5);
-  const events = (ev ?? []) as { status: string; description: string | null; location: string | null; occurred_at: string }[];
+  // Owner decision (1 Dec 2026): buyer-safe tracking only — the assistant must never read raw carrier text.
+  const events = (await safeTrackingEvents([sh.id])).slice(0, 5).map(({ status, description, location, occurred_at }) => ({ status, description, location, occurred_at }));
   const last = events[0];
   const lines = [
     order ? `Order ${order.code} · ${order.quantity.toLocaleString('en-US')} × ${order.title} (order status: ${humanize(order.status)})` : null,

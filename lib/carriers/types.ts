@@ -65,7 +65,12 @@ export interface CarrierAdapter {
 
 /** A carrier problem in words for staff (never contains credentials). */
 export class CarrierError extends Error {
-  constructor(public readonly code: 'NOT_CONNECTED' | 'SANDBOX_STAGING_ONLY' | 'NOT_BUILT' | 'CARRIER_REFUSED' | 'CARRIER_UNREACHABLE', message: string) {
+  constructor(
+    public readonly code: 'NOT_CONNECTED' | 'SANDBOX_STAGING_ONLY' | 'NOT_BUILT' | 'CARRIER_REFUSED' | 'CARRIER_UNREACHABLE',
+    message: string,
+    /** Set when the carrier already created a (billable) order before the failure, so the caller can cancel it. */
+    public readonly createdTrackingNo?: string,
+  ) {
     super(message);
     this.name = 'CarrierError';
   }
