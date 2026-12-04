@@ -1,7 +1,10 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { asciiText } from './fourpx';
-import { CarrierError, type CarrierAdapter, type CarrierTrackingEvent, type LabelRequest, type LabelResult } from './types';
+import {
+  CarrierError, type CarrierAdapter, type CarrierAdapterOptions, type CarrierTrackingEvent, type LabelRequest, type LabelResult, type QuoteOption,
+  type QuoteRequest,
+} from './types';
 
 /**
  * Warehouse OS · YunExpress adapter — YunExpress OPEN API (open.yunexpress.cn, "云途开放平台"), the newer system that issues an
@@ -65,6 +68,12 @@ type TrackEvent = {
 };
 type TrackResult = { order_number?: string; package_status?: string; track_Info?: { waybill_number?: string; track_events?: TrackEvent[] | null } | null };
 
+/** YunExpress writes Chinese yuan as "RMB"; everything else is already ISO 4217. */
+export function yunExpressCurrency(c: string | null | undefined): string {
+  const u = (c ?? '').trim().toUpperCase();
+  return u === 'RMB' ? 'CNY' : u || 'CNY';
+}
+
 /** Access tokens last 2 hours; reuse one per AppID until 5 minutes before it expires. */
 const tokenCache = new Map<string, { token: string; expiresAt: number }>();
 export function clearYunExpressTokenCache() {
@@ -80,10 +89,20 @@ export class YunExpressAdapter implements CarrierAdapter {
   readonly carrier = 'yunexpress' as const;
   readonly mode = 'live' as const;
   private readonly creds: YunCreds;
-  constructor(prefix: string | null, private readonly fetchImpl: typeof fetch = fetch) {
+  constructor(prefix: string | null, private readonly fetchImpl: typeof fetch = fetch, private readonly opts: CarrierAdapterOptions = {}) {
     const c = yunExpressCredentials(prefix);
     if (!c) throw new CarrierError('NOT_CONNECTED', `YunExpress is not connected: the server settings ${prefix ?? '(none named)'}_APP_ID / _APP_SECRET are missing.`);
     this.creds = c;
+  }
+
+  /** One integration_logs row per outbound call, through the caller's hook. Never contains a key or a token. */
+  private async log(endpoint: string, status: number, t0: number, error?: string) {
+    if (!this.opts.onCall) return;
+    try {
+      await this.opts.onCall({ endpoint, status, durationMs: Date.now() - t0, error });
+    } catch {
+      /* logging never breaks a carrier call */
+    }
   }
 
   private async token(): Promise<string> {
@@ -91,6 +110,7 @@ export class YunExpressAdapter implements CarrierAdapter {
     const hit = tokenCache.get(key);
     if (hit && hit.expiresAt > Date.now()) return hit.token;
     let res: Response;
+    const t0 = Date.now();
     try {
       res = await this.fetchImpl(`${this.creds.base}/openapi/oauth2/token`, {
         method: 'POST',
@@ -99,8 +119,10 @@ export class YunExpressAdapter implements CarrierAdapter {
         signal: AbortSignal.timeout(20_000),
       });
     } catch {
+      await this.log('POST /openapi/oauth2/token', 0, t0, 'no answer');
       throw new CarrierError('CARRIER_UNREACHABLE', 'YunExpress did not answer. Try again in a minute.');
     }
+    await this.log('POST /openapi/oauth2/token', res.status, t0);
     const json = (await res.json().catch(() => null)) as { accessToken?: string; expiresIn?: number; message?: string; code?: string } | null;
     if (!res.ok || !json?.accessToken) {
       const why = res.status === 412 ? 'the AppID or API key is wrong' : json?.message || `HTTP ${res.status}`;
@@ -112,12 +134,13 @@ export class YunExpressAdapter implements CarrierAdapter {
   }
 
   /** One signed call. Returns the envelope's `result` (or `detail`); throws CarrierError with YunExpress' code in the message. */
-  private async call<T>(method: 'GET' | 'POST', path: string, opts: { query?: Record<string, string>; body?: unknown } = {}): Promise<T> {
+  private async call<T>(method: 'GET' | 'POST', path: string, opts: { query?: Record<string, string>; body?: unknown; timeoutMs?: number } = {}): Promise<T> {
     const tok = await this.token();
     const body = opts.body === undefined ? null : JSON.stringify(opts.body);
     const date = String(Date.now());
     const qs = opts.query ? `?${new URLSearchParams(opts.query).toString()}` : '';
     let res: Response;
+    const t0 = Date.now();
     try {
       res = await this.fetchImpl(`${this.creds.base}${path}${qs}`, {
         method,
@@ -129,11 +152,13 @@ export class YunExpressAdapter implements CarrierAdapter {
           sign: yunExpressSign({ method, uri: path, date, body, appSecret: this.creds.appSecret }),
         },
         body: body ?? undefined,
-        signal: AbortSignal.timeout(25_000),
+        signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : AbortSignal.timeout(25_000),
       });
     } catch {
+      await this.log(`${method} ${path}`, 0, t0, 'no answer');
       throw new CarrierError('CARRIER_UNREACHABLE', 'YunExpress did not answer. Try again in a minute.');
     }
+    await this.log(`${method} ${path}`, res.status, t0);
     if (res.status === 401) tokenCache.delete(`${this.creds.base}|${this.creds.appId}`);
     const json = (await res.json().catch(() => null)) as (Envelope<T> & { message?: string }) | null;
     if (!json) throw new CarrierError(res.status >= 500 ? 'CARRIER_UNREACHABLE' : 'CARRIER_REFUSED', `YunExpress refused: HTTP ${res.status}`);
@@ -271,6 +296,62 @@ export class YunExpressAdapter implements CarrierAdapter {
           occurredAt: Number.isNaN(at.getTime()) ? new Date().toISOString() : at.toISOString(),
         };
       });
+  }
+
+  /**
+   * Live freight quote: GET /v1/price-trial/get (query: country_code, weight, weight_unit, package_type, postal_code, length,
+   * width, height, size_unit — checked against the API dictionary and the live API on 4 Dec 2026). YunExpress answers one row
+   * per FEE LINE (E1 freight, E2 registration, …) per product, so a product's price is the sum of its lines. Box sizes are
+   * sent as they are: YunExpress applies its own volumetric rule (verified: 40×30×20 cm at 0.64 kg is priced as ~4 kg).
+   * package_type: C ordinary goods · E with battery · F special goods (liquids/cosmetics — verified it returns the cosmetics
+   * products). "No suitable price" (0206xxxx) means no live option for this lane → [] so the caller can fall back.
+   */
+  async quote(req: QuoteRequest, opts: { timeoutMs?: number } = {}): Promise<QuoteOption[]> {
+    if (!(req.weightG > 0)) throw new CarrierError('CARRIER_REFUSED', 'A weight is needed for a YunExpress quote.');
+    const country = (req.country ?? '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(country)) throw new CarrierError('CARRIER_REFUSED', 'A two-letter destination country is needed.');
+    const query: Record<string, string> = {
+      country_code: country,
+      weight: (Math.round(req.weightG) / 1000).toFixed(3),
+      weight_unit: 'KG',
+      package_type: req.battery ? 'E' : req.liquid ? 'F' : 'C',
+    };
+    if (req.postcode?.trim()) query.postal_code = req.postcode.trim().slice(0, 20);
+    if (req.lengthCm && req.widthCm && req.heightCm && req.lengthCm > 0 && req.widthCm > 0 && req.heightCm > 0) {
+      Object.assign(query, { length: String(req.lengthCm), width: String(req.widthCm), height: String(req.heightCm), size_unit: 'CM' });
+    }
+    let rows: { product_code?: string; product_name?: string; calculate_amount?: number; currency?: string; interval_day?: string }[] | undefined;
+    try {
+      rows = await this.call('GET', '/v1/price-trial/get', { query, timeoutMs: opts.timeoutMs });
+    } catch (e) {
+      const code = e instanceof CarrierError ? /\((\d+)\)/.exec(e.message)?.[1] : undefined;
+      if (code && /^02060(00[4-9]|01\d)$/.test(code)) return [];
+      throw e;
+    }
+    const byProduct = new Map<string, { name: string; amount: number; currency: string; days?: string; mixed: boolean }>();
+    for (const r of rows ?? []) {
+      if (!r.product_code || typeof r.calculate_amount !== 'number') continue;
+      const cur = yunExpressCurrency(r.currency);
+      const p = byProduct.get(r.product_code);
+      if (!p) byProduct.set(r.product_code, { name: r.product_name || r.product_code, amount: r.calculate_amount, currency: cur, days: r.interval_day, mixed: false });
+      else if (p.currency !== cur) p.mixed = true;
+      else p.amount += r.calculate_amount;
+    }
+    const out: QuoteOption[] = [];
+    for (const [code, p] of byProduct) {
+      if (p.mixed) continue; // never add amounts in two currencies
+      const [dMin, dMax] = (p.days ?? '').split('-').map((d) => Number.parseInt(d, 10));
+      out.push({
+        serviceCode: code,
+        serviceName: p.name,
+        priceMinor: Math.round(p.amount * 100),
+        currency: p.currency,
+        source: 'live',
+        daysMin: Number.isFinite(dMin) ? dMin : null,
+        daysMax: Number.isFinite(dMax) ? dMax : Number.isFinite(dMin) ? dMin : null,
+      });
+    }
+    return out.sort((a, b) => a.priceMinor - b.priceMinor);
   }
 
   /** "Test connection": get a token and read the product list — harmless, creates nothing. */

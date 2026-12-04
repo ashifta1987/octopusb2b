@@ -62,7 +62,39 @@ export interface CarrierAdapter {
   fetchTracking(trackingNo: string): Promise<CarrierTrackingEvent[]>;
   /** CONN S4 · "Test connection": do the server credentials work? Plain words for staff; never contains a key. */
   validateCredentials(): Promise<{ ok: boolean; message: string }>;
+  /** Live freight quote from the carrier, where the carrier offers one. Optional: adapters without it fall back to rate cards. */
+  quote?(req: QuoteRequest, opts?: { timeoutMs?: number }): Promise<QuoteOption[]>;
 }
+
+/** Carrier-neutral freight quote request. Weights in grams, sizes in centimetres. */
+export type QuoteRequest = {
+  country: string;
+  weightG: number;
+  postcode?: string | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  battery?: boolean;
+  liquid?: boolean;
+  magnet?: boolean;
+};
+
+/** One priced option. `source` says where the number came from: the carrier's live API or our rate card. */
+export type QuoteOption = {
+  serviceCode: string;
+  serviceName: string;
+  /** total price in the currency's minor units (cents, fen) */
+  priceMinor: number;
+  /** ISO 4217 */
+  currency: string;
+  source: 'live' | 'rate_card';
+  daysMin?: number | null;
+  daysMax?: number | null;
+};
+
+/** One outbound carrier HTTP call, for integration_logs (the caller writes the row; adapters never touch the database). */
+export type CarrierCallLog = { endpoint: string; status: number; durationMs: number; error?: string };
+export type CarrierAdapterOptions = { onCall?: (c: CarrierCallLog) => void | Promise<void> };
 
 /** A carrier problem in words for staff (never contains credentials). */
 export class CarrierError extends Error {
