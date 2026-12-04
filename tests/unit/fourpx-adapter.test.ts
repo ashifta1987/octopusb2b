@@ -172,5 +172,22 @@ describe('FourPxAdapter calls', () => {
       const f = (async () => { throw new Error('down'); }) as unknown as typeof fetch;
       expect((await new FourPxAdapter('FPXV', f).validateCredentials()).ok).toBe(false);
     });
+    it('a server that is down (nginx 503 HTML, seen on the test router) is "not answering", never "bad credentials"', async () => {
+      const html = () => new Response('<html><head><title>503 Service Temporarily Unavailable</title></head></html>', { status: 503 });
+      const r = await new FourPxAdapter('FPXV', fake(() => html()).f).validateCredentials();
+      expect(r).toEqual({ ok: false, message: "4PX's server is not answering properly (HTTP 503) — this says nothing about the credentials. Try again later." });
+      await expect(new FourPxAdapter('FPXV', fake(() => html()).f).fetchTracking('X')).rejects.toMatchObject({ code: 'CARRIER_UNREACHABLE' });
+    });
+    it('on the TEST router the tracking fallback is never used (tracking is production-only there)', async () => {
+      vi.stubEnv('FPXV_API_BASE', 'https://open-test.4px.com/router/api/service');
+      const { f, calls } = fake(() => env(null, '0', [{ error_code: 'DS000000', error_msg: 'x' }]));
+      const r = await new FourPxAdapter('FPXV', f).validateCredentials();
+      expect(r.ok).toBe(false);
+      expect(r.message).toMatch(/test router answered but refused the product list \(code DS000000\)/);
+      expect(calls.map((c) => c.url.searchParams.get('method'))).toEqual(['ds.xms.logistics_product.getlist']);
+      // and a product list answer on the test router passes
+      const ok = fake(() => env([{ logistics_product_code: 'A2' }]));
+      expect((await new FourPxAdapter('FPXV', ok.f).validateCredentials()).ok).toBe(true);
+    });
   });
 });

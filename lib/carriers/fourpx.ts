@@ -157,7 +157,12 @@ export function fourPxTime(occurDatetime: string, timeZone?: string | null): str
  *    body { status: 500, error, message: "com.fpx.openapi.oauth2.exception.ApiException: APP不存在" } (observed live, 4 Dec 2026).
  */
 type Envelope<T> = { result?: string | number; msg?: string; errors?: { error_code?: string | number; error_msg?: string }[] | null; data?: T };
-type Answer<T> = { status: number; envelope: Envelope<T> | null; gatewayMessage: string | null };
+/**
+ * How 4PX answered: `envelope` = its business answer (result 1/0); `gateway` = its API gateway refused the call with a JSON
+ * error (unknown app key, bad signature …); `down` = no usable answer at all (e.g. the test router's nginx "503 Service
+ * Temporarily Unavailable" HTML, observed 4 Dec 2026) — a server problem, NOT a credentials problem.
+ */
+type Answer<T> = { status: number; kind: 'envelope' | 'gateway' | 'down'; envelope: Envelope<T> | null; gatewayMessage: string | null };
 
 export class FourPxAdapter implements CarrierAdapter {
   readonly carrier = '4px' as const;
@@ -195,19 +200,32 @@ export class FourPxAdapter implements CarrierAdapter {
     try { json = text ? JSON.parse(text) : null; } catch { json = null; }
     const envelope = json && 'result' in json ? json : null;
     const gatewayMessage = envelope ? null : (json?.message ?? null);
+    const kind: Answer<T>['kind'] = envelope ? 'envelope' : gatewayMessage ? 'gateway' : 'down';
     const err = envelope?.errors?.[0];
     await logIntegration({
       code: '4px', direction: 'out', endpoint: method, status: res.status, durationMs: Date.now() - t0, request: body, response: text,
-      summary: `4PX ${method}: ${envelope ? (String(envelope.result) === '1' ? 'ok' : `refused${err?.error_code != null ? ` (${err.error_code})` : ''}`) : `gateway refused (HTTP ${res.status})`}`,
+      summary: `4PX ${method}: ${envelope ? (String(envelope.result) === '1' ? 'ok' : `refused${err?.error_code != null ? ` (${err.error_code})` : ''}`) : kind === 'gateway' ? `gateway refused (HTTP ${res.status})` : `server not answering properly (HTTP ${res.status})`}`,
     });
-    return { status: res.status, envelope, gatewayMessage };
+    return { status: res.status, kind, envelope, gatewayMessage };
+  }
+
+  /** Pointed at 4PX's test router? Tracking (tr.order.tracking.get) is production-only per 4PX's integration guide. */
+  private onTestRouter(): boolean {
+    try {
+      return new URL(this.creds.base).host === new URL(FOURPX_TEST_BASE).host;
+    } catch {
+      return false;
+    }
   }
 
   /** request() + judgement: result "1" → data; anything else → CarrierError carrying 4PX's error code. */
   private async call<T>(method: FourPxMethod, payload: unknown): Promise<T> {
     const a = await this.request<T>(method, payload);
+    if (a.kind === 'down') {
+      throw new CarrierError('CARRIER_UNREACHABLE', `4PX's server is not answering properly (HTTP ${a.status}). Try again later.`);
+    }
     if (!a.envelope) {
-      throw new CarrierError(a.status >= 500 && !a.gatewayMessage ? 'CARRIER_UNREACHABLE' : 'CARRIER_REFUSED',
+      throw new CarrierError('CARRIER_REFUSED',
         `4PX refused the request at its gateway (HTTP ${a.status})${a.gatewayMessage ? `: ${a.gatewayMessage.replace(/^.*ApiException:\s*/, '').slice(0, 120)}` : ''}. Check the app key, app secret and API address.`);
     }
     if (String(a.envelope.result) !== '1') {
@@ -269,7 +287,8 @@ export class FourPxAdapter implements CarrierAdapter {
     // number (logistics_channel_no) is often empty at create time (filled later, see ds.xms.order.get), so it is the fallback.
     const trackingNo = (created['4px_tracking_no'] || created.logistics_channel_no || '').toUpperCase();
     if (!trackingNo) throw new CarrierError('CARRIER_REFUSED', '4PX created the order but returned no tracking number.');
-    // VERIFIED: request_no + response_label_format (PDF | IMG). There is no label-size field (the old label_size was a guess).
+    // VERIFIED (re-checked 4 Dec, 23:33 IST): label.get takes request_no + response_label_format (PDF | IMG) and has no size field.
+    // label_size exists only inside order.create's label_config_info (1.1.0 pre-generated labels, "open to some customers").
     const label = await this.call<{ label_url_info?: { logistics_label?: string } }>('ds.xms.label.get', { request_no: trackingNo, response_label_format: 'PDF' });
     const url = label.label_url_info?.logistics_label;
     if (!url) throw new CarrierError('CARRIER_REFUSED', '4PX returned no label file.');
@@ -288,7 +307,9 @@ export class FourPxAdapter implements CarrierAdapter {
    *  1. ds.xms.logistics_product.getlist (harmless read): result "1" → the credentials work.
    *  2. Otherwise, if 4PX answered with a business envelope (so its gateway accepted the key and signature), ask the tracking of
    *     a number that cannot exist: result "0" with 4PX's documented not-found code "0" also proves the credentials work.
+   *     Skipped on 4PX's TEST router: tracking is production-only there (4PX integration guide), so it could never confirm.
    *  3. Anything else — a gateway refusal (non-envelope HTTP 500), an unknown error code, no answer — is reported as failed.
+   *     A server that is down (non-JSON answer) is reported as "not answering", not as bad credentials.
    */
   async validateCredentials(): Promise<{ ok: boolean; message: string }> {
     try {
@@ -296,8 +317,15 @@ export class FourPxAdapter implements CarrierAdapter {
       if (p.envelope && String(p.envelope.result) === '1') {
         return { ok: true, message: `4PX accepted the credentials (${Array.isArray(p.envelope.data) ? p.envelope.data.length : 0} logistics products on the account).` };
       }
+      if (p.kind === 'down') {
+        return { ok: false, message: `4PX's server is not answering properly (HTTP ${p.status}) — this says nothing about the credentials. Try again later.` };
+      }
       if (!p.envelope) {
         return { ok: false, message: `4PX refused the credentials at its gateway (HTTP ${p.status}${p.gatewayMessage ? `: ${p.gatewayMessage.replace(/^.*ApiException:\s*/, '').slice(0, 80)}` : ''}). Check the app key, app secret and API address.` };
+      }
+      if (this.onTestRouter()) {
+        const e0 = p.envelope.errors?.[0];
+        return { ok: false, message: `4PX's test router answered but refused the product list${e0?.error_code != null ? ` (code ${e0.error_code})` : ''}; tracking cannot confirm on the test router (production-only).` };
       }
       const t = await this.request<unknown>('tr.order.tracking.get', { deliveryOrderNo: 'OCTOPUSTEST000000' });
       if (t.envelope && (String(t.envelope.result) === '1' || String(t.envelope.errors?.[0]?.error_code) === '0')) {
