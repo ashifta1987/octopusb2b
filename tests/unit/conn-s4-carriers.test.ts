@@ -59,15 +59,16 @@ describe('CONN S4 · carrier credential checks', () => {
     vi.stubEnv('APP_ENVIRONMENT', 'production');
     expect(() => new SandboxCarrierAdapter('4px')).toThrow(/staging/);
   });
-  it('4PX: a key / signature refusal fails, "no such order" passes, unreachable fails; no key in the message', async () => {
+  // 4 Dec 2026 (4PX verification): the check fails CLOSED and no longer reads English wording — full cases in fourpx-adapter.test.ts.
+  it('4PX: a refusal fails (even one whose wording looks harmless), success passes, unreachable fails; no key in the message', async () => {
     vi.stubEnv('FPXT_APP_KEY', 'key-123');
     vi.stubEnv('FPXT_APP_SECRET', 'secret-456');
     const answer = (body: unknown) => (async () => new Response(JSON.stringify(body), { status: 200 })) as unknown as typeof fetch;
     const bad = await new FourPxAdapter('FPXT', answer({ result: '0', errors: [{ error_msg: 'invalid sign' }] })).validateCredentials();
     expect(bad).toMatchObject({ ok: false });
     expect(bad.message).not.toMatch(/secret-456|key-123/);
-    expect(await new FourPxAdapter('FPXT', answer({ result: '0', msg: 'order not found' })).validateCredentials()).toMatchObject({ ok: true });
-    expect(await new FourPxAdapter('FPXT', answer({ result: '1', data: { trackingList: [] } })).validateCredentials()).toEqual({ ok: true, message: '4PX accepted the credentials.' });
+    expect(await new FourPxAdapter('FPXT', answer({ result: '0', msg: 'order not found' })).validateCredentials()).toMatchObject({ ok: false });
+    expect(await new FourPxAdapter('FPXT', answer({ result: '1', data: [] })).validateCredentials()).toMatchObject({ ok: true });
     expect(await new FourPxAdapter('FPXT', (async () => { throw new Error('down'); }) as unknown as typeof fetch).validateCredentials()).toMatchObject({ ok: false });
   });
 });
