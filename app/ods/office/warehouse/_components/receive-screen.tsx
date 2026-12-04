@@ -4,9 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
-import { Input, Textarea } from '@octopus/ui/components/input';
-import { cancelAsnStaffAction, countLineAction, type InResult } from '@/app/office/warehouse/inbound-actions';
-import { ASN_STATUS, LINE_STATUS, SLOT_STATUS, SOURCE_LABEL, fmtDay, fmtWh, itemText, loadText, type AsnDetail } from '@/lib/warehouse-inbound';
+import { Input } from '@octopus/ui/components/input';
+import { cancelAsnStaffAction, type InResult } from '@/app/office/warehouse/inbound-actions';
+import { ASN_STATUS, LINE_STATUS, SLOT_STATUS, SOURCE_LABEL, fmtDay, fmtWh, itemText, loadText, type AsnDetail, type CountPass } from '@/lib/warehouse-inbound';
 import { InlineNotice } from '../../_components/sales-bits';
 import { KeyValueList, WhInlineLink } from './wh-header-ods';
 import { MsgLine, WhPanel, WhStatus, type Msg } from './wh-ods';
@@ -29,83 +29,15 @@ function useAsnRun() {
   return { pending, msg, run };
 }
 
-function CountForm({ code, line, pass, blockedReason, onResult }: {
-  code: string; line: Line; pass: 1 | 2; blockedReason?: string; onResult: (m: Msg) => void;
-}) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [good, setGood] = useState('');
-  const [damaged, setDamaged] = useState('0');
-  const [note, setNote] = useState('');
-  const valid = /^\d+$/.test(good) && /^\d+$/.test(damaged);
-  const why = blockedReason ?? (!valid ? 'Enter the good and damaged quantities' : undefined);
-
-  return (
-    <form
-      className="flex flex-col gap-3"
-      data-testid={`wh-count-form-${pass}`}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (why) return;
-        start(async () => {
-          const r = await countLineAction(code, line.id, Number(good), Number(damaged), note);
-          onResult({ ok: r.ok, text: r.ok ? (r.message ?? 'Saved.') : (r.error ?? 'Something went wrong.') });
-          if (r.ok) {
-            setGood('');
-            setDamaged('0');
-            setNote('');
-            router.refresh();
-          }
-        });
-      }}
-    >
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={pass === 1 ? 'Good units' : 'Good units (recount)'} id={`wh-cnt-good-${line.id}-${pass}`}>
-          <Input
-            inputMode="numeric"
-            pattern="[0-9]*"
-            value={good}
-            onChange={(e) => setGood(e.target.value.replace(/\D/g, ''))}
-            className="min-h-[52px] text-[20px]"
-            disabled={Boolean(blockedReason)}
-          />
-        </Field>
-        <Field label="Damaged units" id={`wh-cnt-dmg-${line.id}-${pass}`}>
-          <Input
-            inputMode="numeric"
-            pattern="[0-9]*"
-            value={damaged}
-            onChange={(e) => setDamaged(e.target.value.replace(/\D/g, ''))}
-            className="min-h-[52px] text-[20px]"
-            disabled={Boolean(blockedReason)}
-          />
-        </Field>
-      </div>
-      <Field label="Note (short, over, damage seen)" id={`wh-cnt-note-${line.id}-${pass}`}>
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} disabled={Boolean(blockedReason)} />
-      </Field>
-      <div>
-        <Button
-          type="submit"
-          disabled={pending || Boolean(why)}
-          disabledReason={why}
-          loading={pending}
-          className="min-h-[52px] w-full sm:w-auto"
-          data-testid={`wh-count-submit-${pass}`}
-        >
-          {pass === 1 ? 'Save count' : 'Save recount'}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 function LineCard({ d, line }: { d: AsnDetail; line: Line }) {
-  const [msg, setMsg] = useState<Msg>(null);
   const [label, tone] = LINE_STATUS[line.status] ?? [line.status, 'neutral'];
-  const p1 = line.counts.find((c) => c.pass === 1);
-  const p2 = line.counts.find((c) => c.pass === 2);
   const open = d.asn.status === 'arrived' || d.asn.status === 'receiving';
+  const who = (c: CountPass) => (c.by === d.me ? 'you' : (c.by_name ?? 'staff'));
+  // blind counting (290): expected and the count figures arrive only for a supervisor, once counting is finished
+  const countText = (c: CountPass) => (c.good != null
+    ? `${c.good} good · ${c.damaged ?? 0} damaged · ${who(c)}${c.note ? ` · “${c.note}”` : ''}`
+    : `by ${who(c)}${c.at ? ` · ${fmtWh(c.at)} China time` : ''}`);
+  const first = line.counts.find((c) => c.pass === 1);
 
   return (
     <WhPanel
@@ -115,43 +47,33 @@ function LineCard({ d, line }: { d: AsnDetail; line: Line }) {
     >
       <KeyValueList
         rows={[
-          {
-            label: 'Expected',
-            value: (
-              <span className="text-[20px] font-bold leading-tight text-ods-navy tabular-nums" data-testid="wh-line-expected">
-                {line.expected.toLocaleString('en-US')}
-              </span>
-            ),
-          },
+          ...(line.expected != null
+            ? [{
+                label: 'Expected',
+                value: (
+                  <span className="text-[20px] font-bold leading-tight text-ods-navy tabular-nums" data-testid="wh-line-expected">
+                    {line.expected.toLocaleString('en-US')}
+                  </span>
+                ),
+              }]
+            : []),
+          ...(line.cartons ? [{ label: 'Cartons', value: String(line.cartons) }] : []),
           ...(line.item?.barcode ? [{ label: 'Barcode', value: <span className="font-mono">{line.item.barcode}</span> }] : []),
-          ...(p1
-            ? [
-                {
-                  label: 'Count 1',
-                  value: `${p1.good} good · ${p1.damaged} damaged · ${p1.by === d.me ? 'you' : (p1.by_name ?? 'staff')}${p1.note ? ` · “${p1.note}”` : ''}`,
-                },
-              ]
-            : []),
-          ...(p2
-            ? [
-                {
-                  label: 'Count 2',
-                  value: `${p2.good} good · ${p2.damaged} damaged · ${p2.by === d.me ? 'you' : (p2.by_name ?? 'staff')}${p2.note ? ` · “${p2.note}”` : ''}`,
-                },
-              ]
-            : []),
+          ...line.counts.map((c) => ({ label: `Count ${c.pass}`, value: countText(c) })),
           ...(line.status === 'accepted'
             ? [{ label: 'Received', value: `${line.good ?? '—'} good · ${line.damaged ?? '—'} damaged` }]
             : []),
           ...(line.lot
-            ? [{ label: 'Lot', value: <span className="font-mono">{line.lot.code} · {line.lot.qty} · {line.lot.status === 'blocked' ? 'blocked' : 'on hand'}</span> }]
+            ? [{ label: 'Lot', value: <span className="font-mono">{line.lot.code}{line.lot.qty != null ? ` · ${line.lot.qty}` : ''} · {line.lot.status === 'blocked' ? 'blocked' : 'on hand'}</span> }]
             : []),
         ]}
       />
 
       {open && d.can_receive && line.status === 'pending' ? (
         <div className="mt-4 border-t border-ods-line pt-3">
-          <CountForm code={d.asn.code} line={line} pass={1} onResult={setMsg} />
+          <Button href={`/office/warehouse/inbound/${d.asn.code}/count`} className="min-h-[52px]" data-testid="wh-line-count">
+            Count this line
+          </Button>
         </div>
       ) : null}
 
@@ -159,15 +81,15 @@ function LineCard({ d, line }: { d: AsnDetail; line: Line }) {
         <div className="mt-4 flex flex-col gap-3 border-t border-ods-line pt-3">
           <InlineNotice tone="warning" role="status">
             <strong className="text-ods-navy">Recount needed.</strong>{' '}
-            The first count differs from the notice. A different person counts again.
+            The first count differs from the notice. {first?.by === d.me ? 'You did the first count, so a different person counts again.' : 'A different person counts again, without seeing the first count.'}
           </InlineNotice>
-          <CountForm
-            code={d.asn.code}
-            line={line}
-            pass={2}
-            blockedReason={p1?.by === d.me ? 'You did the first count; a different person must recount' : undefined}
-            onResult={setMsg}
-          />
+          {first?.by !== d.me ? (
+            <div>
+              <Button href={`/office/warehouse/inbound/${d.asn.code}/count`} variant="secondary" className="min-h-[52px]" data-testid="wh-line-recount">
+                Recount
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -184,8 +106,6 @@ function LineCard({ d, line }: { d: AsnDetail; line: Line }) {
           </InlineNotice>
         </div>
       ) : null}
-
-      <div className="mt-3"><MsgLine msg={msg} testId="wh-count-msg" /></div>
     </WhPanel>
   );
 }
@@ -209,6 +129,7 @@ export function ReceiveScreen({ detail: d }: { detail: AsnDetail }) {
         <KeyValueList
           rows={[
             { label: 'Owner', value: a.org_name ?? SOURCE_LABEL[a.source] ?? a.source },
+            ...(a.supplier_ref ? [{ label: 'Supplier ref', value: a.supplier_ref }] : []),
             { label: 'Arrives', value: fmtDay(a.expected_date) },
             { label: 'Load', value: loadText(a.cartons, a.pallets) || '—' },
             {
@@ -270,6 +191,14 @@ export function ReceiveScreen({ detail: d }: { detail: AsnDetail }) {
 
         {!d.can_receive && (a.status === 'arrived' || a.status === 'receiving') ? (
           <p className="mt-3 mb-0 text-ods-small text-ods-slate">Receivers, supervisors and admins record counts.</p>
+        ) : null}
+
+        {d.can_receive && (a.status === 'arrived' || a.status === 'receiving') && d.lines.some((l) => l.status === 'pending' || l.status === 'counted') ? (
+          <div className="mt-3">
+            <Button href={`/office/warehouse/inbound/${a.code}/count`} className="min-h-[52px]" data-testid="wh-receive-count-in">
+              Count in (blind)
+            </Button>
+          </div>
         ) : null}
 
         <div className="mt-2"><MsgLine msg={msg} testId="wh-receive-msg" /></div>

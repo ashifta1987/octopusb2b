@@ -275,6 +275,7 @@ export const NEW_ITEMS: NewItemDef[] = [
   { id: 'new-supplier', label: 'Supplier', href: '/admin/suppliers?new=1', allow: area('suppliers', 'edit'), description: 'Add a supplier record' },
   { id: 'new-import', label: 'Product import', href: '/admin/import', allow: area('products', 'edit'), description: 'Upload a product sheet' },
   { id: 'new-dropship-product', label: 'Dropship product', href: '/office/dropship/new', allow: (p) => p.dropshipV2Ui && p.canOpenDropship && p.canEditDropship, description: 'Add a product to the Dropship catalogue' },
+  { id: 'new-stock-notice', label: 'Stock notice', href: '/office/warehouse/inbound/new', allow: (p) => can(p, 'warehouse') || p.warehouseMember, description: 'Tell the warehouse a delivery is coming' },
   { id: 'new-staff', label: 'Staff member', href: '/admin/staff', allow: area('staff', 'edit'), description: 'Invite a team member' },
 ];
 
