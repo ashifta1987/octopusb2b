@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { requireDropshipStaff, sanitiseCsvCell } from '@/lib/dropship-staff';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { categoryNameById } from '@/lib/dropship-category';
+import { sourcingIdentifiers, whiteLabelViolations, type Identifier } from '@/lib/dropship-whitelabel';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_IMAGES_PER_PRODUCT = 10;
@@ -234,6 +235,15 @@ async function linkedSourcingCategory(supplierProductId: string): Promise<{ cate
   return { categoryId, category: categoryNameById(categoryId, cat ? [{ id: String(cat.id), name: String(cat.name) }] : []) };
 }
 
+/** SKU, factory model and supplier model of the Sourcing item behind a link (for the white-label scrub and guard). */
+async function linkedSourcingIdentifiers(supplierProductId: string): Promise<Identifier[]> {
+  const admin = createAdminClient();
+  const { data: sp } = await admin.from('supplier_products').select('product_id, supplier_model').eq('id', supplierProductId).maybeSingle();
+  if (!sp?.product_id) return [];
+  const { data: prod } = await admin.from('products').select('sku, factory_model').eq('id', sp.product_id).maybeSingle();
+  return sourcingIdentifiers({ sku: prod?.sku ?? null, factoryModel: prod?.factory_model ?? null, supplierModel: sp.supplier_model ?? null });
+}
+
 /** The form asks this when a Sourcing item is linked or changed (not on page load). */
 export async function sourcingCategoryForLink(
   supplierProductId: string,
@@ -283,6 +293,17 @@ export async function saveDropshipProduct(
     return {
       ok: false,
       error: `White-label guard rejected save — supplier identifier found: ${wlHits.join(', ')}`,
+    };
+  }
+
+  // …and the linked Sourcing item's own identifiers (SKU, factory model in any script, model codes) + any supplier SKU
+  const linkForGuard = p.default_supplier_product_id || p.variants.find((v) => v.supplier_product_id)?.supplier_product_id || null;
+  const guardIds = linkForGuard ? await linkedSourcingIdentifiers(linkForGuard) : [];
+  const idHits = [p.title, p.description ?? ''].flatMap((t) => whiteLabelViolations(t, guardIds));
+  if (idHits.length > 0) {
+    return {
+      ok: false,
+      error: `White-label guard rejected save — remove ${[...new Set(idHits.map((h) => `"${h.term}" (${h.reason})`))].join(', ')} from the title or description.`,
     };
   }
 
