@@ -55,8 +55,11 @@ function servicesOf(st: CarrierStation): ServiceForRules[] {
   );
 }
 
-function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
-  a: CarrierAccount; wh: string; canManage: boolean; credentialsOk: boolean; staging: boolean;
+/** Where a live account's credentials point: the carrier's real system, its test system, or a test system refused here. */
+export type EndpointState = 'live' | 'test' | 'refused';
+
+function AccountRow({ a, wh, canManage, credentialsOk, staging, endpoint = 'live' }: {
+  a: CarrierAccount; wh: string; canManage: boolean; credentialsOk: boolean; staging: boolean; endpoint?: EndpointState;
 }) {
   const { pending, msg, run } = useRun();
   const [s, setS] = useState({ code: '', name: '', level: 'standard', max: '', battery: false, liquid: false, magnet: true });
@@ -89,6 +92,10 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
           )
         ) : null}
         {a.mode === 'sandbox' && !staging ? <WhStatus tone="danger">Sandbox does not work here</WhStatus> : null}
+        {endpoint === 'test' ? <WhStatus tone="warning">Carrier test system · labels not billable · never priced</WhStatus> : null}
+        {endpoint === 'refused' ? (
+          <WhStatus tone="danger">Refused on the live site: test-system keys — change the credentials setting or switch it off</WhStatus>
+        ) : null}
         {canManage ? (
           <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(() => testCarrierAccountAction(a.id))} data-testid={`wh-account-test-${a.id}`}>
             Test connection<span className="sr-only"> {a.name}</span>
@@ -250,8 +257,8 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
   );
 }
 
-function Accounts({ st, staging, credentials }: {
-  st: CarrierStation; staging: boolean; credentials: Record<string, boolean>;
+function Accounts({ st, staging, credentials, endpoints }: {
+  st: CarrierStation; staging: boolean; credentials: Record<string, boolean>; endpoints: Record<string, EndpointState>;
 }) {
   const wh = st.warehouse_code;
   const { pending, msg, run } = useRun();
@@ -273,7 +280,7 @@ function Accounts({ st, staging, credentials }: {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {st.accounts.map((a) => (
-            <AccountRow key={a.id} a={a} wh={wh} canManage={st.can_manage} credentialsOk={credentials[a.id] ?? false} staging={staging} />
+            <AccountRow key={a.id} a={a} wh={wh} canManage={st.can_manage} credentialsOk={credentials[a.id] ?? false} staging={staging} endpoint={endpoints[a.id]} />
           ))}
         </ul>
       )}
@@ -741,8 +748,8 @@ function History({ versions, wh }: { versions: RuleVersion[]; wh: string }) {
   );
 }
 
-function Station({ st, me, staging, credentials, multi }: {
-  st: CarrierStation; me: string; staging: boolean; credentials: Record<string, boolean>; multi: boolean;
+function Station({ st, me, staging, credentials, endpoints, multi }: {
+  st: CarrierStation; me: string; staging: boolean; credentials: Record<string, boolean>; endpoints: Record<string, EndpointState>; multi: boolean;
 }) {
   const services = useMemo(() => servicesOf(st), [st]);
   const wh = st.warehouse_code;
@@ -755,7 +762,7 @@ function Station({ st, me, staging, credentials, multi }: {
             {st.name} <span className="font-normal text-ods-slate">· {wh}</span>
           </h2>
         ) : null}
-        <Accounts st={st} staging={staging} credentials={credentials} />
+        <Accounts st={st} staging={staging} credentials={credentials} endpoints={endpoints} />
         <ActiveRules st={st} services={services} staging={staging} />
         <HeldResultsList testId={`wh-rules-results-${wh}`} />
         {st.pending ? <Pending v={st.pending} me={me} canDecide={st.can_manage} wh={wh} /> : null}
@@ -766,7 +773,9 @@ function Station({ st, me, staging, credentials, multi }: {
   );
 }
 
-export function CarriersScreen({ board, credentials }: { board: CarriersBoard; credentials: Record<string, boolean> }) {
+export function CarriersScreen({ board, credentials, endpoints = {} }: {
+  board: CarriersBoard; credentials: Record<string, boolean>; endpoints?: Record<string, EndpointState>;
+}) {
   if (board.stations.length === 0) {
     return (
       <WhPanel>
@@ -783,6 +792,7 @@ export function CarriersScreen({ board, credentials }: { board: CarriersBoard; c
           me={board.me}
           staging={board.staging}
           credentials={credentials}
+          endpoints={endpoints}
           multi={board.stations.length > 1}
         />
       ))}

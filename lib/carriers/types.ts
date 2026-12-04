@@ -104,7 +104,7 @@ export type CarrierAdapterOptions = { onCall?: (c: CarrierCallLog) => void | Pro
 /** A carrier problem in words for staff (never contains credentials). */
 export class CarrierError extends Error {
   constructor(
-    public readonly code: 'NOT_CONNECTED' | 'SANDBOX_STAGING_ONLY' | 'NOT_BUILT' | 'CARRIER_REFUSED' | 'CARRIER_UNREACHABLE',
+    public readonly code: 'NOT_CONNECTED' | 'SANDBOX_STAGING_ONLY' | 'NOT_BUILT' | 'CARRIER_REFUSED' | 'CARRIER_UNREACHABLE' | 'TEST_SYSTEM_ON_LIVE_SITE',
     message: string,
     /** Set when the carrier already created a (billable) order before the failure, so the caller can cancel it. */
     public readonly createdTrackingNo?: string,

@@ -1,5 +1,5 @@
 import 'server-only';
-import { getCarrierAdapter } from '@/lib/carriers';
+import { getCarrierAdapter, usesTestEndpoint } from '@/lib/carriers';
 import { CARRIER_NAME, type CarrierCode, type QuoteOption, type QuoteRequest } from '@/lib/carriers/types';
 
 /**
@@ -10,7 +10,11 @@ import { CARRIER_NAME, type CarrierCode, type QuoteOption, type QuoteRequest } f
  *
  * Never blocks on a slow carrier (LIVE_TIMEOUT_MS), caches live answers per account + lane + 100 g band + size + goods type for
  * CACHE_TTL_MS, and every outbound carrier call is logged to integration_logs through the adapter's onCall hook.
- * Sandbox accounts are never asked: a sandbox price must never reach a customer-facing response.
+ *
+ * GUARANTEE — no test price in a result: an account is asked only when its mode is 'live' AND the base URL its credentials
+ * resolve to is the carrier's production system (usesTestEndpoint() in lib/carriers decides, on the resolved base, not the
+ * mode). Sandbox-mode accounts and live-mode accounts on a test system are never asked, in any environment; on the live site
+ * the adapter factory also refuses them outright.
  */
 export const LIVE_TIMEOUT_MS = 4_000;
 export const CACHE_TTL_MS = 5 * 60_000;
@@ -29,6 +33,7 @@ export type QuoteDeps = {
   log: (row: { integration_code: string; direction: 'out'; status: number; endpoint: string; duration_ms: number; summary: string }) => Promise<void>;
   /** injectable for tests */
   adapterFor?: typeof getCarrierAdapter;
+  isTestEndpoint?: typeof usesTestEndpoint;
   now?: () => number;
 };
 
@@ -63,8 +68,12 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Promise<QuoteResult> {
   const now = deps.now ?? Date.now;
   const adapterFor = deps.adapterFor ?? getCarrierAdapter;
-  const accounts = (await deps.accounts()).filter((a) => a.mode === 'live');
+  const isTest = deps.isTestEndpoint ?? usesTestEndpoint;
   const notes: string[] = [];
+  const all = await deps.accounts();
+  const accounts = all.filter((a) => a.mode === 'live' && !isTest({ carrier: a.carrier, mode: a.mode, credentialEnv: a.credential_env }));
+  const skipped = all.filter((a) => a.mode === 'live' && !accounts.includes(a));
+  if (skipped.length) notes.push(`Not priced: ${skipped.map((a) => a.name).join(', ')} use the carrier's test system.`);
   if (accounts.length === 0) notes.push('No live carrier account is set up yet.');
   const services = accounts.length ? await deps.services(accounts.map((a) => a.id)) : [];
 

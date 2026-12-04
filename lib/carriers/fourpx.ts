@@ -16,6 +16,15 @@ const DEFAULT_BASE = 'https://open.4px.com/router/api/service';
 
 type FourPxCreds = { appKey: string; appSecret: string; base: string };
 
+/** Is this base URL 4PX' test router (open-test.4px.com)? */
+export function isFourPxTestBase(base: string): boolean {
+  try {
+    return new URL(base).host === 'open-test.4px.com';
+  } catch {
+    return false;
+  }
+}
+
 export function fourPxCredentials(prefix: string | null): FourPxCreds | null {
   if (!prefix) return null;
   const appKey = process.env[`${prefix}_APP_KEY`];
