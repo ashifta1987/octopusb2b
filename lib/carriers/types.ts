@@ -62,6 +62,8 @@ export interface CarrierAdapter {
   fetchTracking(trackingNo: string): Promise<CarrierTrackingEvent[]>;
   /** CONN S4 · "Test connection": do the server credentials work? Plain words for staff; never contains a key. */
   validateCredentials(): Promise<{ ok: boolean; message: string }>;
+  /** The carrier's shipping products available to this account (for importing services), where the carrier offers a list. */
+  listServices?(country?: string): Promise<{ code: string; name: string }[]>;
 }
 
 /** A carrier problem in words for staff (never contains credentials). */
