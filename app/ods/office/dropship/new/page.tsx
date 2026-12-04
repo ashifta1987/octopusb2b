@@ -6,6 +6,7 @@ import { Skeleton } from '@octopus/ui/components/states';
 import { requireDropshipStaff } from '@/lib/dropship-staff';
 import { dropshipSettings } from '@/lib/dropship';
 import { createClient } from '@/lib/supabase/server';
+import { NEW_PRODUCT_CATEGORY } from '@/lib/dropship-category';
 import { DropshipProductForm, type DutyEntryHint, type InitialProductData, type RateCardHint } from '@/app/office/dropship/product-form';
 import type { SourcingSupplierProductOption } from '@/app/office/dropship/actions';
 
@@ -45,7 +46,6 @@ async function Content() {
     unit_cost_cents: Number(sp.unit_cost_cents ?? 0),
   }));
   const categories = (catsRes.data ?? []).map((c) => String(c.name));
-  const firstSp = supplierProducts.find((s) => s.unit_cost_cents > 0) ?? supplierProducts[0];
 
   const rateCards: RateCardHint[] = (rateCardsRes.data ?? []).map((rc) => ({
     country: String(rc.country).trim(),
@@ -77,7 +77,8 @@ async function Content() {
     model_no: null,
     title: '',
     description: '',
-    category: categories[0] ?? 'Lighting',
+    // never a default: blank until a Sourcing item is linked (then resolved by category_id)
+    category: NEW_PRODUCT_CATEGORY,
     images: [],
     flagged_images: [],
     specsText: '',
@@ -89,7 +90,8 @@ async function Content() {
     product_price_cents: null,
     source_type: 'partner_supplier',
     fulfilment_type: 'extended_catalog',
-    default_supplier_product_id: firstSp?.supplier_product_id ?? '',
+    // never pre-linked: an arbitrary Sourcing item would fill the form with someone else's data
+    default_supplier_product_id: '',
     visible_to_org_id: '',
     origin_country: '',
     hs_code: '',

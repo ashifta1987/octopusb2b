@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { requireDropshipStaff, sanitiseCsvCell } from '@/lib/dropship-staff';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { categoryNameById } from '@/lib/dropship-category';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_IMAGES_PER_PRODUCT = 10;
@@ -217,6 +218,33 @@ function cleanPublishError(msg: string): string {
   return msg.replace(/^.*PUBLISH_BLOCKED:\s*/i, '').trim();
 }
 
+/**
+ * Category of the Sourcing item behind a supplier_products link, resolved by products.category_id → categories.id.
+ * Never by name, never a default: no category on the Sourcing record (or an unknown id) → null.
+ */
+async function linkedSourcingCategory(supplierProductId: string): Promise<{ categoryId: string | null; category: string | null } | null> {
+  const admin = createAdminClient();
+  const { data: sp } = await admin.from('supplier_products').select('product_id').eq('id', supplierProductId).maybeSingle();
+  if (!sp?.product_id) return null;
+  const { data: prod } = await admin.from('products').select('category_id').eq('id', sp.product_id).maybeSingle();
+  if (!prod) return null;
+  const categoryId = prod.category_id ? String(prod.category_id) : null;
+  if (!categoryId) return { categoryId: null, category: null };
+  const { data: cat } = await admin.from('categories').select('id, name').eq('id', categoryId).maybeSingle();
+  return { categoryId, category: categoryNameById(categoryId, cat ? [{ id: String(cat.id), name: String(cat.name) }] : []) };
+}
+
+/** The form asks this when a Sourcing item is linked or changed (not on page load). */
+export async function sourcingCategoryForLink(
+  supplierProductId: string,
+): Promise<{ ok: true; category: string | null } | { ok: false; error: string }> {
+  await requireDropshipStaff(true);
+  if (!z.string().uuid().safeParse(supplierProductId).success) return { ok: false, error: 'Choose a Sourcing item.' };
+  const r = await linkedSourcingCategory(supplierProductId);
+  if (!r) return { ok: false, error: 'That Sourcing item was not found.' };
+  return { ok: true, category: r.category };
+}
+
 /** Save (create or update) a dropship product, its variants, shared item_master, routes, price tiers, and publish gate. */
 export async function saveDropshipProduct(
   raw: ProductInput,
@@ -308,10 +336,19 @@ export async function saveDropshipProduct(
   const cleanFlagged = (p.flagged_images ?? []).filter((u) => p.images.includes(u));
   const safeWeightCol = p.weight_g && p.weight_g > 0 ? p.weight_g : 250;
 
+  // Category follows the Sourcing link (resolved by category_id on the server, whatever the browser sent). Only an
+  // unlinked product keeps a typed category.
+  const linkSpId = p.default_supplier_product_id || p.variants.find((v) => v.supplier_product_id)?.supplier_product_id || null;
+  let category = p.category?.trim() || null;
+  if (linkSpId) {
+    const linked = await linkedSourcingCategory(linkSpId);
+    if (linked) category = linked.category;
+  }
+
   const payload = {
     title: p.title.trim(),
     description: p.description?.trim() || null,
-    category: p.category?.trim() || null,
+    category,
     images: p.images,
     flagged_images: cleanFlagged,
     specs: p.specs,

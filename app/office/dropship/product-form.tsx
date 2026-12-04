@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { DsIcon } from '@/components/dropship-ui';
 import {
   saveDropshipProduct,
+  sourcingCategoryForLink,
   uploadDropshipImage,
   estimateRouteFromRateCard,
   type ProductInput,
@@ -212,6 +213,26 @@ export function DropshipProductForm({
   const [routes, setRoutes] = useState<RouteRow[]>(initial.routes);
   const [priceTiers, setPriceTiers] = useState<PriceTierRow[]>(initial.price_tiers);
   const [uploading, setUploading] = useState(false);
+
+  // The Sourcing link the category follows (the product default, else the first variant's link)
+  const linkedSpId = defaultSpId || variants.find((v) => v.supplier_product_id)?.supplier_product_id || '';
+  const [categoryNote, setCategoryNote] = useState<string | null>(null);
+  const linkSourcingItem = (spId: string) => {
+    setDefaultSpId(spId);
+    setCategoryNote(null);
+    if (!spId) return;
+    // Category is resolved on the server by the Sourcing record's category_id — never by name, never a default.
+    startTransition(async () => {
+      const r = await sourcingCategoryForLink(spId);
+      if (r.ok) {
+        setCategory(r.category ?? '');
+        if (!r.category) setCategoryNote('the Sourcing item has no category');
+      } else {
+        setCategory('');
+        setCategoryNote(r.error);
+      }
+    });
+  };
 
   const spById = useMemo(
     () => new Map(supplierProducts.map((sp) => [sp.supplier_product_id, sp])),
@@ -735,7 +756,7 @@ export function DropshipProductForm({
                       id="f-sp"
                       disabled={!canEdit}
                       value={defaultSpId}
-                      onChange={(e) => setDefaultSpId(e.target.value)}
+                      onChange={(e) => linkSourcingItem(e.target.value)}
                       className="ds-input w-full"
                       data-testid="input-supplier-product"
                     >
@@ -810,21 +831,34 @@ export function DropshipProductForm({
                 <label htmlFor="f-cat" className="ds-label">
                   Category
                 </label>
-                <input
-                  id="f-cat"
-                  list="ds-cat-list"
-                  disabled={!canEdit}
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  placeholder="Home"
-                  className="ds-input w-full"
-                  data-testid="input-category"
-                />
-                <datalist id="ds-cat-list">
-                  {categories.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
+                {linkedSpId ? (
+                  <>
+                    <div id="f-cat" className="ds-input w-full flex items-center bg-tint/40" data-testid="input-category" aria-readonly="true">
+                      {category || <span className="text-muted">Not set in Sourcing</span>}
+                    </div>
+                    <div className="text-[12px] text-muted mt-1" data-testid="category-from-sourcing">
+                      From Sourcing (read-only){categoryNote ? ` · ${categoryNote}` : ''}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <input
+                      id="f-cat"
+                      list="ds-cat-list"
+                      disabled={!canEdit}
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      placeholder="Choose a category"
+                      className="ds-input w-full"
+                      data-testid="input-category"
+                    />
+                    <datalist id="ds-cat-list">
+                      {categories.map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  </>
+                )}
               </div>
 
               <div>
