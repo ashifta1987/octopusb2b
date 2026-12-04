@@ -166,7 +166,7 @@ test('W2a receiving: blind count, recount by another person, blocked lot, serial
   await expect(page).toHaveURL(new RegExp(`/office/warehouse/inbound/${asnCode}/count$`));
   const bl = page.getByTestId(`wh-blind-line-${SKU}`);
   await expect(bl).not.toContainText('12');
-  await bl.getByLabel('Units counted (good)', { exact: true }).fill('11');
+  await bl.getByTestId('wh-blind-units').fill('11');
   await bl.getByTestId('wh-blind-submit-1').click();
   await expect(bl.getByTestId('wh-blind-msg')).toContainText('A different person must recount');
   await expect(bl).toContainText('Recount needed');
@@ -181,7 +181,7 @@ test('W2a receiving: blind count, recount by another person, blocked lot, serial
     await p2.goto(`/office/warehouse/inbound/${asnCode}/count`);
     const l2 = p2.getByTestId(`wh-blind-line-${SKU}`);
     await expect(l2).not.toContainText('11 good');  // the first count's figure is never shown to the recounter
-    await l2.getByLabel('Units counted (good) — recount').fill('11');
+    await l2.getByTestId('wh-blind-units').fill('11');
     await l2.getByTestId('wh-blind-submit-2').click();
     await expect(l2.getByTestId('wh-blind-msg')).toContainText('blocked until a supervisor approves');
     await expect(l2).toContainText('Waiting for a supervisor');
@@ -208,7 +208,7 @@ test('W2a receiving: blind count, recount by another person, blocked lot, serial
   const lot = page.getByTestId('wh-blocked-list').locator('li', { hasText: SKU });
   await expect(lot).toContainText('12');  // both counts are in: the approver now sees the expected quantity
   const approve = lot.getByTestId('wh-approve-lot');
-  await lot.getByLabel('Reason').fill('Checked the cartons');
+  await expect(lot.getByLabel('Reason')).toBeDisabled();
   await expect(approve).toBeDisabled();
   await expect(lot).toContainText('You counted this lot; another supervisor approves it');
   await axeBoth(page, 'counts');

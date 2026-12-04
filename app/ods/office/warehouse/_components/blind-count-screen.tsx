@@ -74,7 +74,7 @@ function BlindCountForm({ code, line, pass, blockedReason }: { code: string; lin
       }}
     >
       <Field
-        label="Scan (optional)"
+        label="Scan"
         optional
         id={`wh-blind-scan-${line.id}`}
         hint={scanState === 'match' ? 'Matches this product.' : scanState === 'unknown' ? 'This product has no barcode on file; check the label by eye.' : 'Scan a carton or unit label to check it is this product.'}
@@ -127,17 +127,16 @@ function LineCard({ sheet, line, open }: { sheet: CountSheet; line: SheetLine; o
   const [label, tone] = LINE_STATUS[line.status] ?? [line.status, 'neutral'];
   const first = line.counts.find((c) => c.pass === 1);
   const who = (c: { by: string | null; by_name: string | null }) => (c.by === sheet.me ? 'you' : (c.by_name ?? 'staff'));
+  const rows = [
+    ...(line.cartons ? [{ label: 'Cartons', value: String(line.cartons) }] : []),
+    ...line.counts.map((c) => ({ label: c.pass === 1 ? 'Counted' : 'Recounted', value: `by ${who(c)} · ${fmtWh(c.at)} China time` })),
+    ...(line.lot ? [{ label: 'Lot', value: <span className="font-mono">{line.lot.code} · {line.lot.status === 'blocked' ? 'blocked' : 'on hand'}</span> }] : []),
+  ];
   return (
     <WhPanel title={lineTitle(line)} subtitle={line.product?.options ? optionsText(line.product.options) : undefined} testId={`wh-blind-line-${line.product?.model_no ?? line.item?.sku ?? line.id}`} actions={<WhStatus tone={tone}>{label}</WhStatus>}>
-      <KeyValueList
-        rows={[
-          ...(line.cartons ? [{ label: 'Cartons', value: String(line.cartons) }] : []),
-          ...line.counts.map((c) => ({ label: c.pass === 1 ? 'Counted' : 'Recounted', value: `by ${who(c)} · ${fmtWh(c.at)} China time` })),
-          ...(line.lot ? [{ label: 'Lot', value: <span className="font-mono">{line.lot.code} · {line.lot.status === 'blocked' ? 'blocked' : 'on hand'}</span> }] : []),
-        ]}
-      />
+      {rows.length > 0 ? <KeyValueList rows={rows} /> : null}
       {open && line.needs === 'count' ? (
-        <div className="mt-4 border-t border-ods-line pt-3"><BlindCountForm code={sheet.asn.code} line={line} pass={1} /></div>
+        <div className={rows.length ? 'mt-4 border-t border-ods-line pt-3' : ''}><BlindCountForm code={sheet.asn.code} line={line} pass={1} /></div>
       ) : null}
       {open && line.needs === 'recount' ? (
         <div className="mt-4 flex flex-col gap-3 border-t border-ods-line pt-3">
