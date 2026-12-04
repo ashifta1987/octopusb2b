@@ -115,7 +115,15 @@ describe('adapter switch per account', () => {
     process.env.FOURPX_T1_APP_SECRET = 's';
     expect(credentialsPresent({ carrier: '4px', mode: 'live', credentialEnv: 'FOURPX_T1' })).toBe(true);
     expect(getCarrierAdapter({ carrier: '4px', mode: 'live', credentialEnv: 'FOURPX_T1' }).mode).toBe('live');
-    expect(() => getCarrierAdapter({ carrier: 'yunexpress', mode: 'live', credentialEnv: 'YT_X' })).toThrow(/not connected in Warehouse OS yet/);
+    // YunExpress (OPEN API): not connected until ${prefix}_APP_ID / _APP_SECRET exist on the server
+    expect(() => getCarrierAdapter({ carrier: 'yunexpress', mode: 'live', credentialEnv: 'YT_X' })).toThrow(/YT_X_APP_ID \/ _APP_SECRET are missing/);
+    expect(credentialsPresent({ carrier: 'yunexpress', mode: 'live', credentialEnv: 'YT_X' })).toBe(false);
+    process.env.YT_X_APP_ID = 'id';
+    process.env.YT_X_APP_SECRET = 's';
+    expect(credentialsPresent({ carrier: 'yunexpress', mode: 'live', credentialEnv: 'YT_X' })).toBe(true);
+    expect(getCarrierAdapter({ carrier: 'yunexpress', mode: 'live', credentialEnv: 'YT_X' }).carrier).toBe('yunexpress');
+    delete process.env.YT_X_APP_ID;
+    delete process.env.YT_X_APP_SECRET;
   });
   it('sandbox labels are made without calling any carrier', async () => {
     process.env.APP_ENVIRONMENT = 'staging';
