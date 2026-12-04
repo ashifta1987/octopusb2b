@@ -64,6 +64,11 @@ export interface CarrierAdapter {
   validateCredentials(): Promise<{ ok: boolean; message: string }>;
   /** Live freight quote from the carrier, where the carrier offers one. Optional: adapters without it fall back to rate cards. */
   quote?(req: QuoteRequest, opts?: { timeoutMs?: number }): Promise<QuoteOption[]>;
+  /**
+   * True when a LIVE-mode adapter is pointed at the carrier's own test system (its sandbox host): labels are real carrier
+   * test waybills, nothing is billable, and its prices are test prices that must never reach a customer.
+   */
+  readonly testEndpoint?: boolean;
 }
 
 /** Carrier-neutral freight quote request. Weights in grams, sizes in centimetres. */
