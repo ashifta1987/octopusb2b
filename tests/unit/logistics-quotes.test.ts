@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { YunExpressAdapter, clearYunExpressTokenCache, yunExpressCurrency } from '@/lib/carriers/yunexpress';
-import { cacheKey, clearQuoteCache, getLogisticsQuotes, type QuoteAccount, type QuoteDeps } from '@/lib/logistics/quotes';
+import { cacheKey, clearQuoteCache, fxVia, getLogisticsQuotes, type QuoteAccount, type QuoteDeps } from '@/lib/logistics/quotes';
 import type { CarrierAdapter, CarrierCallLog, QuoteOption } from '@/lib/carriers/types';
 
 // Task A · live freight quoting. Price-trial shape as in the YunExpress API dictionary and the live answer of 4 Dec 2026.
@@ -86,7 +86,7 @@ describe('getLogisticsQuotes (POST /api/logistics/quotes)', () => {
   it('live prices first, logged once per carrier call, no rate card needed', async () => {
     const { d, logs, rateCards } = deps();
     const r = await getLogisticsQuotes({ country: 'DE', weightG: 640 }, d);
-    expect(r.options).toEqual([{ ...liveOpt, carrier: 'YunExpress', accountId: 'a1' }]);
+    expect(r.options).toEqual([{ ...liveOpt, carrier: 'YunExpress', accountId: 'a1', comparable: null }]);
     expect(logs).toEqual([expect.objectContaining({ integration_code: 'yunexpress', direction: 'out', status: 200, endpoint: 'GET /v1/price-trial/get', duration_ms: 12 })]);
     expect(rateCards).not.toHaveBeenCalled();
   });
@@ -141,5 +141,55 @@ describe('getLogisticsQuotes (POST /api/logistics/quotes)', () => {
     await getLogisticsQuotes({ country: 'DE', weightG: 650 }, d);
     expect(calls).toBe(2);
     expect(cacheKey('a1', { country: 'DE', weightG: 601 })).not.toBe(cacheKey('a1', { country: 'DE', weightG: 701 }));
+  });
+});
+
+describe('currency: native kept, comparable added (PR 2)', () => {
+  beforeEach(() => clearQuoteCache());
+  const live: QuoteOption = { serviceCode: 'BKPHR', serviceName: 'Std', priceMinor: 10380, currency: 'CNY', source: 'live' };
+  const base = (over: Partial<QuoteDeps> = {}): QuoteDeps => ({
+    accounts: async () => [{ id: 'a1', carrier: 'yunexpress', name: 'FS-01', mode: 'live', credential_env: 'X' }],
+    services: async () => [],
+    rateCards: async () => [{ carrier_service_code: 'YT-STD', service_label: 'Standard', price_cents: 1250, days_min: 6, days_max: 12 }],
+    log: async () => {},
+    adapterFor: (() => ({ carrier: 'yunexpress', mode: 'live', quote: async () => [live] })) as unknown as QuoteDeps['adapterFor'],
+    ...over,
+  });
+
+  it('CNY live price keeps its own amount and gains a USD comparable with the FX rate id', async () => {
+    const fx = vi.fn(async () => ({ rate: 1 / 7.1, fxRateId: 'fx-1' }));
+    const r = await getLogisticsQuotes({ country: 'DE', weightG: 640 }, base({ reportingCurrency: async () => 'USD', fx }));
+    expect(r.reportingCurrency).toBe('USD');
+    expect(r.options[0]).toMatchObject({ priceMinor: 10380, currency: 'CNY', comparable: { amountMinor: 1462, currency: 'USD', fxRateId: 'fx-1' } });
+    expect(fx).toHaveBeenCalledWith('CNY', 'USD');
+  });
+
+  it('no FX rate → comparable null and a note, never a guessed number', async () => {
+    const r = await getLogisticsQuotes({ country: 'DE', weightG: 640 }, base({ fx: async () => null }));
+    expect(r.options[0]).toMatchObject({ priceMinor: 10380, currency: 'CNY', comparable: null });
+    expect(r.notes.join(' ')).toMatch(/No exchange rate from CNY to USD/);
+  });
+
+  it('rate card already in the reporting currency → comparable equals it, no rate id', async () => {
+    const r = await getLogisticsQuotes({ country: 'DE', weightG: 640 }, base({
+      adapterFor: (() => ({ carrier: 'yunexpress', mode: 'live' })) as unknown as QuoteDeps['adapterFor'],
+    }));
+    expect(r.options[0]).toMatchObject({ source: 'rate_card', priceMinor: 1250, currency: 'USD', comparable: { amountMinor: 1250, currency: 'USD', fxRateId: null } });
+  });
+
+  it('fxVia: USD⇄CNY from the approved rate (current_fx_rate_id), other currencies from dropship_fx_rates, cross pairs refused', async () => {
+    const chain = (row: unknown) => { const c: Record<string, unknown> = {}; for (const k of ['select', 'eq', 'lte', 'order', 'limit']) c[k] = () => c; c.maybeSingle = async () => ({ data: row }); return c; };
+    const sb = {
+      rpc: async () => ({ data: 'fx-cny', error: null }),
+      from: (t: string) => chain(t === 'fx_rates' ? { id: 'fx-cny', rate: '7.1' } : t === 'dropship_fx_rates' ? { id: 'fx-eur', rate_per_usd: '0.92' } : null),
+    };
+    const fx = fxVia(sb);
+    expect(await fx('CNY', 'USD')).toEqual({ rate: 1 / 7.1, fxRateId: 'fx-cny' });
+    expect(await fx('USD', 'CNY')).toEqual({ rate: 7.1, fxRateId: 'fx-cny' });
+    expect(await fx('USD', 'EUR')).toEqual({ rate: 0.92, fxRateId: 'fx-eur' });
+    expect(await fx('EUR', 'CNY')).toBeNull();
+    expect(await fx('USD', 'USD')).toEqual({ rate: 1, fxRateId: null });
+    const none = fxVia({ rpc: async () => ({ data: null, error: null }), from: () => chain(null) });
+    expect(await none('CNY', 'USD')).toBeNull();
   });
 });

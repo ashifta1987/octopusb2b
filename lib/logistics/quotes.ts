@@ -19,13 +19,25 @@ export type QuoteAccount = { id: string; carrier: CarrierCode; name: string; mod
 export type QuoteService = { account_id: string; code: string; name: string; max_weight_g: number | null; accepts_battery: boolean; accepts_liquid: boolean; accepts_magnet: boolean | null };
 export type RateCardRow = { carrier_service_code: string; service_label: string; price_cents: number | string; days_min: number | null; days_max: number | null };
 
-export type QuoteResultOption = QuoteOption & { carrier: string; accountId: string };
-export type QuoteResult = { options: QuoteResultOption[]; notes: string[] };
+/**
+ * The carrier's own amount stays in priceMinor / currency, NEVER changed. `comparable` is the same price converted to the
+ * reporting currency, with the FX rate id that priced it (null id = no conversion needed). `comparable` is null when no FX
+ * rate is available: a missing comparison is recoverable, a guessed one is not.
+ */
+export type Comparable = { amountMinor: number; currency: string; fxRateId: string | null };
+export type QuoteResultOption = QuoteOption & { carrier: string; accountId: string; comparable: Comparable | null };
+/** units of `to` per 1 unit of `from`, and the id of the stored rate it came from */
+export type FxRate = { rate: number; fxRateId: string | null };
+export type QuoteResult = { options: QuoteResultOption[]; notes: string[]; reportingCurrency: string };
 
 export type QuoteDeps = {
   accounts: () => Promise<QuoteAccount[]>;
   services: (accountIds: string[]) => Promise<QuoteService[]>;
   rateCards: (carrier: CarrierCode, req: QuoteRequest) => Promise<RateCardRow[]>;
+  /** the reporting currency comparable amounts are converted into */
+  reportingCurrency?: () => Promise<string>;
+  /** a stored FX rate from → to, or null when none is available (never a guess) */
+  fx?: (from: string, to: string) => Promise<FxRate | null>;
   log: (row: { integration_code: string; direction: 'out'; status: number; endpoint: string; duration_ms: number; summary: string }) => Promise<void>;
   /** injectable for tests */
   adapterFor?: typeof getCarrierAdapter;
@@ -77,7 +89,7 @@ export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Pr
       const s = mine.find((x) => x.code === o.serviceCode);
       return s && serviceFits(s, req) ? { ...o, serviceName: s.name } : null;
     };
-    const tag = (o: QuoteOption): QuoteResultOption => ({ ...o, carrier: display, accountId: a.id });
+    const tag = (o: QuoteOption): QuoteResultOption => ({ ...o, carrier: display, accountId: a.id, comparable: null });
 
     let live: QuoteOption[] | null = null;
     const key = cacheKey(a.id, req);
@@ -114,7 +126,64 @@ export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Pr
       .map(tag);
   }));
 
-  const options = perAccount.flat();
+  const reporting = ((await deps.reportingCurrency?.()) ?? 'USD').toUpperCase();
+  const rates = new Map<string, Promise<FxRate | null>>();
+  const rateFor = (from: string) => {
+    if (from === reporting) return Promise.resolve<FxRate | null>({ rate: 1, fxRateId: null });
+    if (!rates.has(from)) rates.set(from, (deps.fx?.(from, reporting) ?? Promise.resolve(null)).catch(() => null));
+    return rates.get(from)!;
+  };
+  const options: QuoteResultOption[] = [];
+  for (const o of perAccount.flat()) {
+    const fx = await rateFor(o.currency.toUpperCase());
+    const ok = fx && Number.isFinite(fx.rate) && fx.rate > 0;
+    options.push({ ...o, comparable: ok ? { amountMinor: Math.round(o.priceMinor * fx.rate), currency: reporting, fxRateId: fx.fxRateId } : null });
+  }
+  const missing = [...new Set(options.filter((o) => !o.comparable).map((o) => o.currency))];
+  if (missing.length) notes.push(`No exchange rate from ${missing.join(', ')} to ${reporting}: those options are shown in their own currency only.`);
   if (accounts.length && options.length === 0) notes.push('No price for this destination and weight: no live price and no rate card.');
-  return { options, notes };
+  return { options, notes, reportingCurrency: reporting };
+}
+
+type SbRead = {
+  rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+  from: (t: string) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+};
+
+/** The platform's reporting currency (site_settings.platform_currency), USD when unset. */
+export function reportingCurrencyVia(sb: SbRead): () => Promise<string> {
+  return async () => {
+    const { data } = await sb.from('site_settings').select('value').eq('key', 'platform_currency').maybeSingle();
+    const v = typeof data?.value === 'string' ? data.value.toUpperCase() : 'USD';
+    return /^[A-Z]{3}$/.test(v) ? v : 'USD';
+  };
+}
+
+/**
+ * Stored FX rates only (never fetched here, never hardcoded):
+ *   USD ⇄ CNY — the approved rate: current_fx_rate_id() → fx_rates (CNY per 1 USD; set with set_fx_rate)
+ *   USD ⇄ other — the latest dropship_fx_rates row for that currency (units per 1 USD; recorded with ds_record_fx_rate / ECB)
+ * Neither side USD → null (two legs would mean two rates; not guessed).
+ */
+export function fxVia(sb: SbRead): (from: string, to: string) => Promise<FxRate | null> {
+  const perUsd = async (cur: string): Promise<{ perUsd: number; id: string } | null> => {
+    if (cur === 'CNY') {
+      const { data: id } = await sb.rpc('current_fx_rate_id');
+      if (!id) return null;
+      const { data } = await sb.from('fx_rates').select('id, rate').eq('id', id as string).maybeSingle();
+      return data ? { perUsd: Number(data.rate), id: String(data.id) } : null;
+    }
+    const { data } = await sb.from('dropship_fx_rates').select('id, rate_per_usd, effective_from').eq('currency', cur)
+      .lte('effective_from', new Date().toISOString()).order('effective_from', { ascending: false }).limit(1).maybeSingle();
+    return data ? { perUsd: Number(data.rate_per_usd), id: String(data.id) } : null;
+  };
+  return async (from, to) => {
+    const f = from.toUpperCase();
+    const t = to.toUpperCase();
+    if (f === t) return { rate: 1, fxRateId: null };
+    if (f !== 'USD' && t !== 'USD') return null;
+    const other = await perUsd(f === 'USD' ? t : f);
+    if (!other || !(other.perUsd > 0)) return null;
+    return { rate: f === 'USD' ? other.perUsd : 1 / other.perUsd, fxRateId: other.id };
+  };
 }
