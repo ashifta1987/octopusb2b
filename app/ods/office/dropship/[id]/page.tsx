@@ -91,6 +91,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const dropshipOrgs = (orgNamesRes.data ?? []).map((o) => ({ id: String(o.id), name: String(o.name) }));
 
   const admin = createAdminClient();
+  // Sourcing images copied onto this product and their brand-review state (migration 292)
+  const { data: imageCopies } = await admin.from('dropship_image_copies').select('public_url, needs_brand_review').eq('product_id', id).is('removed_at', null);
   const { data: auditRows } = await admin.from('audit_log').select('id, action, actor_id, details, created_at').eq('entity_id', id).order('created_at', { ascending: false }).limit(8);
   const actorIds = [...new Set((auditRows ?? []).map((a) => String(a.actor_id ?? '')).filter(Boolean))];
   const { data: actorProfiles } = actorIds.length ? await admin.from('profiles').select('id, full_name').in('id', actorIds) : { data: [] };
@@ -210,6 +212,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     price_tiers: (tiersRes.data ?? []).map((t) => ({ min_qty: Number(t.min_qty), unit_price_cents: Number(t.unit_price_cents) })),
     checklist,
     history,
+    image_reviews: (imageCopies ?? []).map((c) => ({ url: String(c.public_url), needs_brand_review: Boolean(c.needs_brand_review) })),
   };
 
   return (

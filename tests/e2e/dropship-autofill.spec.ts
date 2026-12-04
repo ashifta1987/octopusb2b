@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { adminClient } from './helpers/customer';
+import { adminClient, pgClient } from './helpers/customer';
 import { createTempStaff, deleteTempStaff, staffLogin, type TempStaff } from './helpers/staff';
 import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
 
@@ -21,6 +21,10 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (createdId) {
     const sb = adminClient();
+    const db = pgClient();
+    await db.connect();
+    await db.query(`delete from dropship_image_copies where product_id = $1`, [createdId]);
+    await db.end();
     await sb.from('dropship_routes').delete().eq('product_id', createdId);
     await sb.from('dropship_variants').delete().eq('product_id', createdId);
     await sb.from('dropship_products').delete().eq('id', createdId);
@@ -72,9 +76,13 @@ test('linking CN-GD-BWJ-F8 fills Tier 1 + Tier 2 with no typing', async ({ page 
   expect(prod).toMatchObject({ category: 'Electronics', weight_g: 285, origin_country: 'CN', status: 'draft', min_order_qty: 1, product_price_cents: null });
   expect(prod!.dimensions_cm).toEqual({ l: 6.8, w: 6.3, h: 17.5 });
   expect(prod!.images).toHaveLength(1);
-  expect(prod!.flagged_images).toEqual(prod!.images);
+  // the on-link copy is registered at save: entry on_link, copied by the system, waiting for a brand review
+  const { data: copies } = await sb.from('dropship_image_copies').select('entry_point, copied_by, needs_brand_review, public_url').eq('product_id', createdId);
+  expect(copies).toEqual([{ entry_point: 'on_link', copied_by: null, needs_brand_review: true, public_url: prod!.images[0] }]);
+  expect(prod!.images[0]).not.toContain('product-media');
 
   // remaining blockers: nothing Sourcing already knows
   await expect(page.getByTestId('publish-checklist-card').first()).not.toContainText('or origin missing');
   await expect(page.getByTestId('publish-checklist-card').first()).toContainText('HS code not checked');
+  await expect(page.getByTestId('publish-checklist-card').first()).toContainText('not yet reviewed for supplier branding');
 });

@@ -9,6 +9,7 @@ import { categoryNameById } from '@/lib/dropship-category';
 import { scrubText, sourcingIdentifiers, whiteLabelViolations, type Identifier, type Removal } from '@/lib/dropship-whitelabel';
 import { parseBoxCm, parseQtyPerCarton, parseWeightG, shippingBox, type BoxCm, type Parsed } from '@/lib/sourcing-parse';
 import { tier1Field, type Tier1Field } from '@/lib/dropship-autofill';
+import { syncImageCopiesOnSave } from '@/lib/dropship-sourcing-images';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_IMAGES_PER_PRODUCT = 10;
@@ -353,34 +354,6 @@ export async function sourcingAutofillForLink(
   return { ok: true, data };
 }
 
-/**
- * Tier 2 image: the Sourcing photo goes through the same clean-up as a manual upload (real image check, EXIF stripped,
- * re-encoded, random file name) into dropship-media, and comes back flagged for review ("image check" stays a blocker).
- * Only images already in this project's storage are fetched.
- */
-export async function copySourcingImageAction(
-  supplierProductId: string,
-): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
-  const staff = await requireDropshipStaff(true);
-  const data = z.string().uuid().safeParse(supplierProductId).success ? await loadSourcingAutofill(supplierProductId, null) : null;
-  const src = data?.tier2.imageUrl;
-  if (!src) return { ok: false, error: 'The Sourcing item has no image.' };
-  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '');
-  if (!base || !src.startsWith(`${base}/storage/v1/object/public/`)) return { ok: false, error: 'The Sourcing image is not in our storage; upload it by hand.' };
-  const res = await fetch(src, { cache: 'no-store' });
-  if (!res.ok) return { ok: false, error: `Could not fetch the Sourcing image (${res.status}).` };
-  const raw = new Uint8Array(await res.arrayBuffer());
-  if (raw.byteLength <= 0 || raw.byteLength > MAX_IMAGE_BYTES) return { ok: false, error: 'The Sourcing image is empty or over 5 MB; upload it by hand.' };
-  const mime = await detectImageMime(raw);
-  if (!mime) return { ok: false, error: 'The Sourcing image is not a real JPG, PNG or WebP.' };
-  const re = await reencodeStripExif(raw, mime);
-  const key = `${randomUUID()}.${re.ext}`;
-  const admin = createAdminClient();
-  const up = await admin.storage.from('dropship-media').upload(key, re.bytes, { contentType: re.contentType, upsert: false });
-  if (up.error) return { ok: false, error: up.error.message };
-  await writeAudit({ actorId: staff.session.userId, action: 'dropship.image_copied_from_sourcing', entityId: 'draft', details: { key, bytes: re.bytes.byteLength } });
-  return { ok: true, url: admin.storage.from('dropship-media').getPublicUrl(key).data.publicUrl };
-}
 
 
 /** Save (create or update) a dropship product, its variants, shared item_master, routes, price tiers, and publish gate. */
@@ -658,6 +631,9 @@ export async function saveDropshipProduct(
   }
 
   // Replace routes (including DDP vs DAP incoterm — Correction 7)
+  // Sourcing image copies: register on-link copies, mark removed ones (audit + no resurrection)
+  await syncImageCopiesOnSave(prodId, p.images, staff.session.userId);
+
   await sb.from('dropship_routes').delete().eq('product_id', prodId);
   if (p.routes.length > 0) {
     const { error: rErr } = await sb.from('dropship_routes').insert(

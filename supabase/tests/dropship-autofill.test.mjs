@@ -66,6 +66,45 @@ try {
   await db.query(`update products set category_id = $2 where id = $1`, [f8.id, elec.id]);
   ok((await one(`select category from dropship_products where id = $1`, [dp])).category === 'Electronics', 'and back to Electronics when Sourcing changes back');
   await db.query('rollback');
+
+  // ── 3. migration 292: copied Sourcing images need a person's brand review before publishing ──
+  await db.query('begin');
+  if (!(await one(`select count(*)::int n from _migrations where name = '20261101000292_dropship_sourcing_images.sql'`)).n) {
+    await db.query(fs.readFileSync('supabase/migrations/20261101000292_dropship_sourcing_images.sql', 'utf8'));
+    console.log('  (292 not applied on staging — applied inside this transaction; rolled back at the end)');
+  }
+  const tryq = async (q, p) => {
+    await db.query('savepoint sp');
+    try { const r = await db.query(q, p); await db.query('release savepoint sp'); return { err: null, rows: r.rows }; }
+    catch (e) { await db.query('rollback to savepoint sp'); return { err: e.message, rows: [] }; }
+  };
+  const url = 'https://example.invalid/dropship-media/test.jpg';
+  const hash = 'a'.repeat(64);
+  const dp2 = (await one(`insert into dropship_products (title, description, category, source_type, fulfilment_type, status, images) values ('Image test', 'desc', 'Electronics', 'partner_supplier', 'extended_catalog', 'draft', array[$1]) returning id`, [url])).id;
+  await db.query(`insert into dropship_image_objects (storage_key, public_url, content_hash, bytes, content_type, source_bucket, source_path) values ('k.jpg', $1, $2, 100, 'image/jpeg', 'product-media', 'products/x.jpg')`, [url, hash]);
+  const insReviewed = await tryq(`insert into dropship_image_copies (product_id, storage_key, public_url, source_bucket, source_path, content_hash, entry_point, needs_brand_review, review_cleared_by, review_cleared_at)
+    values ($1, 'k.jpg', $2, 'product-media', 'products/x.jpg', $3, 'on_demand', false, (select id from auth.users limit 1), now())`, [dp2, url, hash]);
+  await db.query(`insert into dropship_image_copies (product_id, storage_key, public_url, source_bucket, source_path, content_hash, entry_point) values ($1, 'k.jpg', $2, 'product-media', 'products/x.jpg', $3, 'on_demand')`, [dp2, url, hash]);
+  const directClear = await tryq(`update dropship_image_copies set needs_brand_review = false, review_cleared_by = (select id from auth.users limit 1), review_cleared_at = now() where product_id = $1`, [dp2]);
+  const chk = (await one(`select get_dropship_publish_checklist($1) c`, [dp2])).c;
+  ok(/BRAND_REVIEW_FORBIDDEN/.test(insReviewed.err ?? '') && /BRAND_REVIEW_FORBIDDEN/.test(directClear.err ?? ''),
+    'a copied image always starts unreviewed, and nothing but the review tick can clear the flag (even the service role / owner)');
+  // the tick, by a Dropship editor
+  const editor = (await one(`select dm.user_id from division_members dm join user_roles ur on ur.user_id = dm.user_id where dm.division_id = division_id_of('DS') limit 1`))?.user_id
+    ?? (await one(`select user_id from user_roles where role_code = 'admin' limit 1`)).user_id;
+  await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: editor, role: 'authenticated', aal: 'aal2' })]);
+  await db.query('set local role authenticated');
+  const publish = await tryq(`select publish_dropship_product($1)`, [dp2]);
+  const tick = await tryq(`select ds_clear_image_brand_review($1, $2) r`, [dp2, url]);
+  await db.query('reset role');
+  await db.query(`select set_config('request.jwt.claims', '', true)`);
+  ok(chk.blockers.includes('Auto-copied image not yet reviewed for supplier branding') && /PUBLISH_BLOCKED/.test(publish.err ?? ''),
+    `publish checklist blocks "Auto-copied image not yet reviewed for supplier branding", and the publish gate refuses it (${JSON.stringify(chk.blockers)} / ${publish.err})`);
+  const row = await one(`select needs_brand_review, review_cleared_by, review_cleared_at from dropship_image_copies where product_id = $1`, [dp2]);
+  const chk2 = (await one(`select get_dropship_publish_checklist($1) c`, [dp2])).c;
+  ok(tick.err === null && row.needs_brand_review === false && row.review_cleared_by === editor && !!row.review_cleared_at && !chk2.blockers.includes('Auto-copied image not yet reviewed for supplier branding'),
+    `the brand-review tick by a named editor clears the flag, records who and when, and lifts the blocker${tick.err ? ` (${tick.err})` : ''}`);
+  await db.query('rollback');
 } catch (e) {
   failed++;
   console.error('✘ crashed:', e.message);

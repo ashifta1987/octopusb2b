@@ -191,6 +191,8 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
 
   // Fetch audit_log history via admin client, stripping any internal details for !canSeeCosts
   const admin = createAdminClient();
+  // Sourcing images copied onto this product and their brand-review state (migration 292)
+  const { data: imageCopies } = await admin.from('dropship_image_copies').select('public_url, needs_brand_review').eq('product_id', id).is('removed_at', null);
   const { data: auditRows } = await admin
     .from('audit_log')
     .select('id, action, actor_id, details, created_at')
@@ -393,6 +395,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     })),
     checklist: (chkRes.data as PublishChecklistResult | null) ?? undefined,
     history,
+    image_reviews: (imageCopies ?? []).map((c) => ({ url: String(c.public_url), needs_brand_review: Boolean(c.needs_brand_review) })),
   };
 
   return (

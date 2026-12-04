@@ -7,7 +7,6 @@ import { DsIcon } from '@/components/dropship-ui';
 import {
   saveDropshipProduct,
   sourcingAutofillForLink,
-  copySourcingImageAction,
   uploadDropshipImage,
   estimateRouteFromRateCard,
   type ProductInput,
@@ -16,6 +15,7 @@ import {
   type SourcingAutofill,
 } from './actions';
 import type { Removal } from '@/lib/dropship-whitelabel';
+import { addImagesFromSourcingAction, clearImageBrandReviewAction, copySourcingImagesForLinkAction } from './sourcing-image-actions';
 
 export type VariantRow = {
   id?: string | null;
@@ -114,6 +114,8 @@ export type InitialProductData = {
   price_tiers: PriceTierRow[];
   checklist?: PublishChecklistResult;
   history: ProductHistoryItem[];
+  /** Sourcing images copied onto this product and whether each still needs a brand review (migration 292). */
+  image_reviews?: { url: string; needs_brand_review: boolean }[];
 };
 
 const ORIGIN_OPTIONS: [string, string][] = [
@@ -250,7 +252,13 @@ export function DropshipProductForm({
   const t1Locked = Boolean(linkedSpId && autofill);
   const [linkMsg, setLinkMsg] = useState<string | null>(null);
   const [scrubNotes, setScrubNotes] = useState<{ title: Removal[]; description: Removal[] }>({ title: [], description: [] });
-  const [proposal, setProposal] = useState<{ field: 'title' | 'description' | 'image'; current: string; next: string; replace: boolean }[] | null>(null);
+  const [proposal, setProposal] = useState<{ field: 'title' | 'description'; current: string; next: string; replace: boolean }[] | null>(null);
+  // url → true while a copied Sourcing image still needs a person's brand review (saved products); unsaved on-link copies
+  const [brandReview, setBrandReview] = useState<Record<string, boolean>>(
+    () => Object.fromEntries((initial.image_reviews ?? []).map((r) => [r.url, r.needs_brand_review])),
+  );
+  const [unsavedCopies, setUnsavedCopies] = useState<string[]>([]);
+  const [imageMsg, setImageMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const applyTier1 = (d: SourcingAutofill) => {
     setAutofill(d);
@@ -298,26 +306,49 @@ export function DropshipProductForm({
       applyTier1(d);
       setScrubNotes({ title: d.tier2.title.removed, description: d.tier2.description.removed });
       // Tier 2: fill empty fields; anything staff already wrote is only replaced after they say so
-      const ask: { field: 'title' | 'description' | 'image'; current: string; next: string; replace: boolean }[] = [];
+      const ask: { field: 'title' | 'description'; current: string; next: string; replace: boolean }[] = [];
       const t2 = { title: d.tier2.title.text, description: d.tier2.description.text };
       if (t2.title) { if (!title.trim()) setTitle(t2.title); else if (title.trim() !== t2.title) ask.push({ field: 'title', current: title, next: t2.title, replace: false }); }
       if (t2.description) { if (!description.trim()) setDescription(t2.description); else if (description.trim() !== t2.description) ask.push({ field: 'description', current: description, next: t2.description, replace: false }); }
-      if (d.tier2.imageUrl) {
-        if (images.length === 0) await addSourcingImage(spId);
-        else ask.push({ field: 'image', current: `${images.length} image(s) already`, next: 'Add the Sourcing photo as the first image', replace: false });
+      // entry point 1 — images copy automatically only for a NEW product; an existing one uses "Add images from Sourcing"
+      if (!initial.id) {
+        const c = await copySourcingImagesForLinkAction(spId);
+        if (c.ok) {
+          setImages((prev) => [...prev, ...c.urls.filter((u) => !prev.includes(u))].slice(0, 10));
+          setUnsavedCopies((prev) => [...new Set([...prev, ...c.urls])]);
+          setImageMsg({ ok: true, text: c.summary });
+        } else {
+          setImageMsg({ ok: false, text: c.error });
+        }
       }
       setProposal(ask.length ? ask : null);
     });
   };
 
-  const addSourcingImage = async (spId: string) => {
-    const r = await copySourcingImageAction(spId);
-    if (r.ok) {
-      setImages((prev) => [r.url, ...prev.filter((u) => u !== r.url)].slice(0, 10));
-      setFlaggedImages((prev) => [...new Set([...prev, r.url])]);  // copied photos are reviewed before publishing
-    } else {
-      setLinkMsg(r.error);
-    }
+  // entry point 2 — on demand, existing product: append, never replace; a person asked, so removed copies may come back
+  const addFromSourcing = () => {
+    if (!initial.id) return;
+    setImageMsg(null);
+    startTransition(async () => {
+      const r = await addImagesFromSourcingAction(initial.id as string);
+      if (!r.ok) { setImageMsg({ ok: false, text: r.error }); return; }
+      const res = r.result;
+      if (res.images) {
+        const added = res.images.filter((u) => !images.includes(u));
+        setImages(res.images);
+        if (added.length) setBrandReview((prev) => ({ ...prev, ...Object.fromEntries(added.map((u) => [u, true])) }));
+      }
+      setImageMsg({ ok: res.failures.length === 0, text: res.summary });
+    });
+  };
+
+  const tickBrandReview = (url: string) => {
+    if (!initial.id) return;
+    startTransition(async () => {
+      const r = await clearImageBrandReviewAction(initial.id as string, url);
+      if (r.ok) setBrandReview((prev) => ({ ...prev, [url]: false }));
+      else setImageMsg({ ok: false, text: r.error });
+    });
   };
 
   const applyProposal = () => {
@@ -327,7 +358,6 @@ export function DropshipProductForm({
         if (!p.replace) continue;
         if (p.field === 'title') setTitle(p.next);
         if (p.field === 'description') setDescription(p.next);
-        if (p.field === 'image') await addSourcingImage(defaultSpId);
       }
       setProposal(null);
     });
@@ -407,6 +437,8 @@ export function DropshipProductForm({
     if (!title.trim()) blockers.push('Title is empty');
     if (!description.trim()) blockers.push('Description is empty');
     if (images.length < 1) blockers.push('Add at least 1 product image');
+    const unreviewed = images.filter((u) => brandReview[u] || unsavedCopies.includes(u)).length;
+    if (unreviewed) blockers.push('Auto-copied image not yet reviewed for supplier branding');
     checks.push({
       key: 'content_images',
       ok: contentOk,
@@ -416,6 +448,14 @@ export function DropshipProductForm({
           ? 'Title, description, at least 1 image required'
           : 'Title and description required',
     });
+
+    if (images.some((u) => u in brandReview || unsavedCopies.includes(u))) {
+      checks.push({
+        key: 'brand_review',
+        ok: unreviewed === 0,
+        label: unreviewed === 0 ? 'Copied images reviewed for supplier branding' : 'Auto-copied image not yet reviewed for supplier branding',
+      });
+    }
 
     const hasLinkedSp =
       sourceType === 'own_warehouse' ||
@@ -518,6 +558,8 @@ export function DropshipProductForm({
     hasMagnet,
     hasPowder,
     flaggedImages,
+    brandReview,
+    unsavedCopies,
   ]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1098,6 +1140,13 @@ export function DropshipProductForm({
                   random UUID file name.
                 </p>
               </div>
+              <div className="flex flex-wrap gap-2">
+              {canEdit && initial.id && linkedSpId && (
+                <button type="button" className="ds-btn ds-btn-secondary" onClick={addFromSourcing} disabled={pending} data-testid="add-images-from-sourcing">
+                  <DsIcon name="image" size={16} />
+                  Add images from Sourcing
+                </button>
+              )}
               {canEdit && images.length < 10 && (
                 <label className="ds-btn ds-btn-secondary cursor-pointer">
                   <DsIcon name="upload" size={16} />
@@ -1112,7 +1161,15 @@ export function DropshipProductForm({
                   />
                 </label>
               )}
+              </div>
             </div>
+
+            {imageMsg ? (
+              <div role={imageMsg.ok ? 'status' : 'alert'} data-testid="sourcing-images-msg"
+                className={`rounded-[10px] px-3 py-2 text-[13px] ${imageMsg.ok ? 'bg-ok-soft text-ok' : 'bg-bad-bg text-bad'}`}>
+                {imageMsg.text}
+              </div>
+            ) : null}
 
             {images.length === 0 ? (
               <p className="m-0 text-[14px] text-muted">
@@ -1168,6 +1225,28 @@ export function DropshipProductForm({
                           </div>
                         )}
                       </div>
+                      {brandReview[url] || unsavedCopies.includes(url) ? (
+                        <div className="rounded-[8px] border border-warn-line bg-warn-bg p-1.5 text-[11.5px] space-y-1" data-testid="brand-review">
+                          <div className="font-semibold text-warn">Copied from Sourcing — needs brand review</div>
+                          {initial.id && brandReview[url] ? (
+                            <label className="flex items-start gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                className="mt-0.5 w-4 h-4 accent-ink"
+                                checked={false}
+                                disabled={!canEdit || pending}
+                                onChange={() => tickBrandReview(url)}
+                                data-testid="brand-review-tick"
+                              />
+                              <span>I checked this photo: no supplier watermark, logo, model number or text</span>
+                            </label>
+                          ) : (
+                            <div className="text-muted">Save the product, then review this photo.</div>
+                          )}
+                        </div>
+                      ) : brandReview[url] === false ? (
+                        <div className="text-[11.5px] text-ok" data-testid="brand-reviewed">Brand review done</div>
+                      ) : null}
                     </li>
                   );
                 })}
