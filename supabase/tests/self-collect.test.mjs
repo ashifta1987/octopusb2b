@@ -209,6 +209,9 @@ try {
   ok(task && task.detail.tracking_token === null && JSON.stringify(task.detail.tracking_numbers) === '["MF-778812"]' && task.detail.carrier === 'Merchant Freight Co',
     `the store hears the merchant's own carrier and reference, no Octopus tracking link (${JSON.stringify(task?.detail ?? null)})`);
 
+  const claim = await tryq(`insert into dropship_cases (store_order_id, org_id, kind, status, merchant_choice, description) values ($1, $2, 'lost', 'reported', 'refund', 'never arrived')`, [r1.store_order_id, org]);
+  ok(/COLLECTION_NO_CLAIM/.test(claim.err ?? ''), 'no Octopus lost / damaged claim on a collection order (risk passed at hand-over)');
+
   // ── 7. white-label: nothing the merchant reads names a supplier ──
   await as(merchant);
   const reads = JSON.stringify([

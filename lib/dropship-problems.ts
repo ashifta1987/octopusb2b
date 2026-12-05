@@ -33,12 +33,12 @@ export type TimelineEntry = { source: string; kind: string; title: string; body:
 export type OrderDetail = {
   order: {
     id: string; order_number: string; external_order_name: string | null; channel: string; kind: string; created_at: string; merchant_status: string;
-    payment_state: string; destination_country: string; incoterm: 'DDP' | 'DAP'; shipping_method: string; cancelled_at: string | null;
+    payment_state: string; destination_country: string; incoterm: 'DDP' | 'DAP' | 'FCA'; shipping_method: string | null; cancelled_at: string | null;
     delivered_at: string | null; units: number; test_order: boolean; reship_of: { id: string; order_number: string; external_order_name: string | null } | null;
   };
   items: { title: string; variant: string | null; qty: number; model_no: string; item_id: string }[];
   other_items: number;
-  cost: { product_cents: number; processing_cents: number; shipping_cents: number; duties_cents: number | null; total_cents: number | null; refunded_cents: number };
+  cost: { product_cents: number; processing_cents: number; shipping_cents: number | null; duties_cents: number | null; total_cents: number | null; refunded_cents: number };
   payment: {
     option: 'wallet' | 'protection' | 'pay_later' | null; charged_cents: number | null; charged_at: string | null; invoice_number: string | null;
     invoice_status: string | null; protection_status: string | null; protection_release_at: string | null; hold_code: string | null;

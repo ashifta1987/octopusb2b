@@ -45,6 +45,34 @@ export async function chargeOrdersAction(ids: string[], option?: 'wallet' | 'pro
   return r;
 }
 
+/** Delivery for one unpaid order: Octopus ships (landed) or Buyer collects (FCA Octopus warehouse: product + processing only). */
+export async function setFulfilmentAction(id: string, mode: 'octopus_ships' | 'buyer_collects'): Promise<ActionResult<{ ok: boolean; message?: string; total_cents?: number }>> {
+  await requireDropshipV2Merchant('/account/dropship/orders');
+  if (!Uuid.safeParse(id).success) return { ok: false, message: 'This order was not found.' };
+  if (mode !== 'octopus_ships' && mode !== 'buyer_collects') return { ok: false, message: 'Choose how the order is delivered.' };
+  const r = await rpc<{ ok: boolean; message?: string; total_cents?: number }>('ds_order_set_fulfilment', { p_so: id, p_mode: mode });
+  revalidateOrders();
+  revalidatePath(`/account/dropship/orders/${id}`);
+  if (r.ok && r.data.ok === false) return { ok: false, message: r.data.message ?? 'This order can only be shipped by Octopus.' };
+  return r;
+}
+
+/** Book the collection once the order is packed: date, the merchant's carrier, and its reference. */
+export async function bookCollectionAction(id: string, input: { date: string; carrier: string; ref?: string }): Promise<ActionResult<{ ok: boolean }>> {
+  await requireDropshipV2Merchant('/account/dropship/orders');
+  if (!Uuid.safeParse(id).success) return { ok: false, message: 'This order was not found.' };
+  const p = z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the collection date.'),
+    carrier: z.string().trim().min(2, 'Enter your carrier\u2019s name.').max(80),
+    ref: z.string().trim().max(80).optional().or(z.literal('')),
+  }).safeParse(input);
+  if (!p.success) return { ok: false, message: p.error.issues[0]?.message ?? 'Check the booking.' };
+  const r = await rpc<{ ok: boolean }>('ds_collection_book', { p_so: id, p_date: p.data.date, p_carrier: p.data.carrier, p_ref: p.data.ref || null });
+  revalidatePath(`/account/dropship/orders/${id}`);
+  revalidateOrders();
+  return r;
+}
+
 export async function cancelOrderAction(id: string, reason?: string): Promise<ActionResult<{ accepted: boolean; message: string; refund_cents?: number }>> {
   await requireDropshipV2Merchant('/account/dropship/orders');
   const p = Uuid.safeParse(id);

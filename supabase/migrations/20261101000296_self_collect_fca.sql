@@ -506,6 +506,25 @@ begin
   return new;
 end $$;
 
+-- risk passed to the merchant's carrier at hand-over: no Octopus lost / damaged claim (and so no reship) on a collection order.
+-- Returns stay possible (a manual Order-problems case; no return label).
+create or replace function public.ds_guard_collection_claims()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.kind in ('lost', 'damaged') and exists (select 1 from public.store_orders so where so.id = new.store_order_id and so.fulfilment_mode = 'buyer_collects') then
+    raise exception 'COLLECTION_NO_CLAIM: Your carrier took this order over at the Octopus warehouse, so loss or damage in transit is claimed from your carrier.';
+  end if;
+  return new;
+end $$;
+revoke all on function public.ds_guard_collection_claims() from public, anon, authenticated;
+drop trigger if exists trg_ds_cases_collection_guard on public.dropship_cases;
+create trigger trg_ds_cases_collection_guard before insert on public.dropship_cases
+  for each row execute function public.ds_guard_collection_claims();
+
 -- ───────── 7. invoice notes (FCA) ─────────
 -- the invoice lines already skip what does not exist (shipping NULL; duties only under DDP). The document carries the terms.
 create or replace function public.ds_invoice_fca_terms()

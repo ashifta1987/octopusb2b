@@ -20,12 +20,13 @@ export type OrderRow = {
   kind: 'store' | 'sample';
   created_at: string;
   destination_country: string;
-  incoterm: 'DDP' | 'DAP';
-  shipping_method: string;
+  /** FCA = the buyer's own carrier collects from the Octopus warehouse (no shipping or duty values on the order) */
+  incoterm: 'DDP' | 'DAP' | 'FCA';
+  shipping_method: string | null;
   total_cents: number | null;
   product_cents: number;
   processing_cents: number;
-  shipping_cents: number;
+  shipping_cents: number | null;
   duties_cents: number | null;
   payment_state: 'unpaid' | 'held' | 'paid' | 'refunded';
   merchant_status: 'awaiting_payment' | 'on_hold' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
@@ -92,6 +93,37 @@ async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args ?? {});
   if (error) throw new Error(error.message);
   return data as T;
+}
+
+/** The collection point: the Octopus warehouse only (never a supplier). address_set is false until staff add the address. */
+export type CollectionPoint = {
+  warehouse_code: string; name: string; city: string | null; province: string | null; country: string | null;
+  address: string | null; hours: string | null; phone: string | null; address_set: boolean;
+};
+export type CollectOptions = {
+  point: CollectionPoint | null;
+  orders: { store_order_id: string; fulfilment_mode: 'octopus_ships' | 'buyer_collects'; eligible: boolean; blockers: string[] }[];
+};
+export type Collection = {
+  id: string; status: 'awaiting_payment' | 'ready' | 'booked' | 'collected' | 'cancelled'; warehouse_code: string;
+  ready_at: string | null; collection_date: string | null; carrier_name: string | null; carrier_ref: string | null;
+  booked_at: string | null; collected_by_name: string | null; released_at: string | null;
+};
+
+/** Which of these unpaid orders the buyer's carrier may collect (own-warehouse products with collection switched on). */
+export async function getCollectOptions(ids: string[]): Promise<CollectOptions> {
+  if (!ids.length) return { point: null, orders: [] };
+  return call<CollectOptions>('ds_order_collect_options', { p_ids: ids.slice(0, 200) });
+}
+
+/** The merchant's collection for one order (RLS: own organisation; the staff-only price snapshot is not selectable). */
+export async function getCollection(storeOrderId: string): Promise<{ collection: Collection | null; point: CollectionPoint | null }> {
+  const sb = await createClient();
+  const { data } = await sb.from('ds_collections')
+    .select('id, status, warehouse_code, ready_at, collection_date, carrier_name, carrier_ref, booked_at, collected_by_name, released_at')
+    .eq('store_order_id', storeOrderId).maybeSingle();
+  const { data: point } = await sb.rpc('ds_collection_point', { p_warehouse: (data as Collection | null)?.warehouse_code ?? null });
+  return { collection: (data as Collection | null) ?? null, point: (point as CollectionPoint | null) ?? null };
 }
 
 export const getOrdersPage = () => call<OrdersPageData>('ds_orders_page');

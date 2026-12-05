@@ -3,6 +3,7 @@ import { DsLinkButton, DsNotice, DsSkeleton } from '@/components/dropship-ui';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { rpcMessage } from '@/lib/dropship-ds6';
 import { getOrderDetail, type OrderDetail } from '@/lib/dropship-problems';
+import { getCollection, type Collection, type CollectionPoint } from '@/lib/dropship-orders';
 import { COUNTRY_NAMES } from '@/lib/format';
 import { OrderDetailClient } from './order-detail-client';
 
@@ -45,7 +46,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       </div>
     );
   }
-  return <OrderDetailClient detail={d} orgId={session.org!.id} countryNames={COUNTRY_NAMES} />;
+  let collect: { collection: Collection | null; point: CollectionPoint | null } = { collection: null, point: null };
+  if (d.order.incoterm === 'FCA') {
+    try { collect = await getCollection(id); } catch { /* the card shows without the booking */ }
+  }
+  return <OrderDetailClient detail={d} orgId={session.org!.id} countryNames={COUNTRY_NAMES} collection={collect.collection} point={collect.point} />;
 }
 
 export default function Page(props: { params: Promise<{ id: string }> }) {

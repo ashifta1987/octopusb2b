@@ -1,6 +1,8 @@
 -- down 296 · self-collect. Refuses (by the NOT NULL / CHECK restore) if collection orders exist — convert them first.
 -- The private 'wh-collection-proofs' bucket and any files in it are storage data, not schema; they stay.
 drop trigger if exists trg_ds_invoice_fca_terms on public.documents;
+drop trigger if exists trg_ds_cases_collection_guard on public.dropship_cases;
+drop function if exists public.ds_guard_collection_claims();
 drop function if exists public.ds_invoice_fca_terms();
 
 CREATE OR REPLACE FUNCTION public.c1_wh_order_shipped()

@@ -6,11 +6,11 @@ import { useMemo, useState, useTransition } from 'react';
 import {
   DsBadge, DsButton, DsCard, DsChip, DsDialog, DsEmptyState, DsIcon, DsInput, DsLinkButton, DsNotice, DsPageHeader,
 } from '@/components/dropship-ui';
-import type { OrderRow, OrdersPageData } from '@/lib/dropship-orders';
+import type { CollectOptions, OrderRow, OrdersPageData } from '@/lib/dropship-orders';
 import {
   bulkPlan, channelLabel, chipCounts, inChip, itemsSummary, otherItemsText, paymentLabel, rowAction, statusLabel, usd, type Chip,
 } from '@/lib/dropship-orders-shared';
-import { cancelOrderAction, chargeOrdersAction, updateAddressAction, type ChargeResult } from '../ds8-actions';
+import { cancelOrderAction, chargeOrdersAction, setFulfilmentAction, updateAddressAction, type ChargeResult } from '../ds8-actions';
 
 /**
  * Release 3 · Step 8 — Orders screen (screens/Orders.html, mobile/M_Orders.html, states/States-Orders.html):
@@ -34,8 +34,9 @@ const CHIPS: { key: Chip; label: (n: number) => string; count: boolean }[] = [
 
 const orderName = (r: OrderRow) => r.external_order_name ?? r.order_number;
 
-export function OrdersClient({ data, countryNames, kycVerified = true, paused }: {
+export function OrdersClient({ data, collect = { point: null, orders: [] }, countryNames, kycVerified = true, paused }: {
   data: OrdersPageData;
+  collect?: CollectOptions;
   countryNames: Record<string, string>;
   kycVerified?: boolean;
   paused: { status: 'paused' | 'off'; reason: string | null } | null;
@@ -83,6 +84,20 @@ export function OrdersClient({ data, countryNames, kycVerified = true, paused }:
       else report(r.data.results, r.data.charged);
       setSelected([]);
       setReview(null);
+      router.refresh();
+    });
+  }
+
+  function setDelivery(r: OrderRow, mode: 'octopus_ships' | 'buyer_collects') {
+    setNotice(null);
+    start(async () => {
+      const res = await setFulfilmentAction(r.id, mode);
+      if (!res.ok) setNotice({ tone: 'bad', title: 'Delivery not changed', text: res.message, testId: 'orders-notice' });
+      else setNotice({ tone: 'ok', testId: 'orders-notice',
+        title: mode === 'buyer_collects' ? `${orderName(r)}: your carrier collects` : `${orderName(r)}: Octopus ships`,
+        text: mode === 'buyer_collects'
+          ? `You pay product and processing only: ${usd(res.data.total_cents ?? null)}. Liability passes to your carrier at hand-over.`
+          : `Back to delivered by Octopus: ${usd(res.data.total_cents ?? null)}.` });
       router.refresh();
     });
   }
@@ -244,6 +259,7 @@ export function OrdersClient({ data, countryNames, kycVerified = true, paused }:
                             <DsButton variant="secondary" disabled={!canStart || pending} disabledReason={!canStart ? (paused ? 'Paused' : 'Verify company first') : undefined}
                               onClick={() => charge([r.id])} testId={`pay-${r.order_number}`}>{`Pay ${usd(r.total_cents)}`}</DsButton>
                           )}
+                          {act === 'pay' && <DeliveryChoice row={r} opt={collect.orders.find((o) => o.store_order_id === r.id)} disabled={pending} onChange={(m) => setDelivery(r, m)} />}
                           {act === 'review' && <DsButton variant="secondary" onClick={() => setReview(r)} testId={`review-${r.order_number}`}>Review</DsButton>}
                           {act === 'fix_address' && <DsButton variant="secondary" onClick={() => setFix(r)} testId={`fix-${r.order_number}`}>Fix address</DsButton>}
                           {act === 'track' && r.track_token && <DsLinkButton href={`/t/${r.track_token}`} variant="link" icon="truck">Track</DsLinkButton>}
@@ -287,6 +303,45 @@ export function OrdersClient({ data, countryNames, kycVerified = true, paused }:
 
       {fix && <FixAddress row={fix} countryName={countryNames[fix.destination_country] ?? fix.destination_country} onClose={() => setFix(null)}
         onDone={(n) => { setNotice(n); setFix(null); router.refresh(); }} />}
+    </div>
+  );
+}
+
+/**
+ * Delivery per unpaid order. "Buyer collects" (FCA Octopus warehouse) appears only when every line may be collected; a mixed
+ * order (some lines collectable, some not) names the items that keep it with Octopus — by product, never by supplier. An order
+ * with no collectable line shows nothing at all.
+ */
+function DeliveryChoice({ row, opt, disabled, onChange }: {
+  row: OrderRow; opt: CollectOptions['orders'][number] | undefined; disabled: boolean; onChange: (m: 'octopus_ships' | 'buyer_collects') => void;
+}) {
+  if (!opt) return null;
+  const collecting = opt.fulfilment_mode === 'buyer_collects';
+  const titles = Array.from(new Set(row.items.map((i) => i.title)));
+  const mixed = !opt.eligible && opt.blockers.length > 0 && opt.blockers.length < titles.length;
+  if (!opt.eligible && !collecting) {
+    return mixed ? (
+      <p className="m-0 mt-1.5 max-w-[260px] text-[12px] text-muted" data-testid={`delivery-mixed-${row.order_number}`}>
+        {`${opt.blockers.join(', ')} ${opt.blockers.length === 1 ? 'isn\u2019t' : 'aren\u2019t'} stocked in our warehouse, so this order can only be shipped by Octopus.`}
+      </p>
+    ) : null;
+  }
+  return (
+    <div className="mt-1.5 max-w-[260px]">
+      <label className="flex items-center gap-2 text-[12px] text-ink">
+        <span className="text-muted">Delivery</span>
+        <select className="ds-input !min-h-[36px] !w-auto !py-1 text-[13px]" value={opt.fulfilment_mode} disabled={disabled}
+          onChange={(e) => onChange(e.target.value as 'octopus_ships' | 'buyer_collects')} aria-label={`Delivery for ${row.external_order_name ?? row.order_number}`}
+          data-testid={`delivery-${row.order_number}`}>
+          <option value="octopus_ships">Octopus ships</option>
+          <option value="buyer_collects">Buyer collects</option>
+        </select>
+      </label>
+      {collecting && (
+        <p className="m-0 mt-1 text-[12px] text-muted" data-testid={`delivery-note-${row.order_number}`}>
+          Product + processing only. Your carrier collects from the Octopus warehouse (FCA); liability passes to your carrier at hand-over.
+        </p>
+      )}
     </div>
   );
 }
