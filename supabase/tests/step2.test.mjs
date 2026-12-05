@@ -232,8 +232,8 @@ try {
 
   const chkDdp = (await one(`select get_dropship_publish_checklist($1) c`, [importedProd.id])).c;
   ok(
-    chkDdp.warnings.some((w) => /CA route \(express\): duty not set/i.test(w)) && !chkDdp.blockers.some((b) => /duty/i.test(b)),
-    'Correction 7 (304): a missing DDP duty entry (CA) is reported as a warning — Octopus shipping (duties paid) is simply not offered there',
+    !JSON.stringify([chkDdp.warnings, chkDdp.blockers]).match(/dut(y|ies)/i),
+    'Correction 7 (305): a missing DDP duty entry (CA) is neither a blocker nor a warning — duty is the carrier\'s, never Octopus money',
   );
 
   // Switch CA route from DDP -> DAP: missing duty entry does NOT block DAP!
@@ -277,13 +277,13 @@ try {
   );
   ok(
     qDapQty1.ok === true
-      && qDapQty1.duties_cents === 0
+      && qDapQty1.duties_cents === null
       && qDapQty1.duties_label === 'Duties paid by buyer'
       && detA.price_tiers.length === 3
       && qDapQty1.product_cents === 1200
       && qDapQty6.product_cents === 6300
       && qDapQty20.product_cents === 18000,
-    'Correction 2 & 7: DAP quote shows "Duties paid by buyer" (0c) and dropship_price_tiers apply (1->1200c, 6->6300c, 20->18000c)',
+    'Correction 2 & 7: DAP quote shows "Duties paid by buyer" (no duty amount, 305) and dropship_price_tiers apply (1->1200c, 6->6300c, 20->18000c)',
   );
 
   // ── 5. Correction 4: Supplier / Staff changing shared item_master marks published dropship product "Needs review" ──

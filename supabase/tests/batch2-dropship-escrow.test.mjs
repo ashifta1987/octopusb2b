@@ -413,7 +413,7 @@ try {
 
   const so3Row = await one(`select payment_state, escrow_hold_id, staff_stage, merchant_status from store_orders where id = $1`, [so3.store_order_id]);
   const ho3 = await one(`select status from dropship_handoffs where store_order_id = $1`, [so3.store_order_id]);
-  const dsJournalsSo3 = await all(`select id, stream from journals where ref_type = 'store_order' and ref_id = $1`, [so3.store_order_id]);
+  const dsJournalsSo3 = await all(`select id, stream from journals where ref_type = 'store_order' and ref_id = $1 and coalesce(idempotency_key, '') not like 'cc:%'`, [so3.store_order_id]);
   ok(
     chkPnRow.store_order_id === so3.store_order_id &&
       chkPnRow.order_id === null &&

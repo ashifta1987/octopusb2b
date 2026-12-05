@@ -206,6 +206,8 @@ export async function runDs8Checks(db, ctx) {
   const oDu = rDu.ok ? await so(rDu.store_order_id) : null;
   ok(!rDu.ok || (oDu.total_cents == null ? oDu.hold_code === 'duty_unknown' && oDu.payment_state === 'unpaid' : true),
     `duties not known (US DDP) → On hold: duties not known, never charged as 0 (${rDu.ok ? `total ${oDu.total_cents}` : rDu.code})`);
+  // 305: duty is the carrier's, so a US DDP order has a known total and is charged like any other — not a held order
+  const chargedDu = rDu.ok && oDu.payment_state !== 'unpaid' ? Number(oDu.total_cents) : 0;
   await owner();
   const stockRows = await all(`select warehouse_id, reserved_qty from warehouse_stock where item_id = $1`, [v1.item_id]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
@@ -219,7 +221,7 @@ export async function runDs8Checks(db, ctx) {
   for (const r of stockRows) await db.query(`update warehouse_stock_owners set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, r.warehouse_id, r.reserved_qty]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', '', true)`);
   ok(rSt.ok && oSt.hold_code === 'stock_shortage' && oSt.payment_state === 'unpaid', `stock shortage → On hold: stock, not charged (${rSt.code ?? ''})`);
-  ok((await walletOf(A.org)) === walletA0, 'held orders charged nothing (wallet unchanged)');
+  ok((await walletOf(A.org)) === walletA0 - chargedDu, `held orders charged nothing (wallet unchanged${chargedDu ? `, apart from the US order charged ${chargedDu}` : ''})`);
 
   // ── 3b. the default warehouse (W7 moved the paid-event reservation from the legacy 'SZ-01' to default_warehouse_code()) ──
   await owner();

@@ -191,6 +191,14 @@ try {
     const lines = inv?.invoice_id ? await all(`select description, amount_cents from invoice_lines where document_id = $1`, [inv.invoice_id]) : [];
     ok(!ch.err && lines.length > 0 && !lines.some((l) => /^Products/.test(l.description)),
       `the invoice has NO product line — ${lines.map((l) => l.description.split(' ')[0]).join(' / ')}${ch.err ? ' — ' + ch.err : ''}`);
+    // 305: no goods revenue and no COGS for Octopus on private stock; the warehouse services are still charged
+    if (await one(`select 1 x from _migrations where name = '20261101000305_three_cost_centres.sql'`)) {
+      const cc = await all(`select la.code, sum(le.credit_cents - le.debit_cents)::bigint net from ledger_entries le join ledger_accounts la on la.id = le.account_id
+         join journals j on j.id = le.journal_id where j.ref_type = 'store_order' and j.ref_id = $1 and la.kind in ('revenue', 'expense') group by la.code`, [intake.store_order_id]);
+      const net = (c) => Number(cc.find((x) => x.code === c)?.net ?? 0);
+      ok(net('rev:dropship:goods') === 0 && net('cogs:dropship:goods') === 0 && net('rev:warehouse:pickpack') + net('rev:warehouse:packaging') === Number(so.processing_cents),
+        `cost centres: no goods line and no COGS; warehousing still charged ${net('rev:warehouse:pickpack') + net('rev:warehouse:packaging')} (${cc.map((x) => `${x.code} ${x.net}`).join(', ')})`);
+    }
   }
 
   // ── 9. storage: only after the free period; monthly fee invoice ──

@@ -21,7 +21,8 @@ import { featureForPath, getDropshipFeatures } from '@/lib/dropship-features';
 export type ShipType = 'express' | 'standard' | 'economy';
 export type StockStatus = 'in_stock' | 'low' | 'out' | 'extended';
 export type FulfilmentType = 'fast_ship' | 'extended_catalog';
-export type DutiesStatus = 'estimate' | 'paid_by_buyer' | 'not_known_yet';
+/** 305: 'carrier' = duty is handled by the carrier (in its DDP price) and never charged by Octopus */
+export type DutiesStatus = 'estimate' | 'paid_by_buyer' | 'not_known_yet' | 'carrier';
 
 export type CatalogueRoute = {
   destination_country: string;
@@ -371,7 +372,7 @@ export function pickRoute(routes: CatalogueRoute[], want?: ShipType | null): Cat
 function mapRoute(rt: Record<string, unknown>): CatalogueRoute {
   const dutiesStatus = (rt.duties_status as DutiesStatus) ?? 'estimate';
   const incoterm = String(rt.incoterm ?? 'DDP').toUpperCase() === 'DAP' ? 'DAP' : 'DDP';
-  const dutiesKnown = incoterm === 'DAP' || (dutiesStatus !== 'not_known_yet' && rt.duties_cents != null);
+  const dutiesKnown = incoterm === 'DAP' || dutiesStatus === 'carrier' || (dutiesStatus !== 'not_known_yet' && rt.duties_cents != null);
   const prod = rt.product_cents != null ? Number(rt.product_cents) : null;
   const proc = rt.processing_cents != null ? Number(rt.processing_cents) : null;
   const ship = rt.shipping_cents != null ? Number(rt.shipping_cents) : null;

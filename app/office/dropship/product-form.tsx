@@ -428,22 +428,8 @@ export function DropshipProductForm({
     return m;
   }, [rateCards]);
 
-  const lookupDuty = (country: string, hsRaw: string) => {
-    const digits = hsRaw.replace(/[^0-9]/g, '');
-    const cands = dutyEntries.filter((e) => {
-      if (e.country !== country) return false;
-      if (!e.hs_prefix) return true;
-      const pref = e.hs_prefix.replace(/[^0-9]/g, '');
-      return digits.length > 0 && digits.startsWith(pref);
-    });
-    if (cands.length === 0) return null;
-    cands.sort(
-      (a, b) =>
-        (b.hs_prefix ?? '').replace(/[^0-9]/g, '').length -
-        (a.hs_prefix ?? '').replace(/[^0-9]/g, '').length,
-    );
-    return cands[0];
-  };
+  // 305: duty entries are no longer used here (duty is never Octopus money); dutyEntries stays in the props for now
+  void dutyEntries;
 
   // Live client-side publish checklist (mirrors get_dropship_publish_checklist)
   const liveChecklist = useMemo(() => {
@@ -531,9 +517,7 @@ export function DropshipProductForm({
       ) {
         routeIssues.push(`${rt.destination_country} (${rt.shipping_method}): shipping lane does not allow restricted goods`);
       }
-      if (rt.incoterm === 'DDP' && !lookupDuty(rt.destination_country, hsCode)) {
-        routeIssues.push(`${rt.destination_country} route (${rt.shipping_method}): duty not set — Octopus shipping (duties paid) not offered there`);
-      }
+      // 305: no duty check — duty is never Octopus money (the carrier, or the buyer for DAP, handles it)
     }
     const warnings: string[] = [];
     if (activeRoutes.length === 0) {
@@ -1788,32 +1772,18 @@ export function DropshipProductForm({
                               r.landed_price_cents - r.est_shipping_cents - r.est_duties_cents,
                             );
 
-                      const de =
-                        r.incoterm === 'DDP'
-                          ? lookupDuty(r.destination_country, hsCode)
-                          : null;
-                      const dutyTableCents =
-                        r.incoterm === 'DAP'
-                          ? 0
-                          : de
-                            ? prodBaseCents <= de.de_minimis_cents
-                              ? de.de_minimis_applies_to === 'duty_and_tax'
-                                ? 0
-                                : Math.round((prodBaseCents * de.tax_bp) / 10000)
-                              : Math.round((prodBaseCents * (de.duty_bp + de.tax_bp)) / 10000)
-                            : null;
+                      // 305: duty is never Octopus money — not charged, not part of our cost
 
                       const effShip = shipCardCents ?? r.est_shipping_cents;
                       const effFee = processingFeeCents ?? 0;
-                      const effDuty = dutyTableCents ?? 0;
-                      const ourCost = effectiveUnitCostCents + effFee + effShip + effDuty;
+                      const ourCost = effectiveUnitCostCents + effFee + effShip;
                       const marginCents = r.landed_price_cents - ourCost;
                       const marginBp =
                         r.landed_price_cents > 0
                           ? Math.round((marginCents * 10000) / r.landed_price_cents)
                           : 0;
                       const belowMin = marginBp < effectiveMinMarginBp;
-                      const ddpDutyMissing = r.incoterm === 'DDP' && !de;
+                      const ddpDutyMissing = false;
 
                       return (
                         <tr key={idx} data-testid="staff-route-row">
@@ -1908,10 +1878,8 @@ export function DropshipProductForm({
                               <span className="text-[12.5px] text-muted">
                                 Duties paid by buyer
                               </span>
-                            ) : dutyTableCents != null ? (
-                              <span>{usd(dutyTableCents)} · table</span>
                             ) : (
-                              <span className="ds-badge ds-badge-warn">Duty missing</span>
+                              <span className="text-[12.5px] text-muted">Handled by the carrier — not charged</span>
                             )}
                           </td>
                           <td>

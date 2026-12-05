@@ -443,29 +443,9 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
               rt.landed_price_cents - rt.est_shipping_cents - rt.est_duties_cents,
             );
 
-      let dutiesStatus: 'known' | 'missing' | 'dap' = 'known';
-      let dutiesCents: number | null = 0;
-      if (rt.incoterm === 'DAP') {
-        dutiesStatus = 'dap';
-        dutiesCents = 0;
-      } else {
-        const de = lookupDutyEntry(rt.destination_country, selIm?.hs_code ?? null);
-        if (!de) {
-          dutiesStatus = 'missing';
-          dutiesCents = null;
-        } else {
-          const dutyBp = Number(de.duty_bp ?? 0);
-          const taxBp = Number(de.tax_bp ?? 0);
-          const deMin = Number(de.de_minimis_cents ?? 0);
-          const appliesTo = String(de.de_minimis_applies_to ?? 'duty');
-          if (productCents <= deMin) {
-            dutiesCents =
-              appliesTo === 'duty_and_tax' ? 0 : Math.round((productCents * taxBp) / 10000);
-          } else {
-            dutiesCents = Math.round((productCents * (dutyBp + taxBp)) / 10000);
-          }
-        }
-      }
+      // 305: duty is never Octopus money — the carrier (DDP) or the buyer (DAP) handles it; nothing is added here
+      const dutiesStatus: 'known' | 'missing' | 'dap' | 'carrier' = rt.incoterm === 'DAP' ? 'dap' : 'carrier';
+      const dutiesCents: number | null = 0;
 
       const landedCents =
         processingCents != null && shippingCents != null && dutiesCents != null

@@ -76,6 +76,7 @@ export const OFFICE_NAV: NavSection[] = [
       { href: '/admin/customers', label: 'Customers', area: 'customers' },
       { href: '/admin/finance', label: 'Finance', area: 'finance' },
       { href: '/admin/finance/holds', label: 'Held payments', area: 'finance' },
+      { href: '/admin/finance/cost-centres', label: 'Cost centres', area: 'finance' },
       { href: '/admin/finance/credit', label: 'Credit terms', area: 'finance' },
       { href: '/admin/finance/receivables', label: 'Receivables & ageing', area: 'finance' },
       { href: '/admin/wallet', label: 'Wallets & payments', area: 'wallet' },

@@ -48,6 +48,7 @@ export function StaffShell({ area = 'staff', session, nav, counts, moderation, u
       ...(can(session, 'wallet', 'approve') ? [{ href: '/admin/finance/transfers', label: 'Bank transfers' }] : []),
       ...(can(session, 'finance', 'view') ? [
         { href: '/admin/finance/holds', label: 'Held payments' },
+        { href: '/admin/finance/cost-centres', label: 'Cost centres' },
         { href: '/admin/finance/credit', label: 'Credit terms' },
         { href: '/admin/finance/receivables', label: 'Receivables & ageing' },
       ] : []),

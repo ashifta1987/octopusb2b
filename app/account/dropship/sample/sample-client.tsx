@@ -147,6 +147,7 @@ export function SampleOrderClient({
   const ddpDutyUnknown = Boolean(
     quote?.ok &&
       (quote.incoterm ?? 'DDP') === 'DDP' &&
+      quote.duties_status !== 'carrier' &&
       (quote.duties_status === 'not_known_yet' ||
         quote.duties_cents == null ||
         quote.total_cents == null),
@@ -586,6 +587,8 @@ export function SampleOrderClient({
                       ? '—'
                       : quote.incoterm === 'DAP'
                         ? 'Paid by buyer'
+                        : quote.duties_status === 'carrier'
+                          ? 'Handled by the carrier — not charged by Octopus'
                         : ddpDutyUnknown || quote.duties_cents == null
                           ? 'Not set'
                           : usdShort(quote.duties_cents)}

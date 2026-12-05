@@ -261,8 +261,8 @@ try {
   const qAuDutyAndTax = (await one(`select get_dropship_quote($1, 'AU', 'express', 1, 'DDP') q`, [varFast.id])).q;
   const qUsNoDeMin = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [varFast.id])).q;
   ok(
-    qGbDuty.duties_cents === 24 && qAuDutyAndTax.duties_cents === 0 && qUsNoDeMin.duties_cents === 120,
-    `Item 24: GB ('duty', 1200<=2000) -> 24c tax-only; AU ('duty_and_tax', 1200<=2000) -> 0c; US (0 de minimis) -> 120c`,
+    [qGbDuty, qAuDutyAndTax, qUsNoDeMin].every((q) => q.duties_cents === null && q.duties_status === 'carrier'),
+    `Item 24 (305): GB / AU / US DDP quotes carry no duty amount — the carrier handles duty, whatever the de minimis`,
   );
   await owner();
 

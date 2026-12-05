@@ -129,6 +129,8 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'payments', label: 'Payments', href: '/office/accounts/payments', icon: 'coins', allow: area('finance'), keywords: ['incoming payments', 'payment'] },
       { id: 'credit-notes', label: 'Credit notes', href: '/office/accounts/credit-notes', icon: 'file', allow: area('finance'), keywords: ['credit note', 'cn'] },
       { id: 'ledger', label: 'Ledger', href: '/office/accounts/ledger', icon: 'report', allow: area('finance'), keywords: ['journals', 'general ledger'] },
+      // 305: revenue, cost and margin per cost centre (Dropshipping, Warehousing, Shipping)
+      { id: 'cost-centres', label: 'Cost centres', href: '/office/accounts/cost-centres', icon: 'chart', allow: area('finance'), keywords: ['margin', 'cogs', 'carrier cost', 'stock cost'] },
       { id: 'finance', label: 'Finance overview', href: '/admin/finance', icon: 'chart', allow: area('finance'), exact: true, g: 'F', keywords: ['payments', 'record payment', 'invoices'] },
       { id: 'holds', label: 'Held payments', href: '/admin/finance/holds', icon: 'pause', allow: area('finance'), keywords: ['payment protection'] },
       { id: 'wallets', label: 'Wallets', href: '/admin/wallet', icon: 'wallet', allow: area('wallet'), g: 'L', keywords: ['top-ups'] },

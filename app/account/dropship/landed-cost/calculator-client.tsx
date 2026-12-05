@@ -417,12 +417,13 @@ export function LandedCostCalculatorClient({
                 </div>
                 <div className="ds-row">
                   <span className="ds-mut">
-                    Duties and tax ({quote.incoterm ?? 'DDP'}
-                    {quote.incoterm === 'DAP' ? '' : ', est.'})
+                    Duties and tax ({quote.incoterm ?? 'DDP'})
                   </span>
                   <span className="mono" data-testid="lc-duties-cents">
                     {quote.incoterm === 'DAP'
                       ? 'Paid by buyer'
+                      : quote.duties_status === 'carrier'
+                        ? 'Handled by the carrier — not charged by Octopus'
                       : quote.duties_status === 'not_known_yet' || quote.duties_cents == null
                         ? 'Not set'
                         : usdShort(quote.duties_cents)}

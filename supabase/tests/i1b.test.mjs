@@ -248,8 +248,9 @@ try {
   await as(merchantUser, 'aal1');
   // Before any duty_rate_version is active: duties_cents MUST be NULL ("not known yet"), NEVER 0!
   const qUnknownDuty = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
-  ok(qUnknownDuty.ok === true && qUnknownDuty.duties_cents === null && qUnknownDuty.duties_status === 'not_known_yet' && qUnknownDuty.duties_label === 'not known yet' && qUnknownDuty.total_cents === null,
-    'when no duty entry exists, DDP quote returns duties_cents=null ("not known yet"), never 0');
+  // 305: duty is never Octopus money — the carrier's DDP price covers it; no duty amount, and the total is always known
+  ok(qUnknownDuty.ok === true && qUnknownDuty.duties_cents === null && qUnknownDuty.duties_status === 'carrier' && qUnknownDuty.total_cents != null,
+    'DDP quote carries no duty amount (305: handled by the carrier) and the total is known');
 
   // Missing rate country (JP) -> NO_RATE_SET ("No rate set")
   const qNoRate = (await one(`select get_dropship_quote($1, 'JP', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
@@ -285,16 +286,16 @@ try {
   const qBelowDeMin = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
   ok(
     qBelowDeMin.ok === true
-      && qBelowDeMin.duties_cents === 144
-      && qBelowDeMin.duties_status === 'estimate'
+      && qBelowDeMin.duties_cents === null
+      && qBelowDeMin.duties_status === 'carrier'
       && qBelowDeMin.duty_basis === 'product_price'
       // C0: a catalogue quote is an estimate: no declared value (never the product price); the duty basis is reported separately
       && qBelowDeMin.declared_value_usd_cents === null
       && qBelowDeMin.duty_estimate_basis_usd_cents === 1200
       && qBelowDeMin.version_ids.shipping_rate_card_id === rcV2
       && qBelowDeMin.version_ids.fee_version_id === fvSelf
-      && qBelowDeMin.version_ids.duty_rate_version_id === dvId,
-    `catalogue quote: duty estimated on the product price but NO declared value (C0); DS16: the US has no de minimis (country rule), so 1200c -> 10% duty + 2% tax = 144c even under the table's 2000c; duties_status='estimate', version_ids returned`,
+      && qBelowDeMin.version_ids.duty_rate_version_id === null,
+    `catalogue quote: NO declared value (C0) and, since 305, no duty even with an active duty table (the carrier handles it); version_ids returned`,
   );
   await owner();
 
@@ -314,9 +315,9 @@ try {
     qOrderFx.ok === true
       && qOrderFx.duty_basis === 'buyer_paid_price_usd'
       && qOrderFx.declared_value_usd_cents === 2750
-      && qOrderFx.duties_status === 'known'
-      && qOrderFx.duties_cents === 330,
-    `order quote uses buyer paid price converted to USD at locked FX (2500 EURc * 1.10 = 2750 USDc -> 330c duty+tax, duties_status='known')`,
+      && qOrderFx.duties_status === 'carrier'
+      && qOrderFx.duties_cents === null,
+    `order quote uses buyer paid price converted to USD at locked FX (2500 EURc * 1.10 = 2750 USDc declared); no duty added (305)`,
   );
   await owner();
 

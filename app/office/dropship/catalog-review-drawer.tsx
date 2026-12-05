@@ -31,7 +31,7 @@ export type ReviewProductPayload = {
     processing_cents: number | null;
     shipping_cents: number | null;
     duties_cents: number | null;
-    duties_status: 'known' | 'missing' | 'dap';
+    duties_status: 'known' | 'missing' | 'dap' | 'carrier';
     landed_cents: number | null;
     our_cost_cents: number | null; // null when !canSeeCosts
     margin_pct: number | null;     // null when !canSeeCosts
@@ -410,6 +410,8 @@ export function CatalogReviewDrawer({
                     <td className="tabular-nums">
                       {rt.duties_status === 'dap' ? (
                         <span className="text-[12.5px] text-muted">Duties paid by buyer</span>
+                      ) : rt.duties_status === 'carrier' ? (
+                        <span className="text-[12.5px] text-muted">Handled by the carrier</span>
                       ) : rt.duties_cents != null ? (
                         usd(rt.duties_cents)
                       ) : (

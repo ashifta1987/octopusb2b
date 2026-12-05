@@ -266,6 +266,8 @@ export function CatalogReviewPanel({
                     <td className="num">
                       {rt.duties_status === 'dap' ? (
                         <span className="text-ods-small text-ods-slate">Duties paid by buyer</span>
+                      ) : rt.duties_status === 'carrier' ? (
+                        <span className="text-ods-small text-ods-slate">Handled by the carrier</span>
                       ) : rt.duties_cents != null ? (
                         money(rt.duties_cents, 'USD')
                       ) : (

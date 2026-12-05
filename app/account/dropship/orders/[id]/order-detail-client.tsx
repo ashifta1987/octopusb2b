@@ -173,7 +173,7 @@ export function OrderDetailClient({ detail: d, orgId, countryNames, collection =
             ) : (
               <>
                 <div className="ds-row"><span className="ds-mut">{`Shipping to ${country}, one parcel`}</span><span>{usd(d.cost.shipping_cents)}</span></div>
-                <div className="ds-row"><span className="ds-mut">{`Duties and tax (${d.order.incoterm})`}</span><span>{d.order.incoterm === 'DAP' ? 'Paid by the buyer' : usd(d.cost.duties_cents)}</span></div>
+                <div className="ds-row"><span className="ds-mut">{`Duties and tax (${d.order.incoterm})`}</span><span>{d.order.incoterm === 'DAP' ? 'Paid by the buyer' : d.cost.duties_cents == null ? 'Handled by the carrier — not charged by Octopus' : usd(d.cost.duties_cents)}</span></div>
               </>
             )}
             <div className="ds-row font-bold border-t border-divider pt-2.5"><span>Total</span><span data-testid="cost-total">{usd(d.cost.total_cents)}</span></div>
