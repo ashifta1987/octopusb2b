@@ -1,0 +1,20 @@
+-- down 299 · stock pools pass 3. Refuses (CHECK) while brand / MOQ pools without a unit cost exist — close them first.
+drop function if exists public.pp_allocate_moq(uuid, integer);
+drop function if exists public.pp_record_title(uuid, uuid, bigint);
+drop trigger if exists trg_pp_link_brand_product on public.private_pools;
+drop function if exists public.pp_link_brand_product();
+drop trigger if exists trg_pp_on_brand_production on public.brand_projects;
+drop function if exists public.pp_on_brand_production();
+revoke select (brand_project_id) on public.dropship_products from authenticated;
+drop index if exists public.dropship_products_brand_project_idx;
+alter table public.dropship_products drop column if exists brand_project_id;
+drop trigger if exists trg_ds_variant_brand_guard on public.dropship_variants;
+drop function if exists public.ds_variant_brand_guard();
+drop trigger if exists trg_pp_brand_guard on public.private_pools;
+drop function if exists public.pp_brand_guard();
+drop index if exists public.private_pools_moq_merchant_uidx;
+drop index if exists public.private_pools_brand_uidx;
+alter table public.private_pools drop constraint if exists private_pools_brand_not_shared;
+alter table public.private_pools drop constraint if exists private_pools_brand_exclusive;
+alter table public.private_pools drop constraint if exists private_pools_quoted;
+alter table public.private_pools add constraint private_pools_quoted check (status in ('requested', 'closed') or (agreed_unit_cost_cents is not null and agreed_qty is not null));
