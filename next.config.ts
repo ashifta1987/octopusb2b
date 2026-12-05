@@ -22,8 +22,16 @@ const nextConfig: NextConfig = {
       { source: '/turnkey/:slug((?!(?:services|terms|catalogue)$)[a-z0-9-]+)', destination: '/turnkey', permanent: true },
       // Warehouse OS W7 (owner, 26 Nov 2026: "remove the old, follow the new"): the legacy 3PL / shipping screens are gone.
       // Query strings pass through (e.g. /office/shipping?order=<id> opens the shipment creator on B2B shipments).
-      { source: '/office/shipping', destination: '/office/warehouse/b2b-shipments', permanent: true },
+      { source: '/office/shipping', destination: '/office/shipping/b2b-shipments', permanent: true },
       { source: '/request/3pl', destination: '/3pl', permanent: true },
+      // Department homes (Dropshipping · Warehousing · Shipping): screens moved to the department that owns them. Old
+      // bookmarks and links keep working; `:path*` also matches the bare path, and query strings pass through.
+      { source: '/office/dropship/rates/:path*', destination: '/office/shipping/rates/:path*', permanent: true },
+      { source: '/office/dropship/compliance/:path*', destination: '/office/shipping/customs/:path*', permanent: true },
+      { source: '/office/warehouse/carriers/:path*', destination: '/office/shipping/carriers/:path*', permanent: true },
+      { source: '/office/warehouse/dispatch/:path*', destination: '/office/shipping/dispatch/:path*', permanent: true },
+      { source: '/office/warehouse/b2b-shipments/:path*', destination: '/office/shipping/b2b-shipments/:path*', permanent: true },
+      { source: '/office/dropship/fees/:path*', destination: '/office/warehouse/fees/:path*', permanent: true },
     ];
   },
   turbopack: {

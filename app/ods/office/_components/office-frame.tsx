@@ -531,7 +531,7 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
                   <nav
                     aria-label={`${SECTION_LABEL[section]} menu`}
                     // today's sub-shell sidebars had these test ids; the section menu does the same job (same link names, aria-current)
-                    data-testid={section === 'warehouse' ? 'warehouse-sidebar' : 'dropship-staff-sidebar'}
+                    data-testid={section === 'warehouse' ? 'warehouse-sidebar' : section === 'shipping' ? 'shipping-sidebar' : 'dropship-staff-sidebar'}
                     data-office-section-nav={section}
                     className="border-b border-ods-line bg-ods-surface px-ods-pad-page"
                   >

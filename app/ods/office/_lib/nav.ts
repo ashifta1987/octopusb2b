@@ -59,6 +59,8 @@ export type OfficeNavDef = {
   /** "G then <key>" in the palette and on the keyboard. */
   g?: string;
   keywords?: string[];
+  /** Per-person landing page when the item gathers screens with different guards (default: `href`). */
+  hrefFor?: (p: OfficePerms) => string;
 };
 
 export type OfficeGroupDef = { id: string; label: string; items: OfficeNavDef[] };
@@ -72,6 +74,27 @@ const adminOnly: NavRule = (p) => p.isAdmin;
 const anyStaff: NavRule = () => true;
 /** StaffShell: `seesCustomers = can(customers:view) || account manager`. */
 const seesCustomers: NavRule = (p) => can(p, 'customers') || isManager(p);
+
+/**
+ * Shipping department (/office/shipping/*): it gathers screens that used to be reached from three menus — B2B shipments
+ * (the old Shipping item, orders:view), Carriers and rules + Dispatch and freight (Warehouse OS, warehouse:view /
+ * warehouse members) and Shipping rates + Duty, tax and customs (Dropshipping: canSeeRates / canSeeFeesDuty /
+ * canOpenDropship). Everyone who could reach one of them from a menu still sees the item; its link opens the first of
+ * them the person may open. The pages keep their own guards.
+ */
+/** The Dropshipping menu (dropship_v2_ui only) listed Shipping rates / Duty, tax and customs / Fees and plans. */
+const dsRates = (p: OfficePerms) => p.dropshipV2Ui && p.canSeeRates;
+const dsFeesDuty = (p: OfficePerms) => p.dropshipV2Ui && (p.canSeeFeesDuty || p.canOpenDropship);
+const seesShipping: NavRule = (p) => can(p, 'orders') || can(p, 'warehouse') || p.warehouseMember || dsRates(p) || dsFeesDuty(p);
+export const shippingHref = (p: OfficePerms) =>
+  can(p, 'orders') ? '/office/shipping/b2b-shipments'
+    : p.isAdmin || p.warehouseMember ? '/office/shipping/dispatch'
+      : dsRates(p) ? '/office/shipping/rates'
+        : dsFeesDuty(p) ? '/office/shipping/customs'
+          : '/office/shipping/b2b-shipments';
+/** Warehouse (3PL) also holds Fees and plans (moved from Dropshipping): people who reached it there keep a way in. */
+const seesWarehouse: NavRule = (p) => can(p, 'warehouse') || dsFeesDuty(p);
+export const warehouseHref = (p: OfficePerms) => (can(p, 'warehouse') || !dsFeesDuty(p) ? '/office/warehouse' : '/office/warehouse/fees');
 
 /** Dashboard = today's /office Queues (dashboard:view); people without it (e.g. account managers) land on /admin. */
 export const dashboardHref = (p: OfficePerms) => (can(p, 'dashboard') ? '/office' : '/admin');
@@ -116,9 +139,12 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'inspections', label: 'My inspections', href: '/office/turnkey/inspect', icon: 'clipboard', allow: area('turnkey_qc', 'edit'), keywords: ['turnkey qc'] },
       { id: 'brand', label: 'Make My Brand', href: '/admin/brand-projects', icon: 'sparkle', allow: seesCustomers, keywords: ['brand projects'] },
       { id: 'dropship', label: 'Dropshipping', href: '/office/dropship', icon: 'truck', allow: (p) => p.canOpenDropship, g: 'S', keywords: ['dropship catalogue'] },
-      // B2B shipments has its own item (Shipping), so it is excluded from Warehouse (longest match wins)
-      { id: 'warehouse', label: 'Warehouse (3PL)', href: '/office/warehouse', icon: 'package', allow: area('warehouse'), g: 'H', keywords: ['warehouse os', '3pl'] },
-      { id: 'shipping', label: 'Shipping', href: '/office/warehouse/b2b-shipments', icon: 'send', allow: area('orders'), keywords: ['b2b shipments'] },
+      { id: 'warehouse', label: 'Warehouse (3PL)', href: '/office/warehouse', hrefFor: warehouseHref, icon: 'package', allow: seesWarehouse, g: 'H', keywords: ['warehouse os', '3pl'] },
+      // Shipping department: B2B shipments, dispatch, carriers, shipping rates, duty and customs (see seesShipping)
+      {
+        id: 'shipping', label: 'Shipping', href: '/office/shipping/b2b-shipments', hrefFor: shippingHref, icon: 'send', allow: seesShipping, match: ['/office/shipping'],
+        keywords: ['b2b shipments', 'dispatch', 'carriers', 'shipping rates', 'customs', 'duty'],
+      },
     ],
   },
   {
@@ -191,7 +217,7 @@ export type ResolvedNav = { top: ResolvedNavItem[]; groups: { id: string; label:
 const resolve = (d: OfficeNavDef, p: OfficePerms, counts: OfficeCounts): ResolvedNavItem => ({
   id: d.id,
   label: d.label,
-  href: d.id === 'dashboard' ? dashboardHref(p) : d.href,
+  href: d.id === 'dashboard' ? dashboardHref(p) : d.hrefFor ? d.hrefFor(p) : d.href,
   icon: d.icon,
   count: d.count ? (counts[d.count] ?? undefined) || undefined : undefined,
   hidden: !d.allow(p),
@@ -223,8 +249,8 @@ export function gotoItems(p: OfficePerms, counts: OfficeCounts = {}): ResolvedNa
 const pathOf = (href: string) => href.split(/[?#]/)[0];
 
 /**
- * The current sidebar item for a public path: longest matching prefix wins (so /office/warehouse/b2b-shipments is
- * Shipping, not Warehouse; /admin/finance/saas is SaaS billing). `exact` items only match their own path.
+ * The current sidebar item for a public path: longest matching prefix wins (so /admin/finance/saas is SaaS billing,
+ * not Finance overview). `exact` items only match their own path.
  */
 export function currentNavId(pathname: string, defs: OfficeNavDef[] = [...ALL_NAV, ...EXTRA_GOTO]): string | undefined {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
@@ -312,9 +338,9 @@ export const isComfortablePath = (path: string) => COMFORTABLE_PREFIXES.some((pr
 export const DESKTOP_EDITING_PREFIXES = [
   '/office/dropship/new',
   '/office/dropship/import',
-  '/office/dropship/compliance',
-  '/office/dropship/rates',
-  '/office/dropship/fees',
+  '/office/shipping/customs',
+  '/office/shipping/rates',
+  '/office/warehouse/fees',
   '/office/dropship/test-order',
   '/admin/import',
   '/admin/content',

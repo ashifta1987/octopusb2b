@@ -57,7 +57,7 @@ export async function releaseCollectionAction(f: {
     p_carrier_ref: p.carrierRef || null, p_note: p.note || null,
   });
   if (error) return { ok: false, error: cleanDbError(error.message) };
-  for (const x of [PATH, '/office/warehouse/dispatch', '/office/warehouse', `/office/warehouse/orders/${p.orderCode}`]) revalidatePath(x);
+  for (const x of [PATH, '/office/shipping/dispatch', '/office/warehouse', `/office/warehouse/orders/${p.orderCode}`]) revalidatePath(x);
   const d = data as { order_code: string; carrier: string; carrier_ref: string | null };
   return {
     ok: true,

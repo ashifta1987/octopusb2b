@@ -1,5 +1,5 @@
 /** SAMPLE data for the B2B shipments + geography fixtures (ODS T9 batch 4). Invented for design review only. */
-import type { ReadyRow, ShipmentRow } from '@/app/ods/office/warehouse/b2b-shipments/_lib/shipping-core';
+import type { ReadyRow, ShipmentRow } from '@/app/ods/office/shipping/b2b-shipments/_lib/shipping-core';
 import type { GeoCountryRow } from '@/app/ods/admin/geography/_lib/geography-core';
 
 export const B2B_FIXTURE_STATES = [

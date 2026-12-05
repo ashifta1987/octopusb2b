@@ -21,8 +21,8 @@ import {
   rejectDutyVersionAction,
   saveDutyEntryAction,
   submitDutyVersionAction,
-} from '@/app/office/dropship/compliance/actions';
-import type { CustomsPolicy, DataCompleteness, DutyAccess, DutyEntry, DutyVersion } from '@/app/office/dropship/compliance/compliance-client';
+} from '@/app/office/shipping/customs/actions';
+import type { CustomsPolicy, DataCompleteness, DutyAccess, DutyEntry, DutyVersion } from '@/app/office/shipping/customs/compliance-client';
 import { DUTY_ENTRY_LABEL, DUTY_ENTRY_TONE, countryName, pctOrUnknown } from '../_lib/dropship-core';
 import { DsFeedback, DsInlineLink, DsScrollRegion, InlineNotice, KeyValueList, SalesPageHead } from './ds-ods-ui';
 

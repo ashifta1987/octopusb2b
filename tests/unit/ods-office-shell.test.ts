@@ -55,7 +55,7 @@ describe('Back Office nav mapping (Part 7.1 → today\'s routes)', () => {
     expect(currentNavId('/office')).toBe('dashboard');
     expect(currentNavId('/admin')).toBe('my-work');
     expect(currentNavId('/office/orders/123')).toBe('orders');
-    expect(currentNavId('/office/warehouse/b2b-shipments')).toBe('shipping');
+    expect(currentNavId('/office/shipping/b2b-shipments')).toBe('shipping');
     expect(currentNavId('/office/warehouse/pick')).toBe('warehouse');
     expect(currentNavId('/admin/finance/saas')).toBe('saas');
     expect(currentNavId('/admin/finance')).toBe('finance');
@@ -131,12 +131,16 @@ describe('permission filtering (items the role can\'t open are hidden)', () => {
   });
 });
 
-describe('section menus (today\'s Dropship / Warehouse staff shells)', () => {
-  it('Dropship menu only with dropship_v2_ui, Warehouse always', () => {
-    expect(sectionFor('/office/dropship/rates', perms({}))).toBeNull();
-    expect(sectionFor('/office/dropship/rates', perms({ dropshipV2Ui: true }))).toBe('dropship');
+describe('section menus (today\'s Dropship / Warehouse staff shells + the Shipping department)', () => {
+  it('Dropship menu only with dropship_v2_ui, Warehouse and Shipping always', () => {
+    expect(sectionFor('/office/dropship/requests', perms({}))).toBeNull();
+    expect(sectionFor('/office/dropship/requests', perms({ dropshipV2Ui: true }))).toBe('dropship');
     expect(sectionFor('/admin/finance/saas', perms({ dropshipV2Ui: true }))).toBe('dropship');
     expect(sectionFor('/office/warehouse', perms({}))).toBe('warehouse');
+    expect(sectionFor('/office/warehouse/fees', perms({}))).toBe('warehouse');
+    for (const p of ['/office/shipping/rates', '/office/shipping/customs', '/office/shipping/carriers', '/office/shipping/dispatch', '/office/shipping/b2b-shipments']) {
+      expect(sectionFor(p, perms({}))).toBe('shipping');
+    }
   });
   it('visibility and current item follow the old shells', () => {
     const p = perms({ canOpenDropship: true, dropshipV2Ui: true });
@@ -145,10 +149,49 @@ describe('section menus (today\'s Dropship / Warehouse staff shells)', () => {
     expect(items.map((i) => i.label)).not.toContain('Shipping rates');
     expect(items.map((i) => i.label)).not.toContain('Fulfilment queue');
     expect(items.map((i) => i.label)).not.toContain('Import products');
-    const wh = sectionItems('warehouse', '/office/warehouse/b2b-shipments', perms({}));
-    expect(wh.map((i) => i.label)).toEqual(['B2B shipments', 'Client invoices']);
+    const wh = sectionItems('warehouse', '/office/warehouse/invoices', perms({}));
+    expect(wh.map((i) => i.label)).toEqual(['Client invoices']);
     expect(wh[0].current).toBe(true);
     expect(sectionItems('warehouse', '/office/warehouse', perms({ isAdmin: true })).map((i) => i.label)).toContain('Locations');
+  });
+  it('department homes: each moved screen is listed exactly once, under its new department, with its old rule', () => {
+    const everyone = perms({ isAdmin: true, warehouseMember: true, canOpenDropship: true, canSeeRates: true, canSeeFeesDuty: true, canEditDropship: true, canSeeSaas: true, dropshipV2Ui: true });
+    const all = (['dropship', 'warehouse', 'shipping'] as const).flatMap((s) => sectionItems(s, '/office', everyone).map((i) => ({ s, href: i.href, label: i.label })));
+    const moved: [string, 'shipping' | 'warehouse'][] = [
+      ['/office/shipping/rates', 'shipping'], ['/office/shipping/customs', 'shipping'], ['/office/shipping/carriers', 'shipping'],
+      ['/office/shipping/dispatch', 'shipping'], ['/office/shipping/b2b-shipments', 'shipping'], ['/office/warehouse/fees', 'warehouse'],
+    ];
+    for (const [href, s] of moved) expect(all.filter((i) => i.href === href).map((i) => i.s), href).toEqual([s]);
+    expect(all.some((i) => /\/office\/(dropship\/(rates|compliance|fees)|warehouse\/(carriers|dispatch|b2b-shipments))/.test(i.href))).toBe(false);
+    // the two "rates" screens are told apart by label
+    expect(all.find((i) => i.href === '/office/warehouse/rates')?.label).toBe('Client rates (3PL)');
+    expect(all.find((i) => i.href === '/office/shipping/rates')?.label).toBe('Shipping rates');
+
+    const labels = (s: 'warehouse' | 'shipping', p: OfficePerms) => sectionItems(s, '/office', p).map((i) => i.label);
+    // B2B shipments stays `open`; dispatch / carriers stay for warehouse members; rates / duty / fees keep the Dropshipping-menu rules
+    expect(labels('shipping', perms({}))).toEqual(['B2B shipments']);
+    expect(labels('shipping', perms({ warehouseMember: true }))).toEqual(['B2B shipments', 'Dispatch and freight', 'Carriers and rules']);
+    expect(labels('shipping', perms({ canSeeRates: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments']); // no dropship_v2_ui → no Dropshipping menu
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeRates: true }))).toEqual(['B2B shipments', 'Shipping rates']);
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments', 'Duty, tax and customs']);
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canOpenDropship: true }))).toEqual(['B2B shipments', 'Duty, tax and customs']);
+    expect(labels('warehouse', perms({ warehouseMember: true }))).not.toContain('Fees and plans');
+    expect(labels('warehouse', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['Fees and plans', 'Client invoices']);
+    expect(labels('warehouse', perms({ dropshipV2Ui: true, canOpenDropship: true, warehouseMember: true }))).toContain('Fees and plans');
+  });
+  it('the Shipping and Warehouse sidebar items still reach everyone who reached a moved screen from a menu', () => {
+    const item = (id: string, p: OfficePerms) => buildOfficeNav(p).groups.flatMap((g) => g.items).find((i) => i.id === id)!;
+    expect(currentNavId('/office/shipping/carriers')).toBe('shipping');
+    expect(currentNavId('/office/warehouse/fees')).toBe('warehouse');
+    expect(item('shipping', perms({ permissions: ['orders:view'] }))).toMatchObject({ hidden: false, href: '/office/shipping/b2b-shipments' });
+    expect(item('shipping', perms({ warehouseMember: true }))).toMatchObject({ hidden: false, href: '/office/shipping/dispatch' });
+    expect(item('shipping', perms({ dropshipV2Ui: true, canSeeRates: true }))).toMatchObject({ hidden: false, href: '/office/shipping/rates' });
+    expect(item('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toMatchObject({ hidden: false, href: '/office/shipping/customs' });
+    expect(item('shipping', perms({ canSeeRates: true, canSeeFeesDuty: true })).hidden).toBe(true);
+    expect(item('shipping', perms({ roles: ['support'] })).hidden).toBe(true);
+    expect(item('warehouse', perms({ permissions: ['warehouse:view'] }))).toMatchObject({ hidden: false, href: '/office/warehouse' });
+    expect(item('warehouse', perms({ dropshipV2Ui: true, canOpenDropship: true }))).toMatchObject({ hidden: false, href: '/office/warehouse/fees' });
+    expect(item('warehouse', perms({ canOpenDropship: true })).hidden).toBe(true);
   });
 });
 

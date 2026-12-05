@@ -170,7 +170,7 @@ test.afterAll(async () => {
 });
 
 test('Staff Fees › Shipping markup @1280 + 390: proposed by one person, approved by another', async ({ browser }) => {
-  const a = await staffPage(browser, staffA!, '/office/dropship/fees');
+  const a = await staffPage(browser, staffA!, '/office/warehouse/fees');
   const card = a.p.getByTestId('shipping-markup-card');
   await expect(card).toBeVisible();
   await expect(card.getByTestId('markup-current')).toContainText(`${Number(markupBefore ?? 10)}%`);
@@ -187,7 +187,7 @@ test('Staff Fees › Shipping markup @1280 + 390: proposed by one person, approv
   await bothWidths(a.p, 'ds16-markup-pending');
   await a.ctx.close();
 
-  const b = await staffPage(browser, staffB!, '/office/dropship/fees');
+  const b = await staffPage(browser, staffB!, '/office/warehouse/fees');
   const cardB = b.p.getByTestId('shipping-markup-card');
   await cardB.getByTestId('markup-approve').click();
   await expect(cardB.getByTestId('markup-msg')).toContainText('Approved');

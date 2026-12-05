@@ -137,7 +137,9 @@ export type FeesRatesDutyAccess = {
 };
 
 /**
- * Release 1 · EA-1 guard for /office/dropship/fees, /office/dropship/rates and /office/dropship/compliance. Open to
+ * Release 1 · EA-1 guard for /office/warehouse/fees, /office/shipping/rates and /office/shipping/customs (department homes;
+ * the name is historical — these screens are no longer under Dropship, and without dropship_v2_ui it still redirects to
+ * /office/dropship). Open to
  * 3PL & Shipping, Dropship, Finance, Support (read-only; no rate cards) and admin. The same rules are enforced again in
  * every database function.
  */

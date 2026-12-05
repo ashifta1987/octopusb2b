@@ -18,9 +18,9 @@ import {
   rejectFeeVersionAction,
   withdrawFeeVersionAction,
   withdrawMarkupAction,
-} from '@/app/office/dropship/fees/actions';
-import type { FeeVersion, FeesAccess } from '@/app/office/dropship/fees/fees-client';
-import type { MarkupPage } from '@/app/office/dropship/fees/markup-card';
+} from '@/app/office/warehouse/fees/actions';
+import type { FeeVersion, FeesAccess } from '@/app/office/warehouse/fees/fees-client';
+import type { MarkupPage } from '@/app/office/warehouse/fees/markup-card';
 import { FEE_STATUS_LABEL, FEE_STATUS_TONE, MARKUP_STATUS_TONE, usdOrUnknown } from '../_lib/dropship-core';
 import { DsFeedback, DsScrollRegion, InlineNotice, KeyValueList, SalesPageHead } from './ds-ods-ui';
 

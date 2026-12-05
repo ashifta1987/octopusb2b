@@ -57,16 +57,16 @@ test('replaces dropship-coming-soon.spec.ts:59 — ODS home Dropshipping card li
   await axe(page, 'ods /services/dropship @390');
 });
 
-test('replaces w7-retire.spec.ts:123 — ODS Services sidebar lists Shipping → /office/warehouse/b2b-shipments and Warehouse OS bar lists B2B shipments', async ({ page }) => {
+test('replaces w7-retire.spec.ts:123 — ODS Services sidebar lists Shipping → /office/shipping/b2b-shipments and the Shipping bar lists B2B shipments', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/dev/ui/screens/office-orders?state=list&role=finance');
   await waitForHydration(page);
-  await expect(page.getByTestId('office-sidebar').getByRole('link', { name: 'Shipping', exact: true })).toHaveAttribute('href', '/office/warehouse/b2b-shipments');
+  await expect(page.getByTestId('office-sidebar').getByRole('link', { name: 'Shipping', exact: true })).toHaveAttribute('href', '/office/shipping/b2b-shipments');
   await expect(page.locator('a[href="/office/shipping"]')).toHaveCount(0);
 
   await page.goto('/dev/ui/screens/office-b2b-shipments');
   await waitForHydration(page);
-  await expect(page.getByTestId('warehouse-sidebar').getByRole('link', { name: 'B2B shipments', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'B2B shipments', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test.describe('replaces dropship-coming-soon.spec.ts:140 — My account Dropshipping tile + tab when dropship_v2_ui is OFF @writes', () => {

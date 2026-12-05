@@ -46,8 +46,8 @@ test.afterAll(async () => {
 });
 
 test('Carriers › Test connection + magnets @1280 + 390', async ({ page }) => {
-  await staffLogin(page, staff!, '/office/warehouse/carriers');
-  await page.goto('/office/warehouse/carriers');
+  await staffLogin(page, staff!, '/office/shipping/carriers');
+  await page.goto('/office/shipping/carriers');
   const row = page.getByTestId(`wh-account-${accId}`);
   await expect(row).toContainText(ACC);
   await row.getByTestId(`wh-account-test-${accId}`).click();

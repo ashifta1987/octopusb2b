@@ -23,8 +23,8 @@ test.afterAll(async () => {
 
 test('duplicate proposal refused with a link; owner override activates and is shown as an override', async ({ page }) => {
   test.setTimeout(120_000);
-  await staffLogin(page, staff!, '/office/dropship/fees');
-  await page.goto('/office/dropship/fees');
+  await staffLogin(page, staff!, '/office/warehouse/fees');
+  await page.goto('/office/warehouse/fees');
   const form = page.getByTestId('propose-fee-form');
   await form.locator('input[name="note"]').fill('E2E owner override check (amounts unchanged)');
   await page.getByTestId('propose-fee-submit').click();

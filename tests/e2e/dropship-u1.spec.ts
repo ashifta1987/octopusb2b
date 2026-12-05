@@ -178,16 +178,17 @@ test('Staff UI kit (/office/dropship/ui-kit), role-filtered Staff shell at 1280p
 
   // Verify every staff menu route loads with its page header
   await page.setViewportSize({ width: 1280, height: 1000 });
-  const staffRoutes: [string, string][] = [
-    ['/office/dropship/compliance', 'Duty, tax and customs'],
-    ['/office/dropship/merchants', 'Merchants'],
-    ['/office/dropship/fees', 'Fees and plans'],
-    ['/office/dropship/health', 'System health'],
-    ['/admin/finance/saas', 'SaaS billing'],
+  // department homes: Duty, tax and customs moved to Shipping and Fees and plans to Warehouse (their own shells)
+  const staffRoutes: [string, string, string][] = [
+    ['/office/shipping/customs', 'Duty, tax and customs', 'shipping-staff-shell'],
+    ['/office/dropship/merchants', 'Merchants', 'dropship-staff-shell'],
+    ['/office/warehouse/fees', 'Fees and plans', 'warehouse-staff-shell'],
+    ['/office/dropship/health', 'System health', 'dropship-staff-shell'],
+    ['/admin/finance/saas', 'SaaS billing', 'dropship-staff-shell'],
   ];
-  for (const [route, heading] of staffRoutes) {
+  for (const [route, heading, shell] of staffRoutes) {
     await page.goto(route);
-    await expect(page.getByTestId('dropship-staff-shell')).toBeVisible();
+    await expect(page.getByTestId(shell)).toBeVisible();
     await expect(page.locator('h1')).toContainText(heading);
   }
   // Warehouse OS W7: the Fulfilment queue / Pack station placeholders are gone — those URLs open Warehouse OS (tests/e2e/w7-retire.spec.ts)

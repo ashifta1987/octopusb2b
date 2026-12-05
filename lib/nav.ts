@@ -61,8 +61,8 @@ export const OFFICE_NAV: NavSection[] = [
       { href: '/office/rfqs', label: 'RFQs & quotes', area: 'requests' },
       { href: '/office/services', label: 'Service requests', area: 'requests' },
       { href: '/office/orders', label: 'Orders', area: 'orders' },
-      // W7: the legacy Shipping screen is gone — B2B order shipping lives in Warehouse OS (same orders:view permission)
-      { href: '/office/warehouse/b2b-shipments', label: 'B2B shipments', area: 'orders' },
+      // W7: the legacy Shipping screen is gone — B2B order shipping (same orders:view permission) now lives in the Shipping department
+      { href: '/office/shipping/b2b-shipments', label: 'B2B shipments', area: 'orders' },
       { href: '/office/warehouse', label: 'Warehouse (3PL)', area: 'warehouse' },
       { href: '/office/turnkey/inspect', label: 'My inspections', area: 'turnkey_qc', action: 'edit' },
       { href: '/office/support', label: 'Support desk', area: 'support' },

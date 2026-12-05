@@ -4,8 +4,8 @@
  * 3PL (owner, 26 Nov 2026: "remove the old, follow the new"). /office/shipping and /request/3pl are next.config.ts redirects.
  */
 
-/** B2B Sourcing orders (orders → shipments, shipped by the supplier with the YunExpress B2B adapter) inside Warehouse OS. */
-export const B2B_SHIPMENTS_PATH = '/office/warehouse/b2b-shipments';
+/** B2B Sourcing orders (orders → shipments, shipped by the supplier with the YunExpress B2B adapter) — in the Shipping department since the department-homes move. */
+export const B2B_SHIPMENTS_PATH = '/office/shipping/b2b-shipments';
 export const WH_ORDERS_PATH = '/office/warehouse/orders';
 export const WH_PACK_PATH = '/office/warehouse/pack';
 export const WH_DROPSHIP_ORDERS_PATH = `${WH_ORDERS_PATH}?source=dropship`;

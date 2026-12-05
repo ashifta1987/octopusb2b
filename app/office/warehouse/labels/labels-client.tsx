@@ -196,7 +196,7 @@ function ParcelLabels({ labels, urls, filter, setFilter, whName }: {
         <DsInput label="Find" value={filter} onChange={(e) => setFilter(e.target.value)} containerClassName="w-[220px]" />
       </div>
       {shown.length === 0 ? (
-        <div className="px-5 py-4"><DsEmptyState icon="package" title="No parcel labels yet" description="Make labels for packed orders under Dispatch and freight." actionLabel="Open Dispatch and freight" actionHref="/office/warehouse/dispatch" actionIcon="truck" /></div>
+        <div className="px-5 py-4"><DsEmptyState icon="package" title="No parcel labels yet" description="Make labels for packed orders under Dispatch and freight." actionLabel="Open Dispatch and freight" actionHref="/office/shipping/dispatch" actionIcon="truck" /></div>
       ) : (
         <ul className="list-none m-0 p-0 max-h-[480px] overflow-y-auto" role="list" aria-label="Parcel labels" tabIndex={0}>
           {shown.map((l) => (

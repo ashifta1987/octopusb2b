@@ -256,7 +256,7 @@ export function PoolDetail({ data: d, canEdit }: { data: PoolDetailData; canEdit
                 ]}
               />
             ) : (
-              <p className="m-0 text-ods-small text-ods-slate">No active fee schedule. Set one in <DsInlineLink href="/office/dropship/fees">Fees and plans</DsInlineLink>.</p>
+              <p className="m-0 text-ods-small text-ods-slate">No active fee schedule. Set one in <DsInlineLink href="/office/warehouse/fees">Fees and plans</DsInlineLink>.</p>
             )}
           </Panel>
 

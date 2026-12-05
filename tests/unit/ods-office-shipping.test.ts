@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { STATUS_NAMES } from '@octopus/ui/status';
 import {
   applyShippingAccess, b2bShippingAccess, b2bView, billedTo, carrierStatusText, orderLink, shipmentColumnIds, shipmentStatusName, validateParcel, type ShipmentRow,
-} from '@/app/ods/office/warehouse/b2b-shipments/_lib/shipping-core';
+} from '@/app/ods/office/shipping/b2b-shipments/_lib/shipping-core';
 import { exportHref, geoHref, isMixed, pct, periodDays, share, topCities, topRegion, type GeoCountryRow } from '@/app/ods/admin/geography/_lib/geography-core';
 
 const src = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
@@ -66,7 +66,7 @@ describe('ODS T9 B2B shipments · statuses and helpers', () => {
     expect(orderLink({ order: null, dropshipOrder: null, isDropship: false }, true, pf)).toEqual({ label: '—', href: null });
   });
   it('the page keeps today\'s guard, RPCs and actions', () => {
-    const page = src('app/ods/office/warehouse/b2b-shipments/page.tsx');
+    const page = src('app/ods/office/shipping/b2b-shipments/page.tsx');
     expect(page).toMatch(/^\/\/ ODS T9/);
     expect(page).toContain("requireStaff('orders', 'view', B2B_SHIPMENTS_PATH)");
     expect(page).toContain("rpc('get_shipment_rates'");

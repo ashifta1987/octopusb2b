@@ -3,11 +3,11 @@ import type { OfficePerms } from '@/app/ods/office/_lib/nav';
 import { sanitizeCatalogReviewForRole } from '@/app/ods/office/dropship/_lib/dropship-core';
 import type { CatalogProductRow, CatalogSupplierOption } from '@/app/ods/office/dropship/_components/catalog-screen';
 import type { ReviewProductPayload } from '@/app/office/dropship/catalog-review-drawer';
-import type { CustomsPolicy, DataCompleteness, DutyEntry, DutyVersion } from '@/app/office/dropship/compliance/compliance-client';
-import type { FeeVersion } from '@/app/office/dropship/fees/fees-client';
-import type { MarkupPage } from '@/app/office/dropship/fees/markup-card';
+import type { CustomsPolicy, DataCompleteness, DutyEntry, DutyVersion } from '@/app/office/shipping/customs/compliance-client';
+import type { FeeVersion } from '@/app/office/warehouse/fees/fees-client';
+import type { MarkupPage } from '@/app/office/warehouse/fees/markup-card';
 import type { StaffAccessRequestItem, StaffMerchantItem } from '@/app/office/dropship/merchants/merchants-client';
-import type { RateCard, RateImport } from '@/app/office/dropship/rates/rates-client';
+import type { RateCard, RateImport } from '@/app/office/shipping/rates/rates-client';
 import type { StaffDropshipRequest } from '@/app/office/dropship/requests/requests-staff-client';
 import type { ApprovalDetail, ApprovalsPage, DocsPage, InvoicesPage, PartnersPage, StaffSuppliers } from '@/lib/dropship-ds14';
 import type { StaffBoard } from '@/lib/dropship-problems';
@@ -20,9 +20,9 @@ export const DS_FIXTURE_SCREENS = [
   ['catalog-review', 'Products + Review', '/office/dropship'],
   ['merchants', 'Merchants', '/office/dropship/merchants'],
   ['requests', 'Product requests', '/office/dropship/requests'],
-  ['compliance', 'Duty & customs', '/office/dropship/compliance'],
-  ['rates', 'Shipping rates', '/office/dropship/rates'],
-  ['fees', 'Fees & plans', '/office/dropship/fees'],
+  ['compliance', 'Duty & customs', '/office/shipping/customs'],
+  ['rates', 'Shipping rates', '/office/shipping/rates'],
+  ['fees', 'Fees & plans', '/office/warehouse/fees'],
   ['problems', 'Order problems', '/office/dropship/problems'],
   ['approvals', 'Supplier approvals', '/office/dropship/approvals'],
   ['suppliers', 'Suppliers', '/office/dropship/suppliers'],

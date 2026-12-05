@@ -20,8 +20,8 @@ import { COLLECTION_NO_LABEL_REASON, collectionOrderCodes } from '@/lib/warehous
  */
 export type W4Result = { ok: boolean; message?: string; error?: string; data?: unknown };
 const fail = (m: string): W4Result => ({ ok: false, error: cleanDbError(m) });
-const CARRIERS_PATH = '/office/warehouse/carriers';
-const DISPATCH = '/office/warehouse/dispatch';
+const CARRIERS_PATH = '/office/shipping/carriers';
+const DISPATCH = '/office/shipping/dispatch';
 const LABELS = '/office/warehouse/labels';
 const ORDERS = '/office/warehouse/orders';
 const done = (message: string, paths: string[], data?: unknown, code?: string): W4Result => {

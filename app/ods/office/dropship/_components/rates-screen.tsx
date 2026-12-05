@@ -25,8 +25,8 @@ import {
   type PreviewRow,
   type RateRow,
   type TestQuoteRow,
-} from '@/app/office/dropship/rates/actions';
-import type { RateCard, RateImport, RatesAccess } from '@/app/office/dropship/rates/rates-client';
+} from '@/app/office/shipping/rates/actions';
+import type { RateCard, RateImport, RatesAccess } from '@/app/office/shipping/rates/rates-client';
 import { countryName } from '../_lib/dropship-core';
 import { DsFeedback, DsScrollRegion, InlineNotice, KeyValueList, SalesPageHead } from './ds-ods-ui';
 

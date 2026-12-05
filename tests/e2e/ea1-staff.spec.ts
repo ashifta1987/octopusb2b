@@ -11,7 +11,7 @@ import { assertStagingOrThrow, assertStagingDatabase } from '../../scripts/lib-s
  *  2. Duty: a Dropship editor drafts an entry (Verify); they can't confirm their own entry; Finance confirms; the draft
  *     is sent for approval; the preparer can't publish; Finance sends it back with a reason (nothing is published, so
  *     the staging duty table is untouched). The draft is deleted afterwards.
- *  3. Support: no Shipping rates in the menu, /office/dropship/rates is forbidden, fees and duty are read-only.
+ *  3. Support: no Shipping rates in the menu, /office/shipping/rates is forbidden, fees and duty are read-only.
  *  4. axe (serious/critical) clean on rates, duty and fees at 1280 px and 390 px.
  * Everything created here is removed in afterAll (cards of carrier "ea1e2e", their imports, the duty draft).
  */
@@ -88,10 +88,11 @@ test.afterAll(async () => {
 });
 
 test('EA-1 rate cards: price list → second person approves → live; test quote; deactivate needs a reason', async ({ page, browser }) => {
-  await staffLogin(page, wh!, '/office/dropship/rates');
-  await page.goto('/office/dropship/rates');
+  await staffLogin(page, wh!, '/office/shipping/rates');
+  await page.goto('/office/shipping/rates');
   await expect(page.locator('h1')).toContainText('Shipping rates');
-  await expect(page.getByTestId('dropship-staff-sidebar').getByRole('link', { name: 'Shipping rates' })).toHaveAttribute('aria-current', 'page');
+  // department homes: Shipping rates is in the Shipping department menu
+  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'Shipping rates' })).toHaveAttribute('aria-current', 'page');
 
   const csv = [
     'carrier_code,method,carrier_service_code,service_label,country,base_usd,per_100g_usd,step_g,max_weight_g,volumetric_divisor,days_min,days_max,battery,liquid,magnet,powder,fuel_pct,remote_area_fee_usd',
@@ -129,8 +130,8 @@ test('EA-1 rate cards: price list → second person approves → live; test quot
   const ctx = await browser.newContext();
   const p2 = await ctx.newPage();
   try {
-    await staffLogin(p2, ds!, '/office/dropship/rates');
-    await p2.goto('/office/dropship/rates');
+    await staffLogin(p2, ds!, '/office/shipping/rates');
+    await p2.goto('/office/shipping/rates');
     const w2 = p2.getByTestId('rate-waiting');
     await w2.getByRole('button', { name: 'Approve' }).first().click();
     await expect(p2.getByTestId('rates-msg')).toContainText('Approved and published: 2 new');
@@ -165,8 +166,8 @@ test('EA-1 rate cards: price list → second person approves → live; test quot
 });
 
 test('EA-1 duty: own entry can’t be confirmed; Finance confirms; preparer can’t publish; sent back with a reason', async ({ page, browser }) => {
-  await staffLogin(page, ds!, '/office/dropship/compliance');
-  await page.goto('/office/dropship/compliance');
+  await staffLogin(page, ds!, '/office/shipping/customs');
+  await page.goto('/office/shipping/customs');
   await expect(page.locator('h1')).toContainText('Duty, tax and customs');
   await page.getByTestId('duty-new-version').click();
   await expect(page.getByTestId('duty-draft')).toBeVisible({ timeout: 15_000 });
@@ -199,8 +200,8 @@ test('EA-1 duty: own entry can’t be confirmed; Finance confirms; preparer can�
   const ctx = await browser.newContext();
   const p2 = await ctx.newPage();
   try {
-    await staffLogin(p2, fin!, '/office/dropship/compliance');
-    await p2.goto('/office/dropship/compliance');
+    await staffLogin(p2, fin!, '/office/shipping/customs');
+    await p2.goto('/office/shipping/customs');
     await p2.getByTestId('duty-confirm-QA-default').click();
     await expect(p2.getByTestId('duty-entry-QA-default')).toContainText('Confirmed');
 
@@ -231,26 +232,28 @@ test('EA-1 duty: own entry can’t be confirmed; Finance confirms; preparer can�
 });
 
 test('EA-1 Support: no rate cards; fees and duty read-only', async ({ page }) => {
-  await staffLogin(page, sup!, '/office/dropship/fees');
-  await page.goto('/office/dropship/fees');
+  await staffLogin(page, sup!, '/office/warehouse/fees');
+  await page.goto('/office/warehouse/fees');
   await expect(page.locator('h1')).toContainText('Fees and plans');
   // DS16 added the shipping-markup card, which also says "Read only" for Support: both cards are read-only
   await expect(page.getByText('Read only').first()).toBeVisible();
   await expect(page.getByTestId('propose-fee')).toHaveCount(0);
-  await expect(page.getByTestId('dropship-staff-sidebar').getByRole('link', { name: 'Shipping rates' })).toHaveCount(0);
-  await page.goto('/office/dropship/compliance');
+  await page.goto('/office/shipping/customs');
+  // department homes: Support sees Duty, tax and customs but never Shipping rates in the Shipping menu
+  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'Duty, tax and customs' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'Shipping rates' })).toHaveCount(0);
   // DS16 added the shipping-markup card, which also says "Read only" for Support: both cards are read-only
   await expect(page.getByText('Read only').first()).toBeVisible();
   await expect(page.getByTestId('duty-new-version')).toHaveCount(0);
-  await page.goto('/office/dropship/rates');
+  await page.goto('/office/shipping/rates');
   await expect(page).toHaveURL(/\/forbidden/);
 });
 
 test('EA-1 axe: rates, duty and fees at 1280 px and 390 px', async ({ page }) => {
-  await staffLogin(page, ds!, '/office/dropship/rates');
+  await staffLogin(page, ds!, '/office/shipping/rates');
   for (const [w, h] of [[1280, 1000], [390, 844]] as const) {
     await page.setViewportSize({ width: w, height: h });
-    for (const route of ['/office/dropship/rates', '/office/dropship/compliance', '/office/dropship/fees', '/office/dropship/requests']) {
+    for (const route of ['/office/shipping/rates', '/office/shipping/customs', '/office/warehouse/fees', '/office/dropship/requests']) {
       await page.goto(route);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.locator('h1').filter({ visible: true })).toHaveCount(1);

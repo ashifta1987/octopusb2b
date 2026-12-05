@@ -74,7 +74,7 @@ test('product editor: shipping is chosen per order; routes never block; Collecti
   for (const b of await page.locator('[data-testid^="wh-self-ship-"]').all()) await expect(b).toContainText('Self ship');
 
   // Dispatch still loads with the collection check (any collection order there carries the badge and no "Make label")
-  await page.goto('/office/warehouse/dispatch');
+  await page.goto('/office/shipping/dispatch');
   await expect(page.getByTestId('wh-label-queue')).toBeVisible();
   for (const badge of await page.locator('[data-testid^="wh-collection-badge-"]').all()) {
     await expect(badge).toHaveText('Collection — no label');
