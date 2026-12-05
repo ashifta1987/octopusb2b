@@ -57,5 +57,5 @@ test('dropship product: "Fix at source" links to its Sourcing item', async ({ pa
   test.skip(!linkedDs, 'no dropship product linked to a Sourcing item on staging');
   await staffLogin(page, staff!, `/office/dropship/${linkedDs!.id}`);
   await page.goto(`/office/dropship/${linkedDs!.id}`);
-  await expect(page.getByTestId('fix-at-source')).toHaveAttribute('href', `/office/products/${linkedDs!.source}/shipping`);
+  await expect(page.locator('main:visible').getByTestId('fix-at-source')).toHaveAttribute('href', `/office/products/${linkedDs!.source}/shipping`);
 });

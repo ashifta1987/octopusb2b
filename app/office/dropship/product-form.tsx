@@ -103,6 +103,11 @@ export type InitialProductData = {
   origin_country: string;
   hs_code: string;
   hs_verified: boolean;
+  /** 302: the tariff check that applies — confirmed on this item / inherited from the Sourcing item / needed */
+  hs_attestation?: {
+    state: 'confirmed' | 'inherited' | 'needed'; code: string | null; by_name?: string | null; at?: string | null;
+    on?: 'item_master' | 'this_product'; source_sku?: string | null; shared_item?: boolean; local_override?: boolean; code_source?: string | null;
+  } | null;
   has_battery: boolean;
   has_liquid: boolean;
   has_magnet: boolean;
@@ -236,6 +241,9 @@ export function DropshipProductForm({
   const [originCountry, setOriginCountry] = useState(initial.origin_country);
   const [hsCode, setHsCode] = useState(initial.hs_code);
   const [hsVerified, setHsVerified] = useState(initial.hs_verified);
+  // 302: when the code on screen is the one already checked (here or on the Sourcing item) there is nothing to tick again
+  const att = initial.hs_attestation ?? null;
+  const hsAttested = Boolean(att && (att.state === 'confirmed' || att.state === 'inherited') && att.code && hsCode.trim() === att.code);
   const [hasBattery, setHasBattery] = useState(initial.has_battery);
   const [hasLiquid, setHasLiquid] = useState(initial.has_liquid);
   const [hasMagnet, setHasMagnet] = useState(initial.has_magnet);
@@ -488,7 +496,7 @@ export function DropshipProductForm({
       label: physOk ? 'Weight, box size, origin' : 'Weight, box size, or origin missing',
     });
 
-    const hsOk = Boolean(hsCode.trim()) && hsVerified;
+    const hsOk = Boolean(hsCode.trim()) && (hsVerified || hsAttested);
     if (!hsOk) blockers.push('HS code not checked');
     checks.push({
       key: 'hs_verified',
@@ -665,7 +673,8 @@ export function DropshipProductForm({
       visible_to_org_id: visibleToOrgId || null,
       origin_country: originCountry.trim() ? originCountry.trim().toUpperCase() : null,
       hs_code: hsCode.trim() || null,
-      hs_verified: hsVerified,
+      // an inherited / existing check is never re-written (re-ticking would re-sign it as this user; unticking would revoke it)
+      hs_verified: hsAttested ? undefined : hsVerified,
       has_battery: hasBattery,
       has_liquid: hasLiquid,
       has_magnet: hasMagnet,
@@ -1292,7 +1301,9 @@ export function DropshipProductForm({
                 </label>
                 <input
                   id="f-hs"
-                  disabled={!canEdit}
+                  // 302: a linked product uses its Sourcing item's code (no hand-typed local override — it would be replaced by the
+                  // Sourcing code on the next load); correct it at source, or apply a suggestion below (written to the item master)
+                  disabled={!canEdit || t1Locked}
                   value={hsCode}
                   onChange={(e) => {
                     setHsCode(e.target.value);
@@ -1435,17 +1446,39 @@ export function DropshipProductForm({
               </div>
             ) : null}
 
-            <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
-              <input
-                type="checkbox"
-                disabled={!canEdit || !hsCode.trim()}
-                checked={hsVerified}
-                onChange={(e) => setHsVerified(e.target.checked)}
-                className="w-4 h-4 accent-ink"
-                data-testid="input-hs-verified"
-              />
-              <span>I checked this HS code against the tariff</span>
-            </label>
+            {hsAttested ? (
+              <p className="m-0 flex items-center gap-2 min-h-[44px] text-[14px] text-ok" data-testid="hs-attested">
+                <DsIcon name="check" size={16} />
+                <span>
+                  {att!.on === 'this_product' ? 'Checked against the tariff for this product' : 'Confirmed on the item master'}
+                  {att!.by_name ? ` by ${att!.by_name}` : ''}{att!.at ? ` on ${new Date(att!.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}
+                  {att!.state === 'inherited' && att!.source_sku ? ` (Sourcing item ${att!.source_sku})` : ''}
+                </span>
+              </p>
+            ) : (
+              <div className="grid gap-1">
+                <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!canEdit || !hsCode.trim()}
+                    checked={hsVerified}
+                    onChange={(e) => setHsVerified(e.target.checked)}
+                    className="w-4 h-4 accent-ink"
+                    data-testid="input-hs-verified"
+                  />
+                  <span>I checked this HS code against the tariff</span>
+                </label>
+                {att && hsCode.trim() ? (
+                  <p className="m-0 text-[12px] text-muted" data-testid="hs-source-note">
+                    {att.local_override
+                      ? `This product's code differs from its Sourcing item${att.source_sku ? ` (${att.source_sku})` : ''}, so it needs its own check — the Sourcing item's check never carries over to a different code.`
+                      : att.source_sku
+                        ? `Code from Sourcing item ${att.source_sku}${att.shared_item ? ' — this is the same record, so ticking here checks it for every product linked to it' : ''}. Not yet checked against the tariff${att.code_source === 'manual' ? ' (“confirmed” in Sourcing only means a person typed it)' : ''}.`
+                        : 'Not yet checked against the tariff.'}
+                  </p>
+                ) : null}
+              </div>
+            )}
 
             <fieldset className="border-0 m-0 p-0">
               <legend className="ds-label">Restricted goods &amp; packaging</legend>

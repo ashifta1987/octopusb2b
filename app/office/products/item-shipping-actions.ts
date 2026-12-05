@@ -47,3 +47,16 @@ export async function saveItemShippingAction(itemId: string, productId: string |
   }
   return r;
 }
+
+/** 302: check the HS code against the tariff AT SOURCE — every product using this item (same code) then passes without a second tick. */
+export async function attestItemHsAction(itemId: string, productId: string | null, code: string): Promise<{ ok: boolean; error?: string }> {
+  await requireStaff('products', 'edit', '/office/products');
+  if (!Uuid.safeParse(itemId).success) return { ok: false, error: 'Unknown item.' };
+  if (code.replace(/\D/g, '').length < 6) return { ok: false, error: 'Only a declarable code (6+ digits) can be checked against the tariff.' };
+  const sb = await createClient();
+  const { error } = await sb.rpc('verify_item_hs_code', { p_item_id: itemId, p_hs_code: null, p_note: 'Checked against the tariff on the item master' });
+  if (error) return { ok: false, error: clean(error.message) };
+  if (productId) revalidatePath(`/office/products/${productId}/shipping`);
+  revalidatePath('/office/dropship', 'layout');
+  return { ok: true };
+}

@@ -8,13 +8,15 @@ import { useState, useTransition } from 'react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
-import { checkItemShippingAction, saveItemShippingAction, type CheckResult, type ItemInput } from '@/app/office/products/item-shipping-actions';
+import { attestItemHsAction, checkItemShippingAction, saveItemShippingAction, type CheckResult, type ItemInput } from '@/app/office/products/item-shipping-actions';
 
 type Key = keyof ItemInput;
 export type ItemShippingData = {
   productId: string; itemId: string; sku: string | null; title: string;
   current: Record<Key, string>;
   supplierText: Partial<Record<Key, string | null>>;
+  /** 302: the tariff check of the CURRENT HS code (a new code is a new declaration) */
+  tariff: { checked: boolean; by: string | null; at: string | null };
   currentProblems: string[]; currentWarnings: string[];
   affected: { id: string; model_no: string | null; title: string; status: string }[];
   history: { id: string; field: string; old: string | null; new: string | null; raw: string | null; reason: string; affected: number; by: string; at: string }[];
@@ -84,6 +86,33 @@ export function ItemShippingScreen({ data }: { data: ItemShippingData }) {
             </Field>
           ))}
         </div>
+      </section>
+
+      <section className="rounded-ods-card border border-ods-line bg-white p-4 grid gap-2" data-testid="item-hs-tariff">
+        <h2 className="m-0 text-ods-h3 font-bold text-ods-navy">HS code check</h2>
+        {data.tariff.checked ? (
+          <p className="m-0 text-ods-small text-ods-success" data-testid="item-hs-checked">
+            {data.current.hs_code} checked against the tariff{data.tariff.by ? ` by ${data.tariff.by}` : ''}{data.tariff.at ? ` on ${fmt(data.tariff.at)}` : ''}. Every dropship product using this code inherits it — no second tick.
+          </p>
+        ) : (
+          <div className="grid gap-2">
+            <p className="m-0 text-ods-small text-ods-slate">
+              {data.current.hs_code ? `${data.current.hs_code} is not yet checked against the tariff. Linked dropship products can’t be published until it is (or each checks it itself).` : 'No HS code yet.'}
+            </p>
+            {data.current.hs_code && data.current.hs_code.replace(/\D/g, '').length >= 6 ? (
+              <div>
+                <Button variant="secondary" disabled={pending || form.hs_code.trim() !== data.current.hs_code.trim()} data-testid="item-hs-attest"
+                  onClick={() => start(async () => {
+                    const r = await attestItemHsAction(data.itemId, data.productId, data.current.hs_code);
+                    setMsg(r.ok ? { ok: true, text: 'HS code checked against the tariff.' } : { ok: false, text: r.error ?? 'Not saved.' });
+                    if (r.ok) router.refresh();
+                  })}>
+                  I checked this HS code against the tariff
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )}
       </section>
 
       <section className="rounded-ods-card border border-ods-line bg-white p-4 grid gap-2" data-testid="item-shipping-check" aria-live="polite">

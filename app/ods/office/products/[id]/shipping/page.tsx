@@ -28,11 +28,13 @@ async function Content({ params }: { params: Params }) {
   const p = src as Src | null;
   if (!p) notFound();
   const im = p.item;
-  const [{ data: history }, { data: check }] = await Promise.all([
+  const [{ data: history }, { data: check }, { data: tariff }] = await Promise.all([
     sb.from('item_master_changes').select('id, field, old_value, new_value, raw_input, reason, affected_products, changed_by, changed_at')
       .eq('item_id', p.item_id).order('changed_at', { ascending: false }).limit(200),
     sb.rpc('im_shipping_check', { p_item: p.item_id, p_input: {} }),
+    sb.from('item_master').select('hs_code, hs_verified, hs_verified_code, hs_verified_at, hs_verified_by').eq('id', p.item_id).maybeSingle(),
   ]);
+  const checkedBy = tariff?.hs_verified_by ? (await sb.from('profiles').select('full_name').eq('id', tariff.hs_verified_by as string).maybeSingle()).data?.full_name ?? 'Staff' : null;
   const people = [...new Set((history ?? []).map((h) => h.changed_by).filter(Boolean))] as string[];
   const { data: profs } = people.length ? await sb.from('profiles').select('id, full_name').in('id', people) : { data: [] as { id: string; full_name: string | null }[] };
   const name = new Map((profs ?? []).map((x) => [x.id as string, (x.full_name as string | null) ?? 'Staff']));
@@ -54,6 +56,9 @@ async function Content({ params }: { params: Params }) {
       moq: p.moq != null ? String(p.moq) : '',
     },
     supplierText: p.supplier_text,
+    tariff: tariff?.hs_verified && tariff.hs_verified_code === tariff.hs_code
+      ? { checked: true, by: (checkedBy as string | null) ?? null, at: (tariff.hs_verified_at as string | null) ?? null }
+      : { checked: false, by: null, at: null },
     currentProblems: c.errors ?? [],
     currentWarnings: c.warnings ?? [],
     affected: c.affected_products ?? [],

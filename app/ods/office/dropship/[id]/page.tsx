@@ -172,6 +172,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     origin_country: primaryIm?.origin_country ? String(primaryIm.origin_country).trim() : p.origin_country ? String(p.origin_country).trim() : '',
     hs_code: primaryIm?.hs_code ? String(primaryIm.hs_code) : '',
     hs_verified: Boolean(primaryIm?.hs_verified),
+    hs_attestation: ((await sb.rpc('ds_hs_attestation_for_product', { p_product: id })).data ?? null) as InitialProductData['hs_attestation'],
     has_battery: Boolean(primaryIm?.has_battery),
     has_liquid: Boolean(primaryIm?.has_liquid),
     has_magnet: Boolean(primaryIm?.has_magnet),
