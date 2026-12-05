@@ -158,3 +158,100 @@ begin
 end $$;
 revoke all on function public.pp_allocate_moq(uuid, integer) from public, anon;
 grant execute on function public.pp_allocate_moq(uuid, integer) to authenticated, service_role;
+
+-- ───────── quote privacy: an unapproved quote is never readable by the merchant ─────────
+-- The draft (cost, quantity, terms) waits in pending_quote — not granted to signed-in users — and is copied onto the pool only
+-- when it is approved. Staff read the draft through pp_pending_quote(). A re-quote while the approval is pending updates that
+-- approval's amount (request_approval would otherwise return the old one unchanged).
+alter table public.private_pools add column if not exists pending_quote jsonb;
+revoke select on public.private_pools from authenticated;
+grant select (id, code, merchant_id, variant_id, sourcing_product_id, status, requested_qty, wants_branding, target_market, request_note,
+              agreed_unit_cost_cents, agreed_qty, brand_project_id, moq_pool_id, exclusive, storage_free_until, created_by, created_at, updated_at,
+              closed_at, assigned_to, due_at, storage_free_days, storage_terms, abandonment_clause, fee_version_id, quote_note, quoted_at, quoted_by,
+              approval_id) on public.private_pools to authenticated;
+
+create or replace function public.pp_quote(p_pool uuid, p_unit_cost_cents bigint, p_qty integer, p_free_days integer,
+                                           p_storage_terms text, p_abandonment text, p_note text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  pp public.private_pools;
+  v_total bigint;
+  v_appr jsonb;
+  v_pending uuid;
+  v_fee uuid := (select id from public.fee_versions where status = 'active' order by created_at desc limit 1);
+  v_reason text;
+begin
+  perform public.pp_staff_guard();
+  select * into pp from public.private_pools where id = p_pool for update;
+  if pp.id is null then raise exception 'NOT_FOUND'; end if;
+  if pp.status not in ('requested', 'quoted') then raise exception 'NOT_QUOTABLE: this pool is %', pp.status; end if;
+  if p_unit_cost_cents is null or p_unit_cost_cents <= 0 then raise exception 'INVALID_COST: enter the unit cost at this volume'; end if;
+  if p_qty is null or p_qty <= 0 then raise exception 'INVALID_QTY: enter the quantity'; end if;
+  if p_free_days is null or p_free_days < 0 then raise exception 'INVALID_FREE_DAYS: enter the free storage period in days (0 or more)'; end if;
+  if length(btrim(coalesce(p_abandonment, ''))) < 10 then raise exception 'ABANDONMENT_REQUIRED: write the abandonment clause'; end if;
+  v_total := p_unit_cost_cents * p_qty;
+  v_reason := format('Private pool %s: %s units at %s', pp.code, p_qty, public.ds_order_usd(p_unit_cost_cents));
+  update public.private_pools
+     set pending_quote = jsonb_build_object('unit_cost_cents', p_unit_cost_cents, 'qty', p_qty, 'free_days', p_free_days,
+                           'storage_terms', nullif(btrim(coalesce(p_storage_terms, '')), ''), 'abandonment', btrim(p_abandonment),
+                           'fee_version_id', v_fee, 'note', nullif(btrim(coalesce(p_note, '')), ''), 'by', auth.uid(), 'at', now()),
+         updated_at = now()
+   where id = pp.id;
+  select id into v_pending from public.approvals where service = 'dropship' and ref_type = 'private_pool' and ref_id = pp.id::text and status = 'pending';
+  if v_pending is not null then
+    update public.approvals set amount_cents = v_total, reason = v_reason where id = v_pending;   -- re-quote: the approver sees the new amount
+  end if;
+  v_appr := public.request_approval(pp.merchant_id, 'dropship', 'private_pool', pp.id::text, v_total, null, v_reason);
+  update public.private_pools set approval_id = (v_appr ->> 'id')::uuid where id = pp.id;
+  if v_appr ->> 'status' = 'approved' then perform public.pp_mark_quoted(pp.id); end if;
+  perform write_audit('private_pool.quoted', 'private_pools', pp.id::text, jsonb_build_object('total_cents', v_total, 'approval', v_appr));
+  return jsonb_build_object('ok', true, 'total_cents', v_total, 'approval', v_appr, 'status', (select status from public.private_pools where id = pp.id));
+end $$;
+
+create or replace function public.pp_mark_quoted(p_pool uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  pp public.private_pools;
+  q jsonb;
+begin
+  select * into pp from public.private_pools where id = p_pool and status in ('requested', 'quoted') for update;
+  if pp.id is null then return; end if;
+  q := pp.pending_quote;
+  update public.private_pools
+     set status = 'quoted', quoted_at = now(),
+         agreed_unit_cost_cents = coalesce((q ->> 'unit_cost_cents')::bigint, agreed_unit_cost_cents), agreed_qty = coalesce((q ->> 'qty')::int, agreed_qty),
+         storage_free_days = coalesce((q ->> 'free_days')::int, storage_free_days), storage_terms = case when q is null then storage_terms else q ->> 'storage_terms' end,
+         abandonment_clause = coalesce(q ->> 'abandonment', abandonment_clause), fee_version_id = coalesce((q ->> 'fee_version_id')::uuid, fee_version_id),
+         quote_note = case when q is null then quote_note else q ->> 'note' end, quoted_by = coalesce((q ->> 'by')::uuid, quoted_by),
+         pending_quote = null, updated_at = now()
+   where id = pp.id
+  returning * into pp;
+  perform public.ds_notify(pp.merchant_id, null, 'Your private dropshipping quote is ready',
+    format('%s units at %s each, %s in total. Accept it to receive the stock purchase invoice.', pp.agreed_qty,
+           public.ds_order_usd(pp.agreed_unit_cost_cents), public.ds_order_usd(pp.agreed_unit_cost_cents * pp.agreed_qty)),
+    '/account/dropship/private-stock', 'pp-quoted:' || pp.id || ':' || coalesce(pp.approval_id::text, ''));
+end $$;
+
+create or replace function public.pp_pending_quote(p_pool uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.pp_staff_guard();
+  return (select pending_quote from public.private_pools where id = p_pool);
+end $$;
+revoke all on function public.pp_pending_quote(uuid) from public, anon;
+grant execute on function public.pp_pending_quote(uuid) to authenticated, service_role;
+
+-- the merchant's own private stock on hand (per product), for their Private stock page
+create or replace function public.pp_my_private_stock()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('variant_id', v.id, 'model_no', v.model_no, 'title', p.title,
+                                               'on_hand', coalesce(b.on_hand, 0), 'reserved', coalesce(b.reserved, 0)) order by p.title), '[]'::jsonb)
+    from public.stock_owners so
+    join public.dropship_variants v on v.private_owner_id = so.id and v.pool_kind = 'private'
+    join public.dropship_products p on p.id = v.product_id
+    left join lateral (select sum(on_hand_qty)::int on_hand, sum(reserved_qty)::int reserved from public.warehouse_stock_owners w
+                        where w.item_id = v.item_id and w.owner_id = so.id) b on true
+   where so.kind = 'merchant' and so.org_id = public.dropship_merchant_org()
+$$;
+revoke all on function public.pp_my_private_stock() from public, anon;
+grant execute on function public.pp_my_private_stock() to authenticated, service_role;

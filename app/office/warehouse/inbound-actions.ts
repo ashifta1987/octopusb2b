@@ -103,11 +103,16 @@ export type StockItemHit = {
   item_id: string; sku_id: string | null; model_no: string; title: string | null; options: Record<string, string> | null;
   product_status?: string; barcode?: string | null;
 };
-export async function searchStockItemsAction(orgId: string | null, q: string): Promise<{ ok: boolean; hits: StockItemHit[]; error?: string }> {
+export async function searchStockItemsAction(
+  orgId: string | null, q: string, ownerId: string | null = null,
+): Promise<{ ok: boolean; hits: StockItemHit[]; error?: string }> {
   await requireWarehouseStaff(`${INBOUND}/new`);
   if (q.trim().length < 2) return { ok: true, hits: [] };
   const sb = await createClient();
-  const { data, error } = await sb.rpc('wh_stock_item_search', { p_org: orgId, p_q: q.trim() });
+  // 298: a merchant's private stock is searched by its stock owner (only that merchant's private products)
+  const { data, error } = ownerId
+    ? await sb.rpc('wh_stock_item_search_owner', { p_owner: ownerId, p_q: q.trim() })
+    : await sb.rpc('wh_stock_item_search', { p_org: orgId, p_q: q.trim() });
   if (error) return { ok: false, hits: [], error: cleanDbError(error.message) };
   return { ok: true, hits: (data ?? []) as StockItemHit[] };
 }
@@ -117,7 +122,7 @@ export async function searchStockItemsAction(orgId: string | null, q: string): P
  * created only when the delivery is counted in.
  */
 export async function createStockNoticeAction(f: {
-  warehouse: string; orgId: string | null; supplierRef: string; expectedDate: string;
+  warehouse: string; orgId: string | null; ownerId?: string | null; supplierRef: string; expectedDate: string;
   lines: { itemId: string; skuId: string | null; qty: number; cartons: number }[];
 }): Promise<InResult> {
   await requireWarehouseStaff(`${INBOUND}/new`);
@@ -127,14 +132,24 @@ export async function createStockNoticeAction(f: {
   if (f.lines.some((l) => !Number.isInteger(l.qty) || l.qty <= 0)) return { ok: false, error: 'Every line needs a quantity above 0.' };
   if (f.lines.some((l) => !Number.isInteger(l.cartons) || l.cartons < 0)) return { ok: false, error: 'Cartons must be a whole number (0 or more).' };
   if (f.lines.reduce((s, l) => s + l.cartons, 0) === 0) return { ok: false, error: 'Enter how many cartons are coming on at least one line.' };
+  if (f.orgId && f.ownerId) return { ok: false, error: 'Choose one stock owner.' };
   const sb = await createClient();
-  const { data, error } = await sb.rpc('wh_staff_create_asn', {
-    p_warehouse: f.warehouse,
-    p_org: f.orgId,
-    p_supplier_ref: f.supplierRef.trim() || null,
-    p_expected_date: f.expectedDate,
-    p_lines: f.lines.map((l) => (f.orgId ? { sku_id: l.skuId, qty: l.qty, cartons: l.cartons } : { item_id: l.itemId, qty: l.qty, cartons: l.cartons })),
-  });
+  const { data, error } = f.ownerId
+    // 298: a merchant's private stock — the notice records the merchant as the stock owner; lines are their private items
+    ? await sb.rpc('wh_staff_create_owner_asn', {
+      p_warehouse: f.warehouse,
+      p_owner: f.ownerId,
+      p_supplier_ref: f.supplierRef.trim() || null,
+      p_expected_date: f.expectedDate,
+      p_lines: f.lines.map((l) => ({ item_id: l.itemId, qty: l.qty, cartons: l.cartons })),
+    })
+    : await sb.rpc('wh_staff_create_asn', {
+      p_warehouse: f.warehouse,
+      p_org: f.orgId,
+      p_supplier_ref: f.supplierRef.trim() || null,
+      p_expected_date: f.expectedDate,
+      p_lines: f.lines.map((l) => (f.orgId ? { sku_id: l.skuId, qty: l.qty, cartons: l.cartons } : { item_id: l.itemId, qty: l.qty, cartons: l.cartons })),
+    });
   if (error) return fail(error.message);
   const d = data as { id: string; code: string };
   return done([INBOUND, DOCK], `Stock notice ${d.code} created. Nothing is on hand until it is counted in.`, d);

@@ -6,6 +6,7 @@ import {
   recordView,
   submitDropshipProductRequest,
   submitSample,
+  submitPrivatePoolRequest,
   submitShopRfq,
 } from '@/app/shop/actions';
 import { getShopActor, loadProductPage, loadProductRow } from '../_lib/data';
@@ -60,6 +61,7 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
       submitRfq={submitShopRfq}
       submitSample={submitSample}
       submitDropship={submitDropshipProductRequest}
+      submitPrivatePool={actor.privateDropship ? submitPrivatePoolRequest : undefined}
       addToCart={addToQuoteList}
       quoteAdd={quoteAdd}
       cartAdd={cartAdd}

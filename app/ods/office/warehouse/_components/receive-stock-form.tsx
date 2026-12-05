@@ -9,15 +9,17 @@ import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
 import { createStockNoticeAction, searchStockItemsAction, type StockItemHit } from '@/app/office/warehouse/inbound-actions';
 import { InlineNotice } from '../../_components/sales-bits';
+import { OCTOPUS_OWNER as OCTOPUS, ownerValue, parseOwnerValue, type NoticeOwner } from './notice-owner';
 import { MsgLine, WhPanel, WhScrollRegion, type Msg } from './wh-ods';
 
-export type NoticeOwner = { org_id: string; name: string; preferred_warehouse: string | null };
+export type { NoticeOwner } from './notice-owner';
 type Line = { key: number; hit: StockItemHit; qty: string; cartons: string };
 
-const OCTOPUS = 'octopus';
 export const optionsText = (o: Record<string, string> | null | undefined) => (o ? Object.values(o).filter(Boolean).join(' / ') : '');
 
-function ProductSearch({ orgId, taken, onPick }: { orgId: string | null; taken: Set<string>; onPick: (h: StockItemHit) => void }) {
+function ProductSearch({ orgId, ownerId, taken, onPick }: {
+  orgId: string | null; ownerId: string | null; taken: Set<string>; onPick: (h: StockItemHit) => void;
+}) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<StockItemHit[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -30,21 +32,23 @@ function ProductSearch({ orgId, taken, onPick }: { orgId: string | null; taken: 
     if (term.length < 2) return;
     const t = setTimeout(() => {
       start(async () => {
-        const r = await searchStockItemsAction(orgId, term);
+        const r = await searchStockItemsAction(orgId, term, ownerId);
         if (mine !== seq.current) return;
         setHits(r.hits);
         setErr(r.ok ? null : (r.error ?? 'Search failed.'));
       });
     }, 250);
     return () => clearTimeout(t);
-  }, [q, orgId]);
+  }, [q, orgId, ownerId]);
 
   const shown = q.trim().length < 2 ? [] : hits;
   return (
     <div className="flex flex-col gap-2" data-testid="wh-new-search">
       <Field
         label="Add a product"
-        hint={orgId ? 'Search this client’s SKUs by code, name or barcode.' : 'Search Fast ship dropship products by model no. or name.'}
+        hint={orgId ? 'Search this client’s SKUs by code, name or barcode.'
+          : ownerId ? 'Search this merchant’s private products by model no. or name.'
+          : 'Search Fast ship dropship products by model no. or name.'}
         id="wh-new-search-q"
       >
         <Input value={q} onChange={(e) => setQ(e.target.value)} loading={searching} placeholder="e.g. DS-000002" autoComplete="off" />
@@ -99,7 +103,7 @@ export function ReceiveStockForm({ warehouses, defaultWarehouse, owners, today }
   const [adding, setAdding] = useState(true);
   const nextKey = useRef(1);
 
-  const orgId = owner === OCTOPUS ? null : owner;
+  const { orgId, ownerId } = parseOwnerValue(owner);
   const totalUnits = lines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
   const totalCartons = lines.reduce((s, l) => s + (Number(l.cartons) || 0), 0);
   const badLine = lines.find((l) => !/^\d+$/.test(l.qty) || Number(l.qty) <= 0 || !/^\d+$/.test(l.cartons));
@@ -113,9 +117,9 @@ export function ReceiveStockForm({ warehouses, defaultWarehouse, owners, today }
   const changeOwner = (v: string) => {
     if (v === owner) return;
     setOwner(v);
-    setLines([]);  // a client's SKUs and Octopus products never mix on one notice
+    setLines([]);  // a client's SKUs, a merchant's private products and Octopus products never mix on one notice
     setAdding(true);
-    const pref = owners.find((o) => o.org_id === v)?.preferred_warehouse;
+    const pref = owners.find((o) => ownerValue(o) === v)?.preferred_warehouse;
     if (pref && warehouses.some((w) => w.code === pref)) setWarehouse(pref);
   };
 
@@ -129,7 +133,7 @@ export function ReceiveStockForm({ warehouses, defaultWarehouse, owners, today }
           if (why) return;
           start(async () => {
             const r = await createStockNoticeAction({
-              warehouse, orgId, supplierRef, expectedDate: date,
+              warehouse, orgId, ownerId, supplierRef, expectedDate: date,
               lines: lines.map((l) => ({ itemId: l.hit.item_id, skuId: l.hit.sku_id, qty: Number(l.qty), cartons: Number(l.cartons) })),
             });
             setMsg({ ok: r.ok, text: r.ok ? (r.message ?? 'Created.') : (r.error ?? 'Something went wrong.') });
@@ -147,10 +151,10 @@ export function ReceiveStockForm({ warehouses, defaultWarehouse, owners, today }
                 {warehouses.map((w) => <option key={w.code} value={w.code}>{w.name} ({w.code})</option>)}
               </Select>
             </Field>
-            <Field label="Stock owner" required id="wh-new-owner" hint="Our own dropship stock, or a 3PL client’s stock.">
+            <Field label="Stock owner" required id="wh-new-owner" hint="Our own dropship stock, a 3PL client’s stock, or a merchant’s private stock.">
               <Select value={owner} onChange={(e) => changeOwner(e.target.value)} data-testid="wh-new-owner">
                 <option value={OCTOPUS}>Octopus stock (our dropship stock)</option>
-                {owners.map((o) => <option key={o.org_id} value={o.org_id}>{o.name}</option>)}
+                {owners.map((o) => <option key={ownerValue(o)} value={ownerValue(o)}>{o.name}</option>)}
               </Select>
             </Field>
             <Field label="Supplier reference" optional id="wh-new-ref" hint="PO or supplier invoice number. Staff only.">
@@ -214,6 +218,7 @@ export function ReceiveStockForm({ warehouses, defaultWarehouse, owners, today }
             {adding ? (
               <ProductSearch
                 orgId={orgId}
+                ownerId={ownerId}
                 taken={new Set(lines.map((l) => l.hit.item_id))}
                 onPick={(hit) => {
                   setLines((xs) => [...xs, { key: nextKey.current++, hit, qty: '', cartons: '1' }]);

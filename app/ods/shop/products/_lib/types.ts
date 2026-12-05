@@ -123,6 +123,9 @@ export type ShopActor = {
   addresses?: ActorAddress[];
   termsId?: string | null;
   area?: 'shop' | 'public';
+  /** 298: signed-in owner/buyer whose company is approved for dropshipping (company_services dropship 'on') — may ask for
+   * private dropshipping (their own stock pool). Anyone else never sees that option. */
+  privateDropship?: boolean;
 };
 
 export type ActionFail = { ok: false; error: string; field?: string };
@@ -168,5 +171,13 @@ export type SubmitDropshipFn = (input: {
   notes?: string;
   idem: string;
 }) => Promise<{ ok: true; id: string; code: string | null; managerName?: string | null } | ActionFail>;
+
+export type SubmitPrivatePoolFn = (input: {
+  productId: string;
+  quantity: number;
+  branding: boolean;
+  market: string;
+  notes?: string;
+}) => Promise<{ ok: true; id: string; code: string } | ActionFail>;
 
 export type LoadSimilarFn = (productId: string, categoryId: string | null) => Promise<{ items: SourcingCardModel[] } | { error: string }>;

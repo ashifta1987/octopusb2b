@@ -4,6 +4,7 @@ import type { Session } from '@/lib/auth';
 import { can } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { divisionCodeForService, type DivisionScope } from '@/lib/divisions/shared';
+import { POOL_QUEUE_STATUSES, privatePoolQueueItem, type PoolQueueRow } from '@/lib/core/private-pools';
 
 /**
  * ADDON-41 board 06 — the staff work queue. Read with the staff member's own session, so row-level security scopes it:
@@ -31,8 +32,10 @@ export async function getWorkQueue(s: Session, scope?: DivisionScope, client?: S
   const isManager = s.roles.includes('account_manager');
   const today = new Date(); today.setHours(23, 59, 59, 999);
   const seesRequests = can(s, 'requests', 'view') || isManager;
+  // private stock pools (298) are Dropshipping work: shown with requests, and only under All divisions or Dropshipping
+  const seesPools = (seesRequests || isOwner) && (!div || div.code === 'DS');
 
-  const [approvals, transfers, rfqs, waiting] = await Promise.all([
+  const [approvals, transfers, rfqs, waiting, pools] = await Promise.all([
     sb.from('approvals').select('id, org_id, service, ref_type, ref_id, amount_cents, margin_pct, reason, approver, assigned_to, created_at, organizations(name)')
       .eq('status', 'pending').order('created_at').limit(100),
     can(s, 'wallet', 'approve') && !div
@@ -45,6 +48,11 @@ export async function getWorkQueue(s: Session, scope?: DivisionScope, client?: S
     seesRequests
       ? (div ? sb.from('rfqs').select('id', { count: 'exact', head: true }).eq('division_id', div.id) : sb.from('rfqs').select('id', { count: 'exact', head: true })).eq('status', 'quoted')
       : Promise.resolve({ count: 0 }),
+    seesPools
+      ? sb.from('private_pools')
+        .select('id, code, status, requested_qty, agreed_qty, wants_branding, approval_id, due_at, created_at, assigned_to, organizations(name), products(title)')
+        .in('status', POOL_QUEUE_STATUSES).order('created_at').limit(100)
+      : Promise.resolve({ data: [] as never[] }),
   ]);
 
   const items: QueueItem[] = [];
@@ -78,6 +86,7 @@ export async function getWorkQueue(s: Session, scope?: DivisionScope, client?: S
       age: `New ${ago(r.created_at as string)}`, href: `/office/rfqs/${r.id}`, cta: 'Open request', primary: false, owner: false,
     });
   }
+  for (const r of (pools.data ?? []) as PoolQueueRow[]) items.push(privatePoolQueueItem(r, today.getTime()));
   items.sort((a, b) => Number(b.late) - Number(a.late) || Number(b.owner && isOwner) - Number(a.owner && isOwner));
   return {
     items,

@@ -19,7 +19,7 @@ import {
   PAGE_SIZE,
   type ListFilters,
 } from '@/components/store/data';
-import { getAccountContext, nowIso } from '@/lib/core/account';
+import { dropshipOn, getAccountContext, nowIso } from '@/lib/core/account';
 import { parts } from '@/components/store/seo';
 import { getShopViewer } from '@/lib/shop/data';
 import { ROLE_REASON, shopCan, type ShopRole } from '@/lib/shop/shared';
@@ -126,6 +126,7 @@ export async function getShopActor(): Promise<ShopActor> {
     addresses,
     termsId,
     area: 'shop',
+    privateDropship: canAct && dropshipOn(v.services.dropship),
   };
 }
 

@@ -18,6 +18,7 @@ const DS_ITEMS: { href: string; label: string; matchPrefix: string; role: DsRole
   { href: '/office/dropship', label: 'Products', matchPrefix: '/office/dropship', role: 'dropship' },
   { href: '/office/dropship/import', label: 'Import products', matchPrefix: '/office/dropship/import', role: 'dropship_edit' },
   { href: '/office/dropship/requests', label: 'Product requests', matchPrefix: '/office/dropship/requests', role: 'dropship' },
+  { href: '/office/dropship/private-pools', label: 'Private stock', matchPrefix: '/office/dropship/private-pools', role: 'dropship' },
   { href: '/office/dropship/compliance', label: 'Duty, tax and customs', matchPrefix: '/office/dropship/compliance', role: 'fees_duty' },
   { href: '/office/dropship/rates', label: 'Shipping rates', matchPrefix: '/office/dropship/rates', role: 'rates' },
   { href: '/office/warehouse/orders?source=dropship', label: 'Fulfilment queue', matchPrefix: '/office/warehouse/orders', role: 'warehouse' },
@@ -37,7 +38,7 @@ const DS_NON_CATALOG = [
   '/office/dropship/import', '/office/dropship/compliance', '/office/dropship/rates', '/office/dropship/queue', '/office/dropship/pack',
   '/office/dropship/problems', '/office/dropship/merchants', '/office/dropship/requests', '/office/dropship/fees', '/office/dropship/health',
   '/office/dropship/approvals', '/office/dropship/suppliers', '/office/dropship/partners', '/office/dropship/invoicing', '/office/dropship/docs',
-  '/office/dropship/ui-kit',
+  '/office/dropship/ui-kit', '/office/dropship/private-pools',
 ];
 
 function dsActive(matchPrefix: string, path: string) {

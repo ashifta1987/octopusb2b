@@ -80,12 +80,23 @@ try {
   const appr = await one(`select * from approvals where id = $1`, [q.approval.id]);
   ok(/ABANDONMENT_REQUIRED/.test(shortAbandon.err ?? '') && appr.approver === 'owner' && appr.status === 'pending' && q.status === 'requested' && Number(q.total_cents) === 450000,
     `quote ${q.total_cents} cents routes to the owner through request_approval (approver ${appr.approver}); not visible to the merchant until approved`);
+  // an unapproved quote is invisible to the merchant (299): no cost on the row, the draft column is not readable
+  await as(A.uid);
+  const peek = await one(`select agreed_unit_cost_cents, agreed_qty from private_pools where id = $1`, [pool.id]);
+  const draft = await tryq(`select pending_quote from private_pools where id = $1`, [pool.id]);
+  await as(admin);
+  const requote = (await one(`select pp_quote($1, 880, 500, 30, 'Storage per m³ per day from the fee schedule after the free period', 'Stock left unsold 90 days after the free period may be disposed of at the owner''s cost after 30 days'' notice.', null) r`, [pool.id])).r;
+  await owner();
+  const apprAmt = await one(`select amount_cents from approvals where id = $1`, [appr.id]);
+  ok(peek.agreed_unit_cost_cents === null && peek.agreed_qty === null && /permission denied/.test(draft.err ?? '') && requote.approval.id === appr.id && Number(apprAmt.amount_cents) === 440000,
+    'the merchant can’t read an unapproved quote; a re-quote updates the pending approval’s amount (440000)');
   await as(admin);
   await db.query(`select decide_approval($1, 'approved', 'ok')`, [appr.id]);
   await owner();
   const quoted = await one(`select status, quoted_at from private_pools where id = $1`, [pool.id]);
   const note = await one(`select count(*)::int n from notifications where org_id = $1 and title ilike '%quote is ready%'`, [A.org]);
-  ok(quoted.status === 'quoted' && quoted.quoted_at, `approving the approval makes the quote ready (merchant notified: ${note.n})`);
+  const agreed = await one(`select agreed_unit_cost_cents from private_pools where id = $1`, [pool.id]);
+  ok(quoted.status === 'quoted' && quoted.quoted_at && Number(agreed.agreed_unit_cost_cents) === 880, `approving the approval makes the (latest) quote ready (merchant notified: ${note.n})`);
 
   // ── 3. accept → proforma; pay → paid → title → owner ──
   await as(A.uid);
@@ -95,7 +106,7 @@ try {
   const sp0 = await one(`select paid_at, title_transferred_at from stock_purchases where id = $1`, [acc.stock_purchase_id]);
   ok(acc.invoice_id && ownerBefore.n === 0 && !sp0.paid_at && !sp0.title_transferred_at, `accept → stock purchase invoice ${acc.invoice_number}; no title and no owner row before payment`);
   await as(A.uid);
-  const pay = await tryq(`select pay_service_proforma($1, 450000, 'wallet', null, $2) r`, [acc.invoice_id, `pp2-pay-${stamp}`]);
+  const pay = await tryq(`select pay_service_proforma($1, 440000, 'wallet', null, $2) r`, [acc.invoice_id, `pp2-pay-${stamp}`]);
   await owner();
   const sp1 = await one(`select paid_at, title_transferred_at from stock_purchases where id = $1`, [acc.stock_purchase_id]);
   const mOwner = await one(`select id from stock_owners where kind = 'merchant' and org_id = $1`, [A.org]);

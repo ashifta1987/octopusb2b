@@ -14,6 +14,7 @@ describe('Dropshipping open access (29 Nov 2026)', () => {
       'import_list',
       'pushed',
       'orders',
+      'private_stock',
       'pricing',
       'packing',
       'stores',
