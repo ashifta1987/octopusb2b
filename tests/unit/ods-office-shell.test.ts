@@ -170,7 +170,7 @@ describe('section menus (today\'s Dropship / Warehouse staff shells + the Shippi
     const labels = (s: 'warehouse' | 'shipping', p: OfficePerms) => sectionItems(s, '/office', p).map((i) => i.label);
     // B2B shipments stays `open`; dispatch / carriers stay for warehouse members; rates / duty / fees keep the Dropshipping-menu rules
     expect(labels('shipping', perms({}))).toEqual(['B2B shipments']);
-    expect(labels('shipping', perms({ warehouseMember: true }))).toEqual(['B2B shipments', 'Dispatch and freight', 'Carriers and rules']);
+    expect(labels('shipping', perms({ warehouseMember: true }))).toEqual(['B2B shipments', 'Dropshipping queues', 'Dispatch and freight', 'Carriers and rules']); // 306: the queue has the members rule, like Dispatch
     expect(labels('shipping', perms({ canSeeRates: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments']); // no dropship_v2_ui → no Dropshipping menu
     expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeRates: true }))).toEqual(['B2B shipments', 'Shipping rates']);
     expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments', 'Duty, tax and customs']);

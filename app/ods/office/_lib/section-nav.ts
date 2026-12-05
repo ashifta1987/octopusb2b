@@ -103,6 +103,8 @@ const whActive = (href: string, path: string) => (href === '/office/warehouse' ?
 type ShipRule = 'rates' | 'fees_duty' | 'member' | 'open';
 const SHIP_ITEMS: { href: string; label: string; rule: ShipRule }[] = [
   { href: '/office/shipping/b2b-shipments', label: 'B2B shipments', rule: 'open' },
+  // 306: read-only queue over Collections (self ship) and Dispatch (Octopus shipping) — same audience as those screens
+  { href: '/office/shipping/dropship', label: 'Dropshipping queues', rule: 'member' },
   { href: '/office/shipping/dispatch', label: 'Dispatch and freight', rule: 'member' },
   { href: '/office/shipping/carriers', label: 'Carriers and rules', rule: 'member' },
   { href: '/office/shipping/rates', label: 'Shipping rates', rule: 'rates' },

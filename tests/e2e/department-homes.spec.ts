@@ -68,6 +68,9 @@ test('allowed: each moved screen renders at its new path, in its new department 
     await page.goto(m.from);
     await expect(page, m.from).toHaveURL(new RegExp(`${esc(m.to)}$`));
     await expect(shown(page, m.testId), m.from).toBeVisible({ timeout: 30_000 });
+    const bare = await page.request.get(m.from, { maxRedirects: 0 });
+    expect(bare.status(), m.from).toBe(308);
+    expect(bare.headers().location, `${m.from} in one hop`).toBe(m.to);
     const res = await page.request.get(`${m.from}/x?y=1`, { maxRedirects: 0 });
     expect(res.status(), `${m.from}/x`).toBe(308);
     expect(res.headers().location, `${m.from}/x`).toBe(`${m.to}/x?y=1`);

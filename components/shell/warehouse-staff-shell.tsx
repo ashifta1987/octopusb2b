@@ -67,6 +67,8 @@ const ITEMS: Item[] = [
 const SHIPPING_ITEMS: Item[] = [
   // W7: B2B order shipping (the retired /office/shipping) — its own orders:view permission, not a warehouse role
   { href: '/office/shipping/b2b-shipments', label: 'B2B shipments', icon: 'send', open: true },
+  // 306: read-only queue over Collections (self ship) and Dispatch (Octopus shipping) — same audience as those screens
+  { href: '/office/shipping/dropship', label: 'Dropshipping queues', icon: 'package' },
   { href: '/office/shipping/dispatch', label: 'Dispatch and freight', icon: 'truck' },
   { href: '/office/shipping/carriers', label: 'Carriers and rules', icon: 'globe' },
   { href: '/office/shipping/rates', label: 'Shipping rates', icon: 'truck', role: 'rates' },

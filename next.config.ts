@@ -26,6 +26,13 @@ const nextConfig: NextConfig = {
       { source: '/request/3pl', destination: '/3pl', permanent: true },
       // Department homes (Dropshipping · Warehousing · Shipping): screens moved to the department that owns them. Old
       // bookmarks and links keep working; `:path*` also matches the bare path, and query strings pass through.
+      // the bare old path in one hop (the :path* form below would add a trailing slash and a second redirect)
+      { source: '/office/dropship/rates', destination: '/office/shipping/rates', permanent: true },
+      { source: '/office/dropship/compliance', destination: '/office/shipping/customs', permanent: true },
+      { source: '/office/warehouse/carriers', destination: '/office/shipping/carriers', permanent: true },
+      { source: '/office/warehouse/dispatch', destination: '/office/shipping/dispatch', permanent: true },
+      { source: '/office/warehouse/b2b-shipments', destination: '/office/shipping/b2b-shipments', permanent: true },
+      { source: '/office/dropship/fees', destination: '/office/warehouse/fees', permanent: true },
       { source: '/office/dropship/rates/:path*', destination: '/office/shipping/rates/:path*', permanent: true },
       { source: '/office/dropship/compliance/:path*', destination: '/office/shipping/customs/:path*', permanent: true },
       { source: '/office/warehouse/carriers/:path*', destination: '/office/shipping/carriers/:path*', permanent: true },
