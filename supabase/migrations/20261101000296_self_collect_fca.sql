@@ -17,6 +17,9 @@ alter table public.dropship_products add column if not exists self_collect_enabl
 comment on column public.dropship_products.self_collect_enabled is
   'Buyer may collect (FCA Octopus warehouse). Only for own-warehouse (fast_ship) products; the database refuses it otherwise and switches it off when a product moves to the supplier catalogue.';
 
+-- dropship_products uses column-level SELECT grants; the flag is not internal (staff editor + merchant-safe)
+grant select (self_collect_enabled) on public.dropship_products to authenticated;
+
 create or replace function public.ds_guard_self_collect_flag()
 returns trigger
 language plpgsql
