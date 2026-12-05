@@ -172,6 +172,7 @@ const ProductInputSchema = z.object({
   product_price_cents: z.number().int().min(0).max(100_000_000).nullable().optional(),
   source_type: z.enum(['own_warehouse', 'partner_supplier']),
   fulfilment_type: z.enum(['fast_ship', 'extended_catalog']).optional(),
+  self_collect_enabled: z.boolean().optional(),
   default_supplier_product_id: z.string().uuid().nullable().optional(),
   visible_to_org_id: z.string().uuid().nullable().optional(),
   origin_country: z
@@ -216,6 +217,14 @@ async function writeAudit(params: {
     after: params.after ?? null,
     details: params.details ?? null,
   });
+}
+
+/** 296: the database refuses buyer collection for products not stocked in an Octopus warehouse. */
+function productSaveError(msg: string): string {
+  if (/SELF_COLLECT_OWN_STOCK_ONLY/.test(msg)) {
+    return 'Buyer collection is only possible for products stocked in an Octopus warehouse (own warehouse, Fast-ship stock).';
+  }
+  return msg;
 }
 
 function cleanPublishError(msg: string): string {
@@ -494,6 +503,8 @@ export async function saveDropshipProduct(
     product_price_cents: p.product_price_cents ?? null,
     source_type: p.source_type,
     fulfilment_type: fulfilmentType,
+    // 296: buyer collection is for own-warehouse stock only (the database refuses it otherwise)
+    ...(p.self_collect_enabled !== undefined ? { self_collect_enabled: fulfilmentType === 'fast_ship' && p.self_collect_enabled } : {}),
     visible_to_org_id: p.visible_to_org_id || null,
     origin_country: physOrigin,
     has_battery: Boolean(p.has_battery),
@@ -510,12 +521,12 @@ export async function saveDropshipProduct(
       .insert(payload)
       .select('id, model_no')
       .single();
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: productSaveError(error.message) };
     prodId = data.id as string;
     modelNo = data.model_no as string;
   } else {
     const { error } = await sb.from('dropship_products').update(payload).eq('id', prodId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: productSaveError(error.message) };
   }
 
   // Update variants IN PLACE so existing DS-XXXXXX-NN model_no and item_id are preserved.

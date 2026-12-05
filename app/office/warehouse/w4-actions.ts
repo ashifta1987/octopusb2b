@@ -10,6 +10,7 @@ import { CarrierError, getCarrierAdapter } from '@/lib/carriers';
 import type { LabelCustoms } from '@/lib/carriers/types';
 import { PRODUCT_TYPES, parseCountries, type ProductType } from '@/lib/carriers/rules';
 import { CARRIERS, LEVELS, TRACKING_STATUSES, labelPath, type Carrier, type Level } from '@/lib/warehouse-w4';
+import { COLLECTION_NO_LABEL_REASON, collectionOrderCodes } from '@/lib/warehouse-collections';
 
 /**
  * Warehouse OS · W4 staff actions (carrier accounts / services / rules with two-person approval, parcel labels through the
@@ -195,6 +196,8 @@ export async function createLabelAction(parcelId: string): Promise<W4Result> {
     for (const p of [DISPATCH, '/office/warehouse/exceptions']) revalidatePath(p);
     return { ok: false, error: plan.message ?? 'No carrier service can take this parcel.' };
   }
+  // 296: a collection order never gets a label — refuse before any carrier is asked (the database refuses it too)
+  if ((await collectionOrderCodes(sb, plan.warehouse_code)).includes(plan.order_code)) return { ok: false, error: COLLECTION_NO_LABEL_REASON };
   const a = plan.ship_to.address ?? {};
   let label: { trackingNo: string; pdf: Uint8Array };
   const adapterRef: AdapterRef = { carrier: plan.carrier, mode: plan.mode, credentialEnv: plan.credential_env };

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireWarehouseStaff } from '@/lib/warehouse';
 import { signLabels } from '@/lib/warehouse-labels';
 import type { DispatchBoard } from '@/lib/warehouse-w4';
+import { collectionOrderCodes } from '@/lib/warehouse-collections';
 import { WhOdsHeader } from '../_components/wh-header-ods';
 import { DispatchScreen } from '../_components/dispatch-screen';
 
@@ -20,7 +21,10 @@ async function Content() {
     ...board.orders.flatMap((o) => o.parcels.map((p) => p.label?.label_path).filter((x): x is string => Boolean(x))),
     ...board.ready.map((l) => l.label_path),
   ];
-  const urls = Object.fromEntries(await signLabels(sb, paths));
+  const [urls, collections] = await Promise.all([
+    signLabels(sb, paths).then((u) => Object.fromEntries(u)),
+    board.orders.length ? collectionOrderCodes(sb, access.current?.code ?? null) : Promise.resolve([] as string[]),  // 296: no label for these
+  ]);
 
   return (
     <div className="grid min-w-0 gap-4" data-testid="wh-dispatch-page">
@@ -34,6 +38,7 @@ async function Content() {
       <DispatchScreen
         board={board}
         labelUrls={urls}
+        collections={collections}
         warehouseNames={Object.fromEntries(access.warehouses.map((w) => [w.code, w.name]))}
         cities={Object.fromEntries(access.warehouses.map((w) => [w.code, w.city]))}
       />

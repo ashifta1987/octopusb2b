@@ -5,6 +5,7 @@ import { DsBadge, DsButton, DsCard, DsInput } from '@/components/dropship-ui';
 import { fmtWh } from '@/lib/warehouse-inbound';
 import { DG_LABEL } from '@/lib/warehouse-orders';
 import { CARRIER_LABEL, SCAN_RESULT_LABEL, SHIPMENT_STATUS, grams, type DispatchBoard, type DispatchOrder, type DispatchParcel } from '@/lib/warehouse-w4';
+import { COLLECTION_BADGE, COLLECTION_NO_LABEL_REASON } from '@/lib/warehouse-collections';
 import { confirmLabelAction, createLabelAction, logLabelPrintAction, voidLabelAction } from '../w4-actions';
 import { MsgLine, useRun } from '../wh-run';
 import { Handover } from './handover-client';
@@ -21,8 +22,10 @@ export const PRINT_CSS = `
 }`;
 
 /** Warehouse OS · W4 board 13 — label parcels, label check, hand-over batches with manifest, freight pallets, tracking. */
-export function DispatchClient({ board, labelUrls, warehouseNames, cities }: {
+export function DispatchClient({ board, labelUrls, warehouseNames, cities, collections = [] }: {
   board: DispatchBoard; labelUrls: Record<string, string>; warehouseNames: Record<string, string>; cities: Record<string, string>;
+  /** 296: warehouse order codes collected by the buyer's carrier — no label for these */
+  collections?: string[];
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -33,7 +36,7 @@ export function DispatchClient({ board, labelUrls, warehouseNames, cities }: {
         </p>
       )}
       <div className="print:hidden flex flex-col gap-5">
-        <LabelQueue board={board} labelUrls={labelUrls} />
+        <LabelQueue board={board} labelUrls={labelUrls} collections={collections} />
         <LabelCheck board={board} />
       </div>
       <Handover board={board} warehouseNames={warehouseNames} />
@@ -43,7 +46,7 @@ export function DispatchClient({ board, labelUrls, warehouseNames, cities }: {
   );
 }
 
-function LabelQueue({ board, labelUrls }: { board: DispatchBoard; labelUrls: Record<string, string> }) {
+function LabelQueue({ board, labelUrls, collections }: { board: DispatchBoard; labelUrls: Record<string, string>; collections: string[] }) {
   const { pending, msg, run } = useRun();
   return (
     <DsCard title={`Label parcels · ${board.orders.length}`} icon="file" testId="wh-label-queue"
@@ -51,16 +54,17 @@ function LabelQueue({ board, labelUrls }: { board: DispatchBoard; labelUrls: Rec
       <MsgLine msg={msg} testId="wh-label-msg" />
       {board.orders.length === 0 ? <p className="m-0 text-[13.5px] text-muted">Nothing packed is waiting for a label.</p> : (
         <ul className="list-none m-0 p-0 flex flex-col gap-3">
-          {board.orders.map((o) => <OrderRow key={o.id} o={o} labelUrls={labelUrls} canLabel={board.can_dispatch.includes(o.warehouse_code)}
-            canVoid={board.can_void.includes(o.warehouse_code)} pending={pending} run={run} />)}
+          {board.orders.map((o) => <OrderRow key={o.id} o={o} labelUrls={labelUrls} canLabel={board.can_dispatch.includes(o.warehouse_code) && !collections.includes(o.code)}
+            canVoid={board.can_void.includes(o.warehouse_code)} pending={pending} run={run} collection={collections.includes(o.code)} />)}
         </ul>
       )}
     </DsCard>
   );
 }
 
-function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run }: {
+function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run, collection }: {
   o: DispatchOrder; labelUrls: Record<string, string>; canLabel: boolean; canVoid: boolean; pending: boolean; run: ReturnType<typeof useRun>['run'];
+  collection: boolean;
 }) {
   return (
     <li className="rounded-[10px] border border-line p-4 flex flex-col gap-2" data-testid={`wh-dispatch-order-${o.code}`}>
@@ -69,7 +73,9 @@ function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run }: {
         <span className="text-[13px] text-muted">{o.owner} · to {o.ship_country} · {o.parcels.length} parcel{o.parcels.length === 1 ? '' : 's'}</span>
         {o.dg_kinds.map((k) => <DsBadge key={k} tone="warn">{DG_LABEL[k] ?? k}</DsBadge>)}
         <DsBadge tone={o.status === 'labelled' ? 'ok' : 'info'}>{o.status === 'labelled' ? 'All parcels labelled' : 'Packed'}</DsBadge>
+        {collection ? <DsBadge tone="warn" testId={`wh-collection-badge-${o.code}`}>{COLLECTION_BADGE}</DsBadge> : null}
       </div>
+      {collection ? <p className="m-0 text-[13px] text-muted">{COLLECTION_NO_LABEL_REASON}</p> : null}
       <ul className="list-none m-0 p-0 flex flex-col gap-2">
         {o.parcels.map((p) => <ParcelRow key={p.id} o={o} p={p} url={p.label ? labelUrls[p.label.label_path] : undefined} canLabel={canLabel} canVoid={canVoid} pending={pending} run={run} />)}
       </ul>

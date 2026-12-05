@@ -55,7 +55,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const sb = await createClient();
   const [cfg, prodRes, varsRes, routesRes, tiersRes, spsRes, catsRes, wsRes, rateCardsRes, feeVerRes, dutyVerRes, orgsRes, chkRes] = await Promise.all([
     dropshipSettings(),
-    sb.from('dropship_products').select('id, model_no, title, description, category, images, flagged_images, specs, weight_g, dimensions_cm, min_order_qty, product_price_cents, source_type, fulfilment_type, visible_to_org_id, origin_country, status, needs_review, needs_review_reason, import_job_id, created_at').eq('id', id).maybeSingle(),
+    sb.from('dropship_products').select('id, model_no, title, description, category, images, flagged_images, specs, weight_g, dimensions_cm, min_order_qty, product_price_cents, source_type, fulfilment_type, self_collect_enabled, visible_to_org_id, origin_country, status, needs_review, needs_review_reason, import_job_id, created_at').eq('id', id).maybeSingle(),
     sb.from('dropship_variants').select('id, model_no, options, item_id, price_adjust_cents, sort').eq('product_id', id).order('sort', { ascending: true }),
     sb.from('dropship_routes').select('id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active').eq('product_id', id).order('destination_country', { ascending: true }).order('shipping_method', { ascending: true }),
     sb.from('dropship_price_tiers').select('min_qty, unit_price_cents').eq('product_id', id).order('min_qty', { ascending: true }),
@@ -166,6 +166,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     product_price_cents: p.product_price_cents != null ? Number(p.product_price_cents) : null,
     source_type: (p.source_type as 'own_warehouse' | 'partner_supplier') ?? 'partner_supplier',
     fulfilment_type: (p.fulfilment_type as 'fast_ship' | 'extended_catalog') ?? (p.source_type === 'own_warehouse' ? 'fast_ship' : 'extended_catalog'),
+    self_collect_enabled: Boolean(p.self_collect_enabled),
     default_supplier_product_id: defaultSpId,
     visible_to_org_id: p.visible_to_org_id ? String(p.visible_to_org_id) : '',
     origin_country: primaryIm?.origin_country ? String(primaryIm.origin_country).trim() : p.origin_country ? String(p.origin_country).trim() : '',

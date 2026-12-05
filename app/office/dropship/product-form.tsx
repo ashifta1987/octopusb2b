@@ -96,6 +96,8 @@ export type InitialProductData = {
   product_price_cents: number | null;
   source_type: 'own_warehouse' | 'partner_supplier';
   fulfilment_type: 'fast_ship' | 'extended_catalog';
+  /** Buyer may collect from the Octopus warehouse (FCA) — own-warehouse (fast_ship) products only (migration 296). */
+  self_collect_enabled: boolean;
   default_supplier_product_id: string;
   visible_to_org_id: string;
   origin_country: string;
@@ -228,6 +230,7 @@ export function DropshipProductForm({
   const [fulfilmentType, setFulfilmentType] = useState<'fast_ship' | 'extended_catalog'>(
     initial.fulfilment_type,
   );
+  const [selfCollect, setSelfCollect] = useState(initial.self_collect_enabled);
   const [defaultSpId, setDefaultSpId] = useState(initial.default_supplier_product_id);
   const [visibleToOrgId, setVisibleToOrgId] = useState(initial.visible_to_org_id);
   const [originCountry, setOriginCountry] = useState(initial.origin_country);
@@ -655,6 +658,7 @@ export function DropshipProductForm({
         productPriceCentsStr.trim() !== '' ? Math.max(0, Math.round(Number(productPriceCentsStr))) : null,
       source_type: sourceType,
       fulfilment_type: fulfilmentType,
+      self_collect_enabled: fulfilmentType === 'fast_ship' ? selfCollect : false,
       default_supplier_product_id: defaultSpId || null,
       visible_to_org_id: visibleToOrgId || null,
       origin_country: originCountry.trim() ? originCountry.trim().toUpperCase() : null,
@@ -917,6 +921,26 @@ export function DropshipProductForm({
                 </>
               )}
             </div>
+
+            {fulfilmentType === 'fast_ship' ? (
+              <div data-testid="self-collect-section">
+                <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!canEdit}
+                    checked={selfCollect}
+                    onChange={(e) => setSelfCollect(e.target.checked)}
+                    className="w-4 h-4 accent-ink"
+                    aria-describedby="self-collect-help"
+                    data-testid="input-self-collect"
+                  />
+                  <span>Buyer may collect from our warehouse (FCA)</span>
+                </label>
+                <p id="self-collect-help" className="m-0 text-[12px] text-muted">
+                  Merchants may choose to have their own carrier collect this product from the Octopus warehouse and pay product + processing only.
+                </p>
+              </div>
+            ) : null}
 
             {canSeeCosts && (linkMsg || autofill) ? (
               <div className="text-[13px] space-y-1" data-testid="sourcing-link-status">

@@ -120,6 +120,7 @@ async function NewDropshipProduct() {
     product_price_cents: null,
     source_type: 'partner_supplier',
     fulfilment_type: 'extended_catalog',
+    self_collect_enabled: false,
     // never pre-linked: an arbitrary Sourcing item would fill the form with someone else's data
     default_supplier_product_id: '',
     visible_to_org_id: '',
