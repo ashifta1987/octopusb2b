@@ -15,6 +15,18 @@ export async function appliedAfter(db, file) {
  * check-migration-roundtrip.mjs when it was installed. Callers treat an error with `skipRoundTrip` as a skip. */
 export const MAX_UNWIND = 25;
 
+/** Some down files restore stricter CHECKs that real data no longer meets (294: approver / reviewer / accepter ids may be NULL
+ * once the staff user was deleted). Inside the caller's rolled-back transaction those rows get a placeholder user first, so the
+ * stricter CHECK can be re-added and the chain re-applied. Nothing is kept: the caller rolls everything back. */
+const PRE_DOWN_FIXUPS = {
+  '20261101000294_audit_checks_survive_user_deletion.sql': [
+    `update public.wh_stock_counts set approved_by = (select id from auth.users order by created_at limit 1) where status = 'approved' and approved_by is null`,
+    `update public.wh_stock_counts set rejected_by = (select id from auth.users order by created_at limit 1) where status = 'rejected' and rejected_by is null`,
+    `update public.dropship_image_copies set review_cleared_by = (select id from auth.users order by created_at limit 1) where not needs_brand_review and review_cleared_by is null`,
+    `update public.hs_suggestion_runs set accepted_by = (select id from auth.users order by created_at limit 1) where accepted_index is not null and accepted_by is null`,
+  ],
+};
+
 /** Runs the down files of `later` newest first. Pass `max` (e.g. MAX_UNWIND) to skip when too many are applied. */
 export async function unwind(db, later, max = Infinity) {
   if (later.length > max) {
@@ -24,6 +36,7 @@ export async function unwind(db, later, max = Infinity) {
   for (const f of [...later].reverse()) {
     // deferred stock-ledger checks queued by one down file (W7 posts movements) must run before the next ALTER TABLE
     await db.query('set constraints all immediate');
+    for (const q of PRE_DOWN_FIXUPS[f] ?? []) await db.query(q);
     await db.query(fs.readFileSync(`supabase/migrations/down/${f.replace(/\.sql$/, '.down.sql')}`, 'utf8'));
     await db.query('set constraints all deferred');
   }

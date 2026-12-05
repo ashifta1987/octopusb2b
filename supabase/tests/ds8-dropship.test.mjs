@@ -210,11 +210,13 @@ export async function runDs8Checks(db, ctx) {
   const stockRows = await all(`select warehouse_id, reserved_qty from warehouse_stock where item_id = $1`, [v1.item_id]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   await db.query(`update warehouse_stock set reserved_qty = on_hand_qty where item_id = $1`, [v1.item_id]);
+  await db.query(`update warehouse_stock_owners set reserved_qty = on_hand_qty where item_id = $1`, [v1.item_id]);  // 297: per-owner balance mirrors the test edit
   const rSt = await intake(A.org, `S-${stamp}-1038`);
   const oSt = rSt.ok ? await so(rSt.store_order_id) : null;
   await owner();
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   for (const r of stockRows) await db.query(`update warehouse_stock set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, r.warehouse_id, r.reserved_qty]);
+  for (const r of stockRows) await db.query(`update warehouse_stock_owners set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, r.warehouse_id, r.reserved_qty]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', '', true)`);
   ok(rSt.ok && oSt.hold_code === 'stock_shortage' && oSt.payment_state === 'unpaid', `stock shortage → On hold: stock, not charged (${rSt.code ?? ''})`);
   ok((await walletOf(A.org)) === walletA0, 'held orders charged nothing (wallet unchanged)');
@@ -227,6 +229,7 @@ export async function runDs8Checks(db, ctx) {
   const defRow = await one(`select reserved_qty from warehouse_stock where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   await db.query(`update warehouse_stock set reserved_qty = on_hand_qty where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW]);
+  await db.query(`update warehouse_stock_owners set reserved_qty = on_hand_qty where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW]);
   const rDef = await intake(A.org, `S-${stamp}-1101`);
   const oDef = rDef.ok ? await so(rDef.store_order_id) : null;
   ok(rDef.ok && oDef.hold_code === 'stock_shortage' && oDef.payment_state === 'unpaid',
@@ -234,6 +237,7 @@ export async function runDs8Checks(db, ctx) {
   await owner();
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   await db.query(`update warehouse_stock set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW, defRow.reserved_qty]);
+  await db.query(`update warehouse_stock_owners set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW, defRow.reserved_qty]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', '', true)`);
 
   // ── 4. not enough funds → awaiting payment, then paid oldest first when funds arrive ──
