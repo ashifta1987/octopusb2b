@@ -458,12 +458,16 @@ export async function saveDropshipProduct(
   const prevStatus = (beforeSnap as { status?: string } | null)?.status ?? 'draft';
   // Save as draft/archived first (or keep active if already active) so variants, item_master, routes, and tiers
   // are written BEFORE publish_dropship_product evaluates the authoritative DB checklist.
-  const intermediateStatus: 'draft' | 'active' | 'archived' =
-    p.status === 'archived'
-      ? 'archived'
-      : p.status === 'active' && prevStatus === 'active'
-        ? 'active'
-        : 'draft';
+  // 295: saving edits never changes a paused or archived product's catalogue state (pause / archive / unarchive are
+  // their own guarded actions)
+  const intermediateStatus: 'draft' | 'active' | 'paused' | 'archived' =
+    prevStatus === 'paused' || prevStatus === 'archived'
+      ? (prevStatus as 'paused' | 'archived')
+      : p.status === 'archived'
+        ? 'archived'
+        : p.status === 'active' && prevStatus === 'active'
+          ? 'active'
+          : 'draft';
 
   const cleanFlagged = (p.flagged_images ?? []).filter((u) => p.images.includes(u));
   const safeWeightCol = physWeight ?? 250;  // legacy NOT NULL column (default 250); the real weight is item_master.weight_g
@@ -1092,28 +1096,20 @@ export async function uploadDropshipBatchImages(formData: FormData): Promise<
 
 /** Bulk archive selected products. */
 export async function bulkArchiveDropshipProducts(formData: FormData) {
-  const staff = await requireDropshipStaff(true);
+  // Kept for old callers: routes through the guarded archive (migration 295) — reserved stock blocks, on-hand stock
+  // needs a reason (none is given here, so such products are skipped, never archived silently).
+  await requireDropshipStaff(true);
   const ids = formData
     .getAll('ids')
     .map((x) => String(x).trim())
     .filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   if (!ids.length) return;
-
   const sb = await createClient();
-  await sb.from('dropship_products').update({ status: 'archived' }).in('id', ids);
-  for (const id of ids) {
-    await writeAudit({
-      actorId: staff.session.userId,
-      action: 'dropship.product_archived',
-      entityId: id,
-      details: { bulk: true },
-    });
-  }
+  await sb.rpc('ds_archive_products', { p_ids: ids, p_reason: null });
   revalidatePath('/office/dropship');
   revalidatePath('/account/dropship/catalogue');
 }
 
-/** Rate-card estimate helper for the staff Add/Edit product routes table. */
 export async function estimateRouteFromRateCard(params: {
   weight_g: number;
   unit_cost_cents: number;

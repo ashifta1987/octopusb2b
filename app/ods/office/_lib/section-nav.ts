@@ -75,6 +75,7 @@ const WH_ITEMS: { href: string; label: string; adminOnly?: boolean; open?: boole
   { href: '/office/warehouse/inbound', label: 'Inbound' },
   { href: '/office/warehouse/dock', label: 'Dock appointments' },
   { href: '/office/warehouse/transfers', label: 'Transfers' },
+  { href: '/office/warehouse/disposals', label: 'Stock disposal' },
   { href: '/office/warehouse/evidence', label: 'Evidence' },
   { href: '/office/warehouse/scale', label: 'Scale check' },
   { href: '/office/warehouse/carriers', label: 'Carriers and rules' },

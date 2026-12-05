@@ -16,6 +16,7 @@ import {
 } from './actions';
 import type { Removal } from '@/lib/dropship-whitelabel';
 import { HsSuggestPanel } from './hs-suggest-panel';
+import { RetirementControls } from './retirement-controls';
 import { addImagesFromSourcingAction, clearImageBrandReviewAction, copySourcingImagesForLinkAction } from './sourcing-image-actions';
 
 export type VariantRow = {
@@ -105,7 +106,7 @@ export type InitialProductData = {
   has_magnet: boolean;
   has_powder: boolean;
   is_fragile: boolean;
-  status: 'draft' | 'active' | 'archived';
+  status: 'draft' | 'active' | 'paused' | 'archived';
   needs_review: boolean;
   needs_review_reason: string | null;
   import_job_code: string | null;
@@ -237,7 +238,7 @@ export function DropshipProductForm({
   const [hasMagnet, setHasMagnet] = useState(initial.has_magnet);
   const [hasPowder, setHasPowder] = useState(initial.has_powder);
   const [isFragile, setIsFragile] = useState(initial.is_fragile);
-  const [status, setStatus] = useState<'draft' | 'active' | 'archived'>(initial.status);
+  const [status, setStatus] = useState<'draft' | 'active' | 'paused' | 'archived'>(initial.status);
   const [variants, setVariants] = useState<VariantRow[]>(initial.variants);
   const [routes, setRoutes] = useState<RouteRow[]>(initial.routes);
   const [priceTiers, setPriceTiers] = useState<PriceTierRow[]>(initial.price_tiers);
@@ -775,20 +776,11 @@ export function DropshipProductForm({
             >
               {pending ? 'Publishing…' : 'Publish'}
             </button>
-            {initial.id && status !== 'archived' && (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => submitWithStatus('archived')}
-                className="ds-btn ds-btn-danger"
-                data-testid="archive-btn"
-              >
-                Archive
-              </button>
-            )}
           </div>
         )}
       </header>
+
+      {initial.id ? <RetirementControls productId={initial.id} status={status} canEdit={canEdit} onStatus={setStatus} /> : null}
 
       {msg && (
         <div
