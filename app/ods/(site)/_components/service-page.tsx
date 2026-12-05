@@ -70,7 +70,7 @@ export function ServicePage({ service: s, settings, afterHero }: { service: Site
         <Steps steps={s.steps} />
       </Section>
 
-      <Section id="what-you-pay" tone="surface" title="What you pay" intro="No hidden costs: the full price, shipping and duties are shown before you pay.">
+      <Section id="what-you-pay" tone="surface" title="What you pay" intro="No hidden costs: the full price and shipping are shown before you pay. Duty and import tax are paid by our shipping partner and included in the shipping price.">
         <div className="grid gap-6 ods-desktop:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className={cx('rounded-ods-card border border-ods-line border-t-4 bg-ods-surface p-ods-pad-card shadow-ods-card', s.cls.border)}>
             <Facts
@@ -86,7 +86,7 @@ export function ServicePage({ service: s, settings, afterHero }: { service: Site
           <ul className="grid content-start gap-3">
             {[
               'Prices by quantity are shown in the shop after you sign in.',
-              'Shipping and duties to your country are shown before you order.',
+              'Shipping to your country is shown before you order. Duty and import tax are paid by our shipping partner and included in the shipping price.',
               settings.feeText,
               'Pay from your wallet. Every charge shows in My account › Wallet.',
             ].map((t) => (

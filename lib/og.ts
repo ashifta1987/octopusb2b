@@ -47,7 +47,7 @@ export const OG_TEXT: Record<OgKey, { title: string; description: string }> = {
   },
   warehouse: {
     title: 'Warehouse and 3PL in China',
-    description: 'Store goods in our China warehouse, then pick, pack and ship worldwide. Storage, handling and duty quoted up front.',
+    description: 'Store goods in our China warehouse, then pick, pack and ship worldwide. Storage, handling and shipping quoted up front.',
   },
   dropship: {
     title: 'Dropshipping from China',

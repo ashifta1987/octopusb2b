@@ -1,7 +1,8 @@
 // AI-suggested HS codes (migration 293) — DB checks. STAGING ONLY, one rolled-back transaction.
 //  1. the HS 2022 reference is loaded (5,613 six-digit subheadings) and has 8414.51 / 8414.59;
 //  2. accepting the top candidate records who/when/rank/confidence and raises no flag;
-//  3. accepting a LOWER-confidence, LOWER-duty candidate raises the owner flag + an owner notification (no block);
+//  3. (309) no owner-review flag any more — it fired only on a lower-DUTY pick, and there is no duty: a low-confidence pick is
+//     simply recorded, with no flag columns and no notification;
 //  4. accepting never writes item_master.hs_code and never sets hs_verified;
 //  5. the audit row keeps all candidates (the rejected alternatives too); a second accept is recorded, not lost;
 //  6. the short-codes report lists items whose HS code is shorter than 6 digits.
@@ -41,8 +42,8 @@ try {
   await as(editor);
   const a1 = (await one(`select ds_hs_accept_suggestion($1, 0) r`, [r1])).r;
   await owner();
-  const row1 = await one(`select accepted_index, accepted_code, accepted_rank, accepted_confidence, accepted_by, accepted_at, owner_flag, jsonb_array_length(candidates) n, model, model_version, prompt_version from hs_suggestion_runs where id = $1`, [r1]);
-  ok(a1.owner_flag === false && row1.accepted_code === '841451' && row1.accepted_rank === 1 && row1.accepted_confidence === 'high' && row1.accepted_by === editor && !!row1.accepted_at && row1.n === 3 && row1.model_version && row1.prompt_version,
+  const row1 = await one(`select accepted_index, accepted_code, accepted_rank, accepted_confidence, accepted_by, accepted_at, jsonb_array_length(candidates) n, model, model_version, prompt_version from hs_suggestion_runs where id = $1`, [r1]);
+  ok(!('owner_flag' in a1) && row1.accepted_code === '841451' && row1.accepted_rank === 1 && row1.accepted_confidence === 'high' && row1.accepted_by === editor && !!row1.accepted_at && row1.n === 3 && row1.model_version && row1.prompt_version,
     'accepting the top candidate records code, rank 1, confidence, user, time; all 3 candidates + model/prompt versions kept; no flag');
 
   const r2 = await run();
@@ -50,22 +51,17 @@ try {
   await as(editor);
   const a2 = (await one(`select ds_hs_accept_suggestion($1, 2) r`, [r2])).r;
   await owner();
-  const row2 = await one(`select owner_flag, owner_flag_reason, accepted_rank from hs_suggestion_runs where id = $1`, [r2]);
+  const row2 = await one(`select accepted_rank, accepted_confidence from hs_suggestion_runs where id = $1`, [r2]);
   const notifAfter = Number((await one(`select count(*) n from staff_notifications where kind = 'hs_review'`)).n);
-  ok(a2.owner_flag === true && row2.owner_flag && /lower confidence AND lower duty/.test(row2.owner_flag_reason) && row2.accepted_rank === 3 && notifAfter === notifBefore + 1,
-    `a low-confidence, lower-duty pick is accepted (not blocked) but flagged for owner review: "${row2.owner_flag_reason}"`);
-
-  const r3 = await run();
-  await as(editor);
-  const a3 = (await one(`select ds_hs_accept_suggestion($1, 1) r`, [r3])).r;
-  await owner();
-  ok(a3.owner_flag === false, 'lower confidence but the SAME duty → no flag');
+  const flagCols = Number((await one(`select count(*) n from information_schema.columns where table_name = 'hs_suggestion_runs' and column_name like 'owner_flag%'`)).n);
+  ok(a2.ok === true && !('owner_flag' in a2) && row2.accepted_rank === 3 && row2.accepted_confidence === 'low' && notifAfter === notifBefore && flagCols === 0,
+    'a low-confidence pick is recorded (rank 3, low) with no duty-based owner flag, no notification and no flag columns (309)');
 
   const itemAfter = await one(`select hs_code, hs_verified from item_master where id = $1`, [item.id]);
   ok(itemAfter.hs_code === item.hs_code && itemAfter.hs_verified === item.hs_verified, 'accepting never writes item_master.hs_code and never touches hs_verified');
 
   await as(editor);
-  const authWrite = await db.query(`savepoint s2`).then(() => db.query(`update hs_suggestion_runs set owner_flag = false where id = $1`, [r2]).then(() => null, (e) => e.message));
+  const authWrite = await db.query(`savepoint s2`).then(() => db.query(`update hs_suggestion_runs set accepted_rank = 1 where id = $1`, [r2]).then(() => null, (e) => e.message));
   await db.query('rollback to savepoint s2');
   await owner();
   ok(/permission denied/.test(authWrite ?? ''), 'staff cannot rewrite the audit (no UPDATE grant): ' + authWrite);

@@ -120,12 +120,12 @@ export async function suggestHsCodesAction(raw: SuggestInput): Promise<{ ok: tru
 }
 
 /** "Use this code" — a named user accepts one candidate. Fills the HS field only; the attestation tick is untouched. */
-export async function acceptHsSuggestionAction(runId: string, index: number): Promise<{ ok: true; code: string; ownerFlag: boolean; reason: string | null } | { ok: false; error: string }> {
+export async function acceptHsSuggestionAction(runId: string, index: number): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   await requireDropshipStaff(true);
   if (!z.string().uuid().safeParse(runId).success || !Number.isInteger(index)) return { ok: false, error: 'Unknown suggestion.' };
   const sb = await createClient();
   const { data, error } = await sb.rpc('ds_hs_accept_suggestion', { p_run: runId, p_index: index });
   if (error) return { ok: false, error: error.message.replace(/^[A-Z_]+:\s*/, '') };
-  const d = data as { code: string; owner_flag: boolean; reason: string | null };
-  return { ok: true, code: digits(d.code), ownerFlag: d.owner_flag, reason: d.reason };
+  const d = data as { code: string };
+  return { ok: true, code: digits(d.code) };
 }

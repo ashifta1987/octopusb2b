@@ -30,7 +30,7 @@ export function homeV2(s: SiteSettings) {
         s.replyTime ? { big: s.replyTime, small: 'to answer a quote request' } : null,
         min ? { big: min, small: 'smallest quantity in an MOQ Pool' } : null,
         s.deliveryCountries.length
-          ? { big: String(s.deliveryCountries.length), small: s.deliveryCountries.length === 1 ? 'country delivered, duty settled' : 'countries delivered, duty settled' }
+          ? { big: String(s.deliveryCountries.length), small: s.deliveryCountries.length === 1 ? 'country delivered, duty in the shipping price' : 'countries delivered, duty in the shipping price' }
           : null,
       ].filter((f): f is { big: string; small: string } => f !== null),
     },
@@ -44,7 +44,7 @@ export function homeV2(s: SiteSettings) {
         ['The goods are not the sample', 'Nobody checks the run. You find out when the container opens.', 'We inspect and photograph before your balance falls due'],
         ['The money goes and nothing comes', 'You wired a company you cannot sue in a country you have never visited.', 'You pay us. We are a UAE company. We hold the risk'],
         ['The minimum is 3,000 pieces', 'Changeover costs the factory the same at 200 or 5,000, so they set a floor.', 'An MOQ Pool reaches the floor between several buyers'],
-        ['The duty bill is a surprise', 'The quote was a factory-gate price. Freight and duty were never in it.', 'You approve one delivered figure with duty inside it'],
+        ['The duty bill is a surprise', 'The quote was a factory-gate price. Freight and duty were never in it.', 'Duty and import tax are paid by our shipping partner and included in the shipping price'],
         ['The factory goes around you', 'Once they have your customer’s details, they do not need you.', 'Supplier identity stays ours until a quote is released'],
       ] as [string, string, string][],
       hint: 'Scroll the table sideways to see every column.',
@@ -108,7 +108,7 @@ export function homeV2(s: SiteSettings) {
             'Customs does not charge on what a product is called. It charges on how it is classified — a Harmonised System code every traded good is assigned. Earbuds classify under 8518, a phone mount under 8302, a wireless charger under 8504. Each can carry a different rate in your country.',
             'Classified wrongly you either overpay quietly for years, or underpay and receive a correction with penalties attached. Neither is visible at the time, which is what makes it expensive.',
           ],
-          takeaway: 'We classify before quoting and show duty as its own line, so the figure you approve already contains it.',
+          takeaway: 'We classify the product for customs before it ships. Duty and import tax are paid by our shipping partner and included in the shipping price.',
         },
       ],
     },
@@ -133,7 +133,7 @@ export function homeV2(s: SiteSettings) {
     countries: {
       eyebrow: 'Where it lands',
       title: 'Delivered, with duty already settled.',
-      lede: 'Duty and tax for these countries are calculated at quote time and shown as their own line. Anywhere else, ask — we price it per shipment rather than refusing it.',
+      lede: 'Duty and import tax are paid by our shipping partner and included in the shipping price. Anywhere else, ask — we price it per shipment rather than refusing it.',
       empty: 'Delivery countries are being confirmed. Ask our team about yours.',
       elsewhere: 'Somewhere else',
     },
@@ -207,8 +207,8 @@ export function howV2(s: SiteSettings) {
         {
           img: '/images/site-v2/life/consulting.webp', alt: 'A quote being reviewed with a customer',
           title: 'You get one quote, delivered',
-          body: 'Price by quantity against the factory’s ladder, freight by sea or air, duty for your country, and any service fee — on one document, as one figure. If you change quantity or specification we requote before anything is paid.',
-          tags: ['Price ladder by quantity', 'Freight and duty included', 'No line added later'],
+          body: 'Price by quantity against the factory’s ladder, shipping by sea or air (duty and import tax are paid by our shipping partner and included in the shipping price), and any service fee — on one document, as one figure. If you change quantity or specification we requote before anything is paid.',
+          tags: ['Price ladder by quantity', 'Duty included in shipping', 'No line added later'],
         },
         {
           img: '/images/site-v2/life/qc.webp', alt: 'Production being checked on the line',
@@ -275,7 +275,7 @@ export function howV2(s: SiteSettings) {
       { q: 'How long does an order take?', a: ['It depends on the product, the quantity and the mode of freight, so it is confirmed per order with the factory and stated on your quote.', 'We do not publish a catalogue-wide figure, because a number we cannot hold to is worse than no number.'] },
       { q: 'Can I change my mind after approving a quote?', a: ['Until production starts, yes — we requote and nothing is lost but a day. Once the line has run, the order exists and cannot be unwound.'] },
       { q: 'Do I need an import licence?', a: ['That depends on your country and the goods. Tell us the destination and the product and we will tell you what the import side needs before you order, not after it ships.'] },
-      { q: 'What if I want to use my own freight forwarder?', a: ['That works. We quote the goods delivered to your forwarder instead, and the duty line drops out of our quote and into yours.'] },
+      { q: 'What if I want to use my own freight forwarder?', a: ['That works. We quote the goods delivered to your forwarder instead, and import duty and tax at your end are arranged by your forwarder.'] },
     ],
   };
 }
@@ -349,7 +349,7 @@ export function poolsV2(s: SiteSettings) {
         ['Smallest pledge', min ? `${min} units` : 'Set per pool'],
         ['Deposit', pd ? `${pd}, held and refundable` : 'Held and refundable'],
         ['Balance', 'After the inspection report'],
-        ['Freight and duty', 'In the quote, before you order'],
+        ['Shipping (duty included)', 'In the quote, before you order'],
         ['If it does not fill', 'Deposit returns automatically'],
         ['Who holds the stock', 'You, once it ships'],
       ] as [string, string][],
@@ -380,14 +380,13 @@ export function shippingV2(s: SiteSettings) {
     },
     cost: {
       eyebrow: 'The landed cost',
-      title: 'Five lines, and no sixth',
+      title: 'Four lines, and no fifth',
       lede: 'Nothing is added after you confirm. If a freight or exchange rate moves before you approve, we requote rather than absorb it quietly or bill it later.',
       head: ['Line', 'What decides it', 'Who sets it', 'When you see it'] as const,
       rows: [
         ['Product price', 'The quantity you choose, against the factory’s price ladder', 'Factory', 'On the product'],
         ['Factory terms', 'Whether the price is EXW or FOB', 'Factory', 'On the product'],
-        ['Freight', 'Weight, volume, and sea or air', 'Carrier', 'In the quote'],
-        ['Duty and tax', 'Your country, and the HS classification', 'Your customs authority', 'In the quote'],
+        ['Shipping', 'Weight, volume, and sea or air. Duty and import tax are paid by our shipping partner and included in the shipping price', 'Shipping partner', 'In the quote'],
         ['Service fee', s.feeText, 'Octopus B2B', 'Before you confirm'],
       ] as [string, string, string, string][],
       hint: 'Scroll the table sideways to see every column.',
@@ -424,13 +423,13 @@ export function shippingV2(s: SiteSettings) {
           'Every traded good is assigned a Harmonised System code, and the rate follows the code. Earbuds classify under 8518. A phone mount under 8302. A wireless charger under 8504. Each can carry a different rate in your country, and the difference is often larger than your margin.',
           'Classified wrongly, you either overpay quietly for years or underpay and receive a correction with penalties attached. Neither is visible at the time, which is exactly what makes it expensive.',
         ],
-        takeaway: 'We classify the product before quoting, apply your country’s rate, and show duty as its own line — so the figure you approve already contains it.',
+        takeaway: 'We classify the product for customs before it ships. Duty and import tax are paid by our shipping partner and included in the shipping price, so you never see a separate duty line.',
       },
     },
     countries: {
       eyebrow: 'Coverage',
       title: 'Where we deliver',
-      lede: 'Duty and tax are calculated for these countries at quote time. Anywhere else, ask — we price it per shipment rather than refusing it.',
+      lede: 'Duty and import tax are paid by our shipping partner and included in the shipping price. Anywhere else, ask — we price it per shipment rather than refusing it.',
       empty: 'Delivery countries are being confirmed. Ask our team about yours.',
       elsewhere: 'Somewhere else',
     },
@@ -440,7 +439,7 @@ export function shippingV2(s: SiteSettings) {
 export function shippingFaq(s: SiteSettings) {
   return [
     { q: 'When do I see the shipping cost?', a: ['Before you order. Quotes show the cost delivered to your country, not a factory-gate price with freight to be worked out later.'] },
-    { q: 'Are duties included?', a: ['Yes — classified by HS code for your country and shown as their own line before you pay, so there is no second bill at the door.'] },
+    { q: 'Are duties included?', a: ['Yes. Duty and import tax are paid by our shipping partner and included in the shipping price — Octopus does not calculate or charge them separately.'] },
     { q: 'Which countries do you deliver to?', a: [countriesLine(s, 'Others on request — tell us the destination and we will price it.')] },
     { q: 'Can I combine products in one shipment?', a: ['Yes, and if you order often it is usually the cheapest way to buy. Keep goods in our China warehouse and ship them together when you are ready, so you pay one freight charge instead of several.'] },
     { q: 'How do I track my order?', a: ['Every shipment carries tracking in My account. Dropship orders push tracking to your store, so your customer receives it without you doing anything.'] },
@@ -486,7 +485,7 @@ export function helpGroups(s: SiteSettings, legalName?: string | null) {
       id: 'shipping',
       title: 'Shipping and duties',
       items: [
-        { q: 'Are duties included?', a: ['Yes — classified by HS code for your country and shown as their own line before you pay.'] },
+        { q: 'Are duties included?', a: ['Yes. Duty and import tax are paid by our shipping partner and included in the shipping price.'] },
         { q: 'Which countries do you deliver to?', a: [countriesLine(s, 'Others on request.')] },
         { q: 'What do EXW and FOB mean?', a: ['They describe how much of the journey the factory’s price covers. EXW is the goods at the factory gate; FOB is loaded at the Chinese port with export clearance done. Either way your quote converts it to a delivered price. The shipping page explains both in full.'] },
       ],

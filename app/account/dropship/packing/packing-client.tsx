@@ -13,7 +13,7 @@ import { packingSaveAction, rateMappingAction } from '../ds6-actions';
 const usd = (c: number | null | undefined) => (c == null ? 'Not set yet' : money(c, 'USD'));
 const METHOD: Record<string, string> = { economy: 'Economy', standard: 'Standard', express: 'Express' };
 const DUTY_NOTE: Record<string, string> = {
-  US: 'Recommended: the duty-free allowance for small parcels is suspended',
+  US: 'Recommended: on DDP the shipping price already includes duty and import tax',
   AE: 'Recommended',
 };
 

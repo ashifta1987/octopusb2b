@@ -134,7 +134,7 @@ export async function FinalHome() {
             <H2 id="mmb-h">Your brand on proven products.</H2>
             <Lead>Your logo on products from verified suppliers. We produce, check, stock and ship it, in bulk or order by order from your store.</Lead>
             <ul className="mt-5 space-y-3">
-              {[['Verified suppliers only', 'Only products Octopus lists directly.'], ['One account manager', 'One person for artwork, proof, sample and approvals.'], ['Price confirmed before you pay', 'Price, delivery date, duties and shipping in your quote.']].map(([t, b]) => (
+              {[['Verified suppliers only', 'Only products Octopus lists directly.'], ['One account manager', 'One person for artwork, proof, sample and approvals.'], ['Price confirmed before you pay', 'Price, delivery date and shipping in your quote. Duty is included in the shipping price.']].map(([t, b]) => (
                 <li key={t} className="flex gap-3"><span className="mt-1 w-2 h-2 rounded-full bg-coral shrink-0" aria-hidden /><span><b className="text-ink">{t}</b><span className="block text-[14px] text-muted">{b}</span></span></li>
               ))}
             </ul>
@@ -373,7 +373,7 @@ function RestOfHome({ blocks, M, pools, poolsOn, turnkey, ready, countries, seco
             <ul className="mt-3 divide-y divide-white/10">
               {['Express', 'Standard', 'Economy'].map((s) => <li key={s} className="flex items-center justify-between py-2.5"><span className="font-semibold">{s}</span><span className="text-on-ink text-[14px]">Delivery days and rate in your quote</span></li>)}
             </ul>
-            <p className="mt-3 text-[13.5px] text-on-ink">Tracking to the door · duties and customs paperwork handled{countries ? ` · ${countries} countries` : ''}</p>
+            <p className="mt-3 text-[13.5px] text-on-ink">Tracking to the door · duty included in the shipping price · customs paperwork handled{countries ? ` · ${countries} countries` : ''}</p>
             <div className="mt-auto pt-5 flex flex-col sm:flex-row gap-3"><Link href="/3pl" className="btn btn-primary min-h-[52px]">Get a 3PL quote <Arrow /></Link><Link href="/3pl" className="btn btn-light min-h-[52px]">Check shipping to my country</Link></div>
           </div>
         </div>

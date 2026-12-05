@@ -339,7 +339,7 @@ export function BrandRequestWizard({ products, methods, initialProduct, initialM
             </div>
             <div className="rounded-[12px] bg-pearl border border-line p-4 text-[14px]">
               <div className="flex justify-between font-semibold text-ink"><span className="flex items-center gap-2">Make My Brand request <NewBadge /></span><span>Free</span></div>
-              <p className="mt-1 text-black">Your account manager sends a quote with the final price, delivery date, duties and shipping before you pay anything.</p>
+              <p className="mt-1 text-black">Your account manager sends a quote with the final price, delivery date and shipping before you pay anything. Duty and import tax are paid by our shipping partner and included in the shipping price.</p>
             </div>
           </>
         )}

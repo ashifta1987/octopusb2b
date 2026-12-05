@@ -355,7 +355,7 @@ export function ProductPageView({
 
   const shippingPanel = (
     <div className="min-h-[320px] rounded-[16px] border border-[#DCE4EF] bg-white p-5 md:p-6">
-      <h3 className="m-0 text-[18px] font-semibold text-[#1A174A]">Export packing, Incoterms & customs duties</h3>
+      <h3 className="m-0 text-[18px] font-semibold text-[#1A174A]">Export packing, Incoterms & customs</h3>
       <dl className="m-0 mt-3 divide-y divide-[#DCE4EF] text-[14px]">
         {[
           ['Ships from', p.shipsFrom],

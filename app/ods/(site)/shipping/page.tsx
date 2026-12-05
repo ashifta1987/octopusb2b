@@ -7,7 +7,7 @@ import { BadgeCards, CountryPills, CtaBand, DataTable, InfoNote, InkPageHead, Ph
 
 export const metadata: Metadata = {
   title: 'Shipping and duties',
-  description: 'The figure you approve is the figure you pay: product, factory terms, freight, duty and any service fee — who sets each line and when you see it.',
+  description: 'The figure you approve is the figure you pay: product, factory terms, shipping and any service fee — who sets each line and when you see it. Duty and import tax are paid by our shipping partner and included in the shipping price.',
   alternates: { canonical: '/shipping' },
 };
 

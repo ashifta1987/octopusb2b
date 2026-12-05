@@ -364,7 +364,8 @@ export async function runC0Checks(db, ctx) {
   await owner();
   const seeds = await all(`select carrier, platform, company_name, use_branded_link from carrier_tracking_names order by carrier, platform`);
   ok(seeds.some((s) => s.carrier === 'yunexpress' && s.platform === 'shopify' && s.company_name === 'Other' && s.use_branded_link)
-     && seeds.some((s) => s.carrier === '4px' && s.platform === 'shopify' && s.company_name === null), 'seeds: YunExpress → "Other" + our /t/ link; 4PX\'s Shopify name left for staff (not set)');
+     && seeds.some((s) => s.carrier === '4px' && s.platform === 'shopify'),
+    'seeds: YunExpress → "Other" + our /t/ link; a 4PX Shopify row exists for staff to name (staff set it on 30 Nov, so its value is not asserted)');
   await as(A.uid);
   ok(/permission denied/.test(await err(`select * from carrier_tracking_names`)) && /FORBIDDEN/.test((await rpc(`select c0_tracking_name_save('4px', 'shopify', '4PX', null, true, null) r`))?.__error ?? ''),
     'merchants can neither read nor change tracking company names');

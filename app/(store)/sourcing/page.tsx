@@ -89,7 +89,7 @@ export default async function SourcingPage() {
           ['Factory audit', fee('factory_audit'), '/request/factory-audit'],
           ['Certification', fee('certification'), '/request/certification'],
         ],
-        note: 'The product price, shipping and duties are in your quote, which you approve before you pay.',
+        note: 'The product price and shipping are in your quote, which you approve before you pay. Duty and import tax are paid by our shipping partner and included in the shipping price.',
         testId: 'sourcing-costs',
       },
       included: ['Factory search and verification', 'Quotes within 24 hours', 'One account manager for all your questions', 'Optional samples and QC inspection', 'Escrow protection on your payment'],

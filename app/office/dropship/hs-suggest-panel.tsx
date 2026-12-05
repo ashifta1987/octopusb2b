@@ -16,7 +16,7 @@ export function HsSuggestPanel({ canEdit, getInput, onUse }: {
   const [pending, start] = useTransition();
   const [res, setRes] = useState<SuggestResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [used, setUsed] = useState<{ index: number; flag: boolean; reason: string | null } | null>(null);
+  const [used, setUsed] = useState<{ index: number } | null>(null);
 
   const suggest = () => {
     setErr(null);
@@ -33,7 +33,7 @@ export function HsSuggestPanel({ canEdit, getInput, onUse }: {
       const r = await acceptHsSuggestionAction(res.runId, i);
       if (!r.ok) { setErr(r.error); return; }
       onUse(r.code);
-      setUsed({ index: i, flag: r.ownerFlag, reason: r.reason });
+      setUsed({ index: i });
     });
   };
 
@@ -72,9 +72,8 @@ export function HsSuggestPanel({ canEdit, getInput, onUse }: {
           )}
           {res.notes.length ? <ul className="m-0 ps-4 text-[12px] text-muted">{res.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
           {used ? (
-            <p className={`m-0 text-[13px] ${used.flag ? 'text-warn' : 'text-ok'}`} role="status" data-testid="hs-used-msg">
+            <p className="m-0 text-[13px] text-ok" role="status" data-testid="hs-used-msg">
               {res.candidates[used.index].code} put in the HS field (not saved yet, not checked).
-              {used.flag ? ` Flagged for owner review: ${used.reason}` : ''}
             </p>
           ) : null}
           <p className="m-0 text-[12.5px] font-semibold text-ink" data-testid="hs-not-a-check">
