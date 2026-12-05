@@ -173,6 +173,7 @@ const ProductInputSchema = z.object({
   source_type: z.enum(['own_warehouse', 'partner_supplier']),
   fulfilment_type: z.enum(['fast_ship', 'extended_catalog']).optional(),
   self_collect_enabled: z.boolean().optional(),
+  offers_delivery: z.boolean().optional(),
   default_supplier_product_id: z.string().uuid().nullable().optional(),
   visible_to_org_id: z.string().uuid().nullable().optional(),
   origin_country: z
@@ -224,6 +225,8 @@ function productSaveError(msg: string): string {
   if (/SELF_COLLECT_OWN_STOCK_ONLY/.test(msg)) {
     return 'Buyer collection is only possible for products stocked in an Octopus warehouse (own warehouse, Fast-ship stock).';
   }
+  if (/DELIVERY_NEEDS_ROUTES/.test(msg)) return 'Add an active delivery route (with its shipping rate and duty) before offering delivery on a live product.';
+  if (/dropship_products_offers_something/.test(msg)) return 'A live product must offer delivery, buyer collection or both.';
   return msg;
 }
 
@@ -505,6 +508,7 @@ export async function saveDropshipProduct(
     fulfilment_type: fulfilmentType,
     // 296: buyer collection is for own-warehouse stock only (the database refuses it otherwise)
     ...(p.self_collect_enabled !== undefined ? { self_collect_enabled: fulfilmentType === 'fast_ship' && p.self_collect_enabled } : {}),
+    ...(p.offers_delivery !== undefined ? { offers_delivery: p.offers_delivery } : {}),
     visible_to_org_id: p.visible_to_org_id || null,
     origin_country: physOrigin,
     has_battery: Boolean(p.has_battery),

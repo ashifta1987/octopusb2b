@@ -87,7 +87,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     sb
       .from('dropship_products')
       .select(
-        'id, model_no, title, description, category, images, flagged_images, specs, weight_g, dimensions_cm, min_order_qty, product_price_cents, source_type, fulfilment_type, self_collect_enabled, visible_to_org_id, origin_country, status, needs_review, needs_review_reason, import_job_id, created_at',
+        'id, model_no, title, description, category, images, flagged_images, specs, weight_g, dimensions_cm, min_order_qty, product_price_cents, source_type, fulfilment_type, self_collect_enabled, offers_delivery, visible_to_org_id, origin_country, status, needs_review, needs_review_reason, import_job_id, created_at',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -337,6 +337,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       (p.fulfilment_type as 'fast_ship' | 'extended_catalog') ??
       (p.source_type === 'own_warehouse' ? 'fast_ship' : 'extended_catalog'),
     self_collect_enabled: Boolean(p.self_collect_enabled),
+    offers_delivery: p.offers_delivery !== false,
     default_supplier_product_id: defaultSpId,
     visible_to_org_id: p.visible_to_org_id ? String(p.visible_to_org_id) : '',
     origin_country: primaryIm?.origin_country

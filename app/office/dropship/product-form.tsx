@@ -98,6 +98,8 @@ export type InitialProductData = {
   fulfilment_type: 'fast_ship' | 'extended_catalog';
   /** Buyer may collect from the Octopus warehouse (FCA) — own-warehouse (fast_ship) products only (migration 296). */
   self_collect_enabled: boolean;
+  /** 303: Octopus delivers to the buyer (routes, rate cards and duty needed). At least one of delivery / collection to publish. */
+  offers_delivery?: boolean;
   default_supplier_product_id: string;
   visible_to_org_id: string;
   origin_country: string;
@@ -236,6 +238,9 @@ export function DropshipProductForm({
     initial.fulfilment_type,
   );
   const [selfCollect, setSelfCollect] = useState(initial.self_collect_enabled);
+  const [offersDelivery, setOffersDelivery] = useState(initial.offers_delivery ?? true);
+  // collection-only: the buyer's carrier collects at our warehouse — no route, rate card or duty entry is needed
+  const collectOnly = !offersDelivery && fulfilmentType === 'fast_ship' && selfCollect;
   const [defaultSpId, setDefaultSpId] = useState(initial.default_supplier_product_id);
   const [visibleToOrgId, setVisibleToOrgId] = useState(initial.visible_to_org_id);
   const [originCountry, setOriginCountry] = useState(initial.origin_country);
@@ -506,7 +511,12 @@ export function DropshipProductForm({
 
     const activeRoutes = routes.filter((r) => r.is_active);
     const routeIssues: string[] = [];
-    if (activeRoutes.length === 0) {
+    const offersCollection = fulfilmentType === 'fast_ship' && selfCollect;
+    if (!offersDelivery && !offersCollection) {
+      routeIssues.push('This product offers neither delivery nor buyer collection — choose at least one before publishing');
+    } else if (!offersDelivery) {
+      if (processingFeeCents == null) routeIssues.push('No active processing fee schedule');
+    } else if (activeRoutes.length === 0) {
       routeIssues.push('Add at least 1 active shipping route');
     } else if (processingFeeCents == null) {
       routeIssues.push('No active processing fee schedule');
@@ -537,7 +547,9 @@ export function DropshipProductForm({
       ok: routeIssues.length === 0,
       label:
         routeIssues.length === 0
-          ? `${activeRoutes.length} active ${activeRoutes.length === 1 ? 'route' : 'routes'}`
+          ? !offersDelivery
+            ? 'Shipping rate and duty: Not required — buyer collects'
+            : `${activeRoutes.length} active ${activeRoutes.length === 1 ? 'route' : 'routes'}`
           : routeIssues[0],
     });
 
@@ -575,6 +587,10 @@ export function DropshipProductForm({
     flaggedImages,
     brandReview,
     unsavedCopies,
+    hsAttested,
+    offersDelivery,
+    selfCollect,
+    fulfilmentType,
   ]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -669,6 +685,7 @@ export function DropshipProductForm({
       source_type: sourceType,
       fulfilment_type: fulfilmentType,
       self_collect_enabled: fulfilmentType === 'fast_ship' ? selfCollect : false,
+      offers_delivery: offersDelivery,
       default_supplier_product_id: defaultSpId || null,
       visible_to_org_id: visibleToOrgId || null,
       origin_country: originCountry.trim() ? originCountry.trim().toUpperCase() : null,
@@ -933,6 +950,22 @@ export function DropshipProductForm({
               )}
             </div>
 
+            <div data-testid="fulfilment-options">
+              <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={!canEdit}
+                  checked={offersDelivery}
+                  onChange={(e) => setOffersDelivery(e.target.checked)}
+                  className="w-4 h-4 accent-ink"
+                  data-testid="input-offers-delivery"
+                />
+                <span>Octopus delivers to the buyer</span>
+              </label>
+              <p className="m-0 text-[12px] text-muted">
+                Delivery needs at least one active route with a shipping rate and, for duties-paid routes, a duty entry. A product must offer delivery, collection or both.
+              </p>
+            </div>
             {fulfilmentType === 'fast_ship' ? (
               <div data-testid="self-collect-section">
                 <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
@@ -1732,9 +1765,14 @@ export function DropshipProductForm({
               )}
             </div>
 
+            {collectOnly ? (
+              <p className="px-5 pt-4 m-0 text-[13px] text-muted" data-testid="routes-collect-only">
+                Collection only: the buyer&rsquo;s carrier collects from the Octopus warehouse, so no route, shipping rate or duty entry is needed. Routes added here are ignored until delivery is offered.
+              </p>
+            ) : null}
             {routes.length === 0 ? (
               <p className="p-5 m-0 text-[14px] text-muted">
-                No routes configured. Add at least 1 active route before publishing.
+                {collectOnly ? 'No routes — not required for a collection-only product.' : 'No routes configured. Add at least 1 active route before publishing.'}
               </p>
             ) : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Routes and price split">
@@ -1886,14 +1924,18 @@ export function DropshipProductForm({
                             {processingFeeCents != null ? usd(processingFeeCents) : '—'}
                           </td>
                           <td className="tabular-nums whitespace-nowrap">
-                            {shipCardCents != null ? (
+                            {collectOnly ? (
+                              <span className="text-[12.5px] text-muted" data-testid="route-not-required">Not required — buyer collects</span>
+                            ) : shipCardCents != null ? (
                               <span>{usd(shipCardCents)} · rate card</span>
                             ) : (
                               <span className="ds-badge ds-badge-warn">No rate set</span>
                             )}
                           </td>
                           <td className="tabular-nums whitespace-nowrap" data-testid="route-duty-display">
-                            {r.incoterm === 'DAP' ? (
+                            {collectOnly ? (
+                              <span className="text-[12.5px] text-muted">Not required — buyer collects</span>
+                            ) : r.incoterm === 'DAP' ? (
                               <span className="text-[12.5px] text-muted">
                                 Duties paid by buyer
                               </span>
@@ -1940,7 +1982,9 @@ export function DropshipProductForm({
                                 {shipCardCents != null && !ddpDutyMissing ? usd(ourCost) : '—'}
                               </td>
                               <td className="whitespace-nowrap" data-testid="route-margin">
-                                {ddpDutyMissing ? (
+                                {collectOnly ? (
+                                  <span className="text-[12.5px] text-muted">Not required — buyer collects</span>
+                                ) : ddpDutyMissing ? (
                                   <span className="ds-badge ds-badge-warn">
                                     <DsIcon name="alert" size={12} strokeWidth={2.2} />
                                     Can&apos;t calculate: duty missing
