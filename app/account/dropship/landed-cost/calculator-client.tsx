@@ -16,6 +16,7 @@ import type {
 } from '@/lib/dropship';
 import { calculateMerchantLandedCostAction } from '../actions';
 import { money } from '@/lib/format';
+import { DUTY_INCLUDED_NOTE, DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 
 // Batch 3 (F-16): same US$ format as the rest of the platform (money() → \"US$ 18.00\")
 const usdShort = (c: number) => money(c, 'USD');
@@ -150,7 +151,8 @@ export function LandedCostCalculatorClient({
       cRoutes.find((r) => r.shipping_method === 'standard') ??
       cRoutes[0] ??
       null;
-    const known = Boolean(chosen && (chosen.incoterm === 'DAP' || chosen.duties_known));
+    // migration 308: no duty term, so every route with a price is known (DDP / DAP is a label only)
+    const known = Boolean(chosen);
     const landed1 = chosen && known ? chosen.landed_price_cents : null;
     const margin1 =
       landed1 != null && sellEachCents > 0
@@ -417,16 +419,10 @@ export function LandedCostCalculatorClient({
                 </div>
                 <div className="ds-row">
                   <span className="ds-mut">
-                    Duties and tax ({quote.incoterm ?? 'DDP'})
+                    Duty and import tax ({quote.incoterm ?? 'DDP'})
                   </span>
-                  <span className="mono" data-testid="lc-duties-cents">
-                    {quote.incoterm === 'DAP'
-                      ? 'Paid by buyer'
-                      : quote.duties_status === 'carrier'
-                        ? 'Handled by the carrier — not charged by Octopus'
-                      : quote.duties_status === 'not_known_yet' || quote.duties_cents == null
-                        ? 'Not set'
-                        : usdShort(quote.duties_cents)}
+                  <span data-testid="lc-duties-cents">
+                    {quote.incoterm === 'DAP' ? 'Paid by buyer' : DUTY_INCLUDED_SHORT}
                   </span>
                 </div>
                 <div className="ds-row font-bold border-t border-divider pt-2.5 mt-1 text-ink">
@@ -488,8 +484,8 @@ export function LandedCostCalculatorClient({
         icon="globe"
         minWidth={560}
         testId="other-countries-table"
-        headers={['Country', 'Landed cost', 'Duties', 'Margin at your price']}
-        footer="Countries without an active rate card or tariff schedule stay blank until staff add real rate data."
+        headers={['Country', 'Landed cost', 'Terms', 'Margin at your price']}
+        footer={`Countries without an active rate card stay blank until staff add real rate data. ${DUTY_INCLUDED_NOTE}`}
       >
         {comparisonRows.map((row) => (
           <tr key={row.countryCode}>
@@ -502,10 +498,8 @@ export function LandedCostCalculatorClient({
                 <DsBadge tone="neutral">No route</DsBadge>
               ) : row.route.incoterm === 'DAP' ? (
                 <DsBadge tone="info">Paid by buyer (DAP)</DsBadge>
-              ) : row.known ? (
-                <DsBadge tone="ok">Included (DDP)</DsBadge>
               ) : (
-                <DsBadge tone="warn">Not set</DsBadge>
+                <DsBadge tone="ok">{`${DUTY_INCLUDED_SHORT} (DDP)`}</DsBadge>
               )}
             </td>
             <td className="mono">{row.margin1 != null ? `${row.margin1}%` : '—'}</td>

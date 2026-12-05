@@ -90,16 +90,15 @@ function Detail({ r, canEdit, canSeeSourcing, processingCents }: {
       <DsCard title="Landed quote for the merchant" icon="dollar" noPadding testId="request-landed-quote">
         <div className="ds-scroll" tabIndex={0}>
           <table className="ds-tbl min-w-[560px]">
-            <thead><tr><th scope="col">Country</th><th scope="col">Product</th><th scope="col">Processing</th><th scope="col">Shipping</th><th scope="col">Duties</th><th scope="col">Landed</th></tr></thead>
+            <thead><tr><th scope="col">Country</th><th scope="col">Product</th><th scope="col">Processing</th><th scope="col">Shipping</th><th scope="col">Landed</th></tr></thead>
             <tbody>
-              {countries.length === 0 && <tr><td colSpan={6} className="text-muted">The merchant didn’t choose countries.</td></tr>}
+              {countries.length === 0 && <tr><td colSpan={5} className="text-muted">The merchant didn’t choose countries.</td></tr>}
               {countries.map((c) => (
                 <tr key={c}>
                   <td>{countryName(c)}</td>
                   <td className="text-muted">After the product is set up</td>
                   <td className="font-mono">{processingCents != null ? money(processingCents, 'USD') : 'Not set'}</td>
                   <td className="text-muted">Needs weight and box size</td>
-                  <td className="text-muted">Not known yet</td>
                   <td className="font-mono">{r.quoted_country === c && r.quoted_landed_cents != null ? money(r.quoted_landed_cents, 'USD') : '—'}</td>
                 </tr>
               ))}

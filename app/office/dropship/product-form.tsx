@@ -36,7 +36,6 @@ export type RouteRow = {
   incoterm: 'DDP' | 'DAP';
   landed_price_cents: number;
   est_shipping_cents: number;
-  est_duties_cents: number;
   est_days_min: number;
   est_days_max: number;
   carrier: string;
@@ -60,15 +59,6 @@ export type RateCardHint = {
   allows_liquid: boolean;
   allows_magnet: boolean;
   allows_powder: boolean;
-};
-
-export type DutyEntryHint = {
-  country: string;
-  hs_prefix: string | null;
-  duty_bp: number;
-  tax_bp: number;
-  de_minimis_cents: number;
-  de_minimis_applies_to: string;
 };
 
 export type ProductHistoryItem = {
@@ -98,7 +88,7 @@ export type InitialProductData = {
   fulfilment_type: 'fast_ship' | 'extended_catalog';
   /** Buyer may collect from the Octopus warehouse (FCA) — own-warehouse (fast_ship) products only (migration 296). */
   self_collect_enabled: boolean;
-  /** 303: Octopus delivers to the buyer (routes, rate cards and duty needed). At least one of delivery / collection to publish. */
+  /** 303: Octopus delivers to the buyer (routes and rate cards needed). At least one of delivery / collection to publish. */
   offers_delivery?: boolean;
   default_supplier_product_id: string;
   visible_to_org_id: string;
@@ -191,7 +181,6 @@ export function DropshipProductForm({
   supportedCountries,
   dropshipOrgs,
   rateCards,
-  dutyEntries,
   processingFeeCents,
   canEdit,
   canSeeCosts,
@@ -204,7 +193,6 @@ export function DropshipProductForm({
   supportedCountries: string[];
   dropshipOrgs: { id: string; name: string }[];
   rateCards: RateCardHint[];
-  dutyEntries: DutyEntryHint[];
   processingFeeCents: number | null;
   canEdit: boolean;
   canSeeCosts: boolean;
@@ -428,12 +416,9 @@ export function DropshipProductForm({
     return m;
   }, [rateCards]);
 
-  // 305: duty entries are no longer used here (duty is never Octopus money); dutyEntries stays in the props for now
-  void dutyEntries;
-
   // Live client-side publish checklist — the same five product checks, keys, labels and blockers as
   // get_dropship_publish_checklist (307), so the form shows what the server will decide while you edit. Nothing about
-  // fees, routes, rate cards or duty: those belong to Warehousing and Shipping, not to a product.
+  // fees, routes or rate cards: those belong to Warehousing and Shipping, not to a product.
   const liveChecklist = useMemo(() => {
     const blockers: string[] = [];
     const activeRoutes = routes.filter((r) => r.is_active);
@@ -515,7 +500,6 @@ export function DropshipProductForm({
     if (!r) return;
     const est = await estimateRouteFromRateCard({
       weight_g: billedWeightInfo.billedG ?? (weightGNum || 250),
-      unit_cost_cents: effectiveUnitCostCents,
       country: r.destination_country,
       method: r.shipping_method,
     });
@@ -526,8 +510,7 @@ export function DropshipProductForm({
       });
       return;
     }
-    const dutyPart = r.incoterm === 'DAP' ? 0 : est.est_duties_cents;
-    const baseCost = effectiveUnitCostCents + est.est_shipping_cents + dutyPart;
+    const baseCost = effectiveUnitCostCents + est.est_shipping_cents;
     const suggestedLanded = Math.max(
       baseCost + 100,
       Math.ceil((baseCost * 10000) / Math.max(1000, 10000 - effectiveMinMarginBp)),
@@ -538,7 +521,6 @@ export function DropshipProductForm({
           ? {
               ...row,
               est_shipping_cents: est.est_shipping_cents,
-              est_duties_cents: dutyPart,
               est_days_min: est.est_days_min,
               est_days_max: est.est_days_max,
               landed_price_cents: row.landed_price_cents > 0 ? row.landed_price_cents : suggestedLanded,
@@ -598,7 +580,6 @@ export function DropshipProductForm({
         incoterm: r.incoterm,
         landed_price_cents: Number(r.landed_price_cents) || 0,
         est_shipping_cents: Number(r.est_shipping_cents) || 0,
-        est_duties_cents: r.incoterm === 'DAP' ? 0 : Number(r.est_duties_cents) || 0,
         est_days_min: Number(r.est_days_min) || 1,
         est_days_max: Number(r.est_days_max) || 1,
         carrier: r.carrier || null,
@@ -842,8 +823,8 @@ export function DropshipProductForm({
               <p className="m-0">
                 <strong className="text-ink">How it ships is chosen per order.</strong>{' '}
                 {fulfilmentType === 'fast_ship'
-                  ? 'Self ship: the customer’s own courier collects from our warehouse (no rate card or duty needed). Octopus shipping: offered only where a route below has a rate card (and, for duties paid, a duty entry).'
-                  : 'This product is not stocked in our warehouse, so it can’t be self shipped: customers can order it only where a route below has a rate card (and, for duties paid, a duty entry).'}
+                  ? 'Self ship: the customer’s own courier collects from our warehouse (no rate card needed). Octopus shipping: offered only where a route below has a rate card.'
+                  : 'This product is not stocked in our warehouse, so it can’t be self shipped: customers can order it only where a route below has a rate card.'}
               </p>
             </div>
 
@@ -1588,7 +1569,7 @@ export function DropshipProductForm({
             </div>
           </section>
 
-          {/* 6. Routes and price split (DDP vs DAP; Our cost & Margin hidden when !canSeeCosts) */}
+          {/* 6. Routes and price split (DDP / DAP is a label only; Our cost & Margin hidden when !canSeeCosts) */}
           <section className="card p-0 overflow-hidden" data-testid="routes-section">
             <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1609,7 +1590,6 @@ export function DropshipProductForm({
                         incoterm: 'DDP',
                         landed_price_cents: Math.max(1500, effectiveUnitCostCents * 2),
                         est_shipping_cents: 500,
-                        est_duties_cents: 50,
                         est_days_min: 5,
                         est_days_max: 9,
                         carrier: '',
@@ -1643,7 +1623,6 @@ export function DropshipProductForm({
                       <th scope="col">Product</th>
                       <th scope="col">Processing</th>
                       <th scope="col">Shipping</th>
-                      <th scope="col">Duties and tax</th>
                       <th scope="col">Landed (¢)</th>
                       {canSeeCosts && (
                         <>
@@ -1670,10 +1649,8 @@ export function DropshipProductForm({
                           ? Math.max(0, Math.round(Number(productPriceCentsStr)))
                           : Math.max(
                               0,
-                              r.landed_price_cents - r.est_shipping_cents - r.est_duties_cents,
+                              r.landed_price_cents - r.est_shipping_cents,
                             );
-
-                      // 305: duty is never Octopus money — not charged, not part of our cost
 
                       const effShip = shipCardCents ?? r.est_shipping_cents;
                       const effFee = processingFeeCents ?? 0;
@@ -1684,7 +1661,6 @@ export function DropshipProductForm({
                           ? Math.round((marginCents * 10000) / r.landed_price_cents)
                           : 0;
                       const belowMin = marginBp < effectiveMinMarginBp;
-                      const ddpDutyMissing = false;
 
                       return (
                         <tr key={idx} data-testid="staff-route-row">
@@ -1774,15 +1750,6 @@ export function DropshipProductForm({
                               <span className="ds-badge ds-badge-warn">No rate set</span>
                             )}
                           </td>
-                          <td className="tabular-nums whitespace-nowrap" data-testid="route-duty-display">
-                            {r.incoterm === 'DAP' ? (
-                              <span className="text-[12.5px] text-muted">
-                                Duties paid by buyer
-                              </span>
-                            ) : (
-                              <span className="text-[12.5px] text-muted">Handled by the carrier — not charged</span>
-                            )}
-                          </td>
                           <td>
                             <input
                               aria-label={`Route ${idx + 1} landed price in cents`}
@@ -1817,15 +1784,10 @@ export function DropshipProductForm({
                                 className="tabular-nums whitespace-nowrap"
                                 data-testid="route-our-cost"
                               >
-                                {shipCardCents != null && !ddpDutyMissing ? usd(ourCost) : '—'}
+                                {shipCardCents != null ? usd(ourCost) : '—'}
                               </td>
                               <td className="whitespace-nowrap" data-testid="route-margin">
-                                {ddpDutyMissing ? (
-                                  <span className="ds-badge ds-badge-warn">
-                                    <DsIcon name="alert" size={12} strokeWidth={2.2} />
-                                    Can&apos;t calculate: duty missing
-                                  </span>
-                                ) : shipCardCents == null ? (
+                                {shipCardCents == null ? (
                                   <span className="ds-badge ds-badge-warn">No rate set</span>
                                 ) : (
                                   <span
@@ -1929,8 +1891,11 @@ export function DropshipProductForm({
               </div>
             )}
             <div className="px-5 py-3 border-t border-line text-[12.5px] text-muted">
-              Shipping comes from Shipping&apos;s rate card on billed weight; DDP duties come from
-              the versioned rate table (DAP routes show &ldquo;Duties paid by buyer&rdquo;).
+              Shipping comes from Shipping&apos;s rate card on billed weight. Terms (DDP / DAP) are shown to the
+              merchant as a label only.
+              <p className="m-0 mt-1" data-testid="routes-duty-note">
+                Duty and import tax are paid by our shipping partner and included in the shipping price; Octopus does not calculate or charge them separately.
+              </p>
             </div>
           </section>
 

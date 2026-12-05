@@ -38,7 +38,7 @@ export type LabelCustoms = {
   scope: 'dropship' | 'client_order' | 'domestic';
   currency: 'USD';
   declaredValueCents: number | null;
-  /** DDP = duties paid by the sender (us); DAP = paid by the receiver. The US is always DDP (DS16). */
+  /** Declaration term: DDP = duties paid by the sender (the carrier clears and pays them, included in its rate); DAP = paid by the receiver. */
   dutyType: 'DDP' | 'DAP' | null;
   items: LabelCustomsItem[];
 };

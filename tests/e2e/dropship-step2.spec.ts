@@ -7,7 +7,8 @@ import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
 
 /**
  * Step 2 E2E — Staff catalogue, 5-step import + Sourcing item import, single product editor,
- * Support (!canSeeCosts) redaction, random UUID image upload, DDP vs DAP publish gate, and axe (1280px & 390px).
+ * Support (!canSeeCosts) redaction, random UUID image upload, DDP / DAP as a label only (no duty in the publish gate or the
+ * Routes table since migration 308), and axe (1280px & 390px).
  */
 let dsStaff: TempStaff | null = null;
 let supStaff: TempStaff | null = null;
@@ -307,18 +308,21 @@ test('Correction 6, 7 & StaffImport: >2,000 rows error state, Sourcing item impo
   await page.getByTestId('input-box-h').fill('10');
   await page.getByTestId('input-hs-verified').check();
 
-  // Add SA route (SA has active shipping rate card on staging, NO duty_rate_entries):
-  //  · DDP -> "SA route ...: duty not set" is a warning only (304: Octopus shipping is just not offered there); Publish stays enabled
-  //  · DAP -> shows "Duties paid by buyer"
+  // Add SA route (SA has an active shipping rate card on staging). Migration 308: DDP / DAP is a label only — no duty
+  // warning or blocker in the checklist, no "Duties and tax" column, one static note under the Routes table.
   await page.getByTestId('add-route-btn').click();
   await page.getByTestId('route-country').first().selectOption('SA');
   await page.getByTestId('route-method').first().selectOption('standard');
   await page.getByTestId('route-incoterm').first().selectOption('DDP');
-  await expect(page.getByTestId('publish-checklist-card')).toContainText(/SA route.*duty not set/i);
+  await expect(page.getByTestId('publish-checklist-card')).not.toContainText(/duty/i);
   await expect(page.getByTestId('publish-btn')).toBeEnabled();
+  const routes = page.getByTestId('routes-section');
+  await expect(routes.getByRole('columnheader', { name: /dut/i })).toHaveCount(0);
+  await expect(routes.getByTestId('routes-duty-note')).toHaveText('Duty and import tax are paid by our shipping partner and included in the shipping price; Octopus does not calculate or charge them separately.');
 
   await page.getByTestId('route-incoterm').first().selectOption('DAP');
-  await expect(page.getByTestId('route-duty-display').first()).toContainText('Duties paid by buyer');
+  await expect(page.getByTestId('route-duty-display')).toHaveCount(0);
+  await expect(page.getByTestId('publish-checklist-card')).not.toContainText(/duty/i);
   await expect(page.getByTestId('publish-btn')).toBeEnabled();
 
   await page.getByTestId('publish-btn').click();

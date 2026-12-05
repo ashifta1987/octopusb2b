@@ -91,7 +91,6 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
     wsRes,
     rateCardsRes,
     feeVerRes,
-    dutyVerRes,
     orgsRes,
   ] = await Promise.all([
     dropshipSettings(),
@@ -113,7 +112,7 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
     sb
       .from('dropship_routes')
       .select(
-        'product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, is_active',
+        'product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, is_active',
       )
       .order('destination_country', { ascending: true })
       .order('shipping_method', { ascending: true }),
@@ -144,24 +143,11 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
       .limit(1)
       .maybeSingle(),
     sb
-      .from('duty_rate_versions')
-      .select('id')
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle(),
-    sb
       .from('company_services')
       .select('org_id')
       .eq('service', 'dropship')
       .eq('status', 'on'),
   ]);
-
-  const activeDutyEntriesRes = dutyVerRes.data?.id
-    ? await sb
-        .from('duty_rate_entries')
-        .select('country, hs_prefix, duty_bp, tax_bp, de_minimis_cents, de_minimis_applies_to')
-        .eq('version_id', dutyVerRes.data.id)
-    : { data: [] };
 
   const enabledOrgIds = (orgsRes.data ?? []).map((r) => String(r.org_id));
   const orgNamesRes = enabledOrgIds.length
@@ -233,7 +219,6 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
         incoterm: 'DDP' | 'DAP';
         landed_price_cents: number;
         est_shipping_cents: number;
-        est_duties_cents: number;
         is_active: boolean;
       }[];
     }
@@ -252,7 +237,6 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
       incoterm: (r.incoterm === 'DAP' ? 'DAP' : 'DDP') as 'DDP' | 'DAP',
       landed_price_cents: Number(r.landed_price_cents ?? 0),
       est_shipping_cents: Number(r.est_shipping_cents ?? 0),
-      est_duties_cents: Number(r.est_duties_cents ?? 0),
       is_active: Boolean(r.is_active),
     });
     routesByProd.set(pid, cur);
@@ -386,23 +370,6 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
       ? Number(feeVerRes.data.pick_pack_first_cents) + Number(feeVerRes.data.packaging_cents)
       : null;
 
-    const lookupDutyEntry = (country: string, hsRaw: string | null) => {
-      const digits = String(hsRaw ?? '').replace(/[^0-9]/g, '');
-      const candidates = (activeDutyEntriesRes.data ?? []).filter((e) => {
-        if (String(e.country).trim() !== country) return false;
-        if (!e.hs_prefix) return true;
-        const pref = String(e.hs_prefix).replace(/[^0-9]/g, '');
-        return digits.length > 0 && digits.startsWith(pref);
-      });
-      if (candidates.length === 0) return null;
-      candidates.sort(
-        (a, b) =>
-          String(b.hs_prefix ?? '').replace(/[^0-9]/g, '').length -
-          String(a.hs_prefix ?? '').replace(/[^0-9]/g, '').length,
-      );
-      return candidates[0];
-    };
-
     const selRoutes = routesByProd.get(selId)?.rows ?? [];
     const unitPurchaseCost =
       staff.canSeeCosts && selPrimaryLink?.unit_cost_cents != null
@@ -442,21 +409,18 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
           ? Number(selectedProd.product_price_cents)
           : Math.max(
               0,
-              rt.landed_price_cents - rt.est_shipping_cents - rt.est_duties_cents,
+              rt.landed_price_cents - rt.est_shipping_cents,
             );
 
-      // 305: duty is never Octopus money — the carrier (DDP) or the buyer (DAP) handles it; nothing is added here
-      const dutiesStatus: 'known' | 'missing' | 'dap' | 'carrier' = rt.incoterm === 'DAP' ? 'dap' : 'carrier';
-      const dutiesCents: number | null = 0;
-
+      // landed = product + processing + shipping (migration 308: no duty term; DDP / DAP is a label only)
       const landedCents =
-        processingCents != null && shippingCents != null && dutiesCents != null
-          ? productCents + processingCents + shippingCents + dutiesCents
+        processingCents != null && shippingCents != null
+          ? productCents + processingCents + shippingCents
           : null;
 
       const ourCostCents =
         staff.canSeeCosts && processingCents != null && shippingCents != null
-          ? unitPurchaseCost + processingCents + shippingCents + (dutiesCents ?? 0)
+          ? unitPurchaseCost + processingCents + shippingCents
           : null;
 
       const marginPct =
@@ -471,8 +435,6 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
         product_cents: productCents,
         processing_cents: processingCents,
         shipping_cents: shippingCents,
-        duties_cents: dutiesCents,
-        duties_status: dutiesStatus,
         landed_cents: landedCents,
         our_cost_cents: staff.canSeeCosts ? ourCostCents : null,
         margin_pct: staff.canSeeCosts ? marginPct : null,

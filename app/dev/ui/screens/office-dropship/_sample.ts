@@ -3,7 +3,6 @@ import type { OfficePerms } from '@/app/ods/office/_lib/nav';
 import { sanitizeCatalogReviewForRole } from '@/app/ods/office/dropship/_lib/dropship-core';
 import type { CatalogProductRow, CatalogSupplierOption } from '@/app/ods/office/dropship/_components/catalog-screen';
 import type { ReviewProductPayload } from '@/app/office/dropship/catalog-review-drawer';
-import type { CustomsPolicy, DataCompleteness, DutyEntry, DutyVersion } from '@/app/office/shipping/customs/compliance-client';
 import type { FeeVersion } from '@/app/office/warehouse/fees/fees-client';
 import type { MarkupPage } from '@/app/office/warehouse/fees/markup-card';
 import type { StaffAccessRequestItem, StaffMerchantItem } from '@/app/office/dropship/merchants/merchants-client';
@@ -20,7 +19,6 @@ export const DS_FIXTURE_SCREENS = [
   ['catalog-review', 'Products + Review', '/office/dropship'],
   ['merchants', 'Merchants', '/office/dropship/merchants'],
   ['requests', 'Product requests', '/office/dropship/requests'],
-  ['compliance', 'Duty & customs', '/office/shipping/customs'],
   ['rates', 'Shipping rates', '/office/shipping/rates'],
   ['fees', 'Fees & plans', '/office/warehouse/fees'],
   ['problems', 'Order problems', '/office/dropship/problems'],
@@ -203,8 +201,6 @@ const RAW_REVIEW: ReviewProductPayload = {
       product_cents: 1290,
       processing_cents: 180,
       shipping_cents: 620,
-      duties_cents: 105,
-      duties_status: 'known',
       landed_cents: 2195,
       our_cost_cents: 640,
       margin_pct: 50.4,
@@ -217,8 +213,6 @@ const RAW_REVIEW: ReviewProductPayload = {
       product_cents: 1290,
       processing_cents: 180,
       shipping_cents: 940,
-      duties_cents: null,
-      duties_status: 'dap',
       landed_cents: null,
       our_cost_cents: 640,
       margin_pct: 50.4,
@@ -350,86 +344,6 @@ export const SAMPLE_DS_REQUESTS: StaffDropshipRequest[] = [
     updated_at: '2026-11-24T11:30:00Z',
   },
 ];
-
-export const SAMPLE_DUTY_VERSIONS: DutyVersion[] = [
-  {
-    id: 'dv-1',
-    version: 3,
-    status: 'active',
-    note: 'Q4 UAE and EU VAT confirmation',
-    effective_from: '2026-11-01T00:00:00Z',
-    created_by: 'u-1',
-    created_by_name: 'Priya Shah',
-    submitted_by: 'u-1',
-    submitted_by_name: 'Priya Shah',
-    submitted_at: '2026-10-30T10:00:00Z',
-    activated_by_name: 'Ashif Abdul',
-    created_at: '2026-10-29T10:00:00Z',
-    entries: 3,
-    confirmed: 2,
-  },
-];
-
-export const SAMPLE_DUTY_ENTRIES: DutyEntry[] = [
-  {
-    id: 'de-1',
-    version_id: 'dv-1',
-    country: 'AE',
-    hs_prefix: null,
-    duty_bp: 500,
-    tax_bp: 500,
-    de_minimis_cents: 81_700,
-    de_minimis_applies_to: 'all',
-    source: 'https://www.fca.gov.ae/customs-tariff',
-    status: 'confirmed',
-    edited_by: 'u-1',
-  },
-  {
-    id: 'de-2',
-    version_id: 'dv-1',
-    country: 'GB',
-    hs_prefix: '9405',
-    duty_bp: 270,
-    tax_bp: 2000,
-    de_minimis_cents: 17_200,
-    de_minimis_applies_to: 'duty_only',
-    source: 'https://www.trade-tariff.service.gov.uk',
-    status: 'verify',
-    edited_by: 'u-2',
-  },
-  {
-    id: 'de-3',
-    version_id: 'dv-1',
-    country: 'KW',
-    hs_prefix: null,
-    duty_bp: null,
-    tax_bp: null,
-    de_minimis_cents: 0,
-    de_minimis_applies_to: 'all',
-    source: null,
-    status: 'needs_data',
-    edited_by: null,
-  },
-];
-
-export const SAMPLE_CUSTOMS_POLICIES: CustomsPolicy[] = [
-  {
-    id: 'cp-1',
-    version: 2,
-    block_below_pct: 40,
-    shipping_in_declared_value: 'follow_destination',
-    status: 'active',
-    note: 'Block if declared buyer price is below 40% of reference value',
-    proposed_by: 'u-1',
-    proposed_by_name: 'Priya Shah',
-    approved_by_name: 'Ashif Abdul',
-    effective_from: '2026-11-01T00:00:00Z',
-    reject_reason: null,
-    created_at: '2026-10-28T09:00:00Z',
-  },
-];
-
-export const SAMPLE_COMPLETENESS: DataCompleteness = { published: 42, hs_verified: 39, weight_and_box: 41 };
 
 export const SAMPLE_RATE_CARDS: RateCard[] = [
   {

@@ -1,7 +1,7 @@
 /**
  * Octopus Dropship · Step 8 — pure labels for the Orders page (shared by the server page, the client table and the unit
  * tests). Wording follows screens/Orders.html and states/States-Orders.html. Money is integer US cents; an unknown cost
- * (duties not known yet) is shown as unknown, never as US$0.00.
+ * is shown as unknown, never as US$0.00.
  */
 import type { OrderRow } from './dropship-orders';
 
@@ -47,7 +47,6 @@ const HOLD_LABEL: Record<string, string> = {
   high_risk: 'On hold: high risk',
   address: 'On hold: address',
   stock_shortage: 'On hold: stock',
-  duty_unknown: 'On hold: duties not known',
   delivery_choice: 'Confirm self ship',
 };
 

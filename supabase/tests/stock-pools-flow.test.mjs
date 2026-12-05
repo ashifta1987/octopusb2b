@@ -126,8 +126,8 @@ try {
   await db.query(`update item_master t set weight_g = s.weight_g, box_l_cm = s.box_l_cm, box_w_cm = s.box_w_cm, box_h_cm = s.box_h_cm, hs_code = s.hs_code,
                     origin_country = s.origin_country, has_battery = s.has_battery, has_liquid = s.has_liquid, has_magnet = s.has_magnet, has_powder = s.has_powder
                     from item_master s where s.id = $2 and t.id = $1`, [vPriv.item_id, srcP.src_item]);
-  await db.query(`insert into dropship_routes (product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, carrier, is_active)
-                  select $1, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, carrier, is_active from dropship_routes where product_id = $2`, [pPriv, srcP.id]);
+  await db.query(`insert into dropship_routes (product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, carrier, is_active)
+                  select $1, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, carrier, is_active from dropship_routes where product_id = $2`, [pPriv, srcP.id]);
   await as(admin);
   await db.query(`select pp_attach_variant($1, $2)`, [pool.id, vPriv.id]);
   await owner();

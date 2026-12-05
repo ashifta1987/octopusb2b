@@ -96,7 +96,7 @@ export function UiKitClient() {
                 Body · 14/400
               </span>
               <span className="text-[14px]">
-                Prices include shipping and duties to the country you pick.
+                Prices include shipping to the country you pick.
               </span>
             </div>
             <div className="flex gap-4 items-baseline border-b border-divider pb-2 flex-wrap">
@@ -299,7 +299,7 @@ export function UiKitClient() {
                 checked={dutyMode === 'ddp'}
                 onChange={setDutyMode}
                 title="Duties included (DDP)"
-                description="Paid before shipping so the buyer pays nothing on delivery."
+                description="Included in the shipping price, so the buyer pays nothing on delivery."
                 badge={<DsBadge tone="ok">Recommended</DsBadge>}
               />
               <DsRadioCard
@@ -554,7 +554,6 @@ export function UiKitClient() {
             product="Product line"
             processing="Processing line"
             shipping="Shipping line"
-            duties="Duties and tax line"
             dutiesMode="DDP"
             landed="Total landed cost"
             caption="Same order of lines everywhere: card, product page, order, invoice."

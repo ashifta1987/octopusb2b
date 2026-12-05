@@ -101,7 +101,7 @@ try {
   );
   await db.query(`insert into carriers(code, name, active) values ('yunexpress', 'YunExpress', true) on conflict (code) do nothing`);
 
-  // Ensure rate card, fee version, duty version, mock payment provider, and dropship options
+  // Ensure rate card, fee version, mock payment provider, and dropship options
   // EA-1 (221): staff can no longer publish rate cards directly (two-person import flow); fixtures publish as the service owner
   await owner();
   await db.query(`select publish_shipping_rate_card('yunexpress', 'express', 'BKPHR', 'US', 500, 80, 5, 8, 30000, 5000, 100, true, false, false, false, 'B2 US Express')`);
@@ -109,18 +109,6 @@ try {
   const fvId = (await one(`select propose_fee_version(120, 40, 0, 100, 250, 'B2 fee schedule') id`)).id;
   await as(fin2, 'aal2');
   await db.query(`select activate_fee_version($1, 'Activate B2 fee schedule')`, [fvId]);
-  await as(adminUid, 'aal2');
-  const dvId = (
-    await one(
-      `select create_duty_rate_version('B2 duty test', $1::jsonb) id`,
-      [JSON.stringify([{ country: 'US', hs_prefix: '851679', duty_bp: 1000, tax_bp: 0, de_minimis_cents: 0, de_minimis_applies_to: 'duty' }])],
-    )
-  ).id;
-  // Step 6b (222): duty versions publish only with every entry confirmed (rates + source) and a second person;
-  // fixtures confirm their entries and publish as the database owner (scripts are exempt from the two-person rule only)
-  await owner();
-  await db.query(`update duty_rate_entries set status = 'confirmed', source = coalesce(source, 'Test fixture'), verified_at = now() where version_id = $1`, [dvId]);
-  await db.query(`select activate_duty_rate_version($1)`, [dvId]);
   await owner();
 
   await db.query(
@@ -151,8 +139,8 @@ try {
   );
   await db.query(`update item_master set hs_code = '851679', hs_code_source = 'manual' where id = $1`, [dsVar.item_id]);
   await db.query(
-    `insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active)
-     values ($1, 'US', 'express', 2400, 600, 120, 5, 8, true)`,
+    `insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active)
+     values ($1, 'US', 'express', 2280, 600, 5, 8, true)`,
     [dsProd.id],
   );
   await db.query(`select record_warehouse_stock_movement($1, 'inbound', 100, 'B2 initial inbound', default_warehouse_code(), null)`, [dsVar.item_id]);

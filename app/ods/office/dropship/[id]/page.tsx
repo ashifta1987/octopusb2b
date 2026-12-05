@@ -11,7 +11,6 @@ import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { withHiddenColumns } from '@/components/backoffice/hidden-columns';
 import {
   DropshipProductForm,
-  type DutyEntryHint,
   type InitialProductData,
   type ProductHistoryItem,
   type RateCardHint,
@@ -54,18 +53,17 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!UUID.test(id)) notFound();
 
   const sb = await createClient();
-  const [cfg, prodRes, varsRes, routesRes, tiersRes, spsRes, catsRes, wsRes, rateCardsRes, feeVerRes, dutyVerRes, orgsRes, chkRes] = await Promise.all([
+  const [cfg, prodRes, varsRes, routesRes, tiersRes, spsRes, catsRes, wsRes, rateCardsRes, feeVerRes, orgsRes, chkRes] = await Promise.all([
     dropshipSettings(),
     sb.from('dropship_products').select('id, model_no, title, description, category, images, flagged_images, specs, weight_g, dimensions_cm, min_order_qty, product_price_cents, source_type, fulfilment_type, self_collect_enabled, offers_delivery, visible_to_org_id, origin_country, status, needs_review, needs_review_reason, import_job_id, created_at').eq('id', id).maybeSingle(),
     sb.from('dropship_variants').select('id, model_no, options, item_id, price_adjust_cents, sort').eq('product_id', id).order('sort', { ascending: true }),
-    sb.from('dropship_routes').select('id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active').eq('product_id', id).order('destination_country', { ascending: true }).order('shipping_method', { ascending: true }),
+    sb.from('dropship_routes').select('id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active').eq('product_id', id).order('destination_country', { ascending: true }).order('shipping_method', { ascending: true }),
     sb.from('dropship_price_tiers').select('min_qty, unit_price_cents').eq('product_id', id).order('min_qty', { ascending: true }),
     staff.canSeeCosts ? sb.rpc('list_sourcing_supplier_products', { p_limit: 500 }) : Promise.resolve({ data: null }),
     sb.from('categories').select('name').order('name'),
     sb.from('warehouse_stock').select('item_id, on_hand_qty, reserved_qty'),
     staff.canSeeCosts ? sb.from('shipping_rate_cards').select('country, method, base_cents, per_100g_cents, step_g, volumetric_divisor, max_weight_g, allows_battery, allows_liquid, allows_magnet, allows_powder').eq('active', true) : Promise.resolve({ data: [] }),
     sb.from('fee_versions').select('pick_pack_first_cents, packaging_cents').eq('status', 'active').limit(1).maybeSingle(),
-    sb.from('duty_rate_versions').select('id').eq('status', 'active').limit(1).maybeSingle(),
     sb.from('company_services').select('org_id').eq('service', 'dropship').eq('status', 'on'),
     sb.rpc('get_dropship_publish_checklist', { p_product_id: id }),
   ]);
@@ -81,9 +79,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     : (routesRes.data ?? []).map((r) => ({ ...r, carrier: null as string | null }));
   const itemIds = [...new Set(varRows.map((v) => String(v.item_id)).filter(Boolean))];
 
-  const [itemsRes, dutyEntriesRes, importJobRes] = await Promise.all([
+  const [itemsRes, importJobRes] = await Promise.all([
     itemIds.length ? sb.from('item_master').select('id, hs_code, hs_verified, origin_country, weight_g, box_l_cm, box_w_cm, box_h_cm, has_battery, has_liquid, has_magnet, has_powder, is_fragile').in('id', itemIds) : Promise.resolve({ data: [] }),
-    dutyVerRes.data?.id ? sb.from('duty_rate_entries').select('country, hs_prefix, duty_bp, tax_bp, de_minimis_cents, de_minimis_applies_to').eq('version_id', dutyVerRes.data.id) : Promise.resolve({ data: [] }),
     staff.canSeeCosts && p.import_job_id ? sb.from('dropship_import_jobs').select('job_code').eq('id', p.import_job_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
@@ -136,15 +133,6 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     allows_liquid: Boolean(rc.allows_liquid),
     allows_magnet: Boolean(rc.allows_magnet),
     allows_powder: Boolean(rc.allows_powder),
-  }));
-
-  const dutyEntries: DutyEntryHint[] = (dutyEntriesRes.data ?? []).map((de) => ({
-    country: String(de.country).trim(),
-    hs_prefix: de.hs_prefix ? String(de.hs_prefix) : null,
-    duty_bp: Number(de.duty_bp ?? 0),
-    tax_bp: Number(de.tax_bp ?? 0),
-    de_minimis_cents: Number(de.de_minimis_cents ?? 0),
-    de_minimis_applies_to: String(de.de_minimis_applies_to ?? 'duty'),
   }));
 
   const processingFeeCents = feeVerRes.data ? Number(feeVerRes.data.pick_pack_first_cents) + Number(feeVerRes.data.packaging_cents) : null;
@@ -211,7 +199,6 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       incoterm: (r.incoterm === 'DAP' ? 'DAP' : 'DDP') as 'DDP' | 'DAP',
       landed_price_cents: Number(r.landed_price_cents ?? 0),
       est_shipping_cents: staff.canSeeCosts ? Number(r.est_shipping_cents ?? 0) : 0,
-      est_duties_cents: staff.canSeeCosts ? Number(r.est_duties_cents ?? 0) : 0,
       est_days_min: Number(r.est_days_min ?? 3),
       est_days_max: Number(r.est_days_max ?? 7),
       carrier: staff.canSeeCosts && r.carrier ? String(r.carrier) : '',
@@ -243,7 +230,6 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         supportedCountries={cfg.supportedCountries}
         dropshipOrgs={dropshipOrgs}
         rateCards={rateCards}
-        dutyEntries={dutyEntries}
         processingFeeCents={processingFeeCents}
         canEdit={staff.canEdit}
         canSeeCosts={staff.canSeeCosts}

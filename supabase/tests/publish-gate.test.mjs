@@ -46,14 +46,13 @@ try {
   const admin = await mk('admin', 'admin');
   const merchant = await mk('m');
 
-  // no active fee version, no rate cards, no duty (test setup only; the guards are paused inside this rolled-back transaction)
+  // no active fee version, no rate cards (308: no duty table) (test setup only; the guards are paused inside this rolled-back transaction)
   await db.query(`alter table fee_versions disable trigger user`);
   await db.query(`update fee_versions set status = 'superseded' where status = 'active'`);
   await db.query(`alter table fee_versions enable trigger user`);
   await db.query(`alter table shipping_rate_cards disable trigger user`);
   await db.query(`update shipping_rate_cards set active = false where active`);
   await db.query(`alter table shipping_rate_cards enable trigger user`);
-  await tryq(`delete from duty_rate_entries`);
 
   // a complete own-warehouse product, cloned without routes
   const src = await one(`select p.*, v.item_id src_item from dropship_products p join dropship_variants v on v.product_id = p.id

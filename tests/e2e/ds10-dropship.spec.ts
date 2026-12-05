@@ -224,7 +224,7 @@ test('Merchant @390: reshipped claim, return to the warehouse, Support tickets +
     await page.goto(`/account/dropship/orders/${orderB!.id}`);
     await main.getByTestId('req-return').check();
     const rf = main.getByTestId('return-form');
-    await expect(rf.getByTestId('return-rules')).toContainText('Processing, shipping and duties are not refunded');
+    await expect(rf.getByTestId('return-rules')).toContainText('Processing and shipping are not refunded');
     await rf.getByLabel('Message', { exact: true }).fill('Buyer changed their mind and sends it back.');
     await rf.getByTestId('return-send').click();
     await expect(main.getByTestId('detail-notice')).toContainText(/Return DSC-\d{5} recorded/);

@@ -86,10 +86,10 @@ try {
   await service();
   const q = await rpc(`select get_dropship_order_quote($1::jsonb, 'AE', 'standard', 'DDP') r`, [lines]);
   await owner();
-  const hasDutyEntry = !!(await one(`select lookup_duty_rate('AE', (select hs_code from item_master where id = $1)) r`, [v1.item_id])).r;
-  ok(q.ok === true && q.incoterm === 'DDP' && q.duties_cents === null && q.duties_status === 'carrier'
+  // 308: no duty table and no duty field on the quote at all (duty is in the shipping partner's price)
+  ok(q.ok === true && q.incoterm === 'DDP' && !('duties_cents' in q) && q.duties_status === 'carrier'
      && Number(q.total_cents) === Number(q.product_cents) + Number(q.processing_cents) + Number(q.shipping_cents),
-    `DDP quote: no separately computed duty${hasDutyEntry ? ' (although a duty entry exists for AE)' : ''} — total ${usd(q.total_cents)} = goods ${usd(q.product_cents)} + processing ${usd(q.processing_cents)} + shipping ${usd(q.shipping_cents)} (one shipping charge); "${q.duties_label}"`);
+    `DDP quote: no separately computed duty — total ${usd(q.total_cents)} = goods ${usd(q.product_cents)} + processing ${usd(q.processing_cents)} + shipping ${usd(q.shipping_cents)} (one shipping charge); "${q.duties_label}"`);
   const rc = await one(`select * from shipping_rate_cards where id = $1`, [q.version_ids.shipping_rate_card_id]);
   const markup = Number((await one(`select ds16_shipping_markup_pct() m`)).m);
   const cardCost = Number(rc.base_cents) + Math.floor(Number(q.billed_weight_g) / rc.step_g) * Number(rc.per_100g_cents);
@@ -121,7 +121,7 @@ try {
   const r1 = await intake(`CC-${stamp}-1`, [{ model_no: v1.model_no, qty: 2, buyer_unit_price_cents: 3999 }], { shipping_method: 'standard' });
   await owner();
   const so1 = await one(`select * from store_orders where id = $1`, [r1.store_order_id]);
-  ok(so1.fulfilment_mode === 'octopus_ships' && so1.duties_cents === null, `the order stores no duty (shipping ${usd(so1.shipping_cents)}, duties ${so1.duties_cents})`);
+  ok(so1.fulfilment_mode === 'octopus_ships' && !('duties_cents' in so1), `the order stores no duty (shipping ${usd(so1.shipping_cents)}; no duty column since 308)`);
   await as(merchant);
   const ch1 = await rpc(`select ds_order_charge($1::uuid[], 'wallet') r`, [[r1.store_order_id]]);
   await owner();

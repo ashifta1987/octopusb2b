@@ -68,7 +68,6 @@ export type CartSummary = {
   quoteCount: number;
   savedCount: number;
   headerCount: number; // all lines (Part 5.8: header count = all lines)
-  dutyEstimate: { minor: number } | null; // null → "not known yet"
 };
 
 export type CartView = {

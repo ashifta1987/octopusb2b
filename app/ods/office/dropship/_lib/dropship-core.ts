@@ -79,18 +79,6 @@ export function notesFromRequestDetails(details: string | null): string | null {
   return lines.length ? lines.join('\n') : null;
 }
 
-export const DUTY_ENTRY_TONE: Record<string, PillTone> = {
-  confirmed: 'success',
-  verify: 'warning',
-  needs_data: 'danger',
-};
-
-export const DUTY_ENTRY_LABEL: Record<string, string> = {
-  confirmed: 'Confirmed',
-  verify: 'Verify',
-  needs_data: 'Needs data',
-};
-
 export const FEE_STATUS_TONE: Record<string, PillTone> = {
   active: 'success',
   pending_approval: 'warning',

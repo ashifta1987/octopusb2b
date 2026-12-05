@@ -30,8 +30,6 @@ export type ReviewProductPayload = {
     product_cents: number;
     processing_cents: number | null;
     shipping_cents: number | null;
-    duties_cents: number | null;
-    duties_status: 'known' | 'missing' | 'dap' | 'carrier';
     landed_cents: number | null;
     our_cost_cents: number | null; // null when !canSeeCosts
     margin_pct: number | null;     // null when !canSeeCosts
@@ -357,7 +355,7 @@ export function CatalogReviewDrawer({
             <span>Routes and price split</span>
           </h2>
           <p className="m-0 mt-1 text-[13px] text-muted">
-            Merchants see product, processing, shipping, duties and landed cost.
+            Merchants see product, processing, shipping and landed cost.
             {canSeeCosts ? ' Cost and margin stay here.' : ''}
           </p>
         </div>
@@ -376,7 +374,6 @@ export function CatalogReviewDrawer({
                   <th scope="col">Product</th>
                   <th scope="col">Processing</th>
                   <th scope="col">Shipping</th>
-                  <th scope="col">Duties and tax</th>
                   <th scope="col">Landed</th>
                   {canSeeCosts && (
                     <>
@@ -407,17 +404,6 @@ export function CatalogReviewDrawer({
                         <span className="ds-badge ds-badge-warn">No rate set</span>
                       )}
                     </td>
-                    <td className="tabular-nums">
-                      {rt.duties_status === 'dap' ? (
-                        <span className="text-[12.5px] text-muted">Duties paid by buyer</span>
-                      ) : rt.duties_status === 'carrier' ? (
-                        <span className="text-[12.5px] text-muted">Handled by the carrier</span>
-                      ) : rt.duties_cents != null ? (
-                        usd(rt.duties_cents)
-                      ) : (
-                        <span className="ds-badge ds-badge-warn">Not known yet</span>
-                      )}
-                    </td>
                     <td className="tabular-nums font-bold">
                       {rt.landed_cents != null ? usd(rt.landed_cents) : '—'}
                     </td>
@@ -427,12 +413,7 @@ export function CatalogReviewDrawer({
                           {rt.our_cost_cents != null ? usd(rt.our_cost_cents) : '—'}
                         </td>
                         <td data-testid="drawer-margin">
-                          {rt.duties_status === 'missing' ? (
-                            <span className="ds-badge ds-badge-warn">
-                              <DsIcon name="alert" size={12} strokeWidth={2.2} />
-                              Can&apos;t calculate: duty missing
-                            </span>
-                          ) : rt.shipping_cents == null ? (
+                          {rt.shipping_cents == null ? (
                             <span className="ds-badge ds-badge-warn">
                               <DsIcon name="alert" size={12} strokeWidth={2.2} />
                               No rate set
@@ -463,11 +444,14 @@ export function CatalogReviewDrawer({
           </div>
         )}
 
+        <p className="m-0 px-5 py-3 text-[12px] text-muted border-t border-line" data-testid="routes-duty-note">
+          Duty and import tax are paid by our shipping partner and included in the shipping price; Octopus does not calculate or charge them separately.
+        </p>
+
         {canSeeCosts && (
           <p className="m-0 px-5 py-3 text-[12px] text-muted border-t border-line">
             Our cost includes the Sourcing purchase cost, internal pick-and-pack charge from 3PL, and
-            carrier cost from the Shipping rate card. Duty and tax values come from the versioned rate
-            table; unknown DDP values stay empty until staff fill them in.
+            carrier cost from the Shipping rate card.
           </p>
         )}
       </section>

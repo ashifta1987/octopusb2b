@@ -10,7 +10,6 @@ import type { Problem } from '@/lib/dropship-ds6';
 const SHORT: Record<string, string> = {
   OUT_OF_STOCK: 'Out of stock',
   NEEDS_FX: 'No exchange rate yet',
-  DUTY_UNKNOWN: 'Duties not known yet',
   RULES_NOT_SAVED: 'Save your pricing rule',
   TEXT_CHECK: 'Check the text',
   NO_RATE_SET: 'No shipping rate yet',

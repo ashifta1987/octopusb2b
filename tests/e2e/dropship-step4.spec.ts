@@ -256,11 +256,11 @@ test('Verified org goes straight to Onboarding (no access request), seller profi
         `insert into store_orders (
            org_id, kind, channel, external_order_id, buyer_name, shipping_address,
            destination_country, buyer_currency, shipping_method, incoterm,
-           product_cents, processing_cents, shipping_cents, duties_cents, total_cents,
+           product_cents, processing_cents, shipping_cents, total_cents,
            payment_state, merchant_status, staff_stage, is_test
          ) values (
            $1, 'store', 'manual', 'S4-E2E-INPROG', 'E2E Buyer', '{"line1":"1 Marina","city":"Dubai"}'::jsonb,
-           'AE', 'USD', 'standard', 'DDP', 1200, 120, 420, 60, 1800,
+           'AE', 'USD', 'standard', 'DDP', 1200, 120, 420, 1740,
            'paid', 'processing', 'packing', true
          ) returning order_number`,
         [verifiedMerchant!.orgId],
@@ -273,11 +273,11 @@ test('Verified org goes straight to Onboarding (no access request), seller profi
         `insert into store_orders (
            org_id, kind, channel, external_order_id, buyer_name, shipping_address,
            destination_country, buyer_currency, shipping_method, incoterm,
-           product_cents, processing_cents, shipping_cents, duties_cents, total_cents,
+           product_cents, processing_cents, shipping_cents, total_cents,
            payment_state, merchant_status, staff_stage, is_test
          ) values (
            $1, 'store', 'manual', 'S4-E2E-UNPAID', 'E2E Buyer 2', '{"line1":"2 Marina","city":"Dubai"}'::jsonb,
-           'AE', 'USD', 'standard', 'DDP', 1200, 120, 420, 60, 1800,
+           'AE', 'USD', 'standard', 'DDP', 1200, 120, 420, 1740,
            'unpaid', 'awaiting_payment', 'unpaid', true
          ) returning order_number`,
         [verifiedMerchant!.orgId],

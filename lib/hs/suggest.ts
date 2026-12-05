@@ -1,5 +1,6 @@
 /**
- * AI-suggested HS codes — the pure parts (prompt, output schema, candidate merging, per-destination view, owner flag).
+ * AI-suggested HS codes — the pure parts (prompt, output schema, candidate merging). No duty per candidate (duty module
+ * removed, migration 308: the carrier's DDP rate includes duty and import tax).
  * A SUGGESTION, never a classification: the result is "here is what to check", the "I checked this HS code against the
  * tariff" tick is never set by any of this, and a suggested code reaches the product only when a named user accepts it.
  * Client-safe (no I/O).
@@ -8,7 +9,6 @@ export const HS_SUGGEST_PROMPT_VERSION = 'hs-suggest-2026-12-05.1';
 
 export type Confidence = 'high' | 'medium' | 'low';
 export type CandidateSource = 'sourcing' | 'history' | 'model';
-export type Duty = { country: string; code: string; extension: boolean; duty_bp: number | null; note: string | null };
 export type HsCandidate = {
   code: string;                 // 6 digits (the shared international root)
   heading: string | null;       // 4-digit heading text, from the HS nomenclature table
@@ -18,7 +18,6 @@ export type HsCandidate = {
   question: string | null;      // what a human must check to choose between this candidate and the next
   source: CandidateSource;
   source_label: string;         // "from Sourcing" | "used before on 3 products" | "AI suggestion"
-  duties: Duty[];               // per active route country
 };
 
 export const HS_SYSTEM_PROMPT = `You help customs staff choose an HS (Harmonized System 2022) code for a product. You SUGGEST; a person decides.
@@ -98,10 +97,10 @@ export function mergeCandidates(
     model?: ModelCandidate[];
   },
   nomenclature: Nomenclature,
-): { candidates: Omit<HsCandidate, 'duties'>[]; dropped: string[] } {
-  const out: Omit<HsCandidate, 'duties'>[] = [];
+): { candidates: HsCandidate[]; dropped: string[] } {
+  const out: HsCandidate[] = [];
   const dropped: string[] = [];
-  const add = (code6: string, c: Omit<HsCandidate, 'duties' | 'code' | 'heading' | 'subheading'>) => {
+  const add = (code6: string, c: Omit<HsCandidate, 'code' | 'heading' | 'subheading'>) => {
     if (out.length >= 3 || out.some((o) => o.code === code6)) return;
     const sub = nomenclature(code6);
     if (!sub) { dropped.push(`${code6} is not an HS 2022 subheading`); return; }
@@ -133,40 +132,4 @@ export function mergeCandidates(
     add(raw.slice(0, 6), { reason: m.reason, confidence: m.confidence, question: m.question || null, source: 'model', source_label: 'AI suggestion' });
   }
   return { candidates: out, dropped };
-}
-
-/**
- * Per destination: the 6-digit root is shared; a national extension is shown only where the duty table has an entry of
- * 8+ digits starting with the root, with its duty. Otherwise "6-digit root only — confirm the national subheading".
- */
-export function dutiesFor(code6: string, countries: string[], entries: { country: string; hs_prefix: string | null; duty_bp: number | null }[]): Duty[] {
-  return countries.map((country) => {
-    const mine = entries.filter((e) => e.country === country);
-    const ext = mine.filter((e) => e.hs_prefix && digits(e.hs_prefix).length >= 8 && digits(e.hs_prefix).startsWith(code6));
-    if (ext.length === 1) return { country, code: digits(ext[0].hs_prefix), extension: true, duty_bp: ext[0].duty_bp, note: null };
-    // most specific prefix that the 6-digit root falls under (incl. a country-wide default)
-    const covering = mine
-      .filter((e) => !e.hs_prefix || (digits(e.hs_prefix).length <= 6 && code6.startsWith(digits(e.hs_prefix))))
-      .sort((a, b) => digits(b.hs_prefix).length - digits(a.hs_prefix).length)[0];
-    return {
-      country, code: code6, extension: false, duty_bp: covering?.duty_bp ?? null,
-      note: ext.length > 1
-        ? `6-digit root only — ${ext.length} national subheadings exist for ${country}; confirm which applies`
-        : `6-digit root only — confirm the national subheading for ${country}`,
-    };
-  });
-}
-
-/** Owner-review rule (mirrors ds_hs_accept_suggestion): a pick with LOWER confidence than the best AND LOWER duty. */
-export function needsOwnerReview(cands: Pick<HsCandidate, 'confidence' | 'duties'>[], index: number): boolean {
-  const rank = (c: Confidence) => (c === 'high' ? 3 : c === 'medium' ? 2 : 1);
-  const top = cands.reduce((b, c, i) => (rank(c.confidence) > rank(cands[b].confidence) ? i : b), 0);
-  const minDuty = (c: Pick<HsCandidate, 'duties'>) => {
-    const d = c.duties.map((x) => x.duty_bp).filter((x): x is number => x != null);
-    return d.length ? Math.min(...d) : null;
-  };
-  const picked = cands[index];
-  const pd = minDuty(picked);
-  const td = minDuty(cands[top]);
-  return rank(picked.confidence) < rank(cands[top].confidence) && pd != null && td != null && pd < td;
 }

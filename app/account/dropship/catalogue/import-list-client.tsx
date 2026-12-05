@@ -179,7 +179,7 @@ export function ImportListClient({ data, marketName }: { data: ImportListData; m
           <ExampleRows ex={example} currency={currency} rules={data.rules} marketName={marketName} />
         ) : (
           <p className="m-0 text-[14px] text-muted">
-            Your price = landed cost (product + processing + shipping + duties if DDP) × your rule, converted to your store currency and rounded
+            Your price = landed cost (product + processing + shipping) × your rule, converted to your store currency and rounded
             ({ROUNDING_LABEL[data.rules.rounding].toLowerCase()}). An example appears when a product in your list can be priced.
           </p>
         )}

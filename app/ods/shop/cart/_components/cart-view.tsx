@@ -18,7 +18,7 @@ import { COUNTRY_OPTIONS } from '@/app/ods/_lib/countries';
 import type { CartActionResult, CartTab, CartView } from '../../_lib/cart-types';
 import { useMiniCart } from '../../_components/mini-cart';
 import {
-  CHECKOUT_PATH, checkoutLabel, checkoutReason, dutyText, newIdemKey, recheckSummary, sendLabel, sendReason, shipToText, summaryRows,
+  CHECKOUT_PATH, checkoutLabel, checkoutReason, newIdemKey, recheckSummary, sendLabel, sendReason, shipToText, summaryRows,
   type CartPageActions,
 } from '../_lib/cart-ui';
 import { BuyLineRow, QuoteLineRow, SavedLineRow } from './cart-lines';
@@ -426,10 +426,6 @@ function Summary({ cart, reason }: { cart: CartView; reason: string | null }) {
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-ods-slate">Shipping{place ? ` to ${place}` : ''}</dt>
             <dd className="m-0 text-end text-ods-text">Chosen at checkout</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3" data-testid="summary-duty">
-            <dt className="text-ods-slate">Duty and VAT</dt>
-            <dd className="m-0 text-end text-ods-text">{dutyText(s.dutyEstimate)}</dd>
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-ods-line pt-3">
             <dt className="text-ods-body font-bold text-ods-navy">Subtotal</dt>

@@ -1,13 +1,12 @@
 'use client';
-// "Suggest codes" next to the HS field: 3 candidate cards (code, tariff text, reason, confidence, the distinguishing
-// question, duty per route country). "Use this code" fills the HS field only. The attestation tick stays a separate,
+// "Suggest codes" next to the HS field: 3 candidate cards (code, nomenclature text, reason, confidence, the
+// distinguishing question; no duty per candidate since migration 308). "Use this code" fills the HS field only. The attestation tick stays a separate,
 // untouched human action — this component has no access to it.
 import { useState, useTransition } from 'react';
 import { DsIcon } from '@/components/dropship-ui';
 import { acceptHsSuggestionAction, suggestHsCodesAction, type SuggestInput, type SuggestResult } from './hs-suggest-actions';
 
 const CONF: Record<string, string> = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
-const pct = (bp: number | null) => (bp == null ? 'duty not in table' : `${(bp / 100).toFixed(bp % 100 ? 2 : 0)}% duty`);
 
 export function HsSuggestPanel({ canEdit, getInput, onUse }: {
   canEdit: boolean;
@@ -64,16 +63,6 @@ export function HsSuggestPanel({ canEdit, getInput, onUse }: {
                   {c.question ? (
                     <div className="rounded-[8px] bg-warn-bg px-2 py-1 text-warn" data-testid="hs-question"><strong>Check: </strong>{c.question}</div>
                   ) : null}
-                  {c.duties.length ? (
-                    <ul className="m-0 p-0 list-none space-y-0.5 text-[12px]" aria-label="Duty per route country">
-                      {c.duties.map((d) => (
-                        <li key={d.country}>
-                          <span className="mono">{d.country}</span> · <span className="mono">{d.code}</span> · {pct(d.duty_bp)}
-                          {d.note ? <span className="block text-muted">{d.note}</span> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <div className="text-[12px] text-muted">No active routes yet — duty shown once routes exist.</div>}
                   <button type="button" className="ds-btn ds-btn-secondary w-full" onClick={() => use(i)} disabled={!canEdit || pending} data-testid="hs-use-code">
                     Use this code
                   </button>

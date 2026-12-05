@@ -101,21 +101,20 @@ export function sanitiseCsvCell(val: string | null | undefined): string {
 
 /**
  * Route margin calculation in integer cents and basis points:
- *   margin_cents = landed_price_cents - unit_cost_cents - est_shipping_cents - est_duties_cents
+ *   margin_cents = landed_price_cents - unit_cost_cents - est_shipping_cents
+ * (no duty term: the carrier's DDP rate card includes duty and import tax — migration 308)
  *   margin_bp = round((margin_cents * 10000) / landed_price_cents)
  */
 export function computeRouteMargin(params: {
   landedPriceCents: number;
   unitCostCents: number;
   estShippingCents: number;
-  estDutiesCents: number;
   minMarginBp: number;
 }) {
   const marginCents =
     params.landedPriceCents -
     params.unitCostCents -
-    params.estShippingCents -
-    params.estDutiesCents;
+    params.estShippingCents;
   const marginBp =
     params.landedPriceCents > 0
       ? Math.round((marginCents * 10000) / params.landedPriceCents)
@@ -131,14 +130,12 @@ export type FeesRatesDutyAccess = {
   canEditRates: boolean;    // propose / approve rate cards: 3PL & Shipping editors, Dropship editors, admin (design v2)
   canProposeFee: boolean;   // 3PL editors + Finance approvers + admin
   canApproveFee: boolean;   // Finance approvers + admin (a different person from the proposer)
-  canEditDuty: boolean;     // Dropship editors + Finance / Products approvers + admin
-  canPublishDuty: boolean;  // Dropship editors + Finance approvers + admin (a different person from the preparer)
-  readOnly: boolean;        // e.g. Support: sees fees and duty, changes nothing
+  readOnly: boolean;        // e.g. Support: sees fees, changes nothing
 };
 
 /**
- * Release 1 · EA-1 guard for /office/warehouse/fees, /office/shipping/rates and /office/shipping/customs (department homes;
- * the name is historical — these screens are no longer under Dropship, and without dropship_v2_ui it still redirects to
+ * Release 1 · EA-1 guard for /office/warehouse/fees and /office/shipping/rates (department homes; the customs page was
+ * removed with the duty module in migration 308; the name is historical — these screens are no longer under Dropship, and without dropship_v2_ui it still redirects to
  * /office/dropship). Open to
  * 3PL & Shipping, Dropship, Finance, Support (read-only; no rate cards) and admin. The same rules are enforced again in
  * every database function.
@@ -150,13 +147,11 @@ export async function requireFeesRatesDutyStaff(next: string): Promise<FeesRates
   if (s.aal !== 'aal2') redirect(`/staff/verify?next=${encodeURIComponent(next)}`);
   if (!(await isDropshipV2UiEnabled())) redirect('/office/dropship');
   const sb = await createClient();
-  const [read, rates, rateEdit, whEdit, dutyEdit, dutyPublish] = await Promise.all([
+  const [read, rates, rateEdit, whEdit] = await Promise.all([
     sb.rpc('step6b_staff_read'),
     sb.rpc('step6b_rate_card_read'),
     sb.rpc('rate_card_can_edit'),
     sb.rpc('warehouse_can_edit'),
-    sb.rpc('step6b_duty_edit'),
-    sb.rpc('step6b_duty_publish'),
   ]);
   if (!read.data) redirect('/forbidden');
   const finApprove = can(s, 'finance', 'approve');
@@ -166,10 +161,8 @@ export async function requireFeesRatesDutyStaff(next: string): Promise<FeesRates
     canEditRates: Boolean(rateEdit.data),
     canProposeFee: Boolean(whEdit.data) || finApprove,
     canApproveFee: s.isAdmin || finApprove,
-    canEditDuty: Boolean(dutyEdit.data),
-    canPublishDuty: Boolean(dutyPublish.data),
     readOnly: false,
   };
-  access.readOnly = !access.canEditRates && !access.canProposeFee && !access.canApproveFee && !access.canEditDuty && !access.canPublishDuty;
+  access.readOnly = !access.canEditRates && !access.canProposeFee && !access.canApproveFee;
   return access;
 }

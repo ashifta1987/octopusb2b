@@ -231,7 +231,7 @@ async function DropPreview({ demo, photo }: { demo: boolean; photo: SiteImage })
       const admin = createAdminClient();
       const [{ data: dp }, { data: rates }, { data: mk }] = await Promise.all([
         admin.from('dropship_products').select('unit_cents, weight_g, has_battery, products!inner(title, image_url, status)').eq('enabled', true).eq('products.status', 'live').not('products.image_url', 'is', null).limit(3),
-        admin.from('dropship_rates').select('service, ship_base_cents, ship_per_100g_cents, duty_pct, fee_cents, days_min, days_max').eq('country', 'AE').eq('active', true),
+        admin.from('dropship_rates').select('service, ship_base_cents, ship_per_100g_cents, fee_cents, days_min, days_max').eq('country', 'AE').eq('active', true),
         admin.from('site_settings').select('value').eq('key', 'dropship.markup').maybeSingle(),
       ]);
       const markup = Number(mk?.value) || 2.5;
@@ -239,7 +239,8 @@ async function DropPreview({ demo, photo }: { demo: boolean; photo: SiteImage })
       rows = (dp ?? []).map((d, i) => {
         const r = (rates ?? []).find((x) => x.service === order[i % 3]) ?? (rates ?? [])[0];
         const p = d.products as unknown as { title: string; image_url: string | null };
-        const ship = r ? r.ship_base_cents + Math.ceil(d.weight_g / 100) * r.ship_per_100g_cents + Math.round((d.unit_cents * Number(r.duty_pct)) / 100) : 0;
+        // landed = product + shipping + fee (migration 308: no duty term — the carrier's DDP rate includes duty and import tax)
+        const ship = r ? r.ship_base_cents + Math.ceil(d.weight_g / 100) * r.ship_per_100g_cents : 0;
         const total = d.unit_cents + ship + (r?.fee_cents ?? 0);
         return { title: p.title.split(/,| with /)[0], image_url: p.image_url, total, sugg: Math.ceil((total * markup) / 100) * 100 - 1, service: r?.service ?? 'express', days: r ? `${r.days_min}–${r.days_max} days` : '' };
       });

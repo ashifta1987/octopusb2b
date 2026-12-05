@@ -51,13 +51,14 @@ describe('CSV', () => {
   it('report rows: USD with two decimals, unknown sales empty, refund label', () => {
     const rows = reportCsvRows([{
       order_number: 'SO-1', external_order_name: '#1002', created_at: '2026-11-23T10:00:00Z', country: 'AE', shipping_method: 'standard', buyer_currency: 'AED',
-      fx_rate_to_usd: 0.2723, sales_usd_cents: null, product_cents: 800, processing_cents: 120, shipping_cents: 400, duties_cents: 0, refunds_cents: 0,
+      fx_rate_to_usd: 0.2723, sales_usd_cents: null, product_cents: 800, processing_cents: 120, shipping_cents: 400, refunds_cents: 0,
       costs_cents: 1320, profit_cents: null, refunded: true, full_refund: true, delivered_at: null, delivery_days: null,
     }]);
     expect(rows[0]).toHaveLength(REPORT_CSV_HEADERS.length);
     expect(rows[0][7]).toBe('');
     expect(rows[0][8]).toBe('8.00');
-    expect(rows[0][15]).toBe('Fully refunded');
+    expect(rows[0][14]).toBe('Fully refunded'); // no duties column (migration 308)
+    expect(REPORT_CSV_HEADERS.join(' ')).not.toMatch(/dut/i);
   });
 });
 

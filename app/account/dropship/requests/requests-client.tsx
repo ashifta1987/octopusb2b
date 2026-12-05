@@ -270,7 +270,7 @@ export function DropshipRequestsClient({
                     placeholder="$6.00"
                   />
                   <p className="ds-mut mt-1.5 mb-0 text-[12px]">
-                    Product, processing, shipping and duties to your main market
+                    Product, processing and shipping to your main market
                   </p>
                 </div>
 

@@ -4,13 +4,13 @@ import { createClient } from '@/lib/supabase/server';
 /**
  * Octopus Dropship · Release 3 · Step 8 (paying for orders) — data loaders. Merchants read ONLY through the SECURITY
  * DEFINER RPCs of migration *_ds8_order_payment_intake (ds_orders_page, ds_wallet_get, ds_order_detail_events). They return
- * the merchant's own orders: Octopus lines only, cost lines (product, processing, shipping, duties — unknown duties stay
- * null, never 0), how each order is paid and its hold with the exact reason. Pay later appears only for credit_eligible
+ * the merchant's own orders: Octopus lines only, cost lines (product, processing, shipping — no duty line since
+ * migration 308), how each order is paid and its hold with the exact reason. Pay later appears only for credit_eligible
  * organisations (the field is null for everyone else and the UI never mentions it).
  */
 
 export type PaymentOption = 'wallet' | 'protection' | 'pay_later';
-export type HoldCode = 'high_risk' | 'address' | 'stock_shortage' | 'duty_unknown' | 'delivery_choice';
+export type HoldCode = 'high_risk' | 'address' | 'stock_shortage' | 'delivery_choice';
 
 export type OrderRow = {
   id: string;
@@ -20,14 +20,13 @@ export type OrderRow = {
   kind: 'store' | 'sample';
   created_at: string;
   destination_country: string;
-  /** FCA = the buyer's own carrier collects from the Octopus warehouse (no shipping or duty values on the order) */
+  /** FCA = the buyer's own carrier collects from the Octopus warehouse (no shipping value on the order) */
   incoterm: 'DDP' | 'DAP' | 'FCA';
   shipping_method: string | null;
   total_cents: number | null;
   product_cents: number;
   processing_cents: number;
   shipping_cents: number | null;
-  duties_cents: number | null;
   payment_state: 'unpaid' | 'held' | 'paid' | 'refunded';
   merchant_status: 'awaiting_payment' | 'on_hold' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
   cancelled_at: string | null;

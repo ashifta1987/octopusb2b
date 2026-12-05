@@ -97,10 +97,10 @@ const whActive = (href: string, path: string) => (href === '/office/warehouse' ?
 
 /**
  * Shipping department. Each item keeps the rule it had in the menu it came from: Shipping rates (Dropshipping, `rates`),
- * Duty, tax and customs (Dropshipping, `fees_duty`), Carriers and rules + Dispatch and freight (Warehouse OS, members),
+ * Carriers and rules + Dispatch and freight (Warehouse OS, members),
  * B2B shipments (Warehouse OS, `open`). The pages keep their own guards.
  */
-type ShipRule = 'rates' | 'fees_duty' | 'member' | 'open';
+type ShipRule = 'rates' | 'member' | 'open';
 const SHIP_ITEMS: { href: string; label: string; rule: ShipRule }[] = [
   { href: '/office/shipping/b2b-shipments', label: 'B2B shipments', rule: 'open' },
   // 306: read-only queue over Collections (self ship) and Dispatch (Octopus shipping) — same audience as those screens
@@ -108,14 +108,12 @@ const SHIP_ITEMS: { href: string; label: string; rule: ShipRule }[] = [
   { href: '/office/shipping/dispatch', label: 'Dispatch and freight', rule: 'member' },
   { href: '/office/shipping/carriers', label: 'Carriers and rules', rule: 'member' },
   { href: '/office/shipping/rates', label: 'Shipping rates', rule: 'rates' },
-  { href: '/office/shipping/customs', label: 'Duty, tax and customs', rule: 'fees_duty' },
 ];
 
 function shipVisible(rule: ShipRule, p: OfficePerms) {
   switch (rule) {
-    // these two were only listed in the Dropshipping menu, which needs dropship_v2_ui (their guard redirects without it)
+    // only listed in the Dropshipping menu, which needs dropship_v2_ui (its guard redirects without it)
     case 'rates': return p.dropshipV2Ui && dsVisible('rates', p);
-    case 'fees_duty': return p.dropshipV2Ui && dsVisible('fees_duty', p);
     case 'member': return p.isAdmin || p.warehouseMember;
     default: return true;
   }

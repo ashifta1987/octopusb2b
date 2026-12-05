@@ -7,7 +7,6 @@ import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { withHiddenColumns } from '@/components/backoffice/hidden-columns';
 import {
   DropshipProductForm,
-  type DutyEntryHint,
   type InitialProductData,
   type ProductHistoryItem,
   type RateCardHint,
@@ -80,7 +79,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     wsRes,
     rateCardsRes,
     feeVerRes,
-    dutyVerRes,
     orgsRes,
     chkRes,
   ] = await Promise.all([
@@ -100,7 +98,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     sb
       .from('dropship_routes')
       .select(
-        'id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active',
+        'id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active',
       )
       .eq('product_id', id)
       .order('destination_country', { ascending: true })
@@ -133,12 +131,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       .limit(1)
       .maybeSingle(),
     sb
-      .from('duty_rate_versions')
-      .select('id')
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle(),
-    sb
       .from('company_services')
       .select('org_id')
       .eq('service', 'dropship')
@@ -157,7 +149,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     : (routesRes.data ?? []).map((r) => ({ ...r, carrier: null as string | null }));
   const itemIds = [...new Set(varRows.map((v) => String(v.item_id)).filter(Boolean))];
 
-  const [itemsRes, dutyEntriesRes, importJobRes] = await Promise.all([
+  const [itemsRes, importJobRes] = await Promise.all([
     itemIds.length
       ? sb
           .from('item_master')
@@ -165,12 +157,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
             'id, hs_code, hs_verified, origin_country, weight_g, box_l_cm, box_w_cm, box_h_cm, has_battery, has_liquid, has_magnet, has_powder, is_fragile',
           )
           .in('id', itemIds)
-      : Promise.resolve({ data: [] }),
-    dutyVerRes.data?.id
-      ? sb
-          .from('duty_rate_entries')
-          .select('country, hs_prefix, duty_bp, tax_bp, de_minimis_cents, de_minimis_applies_to')
-          .eq('version_id', dutyVerRes.data.id)
       : Promise.resolve({ data: [] }),
     staff.canSeeCosts && p.import_job_id
       ? sb
@@ -283,15 +269,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     allows_powder: Boolean(rc.allows_powder),
   }));
 
-  const dutyEntries: DutyEntryHint[] = (dutyEntriesRes.data ?? []).map((de) => ({
-    country: String(de.country).trim(),
-    hs_prefix: de.hs_prefix ? String(de.hs_prefix) : null,
-    duty_bp: Number(de.duty_bp ?? 0),
-    tax_bp: Number(de.tax_bp ?? 0),
-    de_minimis_cents: Number(de.de_minimis_cents ?? 0),
-    de_minimis_applies_to: String(de.de_minimis_applies_to ?? 'duty'),
-  }));
-
   const processingFeeCents = feeVerRes.data
     ? Number(feeVerRes.data.pick_pack_first_cents) + Number(feeVerRes.data.packaging_cents)
     : null;
@@ -391,7 +368,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       incoterm: (r.incoterm === 'DAP' ? 'DAP' : 'DDP') as 'DDP' | 'DAP',
       landed_price_cents: Number(r.landed_price_cents ?? 0),
       est_shipping_cents: staff.canSeeCosts ? Number(r.est_shipping_cents ?? 0) : 0,
-      est_duties_cents: staff.canSeeCosts ? Number(r.est_duties_cents ?? 0) : 0,
       est_days_min: Number(r.est_days_min ?? 3),
       est_days_max: Number(r.est_days_max ?? 7),
       carrier: staff.canSeeCosts && r.carrier ? String(r.carrier) : '',
@@ -416,7 +392,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       supportedCountries={cfg.supportedCountries}
       dropshipOrgs={dropshipOrgs}
       rateCards={rateCards}
-      dutyEntries={dutyEntries}
       processingFeeCents={processingFeeCents}
       canEdit={staff.canEdit}
       canSeeCosts={staff.canSeeCosts}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CART_NOT_READY, depositMinor, estimateDuty, headerCount, isBelowMoq, isMissingFunction, isMissingRelationOrColumn, lineTotalMinor,
+  CART_NOT_READY, depositMinor, headerCount, isBelowMoq, isMissingFunction, isMissingRelationOrColumn, lineTotalMinor,
   mapCartError, noticeText, parseRecheck, pickNotice, sendBlockReason, summarise, unavailableText,
 } from '@/app/ods/shop/_lib/cart-logic';
 import type { BuyLine, QuoteLine } from '@/app/ods/shop/_lib/cart-types';
@@ -51,21 +51,20 @@ describe('summary', () => {
     ];
     const q = [quote({ id: 'a' }), quote({ id: 'b' })];
     const saved = [buy({ id: '5', savedForLater: true, lineTotalMinor: 99999 }), quote({ id: 'c', savedForLater: true })];
-    const s = summarise(b, q, saved, null);
+    const s = summarise(b, q, saved);
     expect(s.subtotalByKind).toEqual({ stock: 14500, sample: 2500, pool: 150 });
     expect(s.subtotalMinor).toBe(17150);
     expect(s.heldDepositMinor).toBe(150);
     expect([s.buyCount, s.quoteCount, s.savedCount, s.headerCount]).toEqual([4, 2, 2, 8]);
-    expect(s.dutyEstimate).toBeNull();
+    expect(s).not.toHaveProperty('dutyEstimate'); // no duty estimate (migration 308)
   });
   it('saved lines never count in the subtotal, even when passed in buy', () => {
-    const s = summarise([buy({ savedForLater: true })], [], [], { minor: 10 });
+    const s = summarise([buy({ savedForLater: true })], [], []);
     expect(s.subtotalMinor).toBe(0);
     expect(s.buyCount).toBe(0);
-    expect(s.dutyEstimate).toEqual({ minor: 10 });
   });
   it('empty cart', () => {
-    const s = summarise([], [], [], null);
+    const s = summarise([], [], []);
     expect(s).toMatchObject({ subtotalMinor: 0, headerCount: 0, subtotalByKind: {} });
   });
 });
@@ -78,21 +77,6 @@ describe('send block reason', () => {
     expect(sendBlockReason([quote({ belowMoq: true }), quote({ belowMoq: true, id: 'z' })])).toMatch(/^2 products are below/);
     expect(sendBlockReason([quote({}), quote({ belowMoq: true, savedForLater: true })])).toBeNull();
     expect(sendBlockReason([quote({ savedForLater: true })])).toMatch(/Add products/);
-  });
-});
-
-describe('duty estimate', () => {
-  it('null when there are no goods lines or a rate is missing ("not known yet")', () => {
-    expect(estimateDuty([])).toBeNull();
-    expect(estimateDuty([{ valueMinor: 1000, dutyBp: 500, taxBp: 0, deMinimisMinor: null }, null])).toBeNull();
-  });
-  it('duty on value, tax on value + duty', () => {
-    // 10,000 × 5 % = 500 duty; (10,000 + 500) × 5 % = 525 VAT → 1,025
-    expect(estimateDuty([{ valueMinor: 10000, dutyBp: 500, taxBp: 500, deMinimisMinor: null }])).toEqual({ minor: 1025 });
-  });
-  it('nothing at or under the de minimis', () => {
-    expect(estimateDuty([{ valueMinor: 5000, dutyBp: 500, taxBp: 500, deMinimisMinor: 5000 }])).toEqual({ minor: 0 });
-    expect(estimateDuty([{ valueMinor: 5001, dutyBp: 1000, taxBp: 0, deMinimisMinor: 5000 }])).toEqual({ minor: 500 });
   });
 });
 

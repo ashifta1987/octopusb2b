@@ -61,8 +61,8 @@ const ITEMS: Item[] = [
 
 /**
  * Shipping department (/office/shipping/*): screens moved out of Warehouse OS (Dispatch and freight, B2B shipments,
- * Carriers and rules — same member / `open` rules) and Dropshipping (Shipping rates, Duty, tax and customs — same
- * Dropshipping-menu rules).
+ * Carriers and rules — same member / `open` rules) and Dropshipping (Shipping rates — same Dropshipping-menu rule). The
+ * Duty, tax and customs page was removed with the duty module (migration 308).
  */
 const SHIPPING_ITEMS: Item[] = [
   // W7: B2B order shipping (the retired /office/shipping) — its own orders:view permission, not a warehouse role
@@ -72,7 +72,6 @@ const SHIPPING_ITEMS: Item[] = [
   { href: '/office/shipping/dispatch', label: 'Dispatch and freight', icon: 'truck' },
   { href: '/office/shipping/carriers', label: 'Carriers and rules', icon: 'globe' },
   { href: '/office/shipping/rates', label: 'Shipping rates', icon: 'truck', role: 'rates' },
-  { href: '/office/shipping/customs', label: 'Duty, tax and customs', icon: 'globe', role: 'fees_duty' },
 ];
 
 function active(href: string, pathname: string) {
@@ -86,7 +85,7 @@ export function WarehouseStaffShell({
   userName: string; initials: string; unreadCount?: number; isStaging?: boolean; isAdmin?: boolean; warehouseMember?: boolean;
   /** which department menu to show: Warehouse OS (/office/warehouse/*) or Shipping (/office/shipping/*) */
   department?: 'warehouse' | 'shipping';
-  /** dropship_v2_ui: the Dropshipping menu (where the moved rates / duty / fees items were listed) only existed with it on */
+  /** dropship_v2_ui: the Dropshipping menu (where the moved rates / fees items were listed) only existed with it on */
   dropshipMenu?: boolean; canSeeRates?: boolean; canSeeFeesDuty?: boolean; canSeeDropshipItems?: boolean;
   children: ReactNode;
 }) {
@@ -107,7 +106,7 @@ export function WarehouseStaffShell({
         </div>
         <div className="app-context mb-1 md:mb-2">
           <span className="app-context-tile" aria-hidden="true"><DsIcon name="box" size={22} /></span>
-          <span className="min-w-0 text-[14px] font-bold leading-snug text-white">{shipping ? 'Shipping · carriers, dispatch, rates and customs' : 'Warehouse OS · 3PL and logistics'}</span>
+          <span className="min-w-0 text-[14px] font-bold leading-snug text-white">{shipping ? 'Shipping · carriers, dispatch and rates' : 'Warehouse OS · 3PL and logistics'}</span>
         </div>
         <div className="app-grp hidden md:block">Menu</div>
         <div className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible pt-1 pb-2 md:p-0" role="region" aria-label={shipping ? 'Shipping navigation' : 'Warehouse navigation'} tabIndex={0}>

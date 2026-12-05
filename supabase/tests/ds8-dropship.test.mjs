@@ -6,7 +6,7 @@
 //     signed-in users. Merchant-readable columns don't look internal (customer-columns rule).
 //  1. Intake: only Octopus lines stored, mixed cart counted (+N items not from Octopus), dedupe on (org, channel, external
 //     id), no-Octopus order ignored, quote locked at intake (version IDs, FX, billed weight).
-//  2. Holds with exact reasons: high risk, address failed, duties not known, stock shortage — nothing charged.
+//  2. Holds with exact reasons: high risk, address failed, stock shortage — nothing charged (308: no duty hold).
 //  3. Auto-pay from the wallet: OCT-DS invoice (legal entity), lines, balanced journal, handoff to the warehouse.
 //  4. Not enough funds → awaiting payment (N days left, event), then paid oldest first when funds arrive.
 //  5. Charge and ship: auto-pay off → manual charge; bulk = oldest first, one refusal never undoes another; high risk
@@ -204,9 +204,9 @@ export async function runDs8Checks(db, ctx) {
   ok(rAd2.ok && (await so(rAd2.store_order_id)).hold_code === 'address', 'the store\'s own failed address check is honoured with its message');
   const rDu = await intake(A.org, `S-${stamp}-1039`, { address: { name: 'Tom B', line1: '1 Main St', city: 'Austin', postcode: '78701', country: 'US' } });
   const oDu = rDu.ok ? await so(rDu.store_order_id) : null;
-  ok(!rDu.ok || (oDu.total_cents == null ? oDu.hold_code === 'duty_unknown' && oDu.payment_state === 'unpaid' : true),
-    `duties not known (US DDP) → On hold: duties not known, never charged as 0 (${rDu.ok ? `total ${oDu.total_cents}` : rDu.code})`);
-  // 305: duty is the carrier's, so a US DDP order has a known total and is charged like any other — not a held order
+  ok(!rDu.ok || (oDu.total_cents != null && oDu.hold_code !== 'duty_unknown'),
+    `US DDP order: known total, never held for duty (308: no duty hold) (${rDu.ok ? `total ${oDu.total_cents}` : rDu.code})`);
+  // 305/308: duty is in the shipping partner's price, so a US DDP order is charged like any other — not a held order
   const chargedDu = rDu.ok && oDu.payment_state !== 'unpaid' ? Number(oDu.total_cents) : 0;
   await owner();
   const stockRows = await all(`select warehouse_id, reserved_qty from warehouse_stock where item_id = $1`, [v1.item_id]);

@@ -21,8 +21,8 @@ import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
  *  3. Landed Cost Calculator: server-computed multi-unit combined parcel quote + "Combined parcel saves $..." notice.
  *  4. Free Product Requests: charges $0 (even though Sourcing RFQ is $5), shows real RFQ-... code, quote -> Accept creates
  *     private DS-XXXXXX draft visible only to this merchant.
- *  5. Sample Orders: refuses DDP with missing duty ("Duties for this country aren't set yet, choose another country or method"),
- *     ignores credit limit when wallet cash is short ("Not enough in your wallet" + Add funds), and when wallet cash is funded
+ *  5. Sample Orders: a DDP route never waits on a duty rate (migration 308: duty is included in the carrier's shipping
+ *     price, "Included in the shipping price"), ignores credit limit when wallet cash is short ("Not enough in your wallet" + Add funds), and when wallet cash is funded
  *     creates store_orders (kind='sample') + store_order_items (declared_usd_cents = sample product price paid).
  */
 
@@ -96,7 +96,7 @@ test.beforeAll(async () => {
       [merchant.orgId],
     );
 
-    // Ensure DE has an active standard shipping rate card (while DE has NO duty_rate_entries, to test DDP duty unknown refusal!)
+    // Ensure DE has an active standard shipping rate card (DDP to DE must price without any duty table — migration 308)
     const deRc = await db.query(
       `select id from shipping_rate_cards where country = 'DE' and method = 'standard' and active limit 1`,
     );
@@ -178,7 +178,7 @@ test.beforeAll(async () => {
       [privateProductId],
     );
 
-    // Add AE routes (express & standard DDP) — publish first, then add DE DDP route (no duty in DE) to test sample DDP refusal!
+    // Add AE routes (express & standard DDP) — publish first, then add a DE DDP route (priced without any duty table)
     await db.query(
       `insert into dropship_routes (product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_days_min, est_days_max, is_active)
        values ($1, 'AE', 'express', 'DDP', 1970, 3, 6, true),
@@ -200,7 +200,7 @@ test.beforeAll(async () => {
     await db.query(`select set_config('request.jwt.claims', '', true)`);
     await db.query('commit');
 
-    // Add DE standard DDP route (no DE tariff entry exists -> duties_status = 'not_known_yet')
+    // Add DE standard DDP route (migration 308: no duty table; duties_status = 'carrier', a label only)
     await db.query(
       `insert into dropship_routes (product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_days_min, est_days_max, is_active)
        values ($1, 'DE', 'standard', 'DDP', 2100, 6, 10, true)`,
@@ -423,7 +423,7 @@ test('Request a product: free request ($0 charged), real RFQ code, staff landed 
   );
 });
 
-test('Sample order: wallet-short ($4.30 cash, $500 credit ignored) & DDP-duty-unknown refused; funded wallet pays sample (kind=sample)', async ({
+test('Sample order: wallet-short ($4.30 cash, $500 credit ignored) & DDP never waits on duty; funded wallet pays sample (kind=sample)', async ({
   page,
 }) => {
   await customerLogin(
@@ -445,11 +445,12 @@ test('Sample order: wallet-short ($4.30 cash, $500 credit ignored) & DDP-duty-un
   );
   await expect(page.getByTestId('sample-pay-btn')).toBeDisabled();
 
-  // 2. Switch country to Germany (DE, DDP with unknown duty) -> exact refusal message!
+  // 2. Switch country to Germany (DE, DDP, no duty table): priced normally — duty is a label, never a blocker (migration 308)
   await page.getByTestId('sample-country-select').selectOption('DE');
-  await expect(page.getByTestId('sample-duties-missing-notice')).toContainText(
-    "Duties for this country aren't set yet, choose another country or method",
-  );
+  await expect(page.getByTestId('sample-duties-cents')).toHaveText('Included in the shipping price');
+  await expect(page.getByTestId('sample-duties-missing-notice')).toHaveCount(0);
+  await expect(page.getByTestId('sample-total-cents')).not.toHaveText('—');
+  await expect(page.getByTestId('sample-wallet-short-notice')).toBeVisible(); // still short of cash, so still disabled
   await expect(page.getByTestId('sample-pay-btn')).toBeDisabled();
 
   // 3. Top up merchant wallet cash with $45.70 (bringing cash to $50.00), switch back to AE, fill address, and pay!

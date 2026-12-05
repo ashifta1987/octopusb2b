@@ -105,7 +105,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
           </DsTableCard>
           <div className="grid gap-5 ods-desktop:grid-cols-2">
             <DsCard title="Landed cost for #1046" icon="tag" subtitle="Ships from China · DDP to the United States" testId="fixture-ds-landed">
-              <DsPriceBreakdown product="US$ 18.40" processing="US$ 1.20" shipping="US$ 9.60" duties="US$ 4.10" dutiesMode="DDP" landed="US$ 33.30" caption="US: no de minimis; duties are set on Packing and shipping." />
+              <DsPriceBreakdown product="US$ 18.40" processing="US$ 1.20" shipping="US$ 9.60" dutiesMode="DDP" landed="US$ 29.20" caption="DDP or DAP is set on Packing and shipping." />
             </DsCard>
             <DsCard title="Store" icon="store" testId="fixture-ds-store">
               <p className="m-0 text-muted">Sample Store (Shopify)</p>

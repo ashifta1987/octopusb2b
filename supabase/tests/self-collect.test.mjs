@@ -2,7 +2,7 @@
 // Each rule shown failing as well as passing:
 //  - "Buyer may collect" only on own-warehouse products; moving a product to the supplier catalogue switches it off;
 //  - an order with any ineligible line can't be collected (named by product, never by supplier) — by function AND by direct write;
-//  - Buyer collects: incoterm FCA, NO shipping / duty values on the order (NULL, never zero), total = product + processing exactly;
+//  - Buyer collects: incoterm FCA, NO shipping value on the order (NULL, never zero; 308: no duty column at all), total = product + processing exactly;
 //    the shape CHECK refuses a zero shipping value on a collection order; switching back restores the Octopus-ships price exactly;
 //  - the invoice has no shipping or duty line and carries the FCA terms; the choice locks once paid;
 //  - booking only once packed (ready); the hand-over needs a collector name and an uploaded proof; labels / pallets are refused;
@@ -92,7 +92,7 @@ try {
   const before = await one(`select * from store_orders where id = $1`, [r1.store_order_id]);
   ok(before && before.payment_state === 'unpaid' && before.fulfilment_mode === 'octopus_ships' && Number(before.shipping_cents) > 0,
     `orders arrive as Octopus ships (shipping ${before?.shipping_cents}, total ${before?.total_cents}, ${before?.incoterm})`);
-  const ownSnapshot = { s: before.shipping_cents, d: before.duties_cents, t: before.total_cents, i: before.incoterm, m: before.shipping_method };
+  const ownSnapshot = { s: before.shipping_cents, t: before.total_cents, i: before.incoterm, m: before.shipping_method };
 
   // ── 3. eligibility ──
   await as(merchant);
@@ -105,7 +105,7 @@ try {
      && !supplierNames.some((n) => mix.message.includes(n)) && !(v2.supplier_sku && mix.message.includes(v2.supplier_sku)),
     `mixed order refused, named by product only: "${mix.message}"`);
   await owner();
-  const mixDirect = await tryq(`update store_orders set fulfilment_mode = 'buyer_collects', incoterm = 'FCA', shipping_cents = null, duties_cents = null, shipping_method = null, shipping_rate_card_id = null where id = $1`, [rMix.store_order_id]);
+  const mixDirect = await tryq(`update store_orders set fulfilment_mode = 'buyer_collects', incoterm = 'FCA', shipping_cents = null, shipping_method = null, shipping_rate_card_id = null where id = $1`, [rMix.store_order_id]);
   ok(/SELF_COLLECT_INELIGIBLE/.test(mixDirect.err ?? ''), 'the database refuses a direct write that makes a mixed order a collection');
 
   // ── 4. Buyer collects: product + processing only ──
@@ -114,9 +114,9 @@ try {
   await owner();
   const c1 = await one(`select * from store_orders where id = $1`, [r1.store_order_id]);
   const sub = Number(c1.product_cents) + Number(c1.processing_cents);
-  ok(set.ok === true && c1.fulfilment_mode === 'buyer_collects' && c1.incoterm === 'FCA' && c1.shipping_cents === null && c1.duties_cents === null
+  ok(set.ok === true && c1.fulfilment_mode === 'buyer_collects' && c1.incoterm === 'FCA' && c1.shipping_cents === null && !('duties_cents' in c1)
      && c1.shipping_method === null && Number(c1.subtotal_cents) === sub && Number(c1.total_cents) === sub + Number(c1.vat_cents),
-    `Buyer collects: FCA, shipping and duties absent (NULL), subtotal = product ${c1.product_cents} + processing ${c1.processing_cents} = ${sub}, total ${c1.total_cents} (VAT ${c1.vat_cents})`);
+    `Buyer collects: FCA, shipping absent (NULL), no duty column (308), subtotal = product ${c1.product_cents} + processing ${c1.processing_cents} = ${sub}, total ${c1.total_cents} (VAT ${c1.vat_cents})`);
   ok(Number(c1.vat_cents) === 0 && Number(c1.total_cents) === sub, 'non-VAT merchant: total = product + processing exactly');
   const zero = await tryq(`update store_orders set shipping_cents = 0 where id = $1`, [r1.store_order_id]);
   ok(/store_orders_fulfilment_shape/.test(zero.err ?? ''), 'a zero shipping value on a collection order is refused (suppressed, never zeroed)');
@@ -129,7 +129,7 @@ try {
   await rpc(`select ds_order_set_fulfilment($1, 'octopus_ships') r`, [r1.store_order_id]);
   await owner();
   const back = await one(`select * from store_orders where id = $1`, [r1.store_order_id]);
-  ok(back.shipping_cents === ownSnapshot.s && back.duties_cents === ownSnapshot.d && back.total_cents === ownSnapshot.t && back.incoterm === ownSnapshot.i && back.shipping_method === ownSnapshot.m
+  ok(back.shipping_cents === ownSnapshot.s && back.total_cents === ownSnapshot.t && back.incoterm === ownSnapshot.i && back.shipping_method === ownSnapshot.m
      && !(await one(`select count(*)::int n from ds_collections where store_order_id = $1`, [r1.store_order_id])).n,
     'switching back to Octopus ships restores the shipping price exactly');
   await as(merchant);

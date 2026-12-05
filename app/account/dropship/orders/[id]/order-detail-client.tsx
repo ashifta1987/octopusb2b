@@ -14,6 +14,7 @@ import {
 } from '@/lib/dropship-problems-shared';
 import { bookCollectionAction, cancelOrderAction } from '../../ds8-actions';
 import { disputeReweighAction, openClaimAction, openReturnAction, updateAddressFromDetailAction } from '../../ds10-actions';
+import { DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 
 /**
  * Release 4 · Step 10 — Order detail (screens/OrderDetail.html, mobile/M_OrderDetail.html, states/States-Orders.html):
@@ -173,7 +174,7 @@ export function OrderDetailClient({ detail: d, orgId, countryNames, collection =
             ) : (
               <>
                 <div className="ds-row"><span className="ds-mut">{`Shipping to ${country}, one parcel`}</span><span>{usd(d.cost.shipping_cents)}</span></div>
-                <div className="ds-row"><span className="ds-mut">{`Duties and tax (${d.order.incoterm})`}</span><span>{d.order.incoterm === 'DAP' ? 'Paid by the buyer' : d.cost.duties_cents == null ? 'Handled by the carrier — not charged by Octopus' : usd(d.cost.duties_cents)}</span></div>
+                <div className="ds-row" data-testid="cost-duty-label"><span className="ds-mut">{`Duty and import tax (${d.order.incoterm})`}</span><span>{d.order.incoterm === 'DAP' ? 'Paid by the buyer' : DUTY_INCLUDED_SHORT}</span></div>
               </>
             )}
             <div className="ds-row font-bold border-t border-divider pt-2.5"><span>Total</span><span data-testid="cost-total">{usd(d.cost.total_cents)}</span></div>
@@ -396,7 +397,7 @@ function ReturnForm({ d, onDone }: { d: OrderDetail; onDone: (n: Notice) => void
       </fieldset>
       <p className="m-0 mt-2 text-[13px] text-muted" data-testid="return-rules">
         {to === 'warehouse'
-          ? 'Refund rules: after the warehouse checks it, you get the product price of units that can be sold again, minus the return handling fee. Processing, shipping and duties are not refunded. Faulty or wrong items: the product price of every returned unit. The buyer pays the return postage.'
+          ? 'Refund rules: after the warehouse checks it, you get the product price of units that can be sold again, minus the return handling fee. Processing and shipping are not refunded. Faulty or wrong items: the product price of every returned unit. The buyer pays the return postage.'
           : ra ? `Your return address: ${[ra.name, ra.line1, ra.city, ra.country].filter(Boolean).join(', ')}. Octopus refunds nothing for returns you receive yourself.` : 'Your return address is not approved yet (Settings).'}
       </p>
       <DsSelect label="Why the buyer returns it" containerClassName="mt-3" value={reason} onChange={(e) => setReason(e.target.value)}>

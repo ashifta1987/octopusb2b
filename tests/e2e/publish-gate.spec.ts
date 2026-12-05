@@ -34,7 +34,13 @@ test('product editor: exactly five product checks; no fee / route / duty item; r
   expect(labels.join(' ')).not.toMatch(/fee schedule|Octopus shipping|route|rate card|duty/i);
   expect(new Set(labels).size).toBe(5);
   await expect(page.getByTestId('quote-readiness-notice')).toHaveCount(0);   // staging has an active fee version
+  // migration 308: no "Duties and tax" column in the Routes table; one static note under it
+  const routes = page.getByTestId('routes-section').first();
+  await expect(routes.getByRole('columnheader', { name: /dut/i })).toHaveCount(0);
+  await expect(routes.getByTestId('routes-duty-note')).toContainText('included in the shipping price');
 
   await page.goto('/office/shipping/rates');
   await expect(page.getByTestId('route-coverage')).toBeVisible();
+  // migration 308: route coverage has no duty column
+  await expect(page.getByTestId('route-coverage').getByRole('columnheader', { name: /dut/i })).toHaveCount(0);
 });

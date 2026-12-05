@@ -1,5 +1,5 @@
 // Publish checklist respects the fulfilment options (migration 303) — DB checks. STAGING ONLY, one rolled-back transaction.
-//  - collection-only: publishes without any route, rate card or duty entry; the route check reads "Not required — buyer collects";
+//  - collection-only: publishes without any route or rate card; the route check reads "Not required — buyer collects";
 //  - switching delivery on re-blocks it until routes exist (draft: checklist; live: refused without an active route);
 //  - neither delivery nor collection: the checklist says why and a live product can never be in that state;
 //  - collection only for own-warehouse stock (also via offers_collection);
@@ -61,7 +61,7 @@ try {
   const r1 = (c1.checks ?? []).find((x) => x.key === 'routes_ready');
   const routeBlockers = (c1.blockers ?? []).filter((b) => /route|rate|duty/i.test(b));
   ok(routeBlockers.length === 0 && r1?.ok && /Not required — buyer collects/.test(r1.label), `collection-only: no route / rate / duty blockers; route check "${r1?.label}"`);
-  ok(c1.ready === true, `collection-only product is ready to publish without any rate card or duty entry${c1.ready ? '' : ' — blockers: ' + (c1.blockers ?? []).join(' · ')}`);
+  ok(c1.ready === true, `collection-only product is ready to publish without any rate card${c1.ready ? '' : ' — blockers: ' + (c1.blockers ?? []).join(' · ')}`);
   await as(admin);
   const pub = await tryq(`select publish_dropship_product($1) r`, [pid]);
   await owner();
@@ -75,7 +75,7 @@ try {
   await db.query(`select set_config('octopus.publishing_dropship_product', '', true)`);
   await db.query(`update dropship_products set offers_delivery = true where id = $1`, [pid]);
   const c2 = await checklist(pid);
-  ok(c2.ready === false && (c2.blockers ?? []).some((b) => /Add at least 1 active shipping route/.test(b)), 'with delivery offered it is blocked again until routes (and their rate and duty) exist');
+  ok(c2.ready === false && (c2.blockers ?? []).some((b) => /Add at least 1 active shipping route/.test(b)), 'with delivery offered it is blocked again until routes (and their rate) exist');
 
   // neither
   await db.query(`update dropship_products set offers_delivery = false, offers_collection = false where id = $1`, [pid]);
@@ -104,9 +104,9 @@ try {
   const intake = (await one(`select ds_order_intake($1, 'shopify', $2::jsonb) r`, [org, JSON.stringify({ external_order_id: `FO-${stamp}`, external_order_name: '#FO', buyer_name: 'Omar Saleh',
     address: { name: 'Omar Saleh', line1: '12 Marina Walk', city: 'Dubai', country: 'AE' }, risk: 'low', lines: [{ variant_id: v.id, qty: 2, buyer_unit_price_cents: 3999 }] })])).r;
   await owner();
-  const so = intake.store_order_id ? await one(`select fulfilment_mode, incoterm, shipping_cents, duties_cents, product_cents, processing_cents, subtotal_cents, total_cents, vat_cents from store_orders where id = $1`, [intake.store_order_id]) : null;
+  const so = intake.store_order_id ? await one(`select fulfilment_mode, incoterm, shipping_cents, product_cents, processing_cents, subtotal_cents, total_cents, vat_cents from store_orders where id = $1`, [intake.store_order_id]) : null;
   const col = so ? await one(`select status from ds_collections where store_order_id = $1`, [intake.store_order_id]) : null;
-  ok(so && so.fulfilment_mode === 'buyer_collects' && so.incoterm === 'FCA' && so.shipping_cents === null && so.duties_cents === null
+  ok(so && so.fulfilment_mode === 'buyer_collects' && so.incoterm === 'FCA' && so.shipping_cents === null
      && Number(so.total_cents) === Number(so.product_cents) + Number(so.processing_cents) + Number(so.vat_cents ?? 0) && col?.status === 'awaiting_payment',
     `collection-only order: FCA, no shipping / duty, total = product + processing, collection waiting for payment (${JSON.stringify(so ?? intake).slice(0, 160)})`);
   const delOnly = await one(`select v.id from dropship_variants v join dropship_products p on p.id = v.product_id where p.status = 'active' and p.offers_delivery and not p.offers_collection and p.visible_to_org_id is null limit 1`);

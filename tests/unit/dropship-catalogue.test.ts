@@ -15,22 +15,21 @@ describe('dropship catalogue v2 helpers', () => {
       landedPriceCents: 2000,
       unitCostCents: 800,
       estShippingCents: 600,
-      estDutiesCents: 100,
       minMarginBp: 1500, // 15%
     });
-    expect(okRoute.marginCents).toBe(500);
-    expect(okRoute.marginBp).toBe(2500); // 25%
+    // no duty term (migration 308): margin = landed - unit cost - est shipping
+    expect(okRoute.marginCents).toBe(600);
+    expect(okRoute.marginBp).toBe(3000); // 30%
     expect(okRoute.belowMin).toBe(false);
 
     const lowRoute = computeRouteMargin({
       landedPriceCents: 1600,
       unitCostCents: 900,
       estShippingCents: 500,
-      estDutiesCents: 50,
       minMarginBp: 1500, // 15%
     });
-    expect(lowRoute.marginCents).toBe(150);
-    expect(lowRoute.marginBp).toBe(938); // 9.38%
+    expect(lowRoute.marginCents).toBe(200);
+    expect(lowRoute.marginBp).toBe(1250); // 12.5%
     expect(lowRoute.belowMin).toBe(true);
   });
 });

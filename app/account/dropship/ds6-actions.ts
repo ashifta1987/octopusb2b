@@ -245,7 +245,7 @@ export async function packingSaveAction(input: PackingInputT): Promise<ActionRes
   if (r.ok) {
     revalidatePath('/account/dropship/packing');
     revalidateDs6();
-    return { ...r, message: 'Saved. Prices in your import list now use these duties and packaging.' };
+    return { ...r, message: 'Saved. Prices in your import list now use these DDP / DAP choices and packaging.' };
   }
   return r;
 }

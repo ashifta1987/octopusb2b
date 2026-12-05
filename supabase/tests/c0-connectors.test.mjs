@@ -8,8 +8,8 @@
 //  4. Customs value: never the cost — quote has no declared value without the buyer's price; store order refused (BUYER_PRICE_MISSING);
 //     intake refuses + audits; buyer_paid_cents passes through; the declared value is locked.
 //  5. CSV file connector: import through ds_order_intake channel 'csv' with row numbers, duplicates, history, role, limits.
-//  6. Customs check before every label: blocked without verified data; snapshot saved with the label and locked; policy minimum when
-//     set ("not set" today); client orders = warnings; domestic = not needed; US / DDP duty type.
+//  6. Customs check before every label: blocked without verified data; snapshot saved with the label and locked; no customs value
+//     policy (308: "block below % of store price" removed); client orders = warnings; domestic = not needed; duty type = the order's DDP / DAP.
 //  7. Tracking company names (seeds, staff-only edit, validation); staff connector health; product feed / tracking export scope.
 //  8. Scheduled poll job is a safe no-op without a live label; audit rows.
 //  9. (staging) down → up → up → down: identical schema.
@@ -196,8 +196,8 @@ export async function runC0Checks(db, ctx) {
   const qCat = (await one(`select get_dropship_order_quote($1::jsonb, $2, $3, 'DDP', 'USD', null, 'catalogue') q`, [JSON.stringify([{ variant_id: V.id, qty: 2 }]), COUNTRY, METHOD])).q;
   const qMissing = (await one(`select get_dropship_order_quote($1::jsonb, $2, $3, 'DDP', 'USD', null, 'order') q`, [JSON.stringify([{ variant_id: V.id, qty: 2 }]), COUNTRY, METHOD])).q;
   const qPaid = (await one(`select get_dropship_order_quote($1::jsonb, $2, $3, 'DDP', 'AED', 0.2723, 'order') q`, [JSON.stringify([{ variant_id: V.id, qty: 2, buyer_unit_price_cents: 10000, buyer_paid_cents: 18000 }]), COUNTRY, METHOD])).q;
-  ok(qCat.ok && qCat.declared_value_usd_cents === null && Number(qCat.duty_estimate_basis_usd_cents) === prodPrice * 2, 'catalogue quote: no declared value (the product price is only a duty estimate basis)');
-  ok(qMissing.ok && qMissing.declared_value_usd_cents === null && qMissing.buyer_price_missing === true && qMissing.duty_basis === 'product_price',
+  ok(qCat.ok && qCat.declared_value_usd_cents === null && Number(qCat.product_cents) === prodPrice * 2 && !('duty_estimate_basis_usd_cents' in qCat), 'catalogue quote: no declared value (the product price is never a customs value)');
+  ok(qMissing.ok && qMissing.declared_value_usd_cents === null && qMissing.buyer_price_missing === true && !('duty_basis' in qMissing),
     'order quote without the buyer\'s price: no declared value, flagged buyer_price_missing (never the cost)');
   ok(qPaid.ok && Number(qPaid.declared_value_usd_cents) === Math.round(18000 * 0.2723) && qPaid.buyer_price_missing === false,
     `order quote: declared = the line total the buyer paid × locked FX (AED 180.00 × 0.2723 = ${Math.round(18000 * 0.2723)}¢)`);
@@ -299,18 +299,14 @@ export async function runC0Checks(db, ctx) {
   ok(noOrigin.ok === false && noOrigin.problems.some((p) => p.code === 'ORIGIN_MISSING'), 'missing origin blocks too');
   await setItem(true);
   const chk = (await one(`select wh_customs_check($1) r`, [oDs.parcel])).r;
-  const rule = (await one(`select ds16_country_rule($1) r`, [COUNTRY])).r;
-  const expDuty = rule?.incoterm === 'DDP' ? 'DDP' : 'DAP';
+  const expDuty = (await one(`select so.incoterm i from wh_orders w join store_orders so on so.id = w.store_order_id where w.id = $1`, [oDs.id])).i;
   ok(chk.ok === true && chk.scope === 'dropship' && Number(chk.declared_usd_cents) === Math.round(18000 * 0.2723) && chk.items[0].hs_code === '9405110000' && chk.items[0].qty === 2
      && chk.items[0].origin_country === 'CN' && chk.items[0].unit_weight_g > 0 && typeof chk.items[0].battery === 'boolean' && typeof chk.items[0].magnet === 'boolean',
     `customs check: declared = what the buyer paid (${chk.declared_usd_cents}¢), HS, qty, unit value, origin, weight and battery / liquid / magnet flags`);
-  ok(chk.duty_type === expDuty && (chk.policy.block_below_pct == null ? chk.policy.block_below_label === 'not set' : /^\d+(\.\d+)? %$/.test(chk.policy.block_below_label)),
-    `duty type from the order (${expDuty}; countries with a DDP-only rule are always DDP); policy minimum shown as "${chk.policy.block_below_label}"`);
+  ok(chk.duty_type === expDuty && !('policy' in chk),
+    `duty type on the declaration = the order's (${expDuty}); no customs value policy in the check (308)`);
   ok(chk.store_order?.order_number === soDs.order_number && !JSON.stringify(chk).includes('Buyer Two') && !JSON.stringify(chk).includes('1 Way'),
     'the snapshot holds the store order (number, lines, prices) but no buyer name or address');
-  // US / DDP-only countries
-  const usCheck = (await one(`select case when ds16_country_rule('US') ->> 'incoterm' = 'DDP' then 'DDP' end r`)).r;
-  ok(usCheck === 'DDP', 'the US is a DDP-only country (DS16 rule the customs duty type follows)');
   // record the label (sandbox account + service of FS-01, made here; rule versions are not needed to record)
   await owner();
   await db.query(`update wh_carrier_accounts set active = false where warehouse_code = 'FS-01'`);
@@ -345,20 +341,15 @@ export async function runC0Checks(db, ctx) {
   await db.query(`insert into storage.objects (bucket_id, name, owner) values ('wh-labels', $1, $2)`, [path2, packer]);
   await as(packer, 'aal2');
   ok(/CUSTOMS_BLOCKED/.test(await err(`select wh_label_record($1, $2, null, $3, $4, null)`, [oDs2.parcel, svc, sbx2, path2])), 'recording a label refuses a parcel that fails the customs check (CUSTOMS_BLOCKED)');
-  // policy minimum when it is set: AED 50 paid for a store price of AED 100 (50 %) is below a 90 % minimum
+  // 308: no customs value policy — AED 50 paid for a store price of AED 100 is declared as paid and is not blocked
   await setItem(true);
   await owner();
   const soLow = (await one(`select create_dropship_store_order($1, 'manual', $2, null, 'Buyer Three', null, '{"line1":"1 Way","city":"Dubai"}'::jsonb, $3, 'AED', 0.2723, $4, 'DDP', $5::jsonb, false) r`,
     [A.org, `C0-LOW-${stamp}`, COUNTRY, METHOD, JSON.stringify([{ variant_id: V.id, qty: 1, buyer_unit_price_cents: 10000, buyer_paid_cents: 5000 }])])).r;
   const oLow = await mkPacked({ store: soLow.store_order_id, country: COUNTRY });
   const lowNotSet = (await one(`select wh_customs_check($1) r`, [oLow.parcel])).r;
-  const pol = await one(`select id, version from customs_policy where status = 'active' order by version desc limit 1`);
-  await db.query(`update customs_policy set status = 'superseded', superseded_at = now() where status = 'active'`);
-  await db.query(`insert into customs_policy (version, block_below_pct, status, proposed_by, approved_by, effective_from) values ((select coalesce(max(version), 0) + 1 from customs_policy), 90, 'active', $1, $2, now())`, [admin, packer]);
-  const lowSet = (await one(`select wh_customs_check($1) r`, [oLow.parcel])).r;
-  ok((pol == null || lowNotSet.policy.block_below_pct == null ? lowNotSet.ok === true && lowNotSet.policy.block_below_label === 'not set' : true)
-     && lowSet.ok === false && lowSet.problems.some((p) => p.code === 'BELOW_POLICY') && lowSet.policy.block_below_label === '90 %',
-    'customs policy minimum: skipped and shown "not set" while unset; once set (90 %), a declared value below 90 % of the store price is blocked');
+  ok(lowNotSet.ok === true && Number(lowNotSet.declared_usd_cents) === Math.round(5000 * 0.2723) && !lowNotSet.problems.some((p) => ['BELOW_POLICY', 'STORE_PRICE_UNKNOWN'].includes(p.code)),
+    `no customs value policy: the declared value is what the buyer paid (${lowNotSet.declared_usd_cents}¢), never blocked against the store price`);
   // client orders (3PL): warnings only; domestic: no customs data needed
   const oClient = await mkPacked({ org: B.org, country: 'DE', item: V.item_id, sku: 'CLIENT-1', name: '台灯 desk lamp' });
   await setItem(false);

@@ -12,7 +12,7 @@ import { logIntegration } from '@/lib/adapters/traced';
 import { OpenAiAdapter, OpenAiError, type ContentPart } from '@/lib/integrations/openai';
 import { openaiCredentials, openaiPrefix } from '@/lib/integrations/openai/credentials';
 import {
-  HS_SCHEMA, HS_SUGGEST_PROMPT_VERSION, HS_SYSTEM_PROMPT, digits, dutiesFor, extractAttributes, mergeCandidates, productFacts,
+  HS_SCHEMA, HS_SUGGEST_PROMPT_VERSION, HS_SYSTEM_PROMPT, digits, extractAttributes, mergeCandidates, productFacts,
   type HsCandidate, type ModelCandidate,
 } from '@/lib/hs/suggest';
 
@@ -106,15 +106,8 @@ export async function suggestHsCodesAction(raw: SuggestInput): Promise<{ ok: tru
   for (const d of merged.dropped) notes.push(`Left out: ${d}.`);
   if (merged.candidates.length < 3) notes.push(`Only ${merged.candidates.length} plausible candidate${merged.candidates.length === 1 ? '' : 's'} — not padded to 3.`);
 
-  // duty per active route country (active duty table)
-  const { data: ver } = await admin.from('duty_rate_versions').select('id').eq('status', 'active').limit(1).maybeSingle();
-  const { data: entries } = ver?.id && p.routeCountries.length
-    ? await admin.from('duty_rate_entries').select('country, hs_prefix, duty_bp').eq('version_id', ver.id).in('country', p.routeCountries)
-    : { data: [] };
-  const candidates: HsCandidate[] = merged.candidates.map((c) => ({
-    ...c,
-    duties: dutiesFor(c.code, p.routeCountries, ((entries ?? []) as { country: string; hs_prefix: string | null; duty_bp: number | null }[]).map((e) => ({ ...e, country: String(e.country).trim() }))),
-  }));
+  // no duty per candidate (duty module removed, migration 308)
+  const candidates: HsCandidate[] = merged.candidates;
 
   const { data: run, error } = await admin.from('hs_suggestion_runs').insert({
     product_id: p.productId, item_id: itemId, candidates, prompt_version: HS_SUGGEST_PROMPT_VERSION,

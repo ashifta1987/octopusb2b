@@ -20,8 +20,8 @@ export type StaffDropshipNavItem = {
  * - "Product editor" is removed from the staff menu; the editor opens from a product row (/office/dropship/[id] or /office/dropship/new).
  * - "Pack station" (W7) opens the Warehouse OS packing station; "Fulfilment queue" opens Warehouse OS orders (Dropship).
  * - Dropship division staff and company-wide admins see the Dropship items; "Finance: SaaS billing" shows only to company-wide Finance and admins.
- * EA-1 (design v2 staff menu): adds "Shipping rates" and moves "Product requests" up. 3PL & Shipping staff also see Duty,
- * Shipping rates and Fees; Support never sees Shipping rates. "Product editor" stays out of the menu (U1 rule above).
+ * EA-1 (design v2 staff menu): adds "Shipping rates" and moves "Product requests" up. 3PL & Shipping staff also see
+ * Shipping rates and Fees (the Duty page was removed in migration 308); Support never sees Shipping rates. "Product editor" stays out of the menu (U1 rule above).
  * Warehouse OS W7 (D10): "Fulfilment queue" and "Pack station" open Warehouse OS (Dropship orders / packing station) for staff
  * who work in a warehouse, and are hidden for everyone else (the old URLs say where the work moved).
  * Release 4 · Step 10: "Order problems" (claims, returns, re-weighs — the Exceptions of staff/StaffQueue.html for Dropship).

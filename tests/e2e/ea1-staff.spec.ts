@@ -5,25 +5,22 @@ import { createTempStaff, deleteTempStaff, staffLogin, type TempStaff } from './
 import { assertStagingOrThrow, assertStagingDatabase } from '../../scripts/lib-staging-guard.mjs';
 
 /**
- * Release 1 · EA-1 E2E (STAGING ONLY) — design v2 StaffRateCards / StaffDutyEntries / StaffCompliance / StaffFees:
+ * Release 1 · EA-1 E2E (STAGING ONLY) — design v2 StaffRateCards / StaffFees (the duty screens were removed with the duty
+ * module, migration 308):
  *  1. 3PL staff import a carrier price list (paste → map → check → send for approval); the proposer can't approve;
  *     a Dropship editor approves and the cards go live; test quote shows billed weight; deactivate needs a reason.
- *  2. Duty: a Dropship editor drafts an entry (Verify); they can't confirm their own entry; Finance confirms; the draft
- *     is sent for approval; the preparer can't publish; Finance sends it back with a reason (nothing is published, so
- *     the staging duty table is untouched). The draft is deleted afterwards.
- *  3. Support: no Shipping rates in the menu, /office/shipping/rates is forbidden, fees and duty are read-only.
- *  4. axe (serious/critical) clean on rates, duty and fees at 1280 px and 390 px.
- * Everything created here is removed in afterAll (cards of carrier "ea1e2e", their imports, the duty draft).
+ *  2. Support: /office/shipping/rates is forbidden, fees are read-only; the old customs address redirects to Shipping
+ *     rates (so Support lands on forbidden too).
+ *  3. axe (serious/critical) clean on rates and fees at 1280 px and 390 px.
+ * Everything created here is removed in afterAll (cards of carrier "ea1e2e", their imports).
  */
 test.describe.configure({ mode: 'serial' });
 
 const CARRIER = 'ea1e2e';
 let wh: TempStaff | null = null;
 let ds: TempStaff | null = null;
-let fin: TempStaff | null = null;
 let sup: TempStaff | null = null;
 let originalFlag: { value: unknown }[] = [];
-let draftVersionId = '';
 
 async function checkAxe(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -39,10 +36,6 @@ async function cleanup() {
     await db.query(`delete from shipping_rate_cards where carrier_code = $1`, [CARRIER]);
     const ids = [wh?.id, ds?.id].filter(Boolean);
     if (ids.length) await db.query(`delete from rate_card_imports where proposed_by = any($1::uuid[])`, [ids]);
-    // drafts made by this spec's people (also when the test stopped before renaming the note)
-    const people = [ds?.id, fin?.id].filter(Boolean);
-    await db.query(`delete from duty_rate_entries where version_id in (select id from duty_rate_versions where status = 'draft' and (note like 'EA1 E2E%' or created_by = any($1::uuid[])))`, [people]);
-    await db.query(`delete from duty_rate_versions where status = 'draft' and (note like 'EA1 E2E%' or created_by = any($1::uuid[]))`, [people]);
   } finally {
     await db.end();
   }
@@ -52,7 +45,6 @@ test.beforeAll(async () => {
   await assertStagingOrThrow();
   wh = await createTempStaff('warehouse');
   ds = await createTempStaff('operations');
-  fin = await createTempStaff('finance');
   sup = await createTempStaff('support');
   const sb = adminClient();
   const { data: flag } = await sb.from('site_settings').select('value').eq('key', 'dropship_v2_ui');
@@ -65,8 +57,6 @@ test.beforeAll(async () => {
     await db.query(`insert into division_members(user_id, division_id, role) values ($1, division_id_of('3PL'), 'manager') on conflict (user_id, division_id) do update set role = 'manager'`, [wh.id]);
     await db.query(`insert into division_members(user_id, division_id, role) values ($1, division_id_of('DS'), 'staff') on conflict (user_id, division_id) do update set role = 'staff'`, [ds.id]);
     await db.query(`insert into carriers(code, name, active) values ($1, 'EA1 E2E Carrier', true) on conflict (code) do nothing`, [CARRIER]);
-    const open = (await db.query(`select count(*)::int n from duty_rate_versions where status = 'draft'`)).rows[0].n as number;
-    if (open > 0) throw new Error('A duty draft already exists on staging; finish or delete it before running this spec.');
   } finally {
     await db.end();
   }
@@ -84,7 +74,7 @@ test.afterAll(async () => {
   } finally {
     await db.end();
   }
-  for (const t of [wh, ds, fin, sup]) await deleteTempStaff(t);
+  for (const t of [wh, ds, sup]) await deleteTempStaff(t);
 });
 
 test('EA-1 rate cards: price list → second person approves → live; test quote; deactivate needs a reason', async ({ page, browser }) => {
@@ -165,95 +155,26 @@ test('EA-1 rate cards: price list → second person approves → live; test quot
   }
 });
 
-test('EA-1 duty: own entry can’t be confirmed; Finance confirms; preparer can’t publish; sent back with a reason', async ({ page, browser }) => {
-  await staffLogin(page, ds!, '/office/shipping/customs');
-  await page.goto('/office/shipping/customs');
-  await expect(page.locator('h1')).toContainText('Duty, tax and customs');
-  await page.getByTestId('duty-new-version').click();
-  await expect(page.getByTestId('duty-draft')).toBeVisible({ timeout: 15_000 });
-  const db = pgClient();
-  await db.connect();
-  try {
-    draftVersionId = (await db.query(`select id from duty_rate_versions where status = 'draft' order by version desc limit 1`)).rows[0].id;
-    await db.query(`update duty_rate_versions set note = 'EA1 E2E ' || coalesce(note, '') where id = $1`, [draftVersionId]);
-    // keep only our own test entry in the draft (copied entries are not part of this check)
-    await db.query(`delete from duty_rate_entries where version_id = $1`, [draftVersionId]);
-  } finally {
-    await db.end();
-  }
-  await page.reload();
-  await page.getByTestId('duty-add-entry').click();
-  const form = page.getByTestId('duty-entry-form');
-  await form.getByLabel('Country (2-letter code)').fill('QA');
-  await form.getByLabel('Duty %').fill('5');
-  await form.getByLabel('Import tax %').fill('0');
-  await form.getByLabel('Source link').fill('https://example.com/qa-tariff');
-  await form.getByLabel('Status').selectOption('confirmed');
-  await page.getByTestId('duty-entry-save').click();
-  await expect(page.getByTestId('compliance-msg')).toContainText('second person who checked the source');
-  await form.getByLabel('Status').selectOption('verify');
-  await page.getByTestId('duty-entry-save').click();
-  await expect(page.getByTestId('compliance-msg')).toContainText('Entry saved');
-  const confirmOwn = page.getByTestId('duty-confirm-QA-default');
-  await expect(confirmOwn).toBeDisabled();
-
-  const ctx = await browser.newContext();
-  const p2 = await ctx.newPage();
-  try {
-    await staffLogin(p2, fin!, '/office/shipping/customs');
-    await p2.goto('/office/shipping/customs');
-    await p2.getByTestId('duty-confirm-QA-default').click();
-    await expect(p2.getByTestId('duty-entry-QA-default')).toContainText('Confirmed');
-
-    await page.reload();
-    await page.getByTestId('duty-submit').click();
-    await expect(page.getByTestId('duty-publish')).toBeVisible();
-    await expect(page.getByTestId('duty-publish-approve')).toBeDisabled();
-
-    await p2.reload();
-    await p2.getByTestId('duty-publish-reject').click();
-    await p2.getByLabel('Why is it sent back?').fill('EA1 E2E check the source date');
-    await p2.getByRole('button', { name: 'Reject' }).click();
-    await expect(p2.getByTestId('compliance-msg')).toContainText('Sent back to draft');
-    await expect(p2.getByTestId('duty-publish')).toHaveCount(0);
-  } finally {
-    await ctx.close();
-  }
-  const db2 = pgClient();
-  await db2.connect();
-  try {
-    const v = (await db2.query(`select status, submitted_at, note from duty_rate_versions where id = $1`, [draftVersionId])).rows[0];
-    expect(v.status).toBe('draft');
-    expect(v.submitted_at).toBeNull();
-    expect(v.note).toContain('Sent back: EA1 E2E check the source date');
-  } finally {
-    await db2.end();
-  }
-});
-
-test('EA-1 Support: no rate cards; fees and duty read-only', async ({ page }) => {
+test('EA-1 Support: no rate cards; fees read-only; old customs address goes to Shipping rates', async ({ page }) => {
   await staffLogin(page, sup!, '/office/warehouse/fees');
   await page.goto('/office/warehouse/fees');
   await expect(page.locator('h1')).toContainText('Fees and plans');
   // DS16 added the shipping-markup card, which also says "Read only" for Support: both cards are read-only
   await expect(page.getByText('Read only').first()).toBeVisible();
   await expect(page.getByTestId('propose-fee')).toHaveCount(0);
-  await page.goto('/office/shipping/customs');
-  // department homes: Support sees Duty, tax and customs but never Shipping rates in the Shipping menu
-  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'Duty, tax and customs' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'Shipping rates' })).toHaveCount(0);
-  // DS16 added the shipping-markup card, which also says "Read only" for Support: both cards are read-only
-  await expect(page.getByText('Read only').first()).toBeVisible();
-  await expect(page.getByTestId('duty-new-version')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Duty, tax and customs' })).toHaveCount(0);
   await page.goto('/office/shipping/rates');
+  await expect(page).toHaveURL(/\/forbidden/);
+  // duty module removed (migration 308): the old customs page redirects to Shipping rates, which Support can't open
+  await page.goto('/office/shipping/customs');
   await expect(page).toHaveURL(/\/forbidden/);
 });
 
-test('EA-1 axe: rates, duty and fees at 1280 px and 390 px', async ({ page }) => {
+test('EA-1 axe: rates and fees at 1280 px and 390 px', async ({ page }) => {
   await staffLogin(page, ds!, '/office/shipping/rates');
   for (const [w, h] of [[1280, 1000], [390, 844]] as const) {
     await page.setViewportSize({ width: w, height: h });
-    for (const route of ['/office/shipping/rates', '/office/shipping/customs', '/office/warehouse/fees', '/office/dropship/requests']) {
+    for (const route of ['/office/shipping/rates', '/office/warehouse/fees', '/office/dropship/requests']) {
       await page.goto(route);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.locator('h1').filter({ visible: true })).toHaveCount(1);

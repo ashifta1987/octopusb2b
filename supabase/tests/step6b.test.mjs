@@ -4,11 +4,8 @@
 //  Rate cards: proposals (CSV / one card) publish only after a second person approves; staff cannot publish directly;
 //        preview classifies rows; invalid rows / unticked changes refused; stale proposals refused; test quote with billed
 //        weight; deactivate needs a reason. Finance views; Support and customers have no access.
-//  Customs value policy: versioned, two-person; data completeness counts.
-//  Duty: entries start needs_data with empty rates; confirm needs rates + source; submit refused while any entry is
-//        open; publish refused for the same person and before submit; a second person publishes; editing resets submit.
-//        Support reads versions but cannot edit. Customers get nothing.
-//  EA-1 extras: weighing tolerance on fee versions; fuel surcharge applied to carrier quotes; US has no de minimis.
+//  Duty versions, customs value policy and data completeness: removed in 308 (RPCs gone).
+//  EA-1 extras: weighing tolerance on fee versions; fuel surcharge applied to carrier quotes.
 // Run: node --env-file=.env.staging supabase/tests/step6b.test.mjs
 import { config } from 'dotenv';
 import pg from 'pg';
@@ -58,7 +55,7 @@ try {
   const org = (await one(`insert into organizations(name, country, is_seed) values ('TEST S6B Customer', 'AE', true) returning id`)).id;
   await db.query(`insert into org_members(org_id, user_id, member_role) values ($1, $2, 'owner')`, [org, cust]);
   await db.query(`insert into carriers(code, name, active) values ('s6btest', 'S6B Test Carrier', true) on conflict (code) do nothing`);
-  const auditBefore = Number((await one(`select count(*) n from audit_log where action like 'fee_version.%' or action like 'shipping_rate_card.%' or action like 'duty_rate_%' or action like 'customs_policy.%'`)).n);
+  const auditBefore = Number((await one(`select count(*) n from audit_log where action like 'fee_version.%' or action like 'shipping_rate_card.%'`)).n);
 
   // ── Fees ──
   await as(wh);
@@ -200,92 +197,16 @@ try {
     /FORBIDDEN/.test(custCards.err ?? '') && /FORBIDDEN/.test(custImports.err ?? ''),
     'Rate cards: Finance can view but not propose; Support and customers have no access');
 
-  // ── Duty (design v2: confirmed by a second person who checked the source) ──
-  await as(ds);
-  const dv = (await one(`select create_duty_rate_version('S6B draft', '[]'::jsonb) id`)).id;
-  const e1 = (await one(`select upsert_duty_rate_entry($1, 'AE', null, null, null, 0, 'duty', null, 'needs_data') id`, [dv])).id;
-  const confirmNoSource = await tryq(`select upsert_duty_rate_entry($1, 'AE', null, 500, 500, 27000, 'duty', null, 'confirmed')`, [dv]);
-  await db.query(`select upsert_duty_rate_entry($1, 'SA', '8516', 1000, 1500, 0, 'duty_and_tax', 'ZATCA tariff 2026', 'verify')`, [dv]);
-  const usDeMin = await tryq(`select upsert_duty_rate_entry($1, 'US', null, 0, 0, 80000, 'duty', 'CBP', 'verify')`, [dv]);
-  const submitOpen = await tryq(`select submit_duty_rate_version($1)`, [dv]);
-  await db.query(`select upsert_duty_rate_entry($1, 'AE', null, 500, 500, 27000, 'duty', 'UAE customs portal, Nov 2026', 'verify')`, [dv]);
-  const selfConfirm = await tryq(`select upsert_duty_rate_entry($1, 'AE', null, 500, 500, 27000, 'duty', 'UAE customs portal, Nov 2026', 'confirmed')`, [dv]);
+  // ── Duty and customs value policy: removed in 308 (the shipping partner pays duty; it is in the rate card) ──
   await as(fin1);
-  const editAndConfirm = await tryq(`select upsert_duty_rate_entry($1, 'SA', '8516', 1200, 1500, 0, 'duty_and_tax', 'ZATCA tariff 2026', 'confirmed')`, [dv]);
-  await db.query(`select upsert_duty_rate_entry($1, 'AE', null, 500, 500, 27000, 'duty', 'UAE customs portal, Nov 2026', 'confirmed')`, [dv]);
-  await db.query(`select upsert_duty_rate_entry($1, 'SA', '8516', 1000, 1500, 0, 'duty_and_tax', 'ZATCA tariff 2026', 'confirmed')`, [dv]);
-  await as(ds);
-  const sub = (await one(`select submit_duty_rate_version($1) r`, [dv])).r;
-  const selfPublish = await tryq(`select activate_duty_rate_version($1)`, [dv]);
-  await as(fin2);
-  const sentBackNoReason = await tryq(`select reject_duty_rate_version($1, '')`, [dv]);
-  const sentBack = (await one(`select reject_duty_rate_version($1, 'Check the SA source date') r`, [dv])).r;
-  await as(fin1);
-  const afterSendBack = await tryq(`select activate_duty_rate_version($1)`, [dv]);
-  // an edit after submit resets the submission and the entry goes back to verify
-  await as(ds);
-  await db.query(`select submit_duty_rate_version($1)`, [dv]);
-  await db.query(`select upsert_duty_rate_entry($1, 'SA', '8516', 1100, 1500, 0, 'duty_and_tax', 'ZATCA tariff 2026', 'verify')`, [dv]);
-  await as(fin1);
-  const notSubmitted = await tryq(`select activate_duty_rate_version($1)`, [dv]);
-  await db.query(`select upsert_duty_rate_entry($1, 'SA', '8516', 1100, 1500, 0, 'duty_and_tax', 'ZATCA tariff 2026', 'confirmed')`, [dv]);
-  await as(ds);
-  await db.query(`select submit_duty_rate_version($1)`, [dv]);
-  await as(support);
-  const supEdit = await tryq(`select upsert_duty_rate_entry($1, 'AE', null, 1, 1, 0, 'duty', 'x', 'verify')`, [dv]);
-  const supVersions = await tryq(`select * from list_duty_rate_versions()`);
-  await as(cust, 'aal1');
-  const custVersions = await tryq(`select * from list_duty_rate_versions()`);
-  const custEntries = await tryq(`select count(*)::int n from duty_rate_entries`);
-  await as(fin1);
-  const pub = (await one(`select activate_duty_rate_version($1) r`, [dv])).r;
-  const look = (await one(`select lookup_duty_rate('SA', '8516.79') d`)).d;
-  const ver = (await all(`select * from list_duty_rate_versions()`)).find((v) => v.id === dv);
-  const lockedEdit = await tryq(`select upsert_duty_rate_entry($1, 'AE', null, 1, 1, 0, 'duty', 'x', 'verify')`, [dv]);
+  const goneDuty = await tryq(`select * from list_duty_rate_versions()`);
+  const goneCp = await tryq(`select * from list_customs_policy()`);
+  const goneData = await tryq(`select dropship_data_completeness() d`);
   await owner();
-  const e1Row = await one(`select status, duty_bp, source, verified_by, edited_by from duty_rate_entries where id = $1`, [e1]);
-  ok(/US_NO_DE_MINIMIS/.test(usDeMin.err ?? ''), 'Duty: a US entry with a de minimis amount is refused (the US has no de minimis)');
-  ok(/CONFIRM_NEEDS_DATA/.test(confirmNoSource.err ?? '') && /DUTY_ENTRIES_NOT_CONFIRMED/.test(submitOpen.err ?? '') && sub.entries === 2,
-    'Duty: an entry with no rate stays needs_data; confirming needs rates + source; submit refused while any entry is open');
-  ok(/CONFIRM_NEEDS_SECOND_PERSON/.test(selfConfirm.err ?? '') && /CONFIRM_NEEDS_SECOND_PERSON/.test(editAndConfirm.err ?? '') &&
-    e1Row.status === 'confirmed' && e1Row.verified_by === fin1 && e1Row.edited_by === ds,
-    'Duty: the person who entered the data cannot confirm it, nor can someone confirm while changing it; a second person confirms');
-  ok(/TWO_PERSON_REQUIRED|FORBIDDEN/.test(selfPublish.err ?? '') && /REASON_REQUIRED/.test(sentBackNoReason.err ?? '') &&
-    sentBack.version_id === dv && /DUTY_NOT_SUBMITTED/.test(afterSendBack.err ?? '') && /DUTY_NOT_SUBMITTED|DUTY_ENTRIES_NOT_CONFIRMED/.test(notSubmitted.err ?? ''),
-    `Duty: the preparer cannot publish (${(selfPublish.err ?? 'ALLOWED').slice(0, 40)}); a submitted version can be sent back with a reason; an edit after submit needs a new submit`);
-  ok(pub.activated_id === dv && Number(look?.duty_bp) === 1100 && ver?.status === 'active' && ver?.activated_by_name === 'S6B fin1' &&
-    ver?.submitted_by_name === 'S6B ds' && ver?.confirmed === 2 && /DUTY_VERSION_NOT_DRAFT/.test(lockedEdit.err ?? '') &&
-    /Sent back: Check the SA source date/.test(ver?.note ?? ''),
-    'Duty: a second person (Finance) publishes; lookup uses the new rates; history shows who prepared, who published and why it was sent back; active version is locked');
-  ok(/FORBIDDEN/.test(supEdit.err ?? '') && !supVersions.err && supVersions.rows.length > 0 && /FORBIDDEN/.test(custVersions.err ?? '') && !custEntries.err && custEntries.rows[0].n === 0,
-    'Duty: Support reads versions but cannot edit; customers get FORBIDDEN / 0 rows');
+  ok([goneDuty, goneCp, goneData].every((r) => /does not exist/.test(r.err ?? '')), 'Duty versions, customs value policy and data completeness RPCs no longer exist (308)');
 
-  // ── Customs value policy (versioned, two-person) + data completeness ──
-  await as(ds);
-  const badPct = await tryq(`select propose_customs_policy(150, 'follow_destination')`);
-  const cp = (await one(`select propose_customs_policy(null, 'follow_destination', 'S6B threshold not set yet') id`)).id;
-  const cpSelf = await tryq(`select approve_customs_policy($1)`, [cp]);
-  await as(support);
-  const cpSup = await tryq(`select propose_customs_policy(80, 'follow_destination')`);
-  const cpSupList = await tryq(`select * from list_customs_policy()`);
-  const dataSup = await tryq(`select dropship_data_completeness() d`);
-  await as(cust, 'aal1');
-  const cpCust = await tryq(`select * from list_customs_policy()`);
-  const dataCust = await tryq(`select dropship_data_completeness() d`);
-  await as(fin1);
-  const cpOk = (await one(`select approve_customs_policy($1) r`, [cp])).r;
-  const cpList = (await all(`select * from list_customs_policy()`)).find((r) => r.id === cp);
-  await owner();
-  const d = dataSup.rows[0]?.d ?? {};
-  ok(/INVALID_CUSTOMS_POLICY/.test(badPct.err ?? '') && /TWO_PERSON_REQUIRED/.test(cpSelf.err ?? '') && cpOk.activated_id === cp &&
-    cpList?.status === 'active' && cpList?.block_below_pct === null && cpList?.approved_by_name === 'S6B fin1',
-    'Customs policy: proposed by one person, approved by another; an unset threshold stays empty (not 0); bad % refused');
-  ok(/FORBIDDEN/.test(cpSup.err ?? '') && !cpSupList.err && /FORBIDDEN/.test(cpCust.err ?? '') && /FORBIDDEN/.test(dataCust.err ?? '') &&
-    !dataSup.err && Number(d.published) >= Number(d.hs_verified) && Number(d.published) >= Number(d.weight_and_box),
-    `Customs policy: Support reads but cannot propose; customers FORBIDDEN; data completeness counts (${d.hs_verified}/${d.published} HS, ${d.weight_and_box}/${d.published} size)`);
-
-  const auditAfter = Number((await one(`select count(*) n from audit_log where action like 'fee_version.%' or action like 'shipping_rate_card.%' or action like 'duty_rate_%' or action like 'customs_policy.%'`)).n);
-  ok(auditAfter - auditBefore >= 30, `every change is audit-logged (+${auditAfter - auditBefore} audit rows)`);
+  const auditAfter = Number((await one(`select count(*) n from audit_log where action like 'fee_version.%' or action like 'shipping_rate_card.%'`)).n);
+  ok(auditAfter - auditBefore >= 20, `every change is audit-logged (+${auditAfter - auditBefore} audit rows)`);
   const l = await one(`select coalesce(sum(debit_cents),0)::bigint d, coalesce(sum(credit_cents),0)::bigint c from ledger_entries`);
   ok(l.d === l.c, `ledger balanced (${l.d} = ${l.c})`);
 } catch (e) {

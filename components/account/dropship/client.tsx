@@ -253,7 +253,7 @@ export function DropshipBuyBox({
                 Shipping and landed price to {countryName}
               </h2>
               <p className="text-[13px] text-muted">
-                Includes shipping and duties to {countryName}
+                Includes shipping to {countryName}
               </p>
             </div>
             {demo && <ExamplePill />}
@@ -293,7 +293,7 @@ export function DropshipBuyBox({
                         </label>
                       </td>
                       <td className="td !py-3 text-muted">
-                        Includes shipping and duties to {countryName}
+                        Includes shipping to {countryName}
                         {outOfStock && (
                           <span className="block text-bad text-[12.5px]">
                             Out of stock
@@ -337,7 +337,7 @@ export function DropshipBuyBox({
                 </dd>
               </div>
               <div className="text-[12.5px] text-muted">
-                Includes shipping and duties to {countryName}
+                Includes shipping to {countryName}
               </div>
               <div className="flex justify-between gap-2 pt-1">
                 <dt className="text-muted">Suggested retail</dt>

@@ -231,13 +231,13 @@ export function OnboardingClient({
                   <strong className="block mb-1">How import duties work (DDP vs DAP)</strong>
                   <ul className="m-0 pl-4 space-y-1">
                     <li>
-                      <strong>DDP (Delivered Duty Paid):</strong> Duties and import tax are
-                      calculated and paid up front so your buyer pays nothing on delivery. Routes
-                      without a verified duty rate cannot ship DDP.
+                      <strong>DDP (Delivered Duty Paid):</strong> Duty and import tax are paid by
+                      our shipping partner and included in the shipping price; Octopus does not
+                      calculate or charge them separately. Your buyer pays nothing on delivery.
                     </li>
                     <li>
-                      <strong>DAP (Delivered at Place):</strong> Octopus charges US$0.00 duty (
-                      <em>&ldquo;Duties paid by buyer&rdquo;</em> on delivery). Per-country DDP/DAP
+                      <strong>DAP (Delivered at Place):</strong> the buyer pays duty and import tax
+                      on delivery (<em>&ldquo;Duties paid by buyer&rdquo;</em>). Per-country DDP/DAP
                       preferences are managed in Packing and shipping.
                     </li>
                   </ul>

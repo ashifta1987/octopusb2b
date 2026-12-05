@@ -285,7 +285,7 @@ export function OrdersClient({ data, collect = { point: null, orders: [] }, coun
           <p className="mt-1.5 mb-3 text-[14px] text-ink">Your store rated this order high risk. We have not charged your wallet or shipped it. Check it in your store, then choose.</p>
           <div className="flex flex-wrap gap-2.5">
             <DsButton icon="check" loading={pending} disabled={!canStart || pending || review.total_cents == null}
-              disabledReason={!canStart ? pausedReason : review.total_cents == null ? 'Duties for this country are not known yet.' : undefined}
+              disabledReason={!canStart ? pausedReason : review.total_cents == null ? 'The order total is not known yet.' : undefined}
               onClick={() => charge([review.id])} testId="review-charge">{`Charge ${usd(review.total_cents)} and ship`}</DsButton>
             <DsButton variant="danger" icon="x" disabled={pending} onClick={() => setConfirmCancel(review)} testId="review-cancel">Cancel order</DsButton>
             <DsButton variant="link" onClick={() => setReview(null)}>Close</DsButton>

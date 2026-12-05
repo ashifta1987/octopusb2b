@@ -13,7 +13,6 @@ const src = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 // old → new, the guard (and its `next` argument) each page keeps
 const MOVES: { from: string; to: string; guard: string }[] = [
   { from: '/office/dropship/rates', to: '/office/shipping/rates', guard: "requireFeesRatesDutyStaff('/office/shipping/rates')" },
-  { from: '/office/dropship/compliance', to: '/office/shipping/customs', guard: "requireFeesRatesDutyStaff('/office/shipping/customs')" },
   { from: '/office/warehouse/carriers', to: '/office/shipping/carriers', guard: "requireWarehouseStaff('/office/shipping/carriers')" },
   { from: '/office/warehouse/dispatch', to: '/office/shipping/dispatch', guard: "requireWarehouseStaff('/office/shipping/dispatch')" },
   { from: '/office/warehouse/b2b-shipments', to: '/office/shipping/b2b-shipments', guard: "requireStaff('orders', 'view'" },
@@ -58,6 +57,16 @@ describe('department homes', () => {
       expect(list).toContainEqual({ source: `${m.from}/:path*`, destination: `${m.to}/:path*`, permanent: true });
     }
     expect(list).toContainEqual({ source: '/office/shipping', destination: '/office/shipping/b2b-shipments', permanent: true });
+  });
+
+  it('duty module removed (migration 308): the customs page is gone in both trees; old paths go to Shipping rates in one hop', async () => {
+    for (const p of ['app/office/shipping/customs', 'app/ods/office/shipping/customs', 'app/ods/office/dropship/_components/compliance-screen.tsx']) {
+      expect(existsSync(join(ROOT, p)), p).toBe(false);
+    }
+    const list = await (await import('@/next.config')).default.redirects!();
+    for (const source of ['/office/shipping/customs', '/office/shipping/customs/:path*', '/office/dropship/compliance', '/office/dropship/compliance/:path*']) {
+      expect(list).toContainEqual({ source, destination: '/office/shipping/rates', permanent: true });
+    }
   });
 
   it('the ODS Shipping layout gives moved pages the same .ds-v2 app-shell wrapper', () => {

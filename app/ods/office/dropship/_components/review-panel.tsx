@@ -223,7 +223,7 @@ export function CatalogReviewPanel({
 
       <Panel
         title="Routes and price split"
-        description={`Merchants see product, processing, shipping, duties and landed cost.${canSeeCosts ? ' Cost and margin stay here.' : ''}`}
+        description={`Merchants see product, processing, shipping and landed cost.${canSeeCosts ? ' Cost and margin stay here.' : ''}`}
         headingLevel={2}
         bodyClassName="p-0"
         data-testid="staff-routes-split-card"
@@ -240,7 +240,6 @@ export function CatalogReviewPanel({
                   <th scope="col" className="text-end">Product</th>
                   <th scope="col" className="text-end">Processing</th>
                   <th scope="col" className="text-end">Shipping</th>
-                  <th scope="col" className="text-end">Duties and tax</th>
                   <th scope="col" className="text-end">Landed</th>
                   {canSeeCosts ? (
                     <>
@@ -263,17 +262,6 @@ export function CatalogReviewPanel({
                     <td className="num">
                       {rt.shipping_cents != null ? money(rt.shipping_cents, 'USD') : <StatusPill tone="warning">No rate set</StatusPill>}
                     </td>
-                    <td className="num">
-                      {rt.duties_status === 'dap' ? (
-                        <span className="text-ods-small text-ods-slate">Duties paid by buyer</span>
-                      ) : rt.duties_status === 'carrier' ? (
-                        <span className="text-ods-small text-ods-slate">Handled by the carrier</span>
-                      ) : rt.duties_cents != null ? (
-                        money(rt.duties_cents, 'USD')
-                      ) : (
-                        <StatusPill tone="warning">Not known yet</StatusPill>
-                      )}
-                    </td>
                     <td className="num font-bold text-ods-navy">{rt.landed_cents != null ? money(rt.landed_cents, 'USD') : '—'}</td>
                     {canSeeCosts ? (
                       <>
@@ -281,9 +269,7 @@ export function CatalogReviewPanel({
                           {rt.our_cost_cents != null ? money(rt.our_cost_cents, 'USD') : '—'}
                         </td>
                         <td data-testid="drawer-margin">
-                          {rt.duties_status === 'missing' ? (
-                            <StatusPill tone="warning">Can&apos;t calculate: duty missing</StatusPill>
-                          ) : rt.shipping_cents == null ? (
+                          {rt.shipping_cents == null ? (
                             <StatusPill tone="warning">No rate set</StatusPill>
                           ) : rt.margin_pct != null ? (
                             <StatusPill tone={rt.margin_below_min ? 'warning' : 'success'}>
@@ -301,9 +287,12 @@ export function CatalogReviewPanel({
             </table>
           </DsScrollRegion>
         )}
+        <p className="m-0 border-t border-ods-line px-ods-pad-card py-2.5 text-ods-small text-ods-slate" data-testid="routes-duty-note">
+          Duty and import tax are paid by our shipping partner and included in the shipping price; Octopus does not calculate or charge them separately.
+        </p>
         {canSeeCosts ? (
           <p className="m-0 border-t border-ods-line px-ods-pad-card py-2.5 text-ods-small text-ods-slate">
-            Our cost includes the Sourcing purchase cost, internal pick-and-pack charge from 3PL, and carrier cost from the Shipping rate card. Duty and tax values come from the versioned rate table; unknown DDP values stay empty until staff fill them in.
+            Our cost includes the Sourcing purchase cost, internal pick-and-pack charge from 3PL, and carrier cost from the Shipping rate card.
           </p>
         ) : null}
       </Panel>

@@ -193,7 +193,7 @@ try {
     'Review 5 & 6: store_orders has NO buyer_email and NO escrow_release_at (keeps buyer_name, buyer_phone, shipping_address, delivered_at)',
   );
 
-  // ── 3. Setup rate cards, fees, and Item 24 duty_rate_entries (US has 0 de minimis; GB='duty'; AU='duty_and_tax') ──
+  // ── 3. Setup rate cards and fees (308: no duty table) ──
   // EA-1 (221): staff can no longer publish rate cards directly (two-person import flow); fixtures publish as the service owner
   await owner();
   await db.query(`select publish_shipping_rate_card('yunexpress', 'express', 'BKPHR', 'US', 500, 80, 5, 8, 30000, 5000, 100, true, false, false, false, 'US Express')`);
@@ -204,19 +204,6 @@ try {
   await as(fin2, 'aal2');
   await db.query(`select activate_fee_version($1, 'Approve I2 fee schedule')`, [fvId]);
 
-  await as(adminUser, 'aal2');
-  const dvId = (await one(`
-    select create_duty_rate_version('I2 de_minimis_applies_to test (US 0 de minimis)', $1::jsonb) id
-  `, [JSON.stringify([
-    { country: 'US', hs_prefix: '851679', duty_bp: 1000, tax_bp: 0,   de_minimis_cents: 0,    de_minimis_applies_to: 'duty' },
-    { country: 'GB', hs_prefix: '851679', duty_bp: 1000, tax_bp: 200, de_minimis_cents: 2000, de_minimis_applies_to: 'duty' },
-    { country: 'AU', hs_prefix: '851679', duty_bp: 1000, tax_bp: 200, de_minimis_cents: 2000, de_minimis_applies_to: 'duty_and_tax' },
-  ])])).id;
-  // Step 6b (222): duty versions publish only with every entry confirmed (rates + source) and a second person;
-  // fixtures confirm their entries and publish as the database owner (scripts are exempt from the two-person rule only)
-  await owner();
-  await db.query(`update duty_rate_entries set status = 'confirmed', source = coalesce(source, 'Test fixture'), verified_at = now() where version_id = $1`, [dvId]);
-  await db.query(`select activate_duty_rate_version($1)`, [dvId]);
   await owner();
 
   const sup = (await one(`insert into suppliers(legal_name, country, verified, user_id) values ('I2 Factory Co', 'CN', true, $1) returning id`, [supUser])).id;
@@ -246,23 +233,24 @@ try {
   await db.query(`update item_master set hs_code = '851679', hs_code_source = 'manual' where id = $1`, [varExt.item_id]);
 
   await db.query(`
-    insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active)
-    values ($1, 'US', 'express', 2400, 600, 120, 5, 8, true),
-           ($1, 'GB', 'express', 2500, 650, 24,  5, 9, true),
-           ($1, 'AU', 'express', 2500, 650, 0,   5, 9, true),
-           ($2, 'US', 'express', 2000, 550, 90,  5, 8, true)
+    insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active)
+    values ($1, 'US', 'express', 2280, 600, 5, 8, true),
+           ($1, 'GB', 'express', 2476, 650, 5, 9, true),
+           ($1, 'AU', 'express', 2500, 650, 5, 9, true),
+           ($2, 'US', 'express', 1910, 550, 5, 8, true)
   `, [dsFast.id, dsExt.id]);
 
   await db.query(`select record_warehouse_stock_movement($1, 'inbound', 50, 'I2 initial inbound', default_warehouse_code(), null)`, [varFast.item_id]);
 
-  // Verify Item 24: GB ('duty', 1200<=2000) -> 24c tax-only; AU ('duty_and_tax', 1200<=2000) -> 0c; US (de_minimis=0, 1200>0) -> 120c duty!
+  // Item 24 (305/308): no duty in any DDP quote, whatever the country
   await as(merchA, 'aal1');
-  const qGbDuty = (await one(`select get_dropship_quote($1, 'GB', 'express', 1, 'DDP') q`, [varFast.id])).q;
-  const qAuDutyAndTax = (await one(`select get_dropship_quote($1, 'AU', 'express', 1, 'DDP') q`, [varFast.id])).q;
-  const qUsNoDeMin = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [varFast.id])).q;
+  const qGb = (await one(`select get_dropship_quote($1, 'GB', 'express', 1, 'DDP') q`, [varFast.id])).q;
+  const qAu = (await one(`select get_dropship_quote($1, 'AU', 'express', 1, 'DDP') q`, [varFast.id])).q;
+  const qUs = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [varFast.id])).q;
   ok(
-    [qGbDuty, qAuDutyAndTax, qUsNoDeMin].every((q) => q.duties_cents === null && q.duties_status === 'carrier'),
-    `Item 24 (305): GB / AU / US DDP quotes carry no duty amount — the carrier handles duty, whatever the de minimis`,
+    [qGb, qAu, qUs].every((q) => q.ok === true && !('duties_cents' in q) && q.duties_status === 'carrier'
+      && Number(q.total_cents) === Number(q.product_cents) + Number(q.processing_cents) + Number(q.shipping_cents)),
+    `Item 24 (308): GB / AU / US DDP quotes carry no duty field; total = product + processing + shipping`,
   );
   await owner();
 

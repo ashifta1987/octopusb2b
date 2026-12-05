@@ -100,9 +100,9 @@ test('Orders list: Self ship = product + processing only; mixed order names the 
   await expect(main.getByTestId('orders-notice')).toContainText('liability passes to your courier at hand-over', { ignoreCase: true });
   await expect(main.getByTestId(`delivery-note-${orderOwn!.order_number}`)).toContainText('Shipping US$0.00 — your courier’s own collection');
   await expect(main.getByTestId(`delivery-note-${orderOwn!.order_number}`)).toBeVisible();
-  const [after] = await sql<{ incoterm: string; shipping_cents: string | null; duties_cents: string | null; subtotal_cents: string; vat_cents: string; total_cents: string }>(
-    `select incoterm, shipping_cents, duties_cents, subtotal_cents, vat_cents, total_cents from store_orders where id = $1`, [orderOwn!.id]);
-  expect(after).toMatchObject({ incoterm: 'FCA', shipping_cents: null, duties_cents: null });
+  const [after] = await sql<{ incoterm: string; shipping_cents: string | null; subtotal_cents: string; vat_cents: string; total_cents: string }>(
+    `select incoterm, shipping_cents, subtotal_cents, vat_cents, total_cents from store_orders where id = $1`, [orderOwn!.id]);
+  expect(after).toMatchObject({ incoterm: 'FCA', shipping_cents: null }); // store_orders.duties_cents dropped (migration 308)
   // subtotal = product + processing exactly; VAT (UAE-registered merchant) is added on that subtotal only
   expect(Number(after.subtotal_cents)).toBe(sub);
   expect(Number(after.total_cents)).toBe(sub + Number(after.vat_cents));

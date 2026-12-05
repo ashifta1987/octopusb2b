@@ -8,7 +8,7 @@ import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
  * Dropshipping catalogue v2 + Step I1a (DS-XXXXXX model numbers, item_master, Sourcing cost link; STAGING ONLY):
  *  1. Merchant catalogue & product detail:
  *      · DS model number (DS-XXXXXX) displayed, never legacy_sku / octopus_sku / supplier / cost;
- *      · landed price labelled "Includes shipping and duties to [country]";
+ *      · landed price labelled "Includes shipping to [country]";
  *      · shipping method chip filters; add/remove import list works in integer cents;
  *      · page HTML and RPC responses contain NO supplier name, supplier code, carrier name, cost, margin, legacy_sku or item_id.
  *  2. Route filtering: a country with no active route for a product does not show it (or shows clear empty state).
@@ -134,7 +134,7 @@ test('shipping-method chip filters; add to import list toggles to Added and back
   await expect(first.getByTestId('import-add')).toBeVisible();
 });
 
-test('product detail page: DS-XXXXXX-NN variant model number, 9-column landed cost table, Make it your brand DS link, white-label clean', async ({ page }) => {
+test('product detail page: DS-XXXXXX-NN variant model number, 8-column landed cost table (no duty column since migration 308), Make it your brand DS link, white-label clean', async ({ page }) => {
   await login(page, '/account/dropship/catalogue?country=AE');
   await page.goto('/account/dropship/catalogue?country=AE');
   await page.getByTestId('catalogue-card').first().getByRole('link').first().click();
@@ -142,7 +142,9 @@ test('product detail page: DS-XXXXXX-NN variant model number, 9-column landed co
   await expect(page.getByTestId('dropship-product')).toContainText(/DS-\d{6}/);
   const rows = page.getByTestId('cost-table').locator('tbody tr');
   expect(await rows.count()).toBeGreaterThan(0);
-  const landed = usd(await rows.first().locator('td').nth(7).innerText());
+  // Ship to, Method, Delivery, Product, Processing, Shipping, Landed cost, Terms (migration 308: no Duties and tax column)
+  await expect(rows.first().locator('td')).toHaveCount(8);
+  const landed = usd(await rows.first().locator('td').nth(6).innerText());
   expect(landed).toBeGreaterThan(0);
   await expect(page.getByTestId('shipping-customs-card')).toBeVisible();
   await expect(page.getByTestId('order-sample-link')).toHaveAttribute('href', /\/account\/dropship\/sample\?product=/);

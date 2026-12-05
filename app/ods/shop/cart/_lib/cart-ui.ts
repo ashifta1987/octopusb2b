@@ -50,10 +50,6 @@ export function summaryRows(s: CartView['summary']): { kind: BuyKind; label: str
   return KIND_ORDER.filter((k) => s.subtotalByKind[k] != null && (s.subtotalByKind[k] ?? 0) > 0).map((k) => ({ kind: k, label: SUBTOTAL_LABEL[k], minor: s.subtotalByKind[k] ?? 0 }));
 }
 
-export function dutyText(d: CartView['summary']['dutyEstimate']): string {
-  return d ? `On arrival, about ${money(d.minor)}` : 'On arrival, not known yet';
-}
-
 export function shipToText(t: CartView['shipTo']): string | null {
   const place = [t.city, t.countryName ?? t.country].filter(Boolean).join(', ');
   return place || null;

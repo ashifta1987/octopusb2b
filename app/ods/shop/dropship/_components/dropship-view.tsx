@@ -44,7 +44,7 @@ export function DropshipView({ hasAccess, requestHref, countryName, items, total
           <T className="m-0 text-ods-h1 text-ods-navy">Dropshipping products</T>
           <p className="m-0 max-w-[75ch] text-ods-body text-ods-slate">
             {hasAccess
-              ? `Ready to sell from our warehouse, no minimum order. Prices include shipping${countryName ? ` and duties to ${countryName}` : ''}.`
+              ? `Ready to sell from our warehouse, no minimum order. Prices include shipping${countryName ? ` to ${countryName}` : ''}.`
               : 'Ready to sell from our warehouse, no minimum order. We pack and ship every order under your brand.'}
           </p>
         </div>

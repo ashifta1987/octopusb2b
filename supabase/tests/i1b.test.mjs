@@ -7,11 +7,11 @@
 //    only active -> superseded allowed, insurance_bp = 0).
 //  · Item 13: get_dropship_order_quote charges pick_pack_first_cents (+ packaging_cents) ONCE per order across multi-line items;
 //    get_dropship_quote single-order preview; returns version_ids; WEIGHT_SIZE_MISSING when item dimensions missing.
-//  · Item 14: duty_rate_versions & duty_rate_entries (longest hs_prefix wins, null = country default, de_minimis_cents, unknown = null "not known yet").
+//  · Item 14 (removed in 308): no duty table; quotes carry no duty field (duty is in the shipping partner's price).
 //  · Item 15: supplier_products.stock_qty nullable (null = not tracked, NOT 0) + stock_updated_at.
 //  · Item 16: warehouse_stock & append-only warehouse_stock_movements (inbound, adjust_in, adjust_out, idempotent reserve,
 //    release, pick); sum of movements === on_hand_qty & reserved_qty for every item; legacy dropship stock columns frozen.
-//  · Item 17: RLS on all 6 new tables — 0 rows for merchants, anon, suppliers, and restricted distributors.
+//  · Item 17: RLS on the 4 remaining new tables — 0 rows for merchants, anon, suppliers, and restricted distributors.
 import { config } from 'dotenv';
 import pg from 'pg';
 import { assertStagingDatabase } from '../../scripts/lib-staging-guard.mjs';
@@ -138,9 +138,9 @@ try {
   await db.query(`update item_master set hs_code = '851679', hs_code_source = 'manual' where id = $1`, [dsVar1.item_id]);
   await db.query(`update item_master set hs_code = '691200', hs_code_source = 'manual' where id = $1`, [dsVar2.item_id]);
   await db.query(`
-    insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active)
-    values ($1, 'US', 'express', 2400, 600, 100, 5, 8, true),
-           ($2, 'US', 'express', 1900, 500, 80, 5, 8, true)
+    insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active)
+    values ($1, 'US', 'express', 2300, 600, 5, 8, true),
+           ($2, 'US', 'express', 1820, 500, 5, 8, true)
   `, [dsProd1.id, dsProd2.id]);
 
   // ── 1. I1a Follow-up 1: Supplier A vs Supplier B vs Dropship item_master isolation ──
@@ -244,13 +244,12 @@ try {
     'block-trigger allows ONLY active -> superseded transition on active fee_versions');
   await db.query(`select set_config('octopus.allow_fee_version_transition', '', true)`);
 
-  // ── 4. Item 13 & 14: Order-level quote (processing ONCE per order) & Duty hs_prefix + de_minimis + unknown=null ──
+  // ── 4. Item 13: Order-level quote (processing ONCE per order); 308: no duty field ──
   await as(merchantUser, 'aal1');
-  // Before any duty_rate_version is active: duties_cents MUST be NULL ("not known yet"), NEVER 0!
-  const qUnknownDuty = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
-  // 305: duty is never Octopus money — the carrier's DDP price covers it; no duty amount, and the total is always known
-  ok(qUnknownDuty.ok === true && qUnknownDuty.duties_cents === null && qUnknownDuty.duties_status === 'carrier' && qUnknownDuty.total_cents != null,
-    'DDP quote carries no duty amount (305: handled by the carrier) and the total is known');
+  const qDdp = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
+  // 305/308: duty is never Octopus money — it is in the shipping partner's price; no duty field, and the total is always known
+  ok(qDdp.ok === true && !('duties_cents' in qDdp) && qDdp.duties_status === 'carrier' && qDdp.total_cents != null,
+    'DDP quote carries no duty field (308) and the total is known');
 
   // Missing rate country (JP) -> NO_RATE_SET ("No rate set")
   const qNoRate = (await one(`select get_dropship_quote($1, 'JP', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
@@ -258,48 +257,23 @@ try {
     'missing shipping rate card returns code=NO_RATE_SET ("No rate set"), never 0');
   await owner();
 
-  // Create & activate a duty_rate_version with US country default (3%), 4-digit prefix '8516' (5%), 6-digit prefix '851679' (10%, de_minimis 2000 cents, tax 2%)
-  await as(adminUser, 'aal2');
-  const dvId = (await one(`
-    select create_duty_rate_version('US tariff test', $1::jsonb) id
-  `, [JSON.stringify([
-    { country: 'US', hs_prefix: null, duty_bp: 300, tax_bp: 200, de_minimis_cents: 2000 },
-    { country: 'US', hs_prefix: '8516', duty_bp: 500, tax_bp: 200, de_minimis_cents: 2000 },
-    { country: 'US', hs_prefix: '8516.79', duty_bp: 1000, tax_bp: 200, de_minimis_cents: 2000 },
-  ])])).id;
-  // Step 6b (222): duty versions publish only with every entry confirmed (rates + source) and a second person;
-  // fixtures confirm their entries and publish as the database owner (scripts are exempt from the two-person rule only)
-  await owner();
-  await db.query(`update duty_rate_entries set status = 'confirmed', source = coalesce(source, 'Test fixture'), verified_at = now() where version_id = $1`, [dvId]);
-  await db.query(`select activate_duty_rate_version($1)`, [dvId]);
-  await owner();
-
-  // Verify longest prefix match ('851679' -> 1000 bp) vs country default ('691200' -> 300 bp)
-  const dlSpecific = (await one(`select lookup_duty_rate('US', '8516.79.00') d`)).d;
-  const dlDefault = (await one(`select lookup_duty_rate('US', '6912.00') d`)).d;
-  ok(dlSpecific.duty_bp === 1000 && dlDefault.duty_bp === 300,
-    'lookup_duty_rate picks most specific hs_prefix (851679 -> 1000 bp) and falls back to country default (null -> 300 bp)');
-
-  // Single unit of dsVar1 in catalogue quote (product_price_cents = 1200 <= de_minimis 2000):
-  // Fix 4: catalogue quote uses Octopus product price as declared value and marks duties_status = 'estimate'
+  // Fix 4: a catalogue quote of a single unit of dsVar1 has no declared value
   await as(merchantUser, 'aal1');
-  const qBelowDeMin = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
+  const qCatalogue = (await one(`select get_dropship_quote($1, 'US', 'express', 1, 'DDP') q`, [dsVar1.id])).q;
   ok(
-    qBelowDeMin.ok === true
-      && qBelowDeMin.duties_cents === null
-      && qBelowDeMin.duties_status === 'carrier'
-      && qBelowDeMin.duty_basis === 'product_price'
-      // C0: a catalogue quote is an estimate: no declared value (never the product price); the duty basis is reported separately
-      && qBelowDeMin.declared_value_usd_cents === null
-      && qBelowDeMin.duty_estimate_basis_usd_cents === 1200
-      && qBelowDeMin.version_ids.shipping_rate_card_id === rcV2
-      && qBelowDeMin.version_ids.fee_version_id === fvSelf
-      && qBelowDeMin.version_ids.duty_rate_version_id === null,
-    `catalogue quote: NO declared value (C0) and, since 305, no duty even with an active duty table (the carrier handles it); version_ids returned`,
+    qCatalogue.ok === true
+      && !('duties_cents' in qCatalogue) && !('duty_basis' in qCatalogue) && !('duty_estimate_basis_usd_cents' in qCatalogue)
+      && qCatalogue.duties_status === 'carrier'
+      // C0: a catalogue quote is an estimate: no declared value (never the product price)
+      && qCatalogue.declared_value_usd_cents === null
+      && qCatalogue.version_ids.shipping_rate_card_id === rcV2
+      && qCatalogue.version_ids.fee_version_id === fvSelf
+      && !('duty_rate_version_id' in qCatalogue.version_ids),
+    `catalogue quote: NO declared value (C0) and no duty field (308); version_ids (rate card, fee version) returned`,
   );
   await owner();
 
-  // Fix 4: Order quote uses buyer's paid item price converted to USD at locked FX rate, and marks duties_status = 'known'
+  // Fix 4: Order quote uses buyer's paid item price converted to USD at locked FX rate (the declared value)
   await as(merchantUser, 'aal1');
   const qMissingFx = (await one(`
     select get_dropship_order_quote($1::jsonb, 'US', 'express', 'DDP', 'EUR', null) q
@@ -307,17 +281,16 @@ try {
   ok(qMissingFx.ok === false && qMissingFx.code === 'FX_RATE_REQUIRED',
     'order quote with non-USD buyer currency and null FX rate returns FX_RATE_REQUIRED');
 
-  // Buyer paid 2500 EUR cents (€25.00) at locked FX 1.10 -> 2750 USD cents (> 2000 de_minimis -> 10% duty + 2% tax = 12% of 2750 = 330c)
+  // Buyer paid 2500 EUR cents (€25.00) at locked FX 1.10 -> 2750 USD cents declared
   const qOrderFx = (await one(`
     select get_dropship_order_quote($1::jsonb, 'US', 'express', 'DDP', 'EUR', 1.10) q
   `, [JSON.stringify([{ variant_id: dsVar1.id, qty: 1, buyer_unit_price_cents: 2500 }])])).q;
   ok(
     qOrderFx.ok === true
-      && qOrderFx.duty_basis === 'buyer_paid_price_usd'
       && qOrderFx.declared_value_usd_cents === 2750
       && qOrderFx.duties_status === 'carrier'
-      && qOrderFx.duties_cents === null,
-    `order quote uses buyer paid price converted to USD at locked FX (2500 EURc * 1.10 = 2750 USDc declared); no duty added (305)`,
+      && !('duties_cents' in qOrderFx),
+    `order quote uses buyer paid price converted to USD at locked FX (2500 EURc * 1.10 = 2750 USDc declared); no duty field (308)`,
   );
   await owner();
 
@@ -493,12 +466,10 @@ try {
   `);
   ok(mismatches.length === 0, 'sum of warehouse_stock_movements equals on_hand_qty and reserved_qty for EVERY item');
 
-  // ── 7. Item 17: RLS check across all 6 new tables (0 rows for anon, merchant, supplier, restricted distributor) ──
+  // ── 7. Item 17: RLS check across the remaining new tables (0 rows for anon, merchant, supplier, restricted distributor) ──
   const NEW_TABLES = [
     'shipping_rate_cards',
     'fee_versions',
-    'duty_rate_versions',
-    'duty_rate_entries',
     'warehouse_stock',
     'warehouse_stock_movements',
   ];
@@ -515,12 +486,12 @@ try {
       const r = await tryq(`select count(*)::int n from ${t}`);
       if (!r.err && r.rows[0].n > 0) leaked.push(`${t}(${r.rows[0].n})`);
     }
-    ok(leaked.length === 0, `RLS (${label}): 0 rows readable across all 6 I1b tables`);
+    ok(leaked.length === 0, `RLS (${label}): 0 rows readable across the 4 remaining I1b tables`);
   }
   await owner();
 
   // Fix 1 defense-in-depth: even if role_permissions accidentally granted products:view, orders:view, and finance:view to 'customer',
-  // is_staff() still blocks buyer and merchant on item_master AND all 6 I1b tables!
+  // is_staff() still blocks buyer and merchant on item_master AND the 4 remaining I1b tables!
   await db.query('savepoint sp_perm_test');
   await db.query(`
     insert into role_permissions(role_code, area, action)
@@ -538,7 +509,7 @@ try {
       if (!r.err && r.rows[0].n > 0) leaked.push(`${t}(${r.rows[0].n})`);
     }
     ok(imCnt === 0 && leaked.length === 0,
-      `Fix 1 is_staff() guard (${label}): 0 rows on item_master and all 6 I1b tables even if customer had products/orders/finance:view`);
+      `Fix 1 is_staff() guard (${label}): 0 rows on item_master and the 4 remaining I1b tables even if customer had products/orders/finance:view`);
   }
   await owner();
   await db.query('rollback to savepoint sp_perm_test');

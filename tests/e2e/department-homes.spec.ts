@@ -18,7 +18,6 @@ test.describe.configure({ mode: 'serial' });
 type Move = { from: string; to: string; testId: string; menu: 'shipping-sidebar' | 'warehouse-sidebar'; label: string };
 const MOVES: Move[] = [
   { from: '/office/dropship/rates', to: '/office/shipping/rates', testId: 'staff-rates-page', menu: 'shipping-sidebar', label: 'Shipping rates' },
-  { from: '/office/dropship/compliance', to: '/office/shipping/customs', testId: 'staff-compliance-page', menu: 'shipping-sidebar', label: 'Duty, tax and customs' },
   { from: '/office/warehouse/carriers', to: '/office/shipping/carriers', testId: 'wh-carriers-page', menu: 'shipping-sidebar', label: 'Carriers and rules' },
   { from: '/office/warehouse/dispatch', to: '/office/shipping/dispatch', testId: 'wh-dispatch-page', menu: 'shipping-sidebar', label: 'Dispatch and freight' },
   { from: '/office/warehouse/b2b-shipments', to: '/office/shipping/b2b-shipments', testId: 'b2b-shipments-page', menu: 'shipping-sidebar', label: 'B2B shipments' },
@@ -75,6 +74,18 @@ test('allowed: each moved screen renders at its new path, in its new department 
     expect(res.status(), `${m.from}/x`).toBe(308);
     expect(res.headers().location, `${m.from}/x`).toBe(`${m.to}/x?y=1`);
   }
+  // duty module removed (migration 308): the customs page and its old Dropship address go to Shipping rates in one hop
+  for (const from of ['/office/shipping/customs', '/office/dropship/compliance']) {
+    const bare = await page.request.get(from, { maxRedirects: 0 });
+    expect(bare.status(), from).toBe(308);
+    expect(bare.headers().location, `${from} in one hop`).toBe('/office/shipping/rates');
+    const sub = await page.request.get(`${from}/x?y=1`, { maxRedirects: 0 });
+    expect(sub.status(), `${from}/x`).toBe(308);
+    expect(sub.headers().location, `${from}/x`).toBe('/office/shipping/rates?y=1');
+    await page.goto(from);
+    await expect(page, from).toHaveURL(/\/office\/shipping\/rates$/);
+    await expect(shown(page, 'staff-rates-page'), from).toBeVisible({ timeout: 30_000 });
+  }
   // the legacy /office/shipping still lands on B2B shipments, keeping ?order=
   const legacy = await page.request.get('/office/shipping?order=abc', { maxRedirects: 0 });
   expect(legacy.status()).toBe(308);
@@ -101,7 +112,9 @@ test('menus: each moved screen is listed only under its new department', async (
   await page.goto('/office/shipping/dispatch');
   const sh = shown(page, 'shipping-sidebar');
   // (the classic sidebar also has its logo and footer links: compare the department items only)
-  await expect(sh.getByRole('link').filter({ hasText: /^(B2B shipments|Dispatch and freight|Carriers and rules|Shipping rates|Duty, tax and customs|Fees and plans|Client rates \(3PL\))$/ })).toHaveText(['B2B shipments', 'Dispatch and freight', 'Carriers and rules', 'Shipping rates', 'Duty, tax and customs']);
+  await expect(sh.getByRole('link').filter({ hasText: /^(B2B shipments|Dispatch and freight|Carriers and rules|Shipping rates|Duty, tax and customs|Fees and plans|Client rates \(3PL\))$/ })).toHaveText(['B2B shipments', 'Dispatch and freight', 'Carriers and rules', 'Shipping rates']);
+  // the Duty, tax and customs item is gone from every menu (migration 308)
+  await expect(page.getByRole('link', { name: 'Duty, tax and customs', exact: true })).toHaveCount(0);
 });
 
 test('denied: a role the guards never let in still cannot reach any moved screen (new or old path)', async ({ page }) => {
@@ -116,14 +129,15 @@ test('denied: a role the guards never let in still cannot reach any moved screen
   }
 });
 
-test('denied: Support still has no rate cards (canReadRates), but still reads duty and fees', async ({ page }) => {
+test('denied: Support still has no rate cards (canReadRates), but still reads fees', async ({ page }) => {
   await staffLogin(page, support!, '/office/support');
   await page.goto('/office/shipping/rates');
   await expect(page).toHaveURL(/\/forbidden/);
   await page.goto('/office/dropship/rates');
   await expect(page).toHaveURL(/\/forbidden/);
+  // the old customs address now redirects to Shipping rates, which Support can't open
   await page.goto('/office/shipping/customs');
-  await expect(shown(page, 'staff-compliance-page')).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/forbidden/);
   await page.goto('/office/warehouse/fees');
   await expect(shown(page, 'staff-fees-page')).toBeVisible({ timeout: 30_000 });
 });

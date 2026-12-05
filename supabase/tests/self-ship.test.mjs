@@ -2,7 +2,7 @@
 // one rolled-back transaction. Every rule is shown failing as well as passing:
 //  - publish: no routes / rate cards / duty → ready and publishes; missing image (or HS check) → still blocked; the checklist and
 //    the publish-gate trigger agree in every case;
-//  - quote: Self ship with zero active rate cards (and no duty entries) succeeds — shipping zero, labelled as the customer's own
+//  - quote: Self ship with zero active rate cards succeeds — shipping zero, labelled as the customer's own
 //    collection, no duty; no active fee version → NO_FEE_VERSION; Octopus shipping with no rate card → NO_RATE_SET as today;
 //    the options offer Self ship only when Octopus shipping can't be priced, never a price built on a missing rate;
 //  - orders: an order whose Octopus shipping can't be priced arrives as Self ship, held (never charged on its own) until the
@@ -129,18 +129,17 @@ try {
   ok(Boolean(v1 && vx), `fixtures: own-warehouse ${v1?.model_no}; supplier-catalogue ${vx?.model_no}`);
 
   const lines1 = JSON.stringify([{ variant_id: v1.id, qty: 2, buyer_unit_price_cents: 3999 }]);
-  // zero active rate cards, and no duty entries for the destination
+  // zero active rate cards (308: there is no duty table any more)
   // (test setup only: rate cards are immutable outside their RPCs, so the guard is paused inside this rolled-back transaction)
   const setCards = async (sql) => { await owner(); await db.query(`alter table shipping_rate_cards disable trigger user`); await db.query(sql); await db.query(`alter table shipping_rate_cards enable trigger user`); };
   const aeCards = await all(`select id from shipping_rate_cards where country = 'AE' and active`);
   await setCards(`update shipping_rate_cards set active = false where active`);
-  const dutyGone = await tryq(`delete from duty_rate_entries where country = 'AE'`);
   await as(merchant);
   const qs = await rpc(`select get_dropship_order_quote($1::jsonb, 'AE', 'self_ship', 'DDP') r`, [lines1]);
   ok(qs.ok === true && qs.option === 'self_ship' && Number(qs.shipping_cents) === 0 && /own collection/i.test(qs.shipping_label) && !/free/i.test(qs.shipping_label)
-     && qs.duties_cents === null && qs.duties_status === 'not_applicable' && Number(qs.total_cents) === Number(qs.product_cents) + Number(qs.processing_cents)
-     && qs.version_ids.shipping_rate_card_id === null && qs.version_ids.duty_rate_version_id === null,
-    `Self ship with zero rate cards${dutyGone.err ? '' : ' and zero AE duty entries'}: shipping ${qs.shipping_cents} ("${qs.shipping_label}"), duty ${qs.duties_cents}, total ${qs.total_cents} = product ${qs.product_cents} + processing ${qs.processing_cents}`);
+     && !('duties_cents' in qs) && qs.duties_status === 'not_applicable' && Number(qs.total_cents) === Number(qs.product_cents) + Number(qs.processing_cents)
+     && qs.version_ids.shipping_rate_card_id === null && !('duty_rate_version_id' in qs.version_ids),
+    `Self ship with zero rate cards: shipping ${qs.shipping_cents} ("${qs.shipping_label}"), no duty field, total ${qs.total_cents} = product ${qs.product_cents} + processing ${qs.processing_cents}`);
   const qo = await rpc(`select get_dropship_order_quote($1::jsonb, 'AE', 'standard', 'DDP') r`, [lines1]);
   ok(qo.ok === false && qo.code === 'NO_RATE_SET' && qo.message === 'No rate set', `Octopus shipping with no rate card: refused exactly as today (${qo.code}: "${qo.message}")`);
   const opts0 = await rpc(`select ds_delivery_options($1::jsonb, 'AE') r`, [lines1]);

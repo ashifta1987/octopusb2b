@@ -7,7 +7,7 @@ import { requireDropshipStaff } from '@/lib/dropship-staff';
 import { dropshipSettings } from '@/lib/dropship';
 import { createClient } from '@/lib/supabase/server';
 import { NEW_PRODUCT_CATEGORY } from '@/lib/dropship-category';
-import { DropshipProductForm, type DutyEntryHint, type InitialProductData, type RateCardHint } from '@/app/office/dropship/product-form';
+import { DropshipProductForm, type InitialProductData, type RateCardHint } from '@/app/office/dropship/product-form';
 import type { SourcingSupplierProductOption } from '@/app/office/dropship/actions';
 
 export const metadata = { title: 'Add Dropshipping product · Back office' };
@@ -23,19 +23,14 @@ export default function OdsNewDropshipProductPage() {
 async function Content() {
   const staff = await requireDropshipStaff(true);
   const sb = await createClient();
-  const [cfg, spsRes, catsRes, rateCardsRes, feeVerRes, dutyVerRes, orgsRes] = await Promise.all([
+  const [cfg, spsRes, catsRes, rateCardsRes, feeVerRes, orgsRes] = await Promise.all([
     dropshipSettings(),
     sb.rpc('list_sourcing_supplier_products', { p_limit: 500 }),
     sb.from('categories').select('name').order('name'),
     sb.from('shipping_rate_cards').select('country, method, base_cents, per_100g_cents, step_g, volumetric_divisor, max_weight_g, allows_battery, allows_liquid, allows_magnet, allows_powder').eq('active', true),
     sb.from('fee_versions').select('pick_pack_first_cents, packaging_cents').eq('status', 'active').limit(1).maybeSingle(),
-    sb.from('duty_rate_versions').select('id').eq('status', 'active').limit(1).maybeSingle(),
     sb.from('company_services').select('org_id').eq('service', 'dropship').eq('status', 'on'),
   ]);
-
-  const dutyEntriesRes = dutyVerRes.data?.id
-    ? await sb.from('duty_rate_entries').select('country, hs_prefix, duty_bp, tax_bp, de_minimis_cents, de_minimis_applies_to').eq('version_id', dutyVerRes.data.id)
-    : { data: [] };
 
   const enabledOrgIds = (orgsRes.data ?? []).map((r) => String(r.org_id));
   const orgNamesRes = enabledOrgIds.length ? await sb.from('organizations').select('id, name').in('id', enabledOrgIds).order('name') : { data: [] };
@@ -59,15 +54,6 @@ async function Content() {
     allows_liquid: Boolean(rc.allows_liquid),
     allows_magnet: Boolean(rc.allows_magnet),
     allows_powder: Boolean(rc.allows_powder),
-  }));
-
-  const dutyEntries: DutyEntryHint[] = (dutyEntriesRes.data ?? []).map((de) => ({
-    country: String(de.country).trim(),
-    hs_prefix: de.hs_prefix ? String(de.hs_prefix) : null,
-    duty_bp: Number(de.duty_bp ?? 0),
-    tax_bp: Number(de.tax_bp ?? 0),
-    de_minimis_cents: Number(de.de_minimis_cents ?? 0),
-    de_minimis_applies_to: String(de.de_minimis_applies_to ?? 'duty'),
   }));
 
   const processingFeeCents = feeVerRes.data ? Number(feeVerRes.data.pick_pack_first_cents) + Number(feeVerRes.data.packaging_cents) : null;
@@ -115,7 +101,6 @@ async function Content() {
         incoterm: 'DDP',
         landed_price_cents: 1890,
         est_shipping_cents: 520,
-        est_duties_cents: 35,
         est_days_min: 3,
         est_days_max: 5,
         carrier: '',
@@ -134,7 +119,6 @@ async function Content() {
         items={[
           { label: 'Model series', value: 'DS-000001+', hint: 'assigned on save' },
           { label: 'Active rate cards', value: rateCards.length },
-          { label: 'Active duty entries', value: dutyEntries.length },
           { label: 'Processing fee', value: processingFeeCents != null ? `US$ ${(processingFeeCents / 100).toFixed(2)}` : 'Not set' },
         ]}
       />
@@ -145,7 +129,6 @@ async function Content() {
         supportedCountries={cfg.supportedCountries}
         dropshipOrgs={dropshipOrgs}
         rateCards={rateCards}
-        dutyEntries={dutyEntries}
         processingFeeCents={processingFeeCents}
         canEdit={staff.canEdit}
         canSeeCosts={staff.canSeeCosts}

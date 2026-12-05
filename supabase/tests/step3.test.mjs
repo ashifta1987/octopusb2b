@@ -3,7 +3,7 @@
 //  · Correction 2: store_orders.kind ('store' | 'sample', rejects 'customer'), channel = 'manual', child table store_order_items.
 //  · Correction 3: service_prices 'dropship_request' = 0 USD; Finance can edit 'dropship_request' (not 'rfq'); requests charge 0 by default;
 //    status comes from status_mappings (source_domain = 'sourcing_rfq', target = 'request').
-//  · Correction 4: Sample orders (1–3 qty max; refuses DDP with missing duty with exact message; pure wallet cash debit ONLY — ignores credit limit,
+//  · Correction 4: Sample orders (1–3 qty max; DDP is never refused for duty (308); pure wallet cash debit ONLY — ignores credit limit,
 //    no escrow hold; processing fee included; declared_usd_cents = sample product price paid; idempotent; reserves 3PL stock; ledger diff = 0).
 //  · Correction 5: Catalogue & product detail return stock labels ONLY ('in_stock'|'low'|'out'|'extended'), never stock numbers, supplier, or cost;
 //    0 rows for non-enabled customer, supplier, and staff.
@@ -67,7 +67,7 @@ try {
       (select count(*)::int from information_schema.tables where table_schema='public' and table_name='store_order_lines') has_dup_lines
   `);
   ok(
-    schemaChk.has_kind === 1 && schemaChk.has_dup_lines === 0 && schemaChk.so_cols === 40 + schemaChk.vat_cols && schemaChk.soi_cols === 15,
+    schemaChk.has_kind === 1 && schemaChk.has_dup_lines === 0 && schemaChk.so_cols === 39 + schemaChk.vat_cols /* 308: duties_cents + duty_rate_version_id dropped (count had already drifted +1 before) */ && schemaChk.soi_cols === 15,
     `store_orders has kind column (${schemaChk.so_cols} cols total, incl. ${schemaChk.vat_cols} VAT cols) + store_order_items (15 cols), 0 duplicate store_order_lines`,
   );
 
@@ -351,12 +351,12 @@ try {
     `Follow-up 1: all ${gateCalls.length} Step 3 merchant RPCs refuse supplier user directly with DROPSHIP_NOT_ENABLED`,
   );
 
-  // ── 6. Correction 4: Sample Order Rules (1–3 qty, DDP missing duty refused, credit limit ignored, wallet cash debit + 3PL stock reserve) ──
+  // ── 6. Correction 4: Sample Order Rules (1–3 qty, DDP never refused for duty, credit limit ignored, wallet cash debit + 3PL stock reserve) ──
   await owner();
   const prod1 = await one(`select id, model_no from dropship_products where model_no = 'DS-000001'`);
   const var1 = await one(`select id, item_id from dropship_variants where product_id = $1 order by sort limit 1`, [prod1.id]);
 
-  // Add a DE DDP route on DS-000001 where DE has a shipping rate card (or create one in tx) but NO duty_rate_entries for DE!
+  // Add a DE DDP route on DS-000001 where DE has a shipping rate card (or create one in tx)
   await db.query(`
     insert into shipping_rate_cards (
       carrier_code, method, carrier_service_code, service_label, country,
@@ -394,16 +394,14 @@ try {
   )).r;
   ok(badQtyRes.ok === false && badQtyRes.code === 'INVALID_SAMPLE_QTY', `Sample order rejects qty=4 (${badQtyRes.code})`);
 
-  // 6b. Refuse DDP when duty is unknown (DE has no duty_rate_entries)
+  // 6b. 308: DDP is a label — a DE DDP sample is never refused for duty (there is no duty table)
   const ddpMissingRes = (await one(
     `select public.create_dropship_sample_order($1, 1, 'DE', 'standard', 'Anna K.', '+971500000000', '{"line1":"Hauptstr 1","city":"Berlin"}'::jsonb, 's3_de_ddp') as r`,
     [var1.id],
   )).r;
   ok(
-    ddpMissingRes.ok === false &&
-      ddpMissingRes.code === 'DUTIES_NOT_SET' &&
-      ddpMissingRes.message === "Duties for this country aren't set yet, choose another country or method",
-    `Sample order refuses DDP with unknown duty with exact message: "${ddpMissingRes.message}"`,
+    ddpMissingRes.code !== 'DUTIES_NOT_SET' && !/dut(y|ies)/i.test(ddpMissingRes.message ?? ''),
+    `Sample order to DE (DDP) is not refused for duty (${ddpMissingRes.ok ? 'created' : ddpMissingRes.code})`,
   );
 
   // 6c. Wallet cash check ignores credit limit (Merchant B has $0 cash + $500 wallet_credit_limits + $500 active customer_credit_terms → MUST still be refused!)

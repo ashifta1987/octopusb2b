@@ -169,7 +169,7 @@ export async function EarlyAccessDashboard({ orgId, orgName, features }: { orgId
 
       {features.find && (
         <DsCard title="New in the catalogue" icon="package" testId="ea-new-products"
-          subtitle="Landed cost = product + processing + shipping + duties (DDP)"
+          subtitle="Landed cost = product + processing + shipping"
           actions={<DsLinkButton href="/account/dropship/catalogue" variant="secondary" icon="arrow">See all</DsLinkButton>}>
           {!firstCountry ? (
             <p className="m-0 text-[13.5px] text-muted">Choose your selling countries to see landed costs. <Link href="/account/dropship/onboarding?step=1" className="underline text-coral-text">Set countries</Link></p>

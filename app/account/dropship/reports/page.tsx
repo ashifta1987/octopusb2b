@@ -15,7 +15,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 /**
  * Release 5 · Step 13 — Reports (screens/Reports.html, mobile/M_Reports.html). Data: ds_reports_page(from, to, country):
  * store sales (the buyer's prices on the store order in USD at the FX rate locked at intake; unknown stays unknown), Octopus
- * costs (what was charged — the OCT-DS invoice lines — minus refunds) split product / processing / shipping / duties, refund
+ * costs (what was charged — the OCT-DS invoice lines — minus refunds) split product / processing / shipping, refund
  * rate, delivery days (hand-over to the carrier → delivered), 12-week profit, top products, and CSV.
  */
 async function Reports({ searchParams }: { searchParams: Search }) {

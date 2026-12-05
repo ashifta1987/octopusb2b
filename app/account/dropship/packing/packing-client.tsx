@@ -7,6 +7,7 @@ import {
 } from '@/components/dropship-ui';
 import { money } from '@/lib/format';
 import type { PackingData } from '@/lib/dropship-ds6';
+import { DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 import { packingSaveAction, rateMappingAction } from '../ds6-actions';
 
 const usd = (c: number | null | undefined) => (c == null ? 'Not set yet' : money(c, 'USD'));
@@ -35,7 +36,7 @@ export function PackingClient({ data, countryNames }: { data: PackingData; count
   const tolerance = fees?.weigh_tolerance_g != null || fees?.weigh_tolerance_pct != null
     ? `within ${[fees?.weigh_tolerance_g != null ? `${fees.weigh_tolerance_g} g` : null, fees?.weigh_tolerance_pct != null ? `${fees.weigh_tolerance_pct}%` : null].filter(Boolean).join(' or ')} of the estimate`
     : null;
-  const ex = data.example && data.example.ok ? data.example as unknown as { title: string; product_cents: number; processing_cents: number; shipping_cents: number; duties_cents: number | null; billed_weight_g: number; incoterm: string; total_cents: number | null } : null;
+  const ex = data.example && data.example.ok ? data.example as unknown as { title: string; product_cents: number; processing_cents: number; shipping_cents: number; billed_weight_g: number; incoterm: string; total_cents: number | null } : null;
 
   function save() {
     setNotice(null);
@@ -68,7 +69,7 @@ export function PackingClient({ data, countryNames }: { data: PackingData; count
         <tr><td><strong>Processing</strong></td><td>{fees ? `${money(fees.processing_first_cents, 'USD')} first item, ${money(fees.processing_extra_cents, 'USD')} each extra item; standard packaging included` : 'Not set yet'}</td><td>{ex ? money(ex.processing_cents, 'USD') : '—'}</td></tr>
         <tr><td>Packaging upgrade</td><td>Only if you choose one</td><td>{pack === 'branded' && fees?.branded_cents != null ? money(fees.branded_cents, 'USD') : money(0, 'USD')}</td></tr>
         <tr><td>Shipping</td><td>By country and method, on billed weight; one combined parcel per order</td><td>{ex ? `${money(ex.shipping_cents, 'USD')} (${ex.billed_weight_g} g billed)` : '—'}</td></tr>
-        <tr><td>Duties and tax</td><td>Duties included (DDP): charged. Buyer pays (DAP): none</td><td>{ex ? (ex.incoterm === 'DAP' ? 'Paid by buyer' : ex.duties_cents == null ? 'Not known yet' : money(ex.duties_cents, 'USD')) : '—'}</td></tr>
+<tr data-testid="pay-duty-label"><td>Duty and import tax</td><td>DDP: paid by our shipping partner, included in the shipping price. DAP: paid by the buyer on delivery. Octopus does not charge it separately</td><td>{ex ? (ex.incoterm === 'DAP' ? 'Paid by buyer' : DUTY_INCLUDED_SHORT) : '—'}</td></tr>
         <tr><td><strong>Total</strong></td><td /><td><strong>{ex ? (ex.total_cents == null ? 'Not known yet' : money(ex.total_cents, 'USD')) : '—'}</strong></td></tr>
       </DsTableCard>
 
@@ -171,7 +172,7 @@ export function PackingClient({ data, countryNames }: { data: PackingData; count
             <td>
               <select className="ds-input" aria-label={`Duties for ${countryNames[m.country] ?? m.country}`} value={duty[m.country]}
                 onChange={(e) => setDuty((d) => ({ ...d, [m.country]: e.target.value as 'DDP' | 'DAP' }))}>
-                <option value="DDP">Included (DDP)</option><option value="DAP">Buyer pays (DAP)</option>
+                <option value="DDP">Included in shipping (DDP)</option><option value="DAP">Buyer pays (DAP)</option>
               </select>
             </td>
             <td className="text-[13px] text-muted">{DUTY_NOTE[m.country] ?? ''}{!m.saved ? `${DUTY_NOTE[m.country] ? ' · ' : ''}Default` : ''}</td>

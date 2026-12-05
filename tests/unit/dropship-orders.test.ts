@@ -5,8 +5,8 @@ import { bulkPlan, chipCounts, inChip, itemsSummary, otherItemsText, paymentLabe
 /** Release 3 · Step 8 — Orders page labels (screens/Orders.html, states/States-Orders.html wording). */
 const base: OrderRow = {
   id: '1', order_number: 'SO-1', external_order_name: '#1046', channel: 'shopify', kind: 'store', created_at: '2026-11-23T10:00:00Z',
-  destination_country: 'AE', incoterm: 'DDP', shipping_method: 'standard', total_cents: 1970, product_cents: 1290, processing_cents: 120,
-  shipping_cents: 495, duties_cents: 65, payment_state: 'paid', merchant_status: 'processing', cancelled_at: null, delivered_at: null,
+  destination_country: 'AE', incoterm: 'DDP', shipping_method: 'standard', total_cents: 1905, product_cents: 1290, processing_cents: 120,
+  shipping_cents: 495, payment_state: 'paid', merchant_status: 'processing', cancelled_at: null, delivered_at: null,
   buyer: 'Omar S.', items: [{ title: 'Pet water fountain', variant: null, qty: 1, model_no: 'DS-000001-01' }], other_items: 0,
   hold_code: null, hold_message: null, address_issue: null, payment_option: 'wallet', payment_due_at: null, expired_at: null, days_left: null,
   cancel_state: null, cancel_message: null, problem_code: null, refunded_cents: 0, last_charge_error: null, charged_at: '2026-11-23T10:00:00Z',

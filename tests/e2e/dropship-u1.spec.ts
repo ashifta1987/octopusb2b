@@ -116,7 +116,8 @@ test('Staff UI kit (/office/dropship/ui-kit), role-filtered Staff shell at 1280p
   await expect(page.getByTestId('ds-price-breakdown')).toContainText('Product');
   await expect(page.getByTestId('ds-price-breakdown')).toContainText('Processing');
   await expect(page.getByTestId('ds-price-breakdown')).toContainText('Shipping');
-  await expect(page.getByTestId('ds-price-breakdown')).toContainText('Duties and tax (DDP)');
+  await expect(page.getByTestId('ds-price-breakdown')).toContainText('Duty and import tax (DDP)');
+  await expect(page.getByTestId('ds-price-breakdown')).toContainText('Included in the shipping price');
   await expect(page.getByTestId('ds-price-breakdown')).toContainText('Landed cost');
 
   await checkAxe(page, 'ui-kit-1280');
@@ -178,9 +179,8 @@ test('Staff UI kit (/office/dropship/ui-kit), role-filtered Staff shell at 1280p
 
   // Verify every staff menu route loads with its page header
   await page.setViewportSize({ width: 1280, height: 1000 });
-  // department homes: Duty, tax and customs moved to Shipping and Fees and plans to Warehouse (their own shells)
+  // department homes: Fees and plans moved to Warehouse (its own shell); Duty, tax and customs was removed (migration 308)
   const staffRoutes: [string, string, string][] = [
-    ['/office/shipping/customs', 'Duty, tax and customs', 'shipping-staff-shell'],
     ['/office/dropship/merchants', 'Merchants', 'dropship-staff-shell'],
     ['/office/warehouse/fees', 'Fees and plans', 'warehouse-staff-shell'],
     ['/office/dropship/health', 'System health', 'dropship-staff-shell'],

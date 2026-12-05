@@ -138,7 +138,7 @@ describe('section menus (today\'s Dropship / Warehouse staff shells + the Shippi
     expect(sectionFor('/admin/finance/saas', perms({ dropshipV2Ui: true }))).toBe('dropship');
     expect(sectionFor('/office/warehouse', perms({}))).toBe('warehouse');
     expect(sectionFor('/office/warehouse/fees', perms({}))).toBe('warehouse');
-    for (const p of ['/office/shipping/rates', '/office/shipping/customs', '/office/shipping/carriers', '/office/shipping/dispatch', '/office/shipping/b2b-shipments']) {
+    for (const p of ['/office/shipping/rates', '/office/shipping/carriers', '/office/shipping/dispatch', '/office/shipping/b2b-shipments']) {
       expect(sectionFor(p, perms({}))).toBe('shipping');
     }
   });
@@ -158,23 +158,25 @@ describe('section menus (today\'s Dropship / Warehouse staff shells + the Shippi
     const everyone = perms({ isAdmin: true, warehouseMember: true, canOpenDropship: true, canSeeRates: true, canSeeFeesDuty: true, canEditDropship: true, canSeeSaas: true, dropshipV2Ui: true });
     const all = (['dropship', 'warehouse', 'shipping'] as const).flatMap((s) => sectionItems(s, '/office', everyone).map((i) => ({ s, href: i.href, label: i.label })));
     const moved: [string, 'shipping' | 'warehouse'][] = [
-      ['/office/shipping/rates', 'shipping'], ['/office/shipping/customs', 'shipping'], ['/office/shipping/carriers', 'shipping'],
+      ['/office/shipping/rates', 'shipping'], ['/office/shipping/carriers', 'shipping'],
       ['/office/shipping/dispatch', 'shipping'], ['/office/shipping/b2b-shipments', 'shipping'], ['/office/warehouse/fees', 'warehouse'],
     ];
     for (const [href, s] of moved) expect(all.filter((i) => i.href === href).map((i) => i.s), href).toEqual([s]);
     expect(all.some((i) => /\/office\/(dropship\/(rates|compliance|fees)|warehouse\/(carriers|dispatch|b2b-shipments))/.test(i.href))).toBe(false);
+    // duty module removed (migration 308): no Duty, tax and customs item anywhere
+    expect(all.some((i) => i.href.startsWith('/office/shipping/customs') || /duty|customs/i.test(i.label))).toBe(false);
     // the two "rates" screens are told apart by label
     expect(all.find((i) => i.href === '/office/warehouse/rates')?.label).toBe('Client rates (3PL)');
     expect(all.find((i) => i.href === '/office/shipping/rates')?.label).toBe('Shipping rates');
 
     const labels = (s: 'warehouse' | 'shipping', p: OfficePerms) => sectionItems(s, '/office', p).map((i) => i.label);
-    // B2B shipments stays `open`; dispatch / carriers stay for warehouse members; rates / duty / fees keep the Dropshipping-menu rules
+    // B2B shipments stays `open`; dispatch / carriers stay for warehouse members; rates / fees keep the Dropshipping-menu rules
     expect(labels('shipping', perms({}))).toEqual(['B2B shipments']);
     expect(labels('shipping', perms({ warehouseMember: true }))).toEqual(['B2B shipments', 'Dropshipping queues', 'Dispatch and freight', 'Carriers and rules']); // 306: the queue has the members rule, like Dispatch
     expect(labels('shipping', perms({ canSeeRates: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments']); // no dropship_v2_ui → no Dropshipping menu
     expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeRates: true }))).toEqual(['B2B shipments', 'Shipping rates']);
-    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments', 'Duty, tax and customs']);
-    expect(labels('shipping', perms({ dropshipV2Ui: true, canOpenDropship: true }))).toEqual(['B2B shipments', 'Duty, tax and customs']);
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments']);
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canOpenDropship: true }))).toEqual(['B2B shipments']);
     expect(labels('warehouse', perms({ warehouseMember: true }))).not.toContain('Fees and plans');
     expect(labels('warehouse', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['Fees and plans', 'Client invoices']);
     expect(labels('warehouse', perms({ dropshipV2Ui: true, canOpenDropship: true, warehouseMember: true }))).toContain('Fees and plans');
@@ -186,7 +188,8 @@ describe('section menus (today\'s Dropship / Warehouse staff shells + the Shippi
     expect(item('shipping', perms({ permissions: ['orders:view'] }))).toMatchObject({ hidden: false, href: '/office/shipping/b2b-shipments' });
     expect(item('shipping', perms({ warehouseMember: true }))).toMatchObject({ hidden: false, href: '/office/shipping/dispatch' });
     expect(item('shipping', perms({ dropshipV2Ui: true, canSeeRates: true }))).toMatchObject({ hidden: false, href: '/office/shipping/rates' });
-    expect(item('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toMatchObject({ hidden: false, href: '/office/shipping/customs' });
+    // the customs page is gone (migration 308): Fees-only people reach Warehouse › Fees, not Shipping
+    expect(item('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true })).hidden).toBe(true);
     expect(item('shipping', perms({ canSeeRates: true, canSeeFeesDuty: true })).hidden).toBe(true);
     expect(item('shipping', perms({ roles: ['support'] })).hidden).toBe(true);
     expect(item('warehouse', perms({ permissions: ['warehouse:view'] }))).toMatchObject({ hidden: false, href: '/office/warehouse' });

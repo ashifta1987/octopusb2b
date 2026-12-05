@@ -236,7 +236,7 @@ export async function runDs6Checks(db, ctx) {
     'pricing rules: bands from $0 contiguous, minimum 0–90 %, non-USD needs a repricing threshold, main market must be a selling country');
   const savedRules = await rpc(`select ds_pricing_save($1::jsonb) r`, [JSON.stringify(rules)]);
   ok(savedRules.ok && savedRules.rules.saved === true && savedRules.rules.min_profit_bp === 5000, 'pricing rules saved');
-  // landed cost: DDP first (duties may still be unknown → never 0), then DAP is always priceable
+  // landed cost: DDP first, then DAP (308: same price, the term is a label)
   let st1 = await rpc(`select ds_listing_get($1) r`, [prod.id]);
   const v0 = st1.variants.find((v) => v.include);
   if (!v0.landed?.ok) {

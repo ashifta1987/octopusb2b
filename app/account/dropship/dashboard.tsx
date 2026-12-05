@@ -25,7 +25,6 @@ function attention(a: AttentionItem, f: DropshipFeatures): { tag: string; text: 
     case 'plan_trial': return f.billing ? { tag: 'Plan', text: `Free trial: ${a.days} day${a.days === 1 ? '' : 's'} left. Choose and approve your plan.`, action: 'Plan and billing', href: a.href } : null;
     case 'hold_high_risk': return { tag: 'On hold', text: `Order ${a.order} was rated high risk by the store. Not charged yet.`, action: 'Review', href: a.href };
     case 'hold_address': return { tag: 'On hold', text: `Order ${a.order}: the address failed our check.`, action: 'Fix address', href: a.href };
-    case 'hold_duty_unknown': return { tag: 'On hold', text: `Order ${a.order}: duties for this country are not known yet. Not charged.`, action: 'Open', href: a.href };
     case 'hold_delivery_choice': return { tag: 'On hold', text: `Order ${a.order}: Octopus shipping isn't available there, so it is set to Self ship. Confirm or cancel. Not charged.`, action: 'Open', href: a.href };
     case 'hold_stock_shortage': return { tag: 'On hold', text: `Order ${a.order}: not enough stock right now.`, action: 'Open', href: a.href };
     case 'rate_unmapped': return f.packing ? { tag: 'Shipping', text: `Store rate "${a.rate_name}" is not mapped. Orders use the fallback.`, action: 'Map it', href: a.href } : null;
@@ -98,7 +97,7 @@ export async function MerchantDashboard({ features, kycStatus = 'verified' }: { 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="dashboard-kpis">
           <Kpi label="Store sales" value={usdWhole(c.sales_cents)} sub={pctChange(c.sales_cents, d.previous.sales_cents) ? `${pctChange(c.sales_cents, d.previous.sales_cents)} vs last 30 days` : null} testId="dash-sales" />
           <Kpi label="Orders" value={String(c.orders)} sub={pctChange(c.orders, d.previous.orders)} testId="dash-orders" />
-          <Kpi label="Octopus costs" value={usdWhole(c.costs_cents)} sub="product, processing, shipping, duties" testId="dash-costs" />
+          <Kpi label="Octopus costs" value={usdWhole(c.costs_cents)} sub="product, processing, shipping" testId="dash-costs" />
           <Kpi label="Profit before your ads" value={usdWhole(c.profit_cents)} sub={shareOf(c.profit_cents, c.sales_cents)} testId="dash-profit" />
         </div>
       )}

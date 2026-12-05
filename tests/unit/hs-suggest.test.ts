@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import { dutiesFor, extractAttributes, mergeCandidates, needsOwnerReview, type HsCandidate } from '@/lib/hs/suggest';
+import { extractAttributes, mergeCandidates } from '@/lib/hs/suggest';
 
 const NOM: Record<string, string> = {
   '8414': 'Air or vacuum pumps … and fans',
@@ -48,27 +48,11 @@ describe('candidate merging', () => {
   });
 });
 
-describe('per destination', () => {
-  const entries = [
-    { country: 'US', hs_prefix: '8414510000', duty_bp: 470 },
-    { country: 'GB', hs_prefix: '8414', duty_bp: 220 },
-    { country: 'DE', hs_prefix: null, duty_bp: 400 },
-  ];
-  it('national extension where the duty table has one; otherwise "6-digit root only — confirm …"; never invented', () => {
-    const d = dutiesFor('841451', ['US', 'GB', 'DE', 'AU'], entries);
-    expect(d[0]).toMatchObject({ country: 'US', code: '8414510000', extension: true, duty_bp: 470 });
-    expect(d[1]).toMatchObject({ country: 'GB', code: '841451', extension: false, duty_bp: 220, note: '6-digit root only — confirm the national subheading for GB' });
-    expect(d[2]).toMatchObject({ country: 'DE', code: '841451', duty_bp: 400 });
-    expect(d[3]).toMatchObject({ country: 'AU', code: '841451', duty_bp: null });
+describe('no duty per candidate (migration 308)', () => {
+  it('candidates carry no duties', () => {
+    const r = mergeCandidates({ model: [{ code: '841451', reason: 'r', confidence: 'high', question: 'q' }] }, nom);
+    expect(r.candidates[0]).not.toHaveProperty('duties');
   });
-});
-
-describe('owner review flag (cheapest-code trap)', () => {
-  const c = (confidence: HsCandidate['confidence'], duty: number | null) => ({ confidence, duties: [{ country: 'US', code: 'x', extension: false, duty_bp: duty, note: null }] });
-  it('lower confidence AND lower duty → flag', () => expect(needsOwnerReview([c('high', 470), c('low', 0)], 1)).toBe(true));
-  it('picking the top candidate → no flag', () => expect(needsOwnerReview([c('high', 470), c('low', 0)], 0)).toBe(false));
-  it('lower confidence but higher duty → no flag', () => expect(needsOwnerReview([c('high', 0), c('low', 470)], 1)).toBe(false));
-  it('equal confidence → no flag', () => expect(needsOwnerReview([c('medium', 470), c('medium', 0)], 1)).toBe(false));
 });
 
 describe('attributes', () => {

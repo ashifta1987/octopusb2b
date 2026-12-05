@@ -140,7 +140,6 @@ const RouteInputSchema = z.object({
   incoterm: z.enum(['DDP', 'DAP']).default('DDP'),
   landed_price_cents: z.number().int().positive().max(100_000_000),
   est_shipping_cents: z.number().int().min(0).max(100_000_000),
-  est_duties_cents: z.number().int().min(0).max(100_000_000),
   est_days_min: z.number().int().min(1).max(120),
   est_days_max: z.number().int().min(1).max(180),
   carrier: z.string().trim().max(120).nullable().optional(),
@@ -226,7 +225,7 @@ function productSaveError(msg: string): string {
   if (/SELF_COLLECT_OWN_STOCK_ONLY/.test(msg)) {
     return 'Buyer collection is only possible for products stocked in an Octopus warehouse (own warehouse, Fast-ship stock).';
   }
-  if (/DELIVERY_NEEDS_ROUTES/.test(msg)) return 'Add an active delivery route (with its shipping rate and duty) before offering delivery on a live product.';
+  if (/DELIVERY_NEEDS_ROUTES/.test(msg)) return 'Add an active delivery route (with its shipping rate) before offering delivery on a live product.';
   if (/dropship_products_offers_something/.test(msg)) return 'A live product must offer delivery, buyer collection or both.';
   return msg;
 }
@@ -651,7 +650,7 @@ export async function saveDropshipProduct(
     }
   }
 
-  // Replace routes (including DDP vs DAP incoterm — Correction 7)
+  // Replace routes (DDP vs DAP incoterm is a merchant-facing label only — Correction 7, migration 308)
   // Sourcing image copies: register on-link copies, mark removed ones (audit + no resurrection)
   await syncImageCopiesOnSave(prodId, p.images, staff.session.userId);
 
@@ -665,7 +664,6 @@ export async function saveDropshipProduct(
         incoterm: r.incoterm ?? 'DDP',
         landed_price_cents: r.landed_price_cents,
         est_shipping_cents: r.est_shipping_cents,
-        est_duties_cents: r.incoterm === 'DAP' ? 0 : r.est_duties_cents,
         est_days_min: r.est_days_min,
         est_days_max: r.est_days_max,
         carrier: r.carrier?.trim() || null,
@@ -1128,7 +1126,6 @@ export async function bulkArchiveDropshipProducts(formData: FormData) {
 
 export async function estimateRouteFromRateCard(params: {
   weight_g: number;
-  unit_cost_cents: number;
   country: string;
   method: 'express' | 'standard' | 'economy';
 }) {
@@ -1136,7 +1133,6 @@ export async function estimateRouteFromRateCard(params: {
   const sb = await createClient();
   const { data, error } = await sb.rpc('dropship_rate_estimate', {
     p_weight_g: Math.max(1, Math.round(params.weight_g || 250)),
-    p_unit_cost_cents: Math.max(0, Math.round(params.unit_cost_cents || 0)),
     p_country: params.country,
     p_method: params.method,
   });
@@ -1145,7 +1141,6 @@ export async function estimateRouteFromRateCard(params: {
     country: string;
     shipping_method: string;
     est_shipping_cents: number;
-    est_duties_cents: number;
     fee_cents: number;
     est_days_min: number;
     est_days_max: number;

@@ -59,7 +59,8 @@ export function StaffShell({ area = 'staff', session, nav, counts, moderation, u
   ];
   const inDs = Boolean(scope?.options.some((d) => d.code === 'DS'));
   const canOpenDropship = session.isAdmin || can(session, 'finance', 'view') || can(session, 'support', 'edit') || inDs;
-  // EA-1 (design v2): 3PL & Shipping staff work on Shipping rates, Fees and Duty (canSeeRates / in3pl from the layout)
+  // EA-1 (design v2): 3PL & Shipping staff work on Shipping rates and Fees (canSeeRates / in3pl from the layout); the
+  // rule keeps its historical name (the Duty page was removed in migration 308)
   const canSeeFeesDuty = canOpenDropship || in3pl;
   const rest = nav
     .map((s) => ({

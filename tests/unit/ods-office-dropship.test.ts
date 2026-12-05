@@ -94,7 +94,6 @@ describe('ODS T9b6 Part A · Dropship route coverage, separation & static checks
     'app/ods/office/dropship/requests/page.tsx',
     'app/ods/office/dropship/merchants/page.tsx',
     'app/ods/office/warehouse/fees/page.tsx',
-    'app/ods/office/shipping/customs/page.tsx',
     'app/ods/office/shipping/rates/page.tsx',
     'app/ods/office/dropship/problems/page.tsx',
     'app/ods/office/dropship/approvals/page.tsx',
@@ -117,7 +116,6 @@ describe('ODS T9b6 Part A · Dropship route coverage, separation & static checks
   it('keeps existing guards and server RPCs', () => {
     expect(src('app/ods/office/dropship/page.tsx')).toContain('requireDropshipStaff');
     expect(src('app/ods/office/warehouse/fees/page.tsx')).toContain('requireFeesRatesDutyStaff');
-    expect(src('app/ods/office/shipping/customs/page.tsx')).toContain('requireFeesRatesDutyStaff');
     expect(src('app/ods/office/shipping/rates/page.tsx')).toContain('requireFeesRatesDutyStaff');
     expect(src('app/ods/office/dropship/merchants/page.tsx')).toContain('list_dropship_merchants_staff');
     expect(src('app/ods/office/dropship/test-order/page.tsx')).toContain('if (!isStaging()) notFound()');
