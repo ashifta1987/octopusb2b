@@ -32,6 +32,12 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 60_000,
     fileParallelism: false,
-    env: { ...env, CRON_SECRET: env.CRON_SECRET || 'integration-cron-secret', NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' },
+    env: {
+      ...env,
+      CRON_SECRET: env.CRON_SECRET || 'integration-cron-secret',
+      YUNEXPRESS_WEBHOOK_SECRET: env.YUNEXPRESS_WEBHOOK_SECRET || 'integration-yunexpress-webhook-secret',
+      PAYMENT_WEBHOOK_SECRET: env.PAYMENT_WEBHOOK_SECRET || 'integration-payment-webhook-secret',
+      NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
+    },
   },
 });

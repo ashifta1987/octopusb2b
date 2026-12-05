@@ -5,7 +5,7 @@ import { mockProviderAdapter, signMockWebhookPayload } from '@/lib/payments';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 
 export async function confirmMockPaymentAction(formData: FormData) {
-  if (process.env.APP_ENVIRONMENT !== 'staging') {
+  if (process.env.APP_ENVIRONMENT !== 'staging' || process.env.VERCEL_ENV === 'production') {
     return { ok: false, error: 'Not available' };
   }
 

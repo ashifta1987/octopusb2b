@@ -248,6 +248,13 @@ async function route(request: NextRequest) {
       }
       return res;
     }
+    const { data: prof } = await supabase.from('profiles').select('active').eq('id', user.sub as string).maybeSingle();
+    if (prof && prof.active === false) {
+      await supabase.auth.signOut();
+      const res = redirectTo('/staff/login', { inactive: '1', next });
+      res.cookies.delete(STAFF_COOKIE);
+      return res;
+    }
     // sliding idle window: bump `last` (at most once a minute to limit cookie writes)
     if (now - staff.last > 60_000) {
       response.cookies.set(STAFF_COOKIE, signStaffCookie({ ...staff, last: now }), staffCookieOptions(DEFAULT_LIMITS, staff.until, now));

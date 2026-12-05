@@ -9,7 +9,7 @@ const minor = (v: number | null | undefined) => (Number(v ?? 0) / 100).toFixed(2
 export async function GET(req: Request) {
   const s = await getSession();
   if (!s) return new Response('Unauthorized', { status: 401 });
-  if (!can(s, 'finance', 'export')) return new Response('Forbidden', { status: 403 });
+  if (!s.isStaff || s.aal !== 'aal2' || !can(s, 'finance', 'export')) return new Response('Forbidden', { status: 403 });
   const url = new URL(req.url);
   const type = url.searchParams.get('type') ?? 'journals';
   const month = url.searchParams.get('month');

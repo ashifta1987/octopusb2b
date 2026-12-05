@@ -13,6 +13,7 @@ export const fail = (e: { message?: string } | string | null | undefined): Resul
 export async function actionSession(area?: string, action = 'view'): Promise<{ s: Session } | { error: string }> {
   const s = await getSession();
   if (!s) return { error: 'Please sign in again.' };
+  if (s.isStaff && s.aal !== 'aal2') return { error: 'You do not have permission to do this.' };
   if (area && !can(s, area, action)) return { error: 'You do not have permission to do this.' };
   return { s };
 }

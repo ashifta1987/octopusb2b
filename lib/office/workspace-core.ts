@@ -53,6 +53,9 @@ const FRIENDLY: Record<string, string> = {
   VIEW_LIMIT: 'You have 50 views on this page. Delete one first.',
   APPROVALS_APPEND_ONLY: 'Approvals are never deleted.',
   APPROVAL_DECIDED: 'This approval was already decided.',
+  SECOND_APPROVER_REQUIRED: 'Payments above the approval limit require a second Finance approver.',
+  APPROVAL_REQUIRED: 'A second Finance approver must approve this before it can be recorded.',
+  SECOND_PERSON_REQUIRED: 'A different colleague must approve this (two-person rule).',
   OVER_LIMIT_NEEDS_ADMIN: 'This amount is over the Finance approval limit and needs an Admin.',
 };
 

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { supabase, ok, fail } from "@/lib/mcp/supabase";
@@ -6,6 +7,46 @@ import { resolveSession } from "@/lib/mcp/session";
 import { getWorkQueue } from "@/lib/core/work-queue";
 
 type Row = Record<string, unknown>;
+
+function sanitizeMcpSearch(raw: string): string {
+    return raw.replace(/[,()*%"'\\:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+}
+
+function sanitizeMcpIdentifier(raw: string): string {
+    return raw.replace(/[,()*%"'\\]/g, "").trim().slice(0, 160);
+}
+
+async function auditBackOfficeTool(userId: string, tool: string, details: Record<string, unknown>) {
+    try {
+        await supabase.from("audit_log").insert({
+            actor_id: userId,
+            actor_kind: "staff",
+            action: "mcp.tool_call",
+            entity: "mcp",
+            entity_id: tool,
+            details,
+        });
+    } catch {
+        // never fail tool response on audit log write failure
+    }
+}
+
+async function logMcpCall(req: Request, status: number, durationMs: number, summary: string) {
+    try {
+        const url = new URL(req.url);
+        await supabase.from("integration_logs").insert({
+            integration_code: "mcp",
+            direction: "in",
+            status,
+            endpoint: url.pathname,
+            duration_ms: Math.max(0, Math.round(durationMs)),
+            trace_id: req.headers.get("x-trace-id"),
+            summary: summary.slice(0, 500),
+        });
+    } catch {
+        // audit logging must never mask HTTP response
+    }
+}
 
 /**
  * Octopus B2B — remote MCP server (READ ONLY)
@@ -56,10 +97,13 @@ const handler = createMcpHandler((server) => {
                 categoryId = (cat as { id: string }).id;
             }
 
+            const safeQuery = sanitizeMcpSearch(query);
+            if (!safeQuery) return ok({ results: [], note: "No products matched that search." });
+
             let q = supabase
                 .from(cfg.table)
                 .select(cfg.listColumns)
-                .or(cfg.searchColumns.map((c) => `${c}.ilike.%${query}%`).join(","))
+                .or(cfg.searchColumns.map((c) => `${c}.ilike.%${safeQuery}%`).join(","))
                 .eq("status", "live")
                 .is("archived_at", null)
                 .limit(limit);
@@ -94,11 +138,13 @@ const handler = createMcpHandler((server) => {
         },
         async ({ identifier }) => {
             const cfg = TABLES.products;
+            const safeId = sanitizeMcpIdentifier(identifier);
+            if (!safeId) return fail(`No product found with SKU or slug "${identifier}".`);
 
             const { data: product, error } = await supabase
                 .from(cfg.table)
                 .select(cfg.columns)
-                .or(`sku.eq.${identifier},slug.eq.${identifier}`)
+                .or(`sku.eq.${safeId},slug.eq.${safeId}`)
                 .eq("status", "live")
                 .maybeSingle();
 
@@ -179,7 +225,11 @@ const handler = createMcpHandler((server) => {
             const cfg = TABLES.suppliers;
             let q = supabase.from(cfg.table).select(cfg.columns).is("archived_at", null).limit(limit);
 
-            if (query) q = q.or(cfg.searchColumns.map((c) => `${c}.ilike.%${query}%`).join(","));
+            if (query) {
+                const safeQuery = sanitizeMcpSearch(query);
+                if (!safeQuery) return ok({ count: 0, suppliers: [] });
+                q = q.or(cfg.searchColumns.map((c) => `${c}.ilike.%${safeQuery}%`).join(","));
+            }
             if (country) q = q.eq("country", country);
             if (verified_only) q = q.eq("verified", true);
 
@@ -221,7 +271,11 @@ const handler = createMcpHandler((server) => {
                 .order("sort_rank")
                 .limit(limit);
 
-            if (query) q = q.or(cfg.searchColumns.map((c) => `${c}.ilike.%${query}%`).join(","));
+            if (query) {
+                const safeQuery = sanitizeMcpSearch(query);
+                if (!safeQuery) return ok({ count: 0, projects: [] });
+                q = q.or(cfg.searchColumns.map((c) => `${c}.ilike.%${safeQuery}%`).join(","));
+            }
             if (category) q = q.eq("category", category);
             if (max_budget_usd) q = q.lte("starting_budget_usd", max_budget_usd);
             if (starter_picks_only) q = q.eq("is_starter_pick", true);
@@ -257,6 +311,7 @@ const handler = createMcpHandler((server) => {
         },
         async ({ service, owner_only, late_only, limit }) => {
             const session = await resolveSession();
+            await auditBackOfficeTool(session.userId, "get_work_queue", { service: service ?? null, owner_only: !!owner_only, late_only: !!late_only, limit });
             const { items, stats } = await getWorkQueue(session, undefined, supabase);
 
             let rows = items;
@@ -305,7 +360,8 @@ const handler = createMcpHandler((server) => {
             inputSchema: z.object({}),
         },
         async () => {
-            await resolveSession();
+            const session = await resolveSession();
+            await auditBackOfficeTool(session.userId, "get_integrations_health", {});
             const { data, error } = await supabase
                 .from("integrations")
                 .select("code, name, status, updated_at")
@@ -326,19 +382,32 @@ const handler = createMcpHandler((server) => {
     );
 });
 
+function timingSafeKeyMatch(provided: string | null, expected: string): boolean {
+    if (!provided) return false;
+    const a = crypto.createHash("sha256").update(provided).digest();
+    const b = crypto.createHash("sha256").update(expected).digest();
+    return crypto.timingSafeEqual(a, b);
+}
+
 /** Shared-secret gate. Claude sends this header from the connector settings. */
 function authorize(req: Request): Response | null {
     const expected = process.env.OCTOPUS_MCP_KEY;
     if (!expected) return new Response("Server misconfigured", { status: 500 });
-    if (req.headers.get("x-api-key") !== expected)
+    if (!timingSafeKeyMatch(req.headers.get("x-api-key"), expected))
         return new Response("Unauthorized", { status: 401 });
     return null;
 }
 
 async function guarded(req: Request) {
+    const t0 = Date.now();
     const denied = authorize(req);
-    if (denied) return denied;
-    return handler(req);
+    if (denied) {
+        await logMcpCall(req, denied.status, Date.now() - t0, `${req.method} ${denied.status === 500 ? "misconfigured" : "unauthorized"}`);
+        return denied;
+    }
+    const res = await handler(req);
+    await logMcpCall(req, res.status, Date.now() - t0, `${req.method} mcp`);
+    return res;
 }
 
 export { guarded as GET, guarded as POST };

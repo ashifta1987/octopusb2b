@@ -3,8 +3,9 @@
 // portal_products() for the committed products' hidden listing status, the supplier by external id), today's
 // commitImportRun / discardImportRun / submitImportRun unchanged.
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
+import { isRestrictedDistributor } from '@/lib/distributor/access-rules';
 import { createClient } from '@/lib/supabase/server';
 import { portalProducts } from '@/components/backoffice/hidden-columns';
 import type { StagingBatch } from '@/lib/import/types';
@@ -21,6 +22,7 @@ type Props = { params: Promise<{ id: string }> };
 async function RunContent({ params }: Props) {
   const { id } = await params;
   const s = await requireStaff('products', 'edit', `/admin/import/${id}`);
+  if (isRestrictedDistributor(s)) redirect('/forbidden');
   const sb = await createClient();
   const { data: run } = await sb.from('import_runs').select('*').eq('id', id).maybeSingle();
   if (!run) notFound();

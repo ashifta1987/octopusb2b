@@ -9,7 +9,7 @@ import { Field, CountryTag } from '@/components/admin/ui';
 import { ActionForm, RunButton, ToggleSetting } from '@/components/admin/client';
 import { COUNTRY_NAMES, fmtDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { createSupplier, updateSupplier, setSwitch, setArchived, deleteSupplier } from './actions';
+import { createSupplier, updateSupplier, setSwitch, setArchived, deleteSupplier, requestSupplierVerification, decideSupplierVerification } from './actions';
 import { setCanonicalName } from '../import/actions';
 import { Notice } from '@/components/ui';
 import { supplierProductCounts } from '@/app/ods/admin/_catalogue/core';
@@ -46,10 +46,14 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const prodCount = supplierProductCounts(counts);
   const sel = sp.new ? null : list.find((x) => x.id === sp.id) ?? null;
   const { data: variants } = sel ? await sb.from('supplier_name_variants').select('id, variant_name, variant_address, seen_in, is_canonical').eq('supplier_id', sel.id).order('created_at') : { data: [] };
+  const pendingVerif = sel
+    ? await sb.from('supplier_verification_requests').select('id, requested_by, requested_at, request_note').eq('supplier_id', sel.id).eq('status', 'pending').maybeSingle().then((r) => r.data as { id: string; requested_by: string; requested_at: string; request_note: string | null } | null, () => null)
+    : null;
   const needsIdentity = sel?.identity_status === 'needs_identity_review';
   type DelPreview = { code: string; products: number; products_by_status: Record<string, number>; in_moderation: number; photos: number; skus_released: number; contacts: number; name_variants: number; certificates: number; import_jobs: number; import_runs: number; distributors: number; blockers: string[]; can_delete: boolean };
   const delPreview = sel && s.isAdmin ? ((await sb.rpc('supplier_delete_preview', { p_supplier: sel.id })).data as DelPreview | null) : null;
   const edit = can(s, 'suppliers', 'edit');
+  const canApproveVerify = can(s, 'suppliers', 'approve');
   const countries = Object.entries(COUNTRY_NAMES).sort((a, b) => a[1].localeCompare(b[1]));
   const sw = (x: (typeof list)[number]) => (Array.isArray(x.supplier_switches) ? x.supplier_switches[0] : x.supplier_switches) ?? {};
   const srcId = divList.find((d) => d.code === 'SRC')?.id;
@@ -111,8 +115,26 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
             <Field label="Contact name" htmlFor="su-cn"><input id="su-cn" name="contact_name" className="input" defaultValue={String(sel?.contact_name ?? '')} /></Field>
             <Field label="Contact email" htmlFor="su-ce"><input id="su-ce" name="contact_email" type="email" className="input" defaultValue={String(sel?.contact_email ?? '')} /></Field>
             <Field label="Contact phone" htmlFor="su-cp"><input id="su-cp" name="contact_phone" className="input" defaultValue={String(sel?.contact_phone ?? '')} /></Field>
-            <label className="flex items-center gap-2"><input type="checkbox" name="verified" defaultChecked={!!sel?.verified} /> Verified supplier (badge shown to buyers)</label>
+            <div className="sm:col-span-2 lg:col-span-3 text-sm text-muted">
+              Verification: <b>{sel?.verified ? 'Verified (two-person approved)' : 'Not verified'}</b>{!sel && ' — new suppliers start unverified; two staff members approve verification after creation.'}
+            </div>
           </ActionForm>
+          {sel && !sel.verified && (edit || canApproveVerify) && (
+            <div className="px-6 pb-4 flex flex-wrap items-center gap-3">
+              {!pendingVerif ? (
+                <RunButton className="btn btn-secondary btn-sm" confirm={`Request verification for ${sel.code}? A different colleague with suppliers:approve must approve it.`} action={requestSupplierVerification.bind(null, sel.id, undefined)}>Request verification</RunButton>
+              ) : pendingVerif.requested_by === s.userId ? (
+                <span className="text-sm text-amber-700">Verification requested by you — waiting for a second colleague with suppliers:approve.</span>
+              ) : canApproveVerify ? (
+                <>
+                  <RunButton className="btn btn-primary btn-sm" confirm={`Approve verification for ${sel.code}? Buyers will see the Verified factory badge.`} action={decideSupplierVerification.bind(null, sel.id, true, undefined)}>Approve verification</RunButton>
+                  <RunButton className="btn btn-ghost btn-sm text-bad" prompt="Reason for rejecting verification:" action={decideSupplierVerification.bind(null, sel.id, false)}>Reject verification</RunButton>
+                </>
+              ) : (
+                <span className="text-sm text-muted">Verification requested — waiting for a colleague with suppliers:approve.</span>
+              )}
+            </div>
+          )}
           {sel && edit && (
             <div className="px-6 pb-5">
               <RunButton confirm={sel.archived_at

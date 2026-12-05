@@ -7,13 +7,14 @@ import { STAFF_ROLES } from '@/lib/roles';
 export type Session = {
   userId: string;
   email: string | null;
-  profile: { full_name: string; phone: string | null; country: string | null; totp_required: boolean } | null;
+  profile: { full_name: string; phone: string | null; country: string | null; totp_required: boolean; active?: boolean } | null;
   roles: string[];
   permissions: Set<string>; // "area:action"
   org: { id: string; name: string; country: string | null; city: string | null; kyc_status: string } | null;
   isStaff: boolean;
   isAdmin: boolean;
   aal: string | null;
+  mcpAuth?: boolean;
 };
 
 /** Loads the current user, profile, roles, permissions and org once per request. */
@@ -24,10 +25,11 @@ export const getSession = cache(async (): Promise<Session | null> => {
   if (!c?.sub) return null;
   const userId = c.sub as string;
   const [{ data: profile }, { data: roles }, { data: member }] = await Promise.all([
-    supabase.from('profiles').select('full_name, phone, country, totp_required').eq('id', userId).maybeSingle(),
+    supabase.from('profiles').select('full_name, phone, country, totp_required, active').eq('id', userId).maybeSingle(),
     supabase.from('user_roles').select('role_code').eq('user_id', userId),
     supabase.from('org_members').select('organizations(id, name, country, city, kyc_status)').eq('user_id', userId).limit(1).maybeSingle(),
   ]);
+  if (profile && profile.active === false) return null;
   const roleCodes = (roles ?? []).map((r) => r.role_code as string);
   const { data: perms } = roleCodes.length
     ? await supabase.from('role_permissions').select('area, action').in('role_code', roleCodes)
@@ -48,6 +50,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
 
 export function can(s: Session | null, area: string, action = 'view') {
   if (!s) return false;
+  if (s.isStaff && s.aal !== 'aal2' && !s.mcpAuth) return false;
   return s.isAdmin || s.permissions.has(`${area}:${action}`);
 }
 
@@ -84,7 +87,12 @@ export async function requireStaff(area: string, action = 'view', next = '/offic
 
 export async function requireRole(role: string, next: string) {
   const s = await getSession();
-  if (!s) redirect(`${STAFF_ROLES.includes(role) ? '/staff/login' : '/login'}?next=${encodeURIComponent(next)}`);
+  const isStaffRole = STAFF_ROLES.includes(role);
+  if (!s) redirect(`${isStaffRole ? '/staff/login' : '/login'}?next=${encodeURIComponent(next)}`);
+  if (isStaffRole) {
+    if (!s.isStaff) redirect('/login');
+    if (s.aal !== 'aal2') redirect(`/staff/verify?next=${encodeURIComponent(next)}`);
+  }
   if (!s.isAdmin && !s.roles.includes(role)) redirect('/forbidden');
   return s;
 }

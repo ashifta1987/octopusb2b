@@ -54,6 +54,7 @@ export async function sessionForUser(userId: string): Promise<Session> {
         isStaff: roleCodes.length > 0,
         isAdmin: roleCodes.includes("admin"),
         aal: null,
+        mcpAuth: true,
     };
 }
 

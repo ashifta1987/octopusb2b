@@ -149,7 +149,12 @@ export class TestPaymentAdapter implements PaymentAdapter {
     if (process.env.APP_ENVIRONMENT !== 'staging') throw new Error('Not available');
   }
   async parseWebhook(rawBody: string, headers: Headers): Promise<PaymentEvent[]> {
-    if (!verifySignature(rawBody, headers.get('octopus-signature') ?? headers.get('x-signature'), process.env.PAYMENT_WEBHOOK_SECRET ?? process.env.WEBHOOK_SIGNING_SECRET ?? ''))
+    if (process.env.APP_ENVIRONMENT !== 'staging' || process.env.VERCEL_ENV === 'production') {
+      throw new Error('Not available');
+    }
+    const secret = (process.env.PAYMENT_WEBHOOK_SECRET ?? '').trim();
+    if (!secret) throw new Error('NOT_CONFIGURED');
+    if (!verifySignature(rawBody, headers.get('octopus-signature') ?? headers.get('x-signature'), secret))
       throw new Error('BAD_SIGNATURE');
     const b = JSON.parse(rawBody);
     return [{ providerEventId: b.id, kind: b.type, reference: b.data?.reference, amountCents: b.data?.amount }];

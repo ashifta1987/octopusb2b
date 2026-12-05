@@ -222,7 +222,7 @@ export function OrderPaymentCard({ order, actions }: { order: Pick<OrderDetailVM
           ) : null}
           {p.choices.online && p.providerSurcharge ? <p className="m-0 text-ods-small text-ods-slate">Paying online may add a card fee; the payment page shows it before you pay. Wallet and bank transfer: no fee.</p> : null}
 
-          {p.amountCents > 0 && !p.hold && !p.reservation ? (
+          {p.amountCents > 0 && !p.blockingHold && !p.reservation ? (
             <details className="rounded-ods-card border border-ods-line p-3" data-testid="bank-transfer">
               <summary className="flex min-h-ods-control cursor-pointer items-center gap-2 font-semibold text-ods-navy">
                 <Landmark aria-hidden="true" className="size-ods-icon" /> Pay by bank transfer

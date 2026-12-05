@@ -6,13 +6,14 @@ import { getStaffSecurity } from '@/lib/staff/server';
 
 export const metadata = { title: 'Staff sign-in' };
 
-type SP = { next?: string; expired?: string; ip?: string; error?: string; locked?: string; reset?: string };
+type SP = { next?: string; expired?: string; ip?: string; error?: string; locked?: string; reset?: string; inactive?: string };
 
 async function LoginBody({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const sec = await getStaffSecurity();
   const notice =
-    sp.expired ? 'Your session ended (30 minutes idle or 12 hours in total). Sign in again.'
+    sp.inactive ? 'This staff account has been deactivated. Contact an Admin.'
+    : sp.expired ? 'Your session ended (30 minutes idle or 12 hours in total). Sign in again.'
     : sp.ip ? 'Your role can only sign in from an office IP address. Connect from the office network or ask an Admin.'
     : sp.locked ? 'Too many wrong codes. The account is locked for a while and Admin has been notified.'
     : sp.reset ? 'Your password was changed. Sign in with the new password.'

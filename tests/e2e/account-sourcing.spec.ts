@@ -13,9 +13,9 @@ test.setTimeout(120_000);
 
 test.beforeAll(async () => {
   A = await createTempCustomer('a'); B = await createTempCustomer('b');
-  // the sourcing request fee is charged from the wallet: give A a temporary credit limit (removed with the org)
+  // the sourcing request fee is charged from the wallet: give A a funded wallet top-up (FIN-007: credit limits retired) (removed with the org)
   const db = pgClient(); await db.connect();
-  await db.query(`insert into wallet_credit_limits(org_id, limit_minor, currency, note) values ($1, 100000, current_platform_currency(), 'e2e')`, [A.orgId]);
+  await db.query(`select post_journal('e2e wallet top-up (test)', jsonb_build_array(jsonb_build_object('account', cash_account(current_platform_currency()), 'debit', 100000, 'credit', 0), jsonb_build_object('account', wallet_account($1::uuid, current_platform_currency()), 'debit', 0, 'credit', 100000, 'org', $1::text)), null, 'topup', 'organization', $1::uuid)`, [A.orgId]);
   await db.end();
 });
 test.afterAll(async () => { test.setTimeout(240_000); await purgeTestOrgs([A?.orgId, B?.orgId].filter(Boolean) as string[], [A?.id, B?.id].filter(Boolean) as string[]); });

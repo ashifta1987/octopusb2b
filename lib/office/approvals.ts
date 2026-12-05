@@ -86,6 +86,12 @@ export async function markStaffApprovalExecuted(id: string): Promise<OfficeResul
   const c = await officeCtx();
   if ('fail' in c) return c.fail;
   const { error } = await c.sb.rpc('staff_approval_mark_executed', { p_id: id, p_ip: await requestIp() });
-  if (error) return officeFail(error);
+  if (error) {
+    if (/INVALID_TRANSITION/.test(error.message ?? '')) {
+      const { data: row } = await c.sb.from('staff_approvals').select('status, executed_at').eq('id', id).maybeSingle();
+      if (row?.status === 'approved' && row.executed_at) return okResult(null);
+    }
+    return officeFail(error);
+  }
   return okResult(null);
 }

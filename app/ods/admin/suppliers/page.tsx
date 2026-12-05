@@ -8,7 +8,7 @@ import { withHiddenColumns } from '@/components/backoffice/hidden-columns';
 import { getDivisionScope } from '@/lib/divisions/scope';
 import { fetchAllRows } from '@/lib/supabase/paginate';
 import { COUNTRY_NAMES } from '@/lib/format';
-import { createSupplier, updateSupplier, setSwitch, setArchived, deleteSupplier } from '@/app/admin/suppliers/actions';
+import { createSupplier, updateSupplier, setSwitch, setArchived, deleteSupplier, requestSupplierVerification, decideSupplierVerification } from '@/app/admin/suppliers/actions';
 import { setCanonicalName } from '@/app/admin/import/actions';
 import { supplierProductCounts } from '../_catalogue/core';
 import { SuppliersScreen, type DelPreview, type SupplierRow, type Variant } from './_components/suppliers-screen';
@@ -57,13 +57,15 @@ async function SuppliersContent({ searchParams }: { searchParams: SP }) {
         };
       });
   const sel = sp.new ? null : (rows ?? []).find((x) => x.id === sp.id) ?? null;
-  const [{ data: variants }, delPreview] = sel
+  const [{ data: variants }, delPreview, pendingVerif] = sel
     ? await Promise.all([
         sb.from('supplier_name_variants').select('id, variant_name, variant_address, seen_in, is_canonical').eq('supplier_id', sel.id).order('created_at'),
         // delete-for-good preview: Admin only (supplier_delete_preview, migration 170) — as today
         s.isAdmin ? sb.rpc('supplier_delete_preview', { p_supplier: sel.id }).then((r) => (r.data as DelPreview | null) ?? null) : Promise.resolve(null),
+        sb.from('supplier_verification_requests').select('id, requested_by, requested_at, request_note').eq('supplier_id', sel.id).eq('status', 'pending').maybeSingle()
+          .then((r) => (r.data as { id: string; requested_by: string; requested_at: string; request_note: string | null } | null) ?? null, () => null),
       ])
-    : [{ data: [] }, null];
+    : [{ data: [] }, null, null];
   const srcId = [...divMap.values()].find((d) => d.code === 'SRC')?.id;
   return (
     <SuppliersScreen
@@ -71,14 +73,15 @@ async function SuppliersContent({ searchParams }: { searchParams: SP }) {
       rows={rows}
       includeArchived={!!sp.archived}
       q={sp.q ?? ''}
-      selected={sel ? { id: sel.id, variants: (variants ?? []) as Variant[], delPreview } : null}
+      selected={sel ? { id: sel.id, variants: (variants ?? []) as Variant[], delPreview, pendingVerif } : null}
       creating={!!sp.new}
       countries={COUNTRIES}
-      perms={{ canCreate: can(s, 'suppliers', 'create'), canEdit: can(s, 'suppliers', 'edit'), isAdmin: s.isAdmin }}
+      perms={{ canCreate: can(s, 'suppliers', 'create'), canEdit: can(s, 'suppliers', 'edit'), canApprove: can(s, 'suppliers', 'approve'), isAdmin: s.isAdmin, userId: s.userId }}
       division={{ code: scope.all ? null : scope.division.code, name: scope.all ? null : scope.division.name }}
       divisionOptions={[...divMap.values()]}
       defaultDivisionId={scope.all ? srcId : scope.division.id}
       actions={ACTIONS}
+      verification={{ request: requestSupplierVerification, decide: decideSupplierVerification }}
     />
   );
 }

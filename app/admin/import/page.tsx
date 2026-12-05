@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth';
+import { isRestrictedDistributor } from '@/lib/distributor/access-rules';
 import { createClient } from '@/lib/supabase/server';
 import { getDivisionScope } from '@/lib/divisions/scope';
 import { Card, PageHeader, EmptyState, StatusBadge, Table } from '@/components/ui';
@@ -14,6 +16,7 @@ type Run = { id: string; name: string; status: string; created_at: string; commi
 /** Admin → Bulk import (ADDON-27): supplier workbook + photo ZIP → preview → review → commit as drafts. */
 export default async function ImportPage() {
   const s = await requireStaff('products', 'edit', '/admin/import');
+  if (isRestrictedDistributor(s)) redirect('/forbidden');
   const [scope, sb] = await Promise.all([getDivisionScope(s), createClient()]);
   let supQ = sb.from('suppliers').select('id, code, legal_name, external_id').is('archived_at', null);
   if (!scope.all) supQ = supQ.eq('division_id', scope.division.id);

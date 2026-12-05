@@ -1,20 +1,28 @@
 'use server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { guard, fail, ok, type Result } from '@/components/admin/server';
+import { isRestrictedDistributor } from '@/lib/distributor/access-rules';
 import { createAdminClient } from '@/lib/supabase/server';
 import { commitImport, stageImport } from '@/lib/import/core';
 import { after } from 'next/server';
 import { queueHsClassification, runHsClassification } from '@/lib/hs/server';
 
-/** ADDON-27 bulk import — server actions. Permission: products.edit (RPCs re-check in the database). */
+/** ADDON-27 bulk import — server actions. Permission: unrestricted products:edit staff on AAL2 (blocks distributors). */
 
 const MAX_FILE = 50 * 1024 * 1024;
 const SAFE = /^[\w.\- ()]+$/;
 
+async function guardImportEditor() {
+  const g = await guard('products', 'edit');
+  if ('error' in g) return g;
+  if (isRestrictedDistributor(g.s)) return { error: fail('FORBIDDEN') } as const;
+  return g;
+}
+
 /** Step 1: signed upload URLs so the browser uploads the XLSX / ZIP straight to private Storage (no 4.5 MB function limit). */
 export async function createImportUploads(files: { name: string; size: number; kind: 'xlsx' | 'zip' }[]):
   Promise<{ ok: true; uploads: { kind: string; path: string; token: string }[] } | { ok: false; error: string }> {
-  const g = await guard('products', 'edit');
+  const g = await guardImportEditor();
   if ('error' in g) return { ok: false, error: g.error.ok ? 'FORBIDDEN' : g.error.error };
   const out: { kind: string; path: string; token: string }[] = [];
   const admin = createAdminClient();
@@ -42,7 +50,7 @@ async function download(path: string | null | undefined): Promise<Uint8Array | n
 /** Step 2: parse + validate + diff → a previewed import run. */
 export async function stageImportRun(input: { name: string; validFrom: string; xlsxPath: string; zipPath?: string | null }):
   Promise<{ ok: true; runId: string } | { ok: false; error: string }> {
-  const g = await guard('products', 'edit');
+  const g = await guardImportEditor();
   if ('error' in g) return { ok: false, error: g.error.ok ? 'FORBIDDEN' : g.error.error };
   const name = input.name.trim().slice(0, 120);
   if (name.length < 3) return { ok: false, error: 'Give the import a name, e.g. "Bowijie 2026-11 catalogue".' };
@@ -64,7 +72,7 @@ export async function stageImportRun(input: { name: string; validFrom: string; x
 
 /** Step 4: commit (images → product-media, then one DB transaction). */
 export async function commitImportRun(runId: string): Promise<Result> {
-  const g = await guard('products', 'edit');
+  const g = await guardImportEditor();
   if ('error' in g) return g.error;
   const admin = createAdminClient();
   const { data: run } = await admin.from('import_runs').select('id, status, source').eq('id', runId).maybeSingle();
@@ -89,7 +97,7 @@ export async function commitImportRun(runId: string): Promise<Result> {
 }
 
 export async function discardImportRun(runId: string): Promise<Result> {
-  const g = await guard('products', 'edit');
+  const g = await guardImportEditor();
   if ('error' in g) return g.error;
   const { error } = await createAdminClient().from('import_runs').update({ status: 'discarded' }).eq('id', runId).eq('status', 'previewed');
   if (error) return fail(error);
@@ -98,7 +106,7 @@ export async function discardImportRun(runId: string): Promise<Result> {
 }
 
 export async function decideReview(itemId: string, status: 'accepted_quote' | 'accepted_dashboard' | 'resolved' | 'held' | 'open', note?: string): Promise<Result> {
-  const g = await guard('products', 'edit');
+  const g = await guardImportEditor();
   if ('error' in g) return g.error;
   const { error } = await g.sb.rpc('decide_import_review', { p_item: itemId, p_status: status, p_note: note ?? null });
   if (error) return fail(error);
@@ -117,7 +125,7 @@ export async function setCanonicalName(supplierId: string, variantId: string): P
 }
 
 export async function setProductPricing(_prev: Result | null, fd: FormData): Promise<Result> {
-  const g = await guard('products', 'edit');
+  const g = await guardImportEditor();
   if ('error' in g) return g.error;
   const id = String(fd.get('product_id') ?? '');
   const mode = fd.get('mode') === 'manual' ? 'manual' : 'markup';
@@ -135,7 +143,7 @@ export async function setProductPricing(_prev: Result | null, fd: FormData): Pro
 /** Submit every product of a committed run for moderation (submit_import_run: same per-product rules as distributor jobs;
  *  a plain reason is stored per Product Id for anything that cannot be submitted). */
 export async function submitImportRun(runId: string): Promise<Result> {
-  const g = await guard('products', 'edit');
+  const g = await guardImportEditor();
   if ('error' in g) return g.error;
   const { data, error } = await g.sb.rpc('submit_import_run', { p_run: runId });
   revalidatePath(`/admin/import/${runId}`);

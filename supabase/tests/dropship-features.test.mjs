@@ -72,6 +72,7 @@ try {
   const lockedOff = await tryq(`select set_dropship_features($1::jsonb)`, [JSON.stringify({ ...EA, wallet: false })]);
   const auditBefore = Number((await one(`select count(*) n from audit_log where action = 'dropship_features.updated'`)).n);
   const saved = (await one(`select set_dropship_features($1::jsonb) r`, [JSON.stringify({ ...EA, extra_key: true })])).r;
+  await owner(); // Phase 0A (311): dropship_feature_on() is an internal helper (service_role / definer callers only)
   const onOrders = (await one(`select dropship_feature_on('orders') v`)).v;
   const onFind = (await one(`select dropship_feature_on('find') v`)).v;
   const auditAfter = Number((await one(`select count(*) n from audit_log where action = 'dropship_features.updated'`)).n);

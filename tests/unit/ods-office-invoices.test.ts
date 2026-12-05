@@ -266,13 +266,13 @@ describe('two-person step order (T8-DATA: ready → request → today’s action
     expect(b.steps).toEqual(['ready', 'execute']);
   });
 
-  it('approvals not switched on yet (migration 255 missing): today’s flow exactly as today', async () => {
+  it('approvals gate fails closed when the gate RPC is unavailable', async () => {
     const a = deps({ ready: off });
-    expect(await runTwoPersonPayment(a.d)).toMatchObject({ kind: 'saved' });
-    expect(a.steps).toEqual(['ready', 'execute']);
+    expect(await runTwoPersonPayment(a.d)).toMatchObject({ kind: 'error' });
+    expect(a.steps).toEqual(['ready']);
     const b = deps({ request: off });
-    expect(await runTwoPersonPayment(b.d)).toMatchObject({ kind: 'saved' });
-    expect(b.steps).toEqual(['ready', 'request', 'execute']);
+    expect(await runTwoPersonPayment(b.d)).toMatchObject({ kind: 'error' });
+    expect(b.steps).toEqual(['ready', 'request']);
   });
 
   it('a real gate error stops before any money step', async () => {

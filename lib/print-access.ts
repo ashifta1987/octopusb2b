@@ -16,7 +16,7 @@ export async function printableShipment<T extends { division_id: string | null }
 ): Promise<{ sb: Admin; sh: T; dsDivisionId: string | null } | { res: Response }> {
   const s = await getSession();
   if (!s) return { res: new Response(msg.signIn, { status: 401 }) };
-  if (!s.isStaff || !can(s, 'orders', 'view')) return { res: new Response(msg.forbidden, { status: 403 }) };
+  if (!s.isStaff || s.aal !== 'aal2' || !can(s, 'orders', 'view')) return { res: new Response(msg.forbidden, { status: 403 }) };
   const user = await createClient();
   const { data: myDivRows } = await user.from('division_members').select('division_id, role').eq('user_id', s.userId);
   const canPrintRole =

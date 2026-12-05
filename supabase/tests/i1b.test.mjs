@@ -427,10 +427,12 @@ try {
     ord2 = (await one(`insert into store_orders(org_id, channel, buyer_name, shipping_address, destination_country, buyer_currency, shipping_method) values ($1, 'manual', 'Buyer 2', '{"city":"NY"}'::jsonb, 'US', 'USD', 'express') returning id`, [orgM])).id;
     ord3 = (await one(`insert into store_orders(org_id, channel, buyer_name, shipping_address, destination_country, buyer_currency, shipping_method) values ($1, 'manual', 'Buyer 3', '{"city":"NY"}'::jsonb, 'US', 'USD', 'express') returning id`, [orgM])).id;
   }
-  await as(whStaff, 'aal2');
+  await db.query('reset role');
+  await db.query(`select set_config('request.jwt.claims', '', true)`);
   await db.query(`select record_warehouse_stock_movement($1, 'inbound', 100, 'PO-001 inbound', 'SZ-01', null)`, [dsVar1.item_id]);
   await db.query(`select record_warehouse_stock_movement($1, 'adjust_in', 15, 'Cycle count gain', 'SZ-01', null)`, [dsVar1.item_id]);
   await db.query(`select record_warehouse_stock_movement($1, 'adjust_out', 5, 'Damaged sample', 'SZ-01', null)`, [dsVar1.item_id]);
+  await as(whStaff, 'aal2');
   // Available is now 110. Reserve 20 for ord1 TWICE (idempotent!) and 10 for ord2
   const r1a = (await one(`select record_warehouse_stock_movement($1, 'reserve', 20, 'Order 1 paid', 'SZ-01', $2) r`, [dsVar1.item_id, ord1])).r;
   const r1b = (await one(`select record_warehouse_stock_movement($1, 'reserve', 20, 'Order 1 webhook retry', 'SZ-01', $2) r`, [dsVar1.item_id, ord1])).r;

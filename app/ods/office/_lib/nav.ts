@@ -298,7 +298,7 @@ export type NewItemDef = { id: string; label: string; href: string; allow: NavRu
 
 export const NEW_ITEMS: NewItemDef[] = [
   { id: 'new-quote', label: 'Quote', href: '/office/rfqs?f=to_quote', allow: area('requests', 'create'), description: 'Pick a sourcing request to quote' },
-  { id: 'new-payment', label: 'Payment', href: '/admin/finance', allow: area('finance', 'approve'), description: 'Record a payment against an order' },
+  { id: 'new-payment', label: 'Payment', href: '/office/accounts/invoices', allow: area('finance', 'approve'), description: 'Record a payment against an invoice or order' },
   { id: 'new-supplier', label: 'Supplier', href: '/admin/suppliers?new=1', allow: area('suppliers', 'edit'), description: 'Add a supplier record' },
   { id: 'new-import', label: 'Product import', href: '/admin/import', allow: area('products', 'edit'), description: 'Upload a product sheet' },
   { id: 'new-dropship-product', label: 'Dropship product', href: '/office/dropship/new', allow: (p) => p.dropshipV2Ui && p.canOpenDropship && p.canEditDropship, description: 'Add a product to the Dropship catalogue' },

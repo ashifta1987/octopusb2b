@@ -51,7 +51,7 @@ test.beforeAll(async () => {
     );
     for (const b of [classicBuyer, odsBuyer]) {
       await db.query(
-        `insert into wallet_credit_limits(org_id, limit_minor, currency, note) values ($1, 5000000, current_platform_currency(), 'e2e bug5')`,
+        `select post_journal('e2e bug5 wallet top-up (test)', jsonb_build_array(jsonb_build_object('account', cash_account(current_platform_currency()), 'debit', 5000000, 'credit', 0), jsonb_build_object('account', wallet_account($1::uuid, current_platform_currency()), 'debit', 0, 'credit', 5000000, 'org', $1::text)), null, 'topup', 'organization', $1::uuid)`,
         [b.orgId],
       );
     }

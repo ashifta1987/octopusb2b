@@ -26,6 +26,7 @@ import {
   type PaymentServiceCode,
 } from '@/lib/payments';
 import { dueNow, CANCELLABLE, relTime, nowMs } from '@/components/account/order-utils';
+import { computeOrderPayState } from '@/app/ods/account/orders/_lib/order-logic';
 import {
   acceptOrderForPayment,
   cancelOrder,
@@ -59,7 +60,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
     sb.from('orders').select('id, code, title, quantity, status, updated_at').eq('org_id', o.org_id).order('updated_at', { ascending: false }).limit(12),
     sb.from('proforma_invoices').select('number').eq('order_id', id).maybeSingle(),
     o.division_id ? sb.from('divisions').select('code').eq('id', o.division_id).maybeSingle() : Promise.resolve({ data: null }),
-    sb.from('escrow_holds').select('id, amount_cents, released_cents, refunded_cents, currency, release_rule, milestone_label, status, dispute_reason').eq('order_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    sb.from('escrow_holds').select('id, amount_cents, released_cents, refunded_cents, currency, release_rule, milestone_label, status, dispute_reason, created_at').eq('order_id', id).order('created_at', { ascending: false }),
     sb.from('credit_reservations').select('id, status, net_days, invoice_trigger, amount_cents').eq('order_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     sb.from('payment_provider_settings').select('provider, display_name, enabled, methods, priority, legal_entity_id, fee_mode, fee_bp, fee_fixed_cents').eq('enabled', true).order('priority', { ascending: true }),
     sb.rpc('get_customer_credit_status', { p_org: o.org_id, p_division: o.division_id ?? null }),
@@ -78,24 +79,29 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
     : divCode === '3PL' ? 'warehouse'
     : 'sourcing';
 
+  const holdsList = (holdRow ?? []) as { id: string; amount_cents: number; released_cents: number; refunded_cents: number; currency: string; release_rule: string; milestone_label: string; status: string; dispute_reason: string | null }[];
+  const activeHolds = holdsList.filter((x) => ['held', 'partially_released', 'disputed'].includes(x.status) && Number(x.amount_cents) - Number(x.released_cents) - Number(x.refunded_cents) > 0);
+  const activeHeldCents = activeHolds.reduce((sum, x) => sum + Math.max(0, Number(x.amount_cents) - Number(x.released_cents) - Number(x.refunded_cents)), 0);
+  const primaryHold = activeHolds[0] ?? holdsList[0] ?? null;
+
   const [{ data: optionRows }, { data: holdEventRows }] = await Promise.all([
     sb.from('payment_option_settings').select('service, option, enabled, min_amount_cents, max_amount_cents, release_rule, auto_release_days, pay_later_invoice_trigger').eq('service', orderService),
-    holdRow?.id
-      ? sb.from('escrow_hold_events').select('id, step, title, body, amount_cents, created_at').eq('hold_id', holdRow.id).order('created_at', { ascending: true })
+    primaryHold?.id
+      ? sb.from('escrow_hold_events').select('id, step, title, body, amount_cents, created_at').eq('hold_id', primaryHold.id).order('created_at', { ascending: true })
       : Promise.resolve({ data: [] as { id: string; step: string; title: string; body: string | null; amount_cents: number | null; created_at: string }[] }),
   ]);
 
-  const existingHold: EscrowHoldSummary | null = holdRow
+  const existingHold: EscrowHoldSummary | null = primaryHold
     ? {
-        id: holdRow.id as string,
-        amount_cents: Number(holdRow.amount_cents),
-        released_cents: Number(holdRow.released_cents),
-        refunded_cents: Number(holdRow.refunded_cents),
-        currency: (holdRow.currency as string)?.trim() || 'USD',
-        release_rule: holdRow.release_rule as string,
-        milestone_label: holdRow.milestone_label as string,
-        status: holdRow.status as EscrowHoldSummary['status'],
-        dispute_reason: (holdRow.dispute_reason as string | null) ?? null,
+        id: primaryHold.id as string,
+        amount_cents: Number(primaryHold.amount_cents),
+        released_cents: Number(primaryHold.released_cents),
+        refunded_cents: Number(primaryHold.refunded_cents),
+        currency: (primaryHold.currency as string)?.trim() || 'USD',
+        release_rule: primaryHold.release_rule as string,
+        milestone_label: primaryHold.milestone_label as string,
+        status: primaryHold.status as EscrowHoldSummary['status'],
+        dispute_reason: (primaryHold.dispute_reason as string | null) ?? null,
         events: (holdEventRows ?? []).map((ev) => ({
           id: ev.id as string,
           step: ev.step as string,
@@ -130,6 +136,12 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
     balance_due_at: (o.balance_due_at as string | null) ?? null,
   };
   const due = dueNow(money);
+  const payState = computeOrderPayState({
+    due,
+    totalCents: money.total_cents,
+    paidCents: money.paid_cents,
+    activeHeldCents,
+  });
   const cur = o.currency as string;
   const balanceDue = money.total_cents - money.paid_cents;
   const balance = funds.balance;
@@ -246,7 +258,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
                 service={orderService}
                 targetType="order"
                 targetId={id}
-                amountCents={due?.amount ?? Math.max(0, balanceDue)}
+                amountCents={payState.amountToPay}
                 currency={(cur.trim() || 'USD') as 'USD' | 'CNY' | 'HKD'}
                 reference={reference}
                 walletBalanceCents={balance}
@@ -269,13 +281,13 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
                     : null
                 }
               />
-              {due && settings.wallet_enabled && !existingHold && !resRow && (
+              {due && payState.amountToPay > 0 && settings.wallet_enabled && !payState.blockingHold && !resRow && (
                 <div className="mt-4 border-t border-line pt-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs text-muted">
                     Quick wallet checkout: {cur} balance <Money cents={balance} currency={cur} className="text-ink" />
                     {funds.credit > 0 && <> · credit limit <Money cents={funds.credit} currency={cur} className="text-ink" /></>}
                   </div>
-                  <PayWalletButton orderId={id} amountCents={due.amount} balanceCents={balance} creditCents={funds.credit} currency={cur} purpose={due.purpose} action={payFromWallet} />
+                  <PayWalletButton orderId={id} amountCents={payState.amountToPay} balanceCents={balance} creditCents={funds.credit} currency={cur} purpose={due.purpose} action={payFromWallet} />
                 </div>
               )}
             </Card>

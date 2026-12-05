@@ -54,7 +54,7 @@ export async function confirmTransferGated(input: TransferConfirmInput): Promise
     ready: () => staffApprovalReady({ kind: 'payment', refType: TOPUP_REF, refId: id, amountMinor: received }),
     request: () =>
       requestStaffApproval({
-        kind: 'payment', amountMinor: received, currency: 'USD', refType: TOPUP_REF, refId: id, orgId: t.org_id as string | null,
+        kind: 'payment', amountMinor: received, currency: String(t.currency ?? 'USD').trim() || 'USD', refType: TOPUP_REF, refId: id, orgId: t.org_id as string | null,
         reason: `Confirm bank transfer ${t.reference ?? ''} · bank reference ${input.bankRef.trim()}`.replace(/\s+/g, ' '),
         details: { topup_id: id, reference: t.reference, claimed_minor: claimed, received_minor: received, bank_ref: input.bankRef.trim() },
       }),

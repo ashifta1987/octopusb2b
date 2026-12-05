@@ -12,7 +12,7 @@ import type {
 const REPLAY_TOLERANCE_SECONDS = 300; // 5 minutes
 
 export function assertExactStagingEnvironment(): void {
-  if (process.env.APP_ENVIRONMENT !== 'staging') {
+  if (process.env.APP_ENVIRONMENT !== 'staging' || process.env.VERCEL_ENV === 'production') {
     throw new Error('MOCK_PROVIDER_REQUIRES_STAGING_ENV');
   }
 }
@@ -41,6 +41,7 @@ export const mockProviderAdapter: PaymentProviderAdapter = {
   isConfigured(): boolean {
     return (
       process.env.APP_ENVIRONMENT === 'staging' &&
+      process.env.VERCEL_ENV !== 'production' &&
       Boolean((process.env.PAYMENT_MOCK_WEBHOOK_SECRET ?? '').trim())
     );
   },

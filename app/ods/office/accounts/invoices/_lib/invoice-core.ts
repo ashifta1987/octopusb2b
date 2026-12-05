@@ -477,24 +477,23 @@ export async function runTwoPersonPayment(deps: TwoPersonDeps): Promise<PaymentO
   const log = deps.log ?? (() => {});
   let approvalId: string | null = null;
   let approvalCode: string | null = null;
-  let gatesOn = true;
 
   log('ready');
   const ready = await deps.ready();
   if (!ready.ok) {
-    if (ready.unavailable) gatesOn = false;
-    else return gateFail(ready);
-  } else if (ready.data) {
+    return gateFail(ready);
+  }
+  if (ready.data) {
     approvalId = ready.data;
   }
 
-  if (gatesOn && !approvalId) {
+  if (!approvalId) {
     log('request');
     const req = await deps.request();
     if (!req.ok) {
-      if (req.unavailable) gatesOn = false;
-      else return gateFail(req);
-    } else if (req.data.required) {
+      return gateFail(req);
+    }
+    if (req.data.required) {
       approvalCode = req.data.code ?? 'APR';
       return {
         kind: 'second-approver',

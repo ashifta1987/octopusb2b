@@ -214,16 +214,11 @@ export async function setStaffActive(uid: string, active: boolean): Promise<Resu
   if (uid === g.s.userId) return fail('You cannot deactivate your own account.');
   const { data: target } = await g.sb.from('user_roles').select('role_code').eq('user_id', uid);
   if ((target ?? []).some((r) => r.role_code === 'admin') && !g.s.isAdmin) return fail('Only an Admin can deactivate an Admin.');
-  let ended = 0;
-  if (!active) {
-    // SPEC §17.3: deactivating ends all their sessions at once (needs a fresh code)
-    const { data: n, error: se } = await g.sb.rpc('admin_end_sessions', { p_user: uid, p_reason: 'Account deactivated' });
-    if (se) return failAt(se, PAGE);
-    ended = Number(n ?? 0);
-  }
-  const { data, error } = await g.sb.from('profiles').update({ active }).eq('id', uid).select('id');
-  if (error) return fail(error);
-  if (!data?.length) return fail('FORBIDDEN');
+  const stale = await requireFresh(g.sb, PAGE);
+  if (stale) return stale;
+  const { data: n, error } = await g.sb.rpc('admin_set_staff_active', { p_user: uid, p_active: active });
+  if (error) return failAt(error, PAGE);
+  const ended = Number(n ?? 0);
   const { error: be } = await createAdminClient().auth.admin.updateUserById(uid, { ban_duration: active ? 'none' : '876000h' });
   if (be) return fail(be.message);
   revalidatePath(PAGE);

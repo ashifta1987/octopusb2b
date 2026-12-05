@@ -7,7 +7,7 @@ import { categoryPaths } from '@/components/backoffice/category-paths';
 /** Blank bulk template v2 (ADDON-33): Products (SKU first, 3 image columns) + Lists + Instructions. */
 export async function GET() {
   const s = await getSession();
-  if (!s || (!s.isAdmin && !s.roles.includes('distributor'))) return new Response('Forbidden', { status: 403 });
+  if (!s || !s.isStaff || s.aal !== 'aal2' || (!s.isAdmin && !s.roles.includes('distributor'))) return new Response('Forbidden', { status: 403 });
   const sb = await createClient();
   const [suppliers, { paths }] = await Promise.all([getManagedSuppliers(s), categoryPaths(sb)]);
   const sorted = [...paths.values()].sort();

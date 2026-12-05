@@ -32,7 +32,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const s = await getSession();
   if (!s) return NextResponse.json({ ok: false, error: 'Not signed in' }, { status: 401 });
-  if (!can(s, 'ai', 'create')) return NextResponse.json({ ok: false, error: 'You do not have access to AI tools.' }, { status: 403 });
+  if (!s.isStaff || s.aal !== 'aal2' || !can(s, 'ai', 'create')) return NextResponse.json({ ok: false, error: 'You do not have access to AI tools.' }, { status: 403 });
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid request' }, { status: 400 });

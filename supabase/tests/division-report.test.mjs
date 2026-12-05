@@ -22,23 +22,47 @@ const user = async (email, role, div) => {
 };
 try {
   await db.query('begin');
+  const MIG_312 = '20261101000312_w2_revenue_reporting_and_paylater.sql';
+  if (fs.existsSync(`supabase/migrations/${MIG_312}`) && !(await one(`select count(*)::int n from public._migrations where name = $1`, [MIG_312])).n) {
+    await db.query(fs.readFileSync(`supabase/migrations/${MIG_312}`, 'utf8'));
+  }
   const adm = await user('rep-admin@example.com', 'admin');
   const ds = await user('rep-ds@example.com', 'operations', 'DS');
   const cust = await user('rep-cust@example.com');
 
-  // expected values straight from the tables (as the database owner, ex-VAT for documents)
+  // expected values straight from the tables (as the database owner, single-counted ex-VAT)
   const exp = {};
-  const NOT_PF = `coalesce(j.idempotency_key, '') !~ '^(pi|poolpi|doc-ar):' and not (j.ref_type = 'document' and exists (select 1 from documents x where x.id = j.ref_id and x.doc_type = 'proforma_invoice'))`;
+  const NOT_PF = `coalesce(j.idempotency_key, '') !~ '^(pi|poolpi|doc-ar|doc-void|poolcancel-ar|poolcancel-refund|pooldefault|escrow-pi-rev|cc):'
+    and not (j.ref_type = 'document' and exists (select 1 from documents x where x.id = j.ref_id and (x.doc_type = 'proforma_invoice' or (x.doc_type in ('commercial_invoice', 'credit_note') and coalesce(x.status, '') not in ('void', 'cancelled')))))
+    and not (j.ref_type = 'order' and exists (select 1 from documents x where x.order_id = j.ref_id and x.doc_type = 'commercial_invoice' and coalesce(x.status, '') not in ('void', 'cancelled')))
+    and not (j.ref_type = 'store_order' and (
+      (coalesce(j.idempotency_key, '') ~ '^(ds-charge|ds-paylater-ar|pay-ds-agg):' and exists (select 1 from dropship_order_intake x join documents d on d.id = x.invoice_id where x.store_order_id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+      or (coalesce(j.idempotency_key, '') ~ '^ds-refund:' and exists (select 1 from dropship_order_intake x join documents d on d.id = x.credit_document_id where x.store_order_id = j.ref_id and d.doc_type = 'credit_note' and coalesce(d.status, '') not in ('void', 'cancelled')))
+      or (coalesce(j.idempotency_key, '') ~ '^ds10-reweigh:' and exists (select 1 from dropship_reweighs rw join documents d on d.id = rw.invoice_id where rw.store_order_id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+      or (coalesce(j.idempotency_key, '') ~ '^ds10-reweigh-refund:' and exists (select 1 from dropship_reweighs rw join documents d on d.id = rw.credit_document_id where rw.store_order_id = j.ref_id and d.doc_type = 'credit_note' and coalesce(d.status, '') not in ('void', 'cancelled')))
+    ))
+    and not (j.ref_type = 'wallet_hold' and exists (select 1 from escrow_holds h join documents d on d.id = h.invoice_id where h.id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+    and not (j.ref_type = 'dropship_plan_charge' and exists (select 1 from dropship_plan_charges c join documents d on d.id = c.invoice_id where c.id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+    and not (j.ref_type = 'payment' and (
+      exists (select 1 from payment_checkouts chk join documents d on d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled') and chk.target_type = 'saas_subscription' and d.data ->> 'subscription_id' = chk.target_id::text where chk.id = j.ref_id)
+      or exists (select 1 from payments p join documents d on d.order_id = p.order_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled') where p.id = j.ref_id)
+    ))`;
+  const PAID_B2B_ORD = `o.status <> 'cancelled' and o.total_cents > 0 and o.paid_cents >= o.total_cents
+    and not exists (select 1 from documents d where d.order_id = o.id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled'))
+    and not exists (select 1 from payments p join journals j on j.ref_type = 'payment' and j.ref_id = p.id join ledger_entries le on le.journal_id = j.id join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where p.order_id = o.id)
+    and not exists (select 1 from journals j join ledger_entries le on le.journal_id = j.id join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where j.ref_type = 'order' and j.ref_id = o.id and coalesce(j.idempotency_key, '') !~ '^(pi|poolpi|paylater-ar|poolcancel-ar|poolcancel-refund|pooldefault|escrow-pi-rev|cc):')`;
   const DOC_NET = `coalesce(subtotal_cents, greatest(0::bigint, coalesce(amount_cents, 0) - coalesce(vat_cents, 0)), 0)`;
+  const ORD_NET = `coalesce(o.subtotal_cents, greatest(0::bigint, coalesce(o.total_cents, 0) - coalesce(o.vat_cents, 0)), 0)`;
   for (const r of await all(`select d.code,
       coalesce((select sum(le.credit_cents - le.debit_cents) from journals j join ledger_entries le on le.journal_id = j.id
         join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where j.division_id = d.id and ${NOT_PF}), 0)
       + coalesce((select sum(case doc_type when 'credit_note' then -(${DOC_NET}) else (${DOC_NET}) end) from documents
-        where division_id = d.id and doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0) net,
-      coalesce((select sum(amount_cents - coalesce(paid_cents, 0)) from documents p where p.division_id = d.id and p.doc_type = 'proforma_invoice' and coalesce(p.status, '') not in ('void', 'cancelled', 'invoiced')
+        where division_id = d.id and doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0)
+      + coalesce((select sum(${ORD_NET}) from orders o where o.division_id = d.id and ${PAID_B2B_ORD}), 0) net,
+      coalesce((select sum(amount_cents - coalesce(paid_cents, 0)) from documents p where p.division_id = d.id and p.doc_type = 'proforma_invoice' and coalesce(p.status, '') not in ('void', 'cancelled', 'invoiced', 'paid')
         and not (p.order_id is not null and exists (select 1 from documents i where i.order_id = p.order_id and i.doc_type = 'commercial_invoice'))), 0) pipe,
       coalesce((select sum(le.credit_cents - le.debit_cents) from journals j join ledger_entries le on le.journal_id = j.id
-        join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where j.division_id = d.id and not (${NOT_PF})), 0) pf_ledger
+        join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where j.division_id = d.id and coalesce(j.idempotency_key, '') ~ '^(pi|poolpi|doc-ar):' or (j.division_id = d.id and j.ref_type = 'document' and exists (select 1 from documents x where x.id = j.ref_id and x.doc_type = 'proforma_invoice'))), 0) pf_ledger
       from divisions d`)) exp[r.code] = { rev: Number(r.net), pipe: Number(r.pipe), pfLedger: Number(r.pf_ledger) };
   const adv = Number((await one(`select coalesce(sum(le.credit_cents - le.debit_cents), 0)::bigint n from ledger_entries le join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' join journals j on j.id = le.journal_id where j.division_id is null and j.report_line = 'advertising'`)).n);
   for (const r of await all(`select d.code, count(o.id)::int n from divisions d left join orders o on o.division_id = d.id and o.status <> 'cancelled' group by 1`)) exp[r.code].orders = r.n;
@@ -65,7 +89,8 @@ try {
   const expTotal = Number((await one(`select coalesce((select sum(convert_amount((le.credit_cents - le.debit_cents)::bigint, la.currency, current_platform_currency())) from ledger_entries le
       join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' join journals j on j.id = le.journal_id where ${NOT_PF}), 0)
     + coalesce((select sum(convert_amount(case doc_type when 'credit_note' then -(${DOC_NET}) else (${DOC_NET}) end, coalesce(currency, 'USD'), current_platform_currency()))
-      from documents where doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0) n`)).n);
+      from documents where doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0)
+    + coalesce((select sum(convert_amount(${ORD_NET}, coalesce(o.currency, 'USD'), current_platform_currency())) from orders o where ${PAID_B2B_ORD}), 0) n`)).n);
   ok(total === expTotal, `company total = sum of the lines = tax invoices − credit notes + other ledger revenue (${total}); pipeline not included`);
   const noTest = await all(`select * from division_report(null, null, false)`);
   ok(noTest.every((r) => Number(r.revenue_converted_minor) <= Number(rows.find((x) => x.line === r.line && x.division_code === r.division_code).revenue_converted_minor)), 'without test data: never more than with test data');

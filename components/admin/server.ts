@@ -52,7 +52,7 @@ export function fail(e: string | { message?: string } | null | undefined): Resul
 export async function guard(area: string, action = 'view'): Promise<{ s: Session; sb: Awaited<ReturnType<typeof createClient>> } | { error: Result }> {
   const s = await getSession();
   if (!s) return { error: fail('Please sign in again.') };
-  if (!s.isStaff || !can(s, area, action)) return { error: fail('FORBIDDEN') };
+  if (!s.isStaff || s.aal !== 'aal2' || !can(s, area, action)) return { error: fail('FORBIDDEN') };
   const sb = await createClient();
   return { s, sb };
 }

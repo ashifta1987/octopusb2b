@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
-import { guard, fail, ok, str, bool, type Result } from '@/components/admin/server';
+import { guard, fail, ok, str, type Result } from '@/components/admin/server';
 import { createAdminClient } from '@/lib/supabase/server';
 
 const SWITCHES = ['portal_login', 'product_upload', 'rfq_replies', 'listings_live', 'ai_tools'] as const;
@@ -41,11 +41,12 @@ export async function createSupplier(_prev: Result | null, fd: FormData): Promis
     ...(division_id ? { division_id } : {}),
     country: rest.country.toUpperCase(),
     contact_email: rest.contact_email || null,
-    verified: bool(fd, 'verified'),
+    // SRC-006: new suppliers always start unverified; verification requires two-person approval
+    verified: false,
   }).select('code').maybeSingle();
   if (error) return fail(error);
   refresh();
-  return ok(`Supplier ${data?.code ?? ''} created`);
+  return ok(`Supplier ${data?.code ?? ''} created (unverified — request two-person verification to mark verified)`);
 }
 
 export async function updateSupplier(_prev: Result | null, fd: FormData): Promise<Result> {
@@ -60,12 +61,45 @@ export async function updateSupplier(_prev: Result | null, fd: FormData): Promis
   const { data, error } = await g.sb.from('suppliers').update({
     ...row,
     ...(division_id ? { division_id } : {}),
-    verified: bool(fd, 'verified'),
   }).eq('id', id).select('id');
   if (error) return fail(error);
   if (!data?.length) return fail('FORBIDDEN');
   refresh();
   return ok('Supplier saved');
+}
+
+/** Step 1 of two-person supplier verification (SRC-006). */
+export async function requestSupplierVerification(supplierId: string, note?: string): Promise<Result> {
+  const g = await guard('suppliers', 'edit');
+  if ('error' in g) {
+    const g2 = await guard('suppliers', 'approve');
+    if ('error' in g2) return g.error;
+    const { data, error } = await g2.sb.rpc('request_supplier_verification', { p_supplier: supplierId, p_note: note?.trim() || null });
+    if (error) return fail(error);
+    refresh();
+    const d = data as { duplicate?: boolean } | null;
+    return ok(d?.duplicate ? 'Verification request already waiting for a second approver.' : 'Verification requested — a different suppliers:approve colleague must approve it.');
+  }
+  const { data, error } = await g.sb.rpc('request_supplier_verification', { p_supplier: supplierId, p_note: note?.trim() || null });
+  if (error) return fail(error);
+  refresh();
+  const d = data as { duplicate?: boolean } | null;
+  return ok(d?.duplicate ? 'Verification request already waiting for a second approver.' : 'Verification requested — a different suppliers:approve colleague must approve it.');
+}
+
+/** Step 2 of two-person supplier verification (SRC-006): must be a different suppliers:approve user. */
+export async function decideSupplierVerification(supplierId: string, approve: boolean, note?: string): Promise<Result> {
+  const g = await guard('suppliers', 'approve');
+  if ('error' in g) return g.error;
+  if (!approve && !note?.trim()) return fail('REASON_REQUIRED');
+  const { error } = await g.sb.rpc('approve_supplier_verification', {
+    p_supplier: supplierId,
+    p_approve: approve,
+    p_note: note?.trim() || null,
+  });
+  if (error) return fail(error);
+  refresh();
+  return ok(approve ? 'Supplier verified (two-person approval complete).' : 'Verification request rejected.');
 }
 
 export async function setSwitch(supplierId: string, key: string, value: boolean): Promise<Result> {

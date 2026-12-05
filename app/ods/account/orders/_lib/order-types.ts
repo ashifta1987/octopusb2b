@@ -67,6 +67,8 @@ export type OrderPaymentPanelVM = {
   /** the provider adds a card fee (shown on its page) */
   providerSurcharge: boolean;
   hold: OrderHoldVM | null;
+  /** true when an active hold already covers the current due tranche (deposit or full balance) */
+  blockingHold?: boolean;
   /** Pay later (credit-eligible companies only; null = not offered — nothing is shown) */
   payLater: { allowed: boolean; netDays: number; availableCents: number; limitCents: number; unpaidCents: number; reservedCents: number; disabledReason: string | null } | null;
   /** an existing reserved credit reservation (today's "Confirmed on Pay later" banner) */

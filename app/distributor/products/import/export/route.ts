@@ -11,7 +11,7 @@ import { supplierCodeExists } from '@/lib/distributor/access';
  *  Re-uploading it unedited changes nothing. ?supplier=<code> limits to one supplier. */
 export async function GET(req: Request) {
   const s = await getSession();
-  if (!s || (!s.isAdmin && !s.roles.includes('distributor'))) return new Response('Forbidden', { status: 403 });
+  if (!s || !s.isStaff || s.aal !== 'aal2' || (!s.isAdmin && !s.roles.includes('distributor'))) return new Response('Forbidden', { status: 403 });
   const sb = await createClient();
   const [suppliers, { paths }] = await Promise.all([getManagedSuppliers(s), categoryPaths(sb)]);
   const only = new URL(req.url).searchParams.get('supplier')?.trim().toUpperCase();

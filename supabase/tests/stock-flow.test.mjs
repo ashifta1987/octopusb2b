@@ -12,7 +12,7 @@
 //  5. Stock counts: reason required (function + NOT NULL); system qty server-side; one pending per item; merchants see 0
 //     while pending; the submitter can't approve (function + CHECK); stale counts and bin shortfalls refused; approval
 //     posts adjust_out.
-//  6. Merchant payload: only {sellable_qty, stock_status, stock_tracked}; buffer applied; private helper not callable.
+//  6. Merchant payload (DS-007): labels only {stock_status, stock_tracked}, never sellable_qty; buffer applied for staff; private helper not callable.
 // Run: node --env-file=.env.staging supabase/tests/stock-flow.test.mjs
 import { config } from 'dotenv';
 import pg from 'pg';
@@ -45,12 +45,16 @@ const tryq = async (q, p) => {
   catch (e) { await db.query('rollback to savepoint sp'); return { err: e.message, rows: [] }; }
 };
 const MIG = '20261101000289_stock_flow.sql';
+const MIG_311 = '20261101000311_sec_definer_hardening.sql';
 
 try {
   await db.query('begin');
   if (!(await one(`select to_regclass('public.wh_stock_counts') r`)).r) {
     await db.query(fs.readFileSync(`supabase/migrations/${MIG}`, 'utf8'));
     console.log(`  (289 not applied on staging — applied inside this transaction; rolled back at the end)`);
+  }
+  if (!(await one(`select count(*)::int n from public._migrations where name = $1`, [MIG_311])).n && fs.existsSync(`supabase/migrations/${MIG_311}`)) {
+    await db.query(fs.readFileSync(`supabase/migrations/${MIG_311}`, 'utf8'));
   }
 
   const mkUser = async (tag, role = null) => {
@@ -70,6 +74,7 @@ try {
   const org = (await one(`insert into organizations(name, country, is_seed) values ('Stock-flow merchant', 'AE', true) returning id`)).id;
   const merchant = await mkUser('merchant');
   await db.query(`insert into org_members(org_id, user_id, member_role) values ($1, $2, 'owner')`, [org, merchant]);
+  await db.query(`insert into company_services(org_id, service, status, division_id) values ($1, 'dropship', 'on', division_id_of('DS')) on conflict (org_id, service) do update set status = 'on'`, [org]);
 
   const V1 = await one(`select v.id, v.item_id from dropship_variants v join dropship_products p on p.id = v.product_id where v.model_no = 'DS-000002-01' and p.fulfilment_type = 'fast_ship'`);
   if (!V1) throw new Error('staging fixture DS-000002-01 (fast ship) missing');
@@ -228,6 +233,8 @@ try {
     `${sc1.code}: system qty ${oh} read server-side, difference −2; a no-difference count and a second pending count are refused`);
   await as(merchant, 'aal1');
   const pendingView = (await one(`select get_dropship_variant_stock($1) s`, [V1.id])).s;
+  await as(sup1);
+  const pendingStaff = (await one(`select get_dropship_variant_stock($1) s`, [V1.id])).s;
   await as(recv1);
   const recvApproves = await tryq(`select wh_approve_stock_count($1, true)`, [sc1.id]);
   await as(sup1);
@@ -236,7 +243,8 @@ try {
   await owner();
   const chkCount = await tryq(`update wh_stock_counts set status = 'rejected', rejected_by = counted_by, rejected_at = now() where id = $1`, [ownSub.id]);
   const chkCountA = await tryq(`update wh_stock_counts set approved_by = counted_by where id = $1`, [ownSub.id]);
-  ok(pendingView.sellable_qty === 0 && pendingView.stock_status === 'out', 'while the count is pending, merchants see 0 (out of stock)');
+  ok(!('sellable_qty' in pendingView) && pendingView.stock_status === 'out' && pendingStaff.sellable_qty === 0 && pendingStaff.count_pending === true,
+    'while the count is pending, staff see sellable_qty = 0 and merchants see out of stock (no sellable_qty)');
   ok(/FORBIDDEN/.test(recvApproves.err ?? '') && /TWO_PERSON_REQUIRED/.test(ownApprove.err ?? '') &&
      /wh_stock_counts_rejecter_independent/.test(chkCount.err ?? '') && /wh_stock_counts_(approver_independent|decided)/.test(chkCountA.err ?? ''),
     'the submitter can\'t approve their own count — API (TWO_PERSON_REQUIRED) and database CHECK; a receiver can\'t approve at all');
@@ -264,17 +272,21 @@ try {
   ok(/PLACEMENT_EXCEEDS_ON_HAND/.test(shortApprove.err ?? '') && rej.status === 'rejected' && /STALE_COUNT/.test(staleApprove.err ?? ''),
     'refused: a correction below the units recorded in bins, and a count made before stock moved (stale); a rejection writes nothing');
 
-  // ── 6. merchant payload ──
+  // ── 6. merchant payload (DS-007: labels only for merchants; staff still see exact buffer math) ──
   await owner();
   await db.query(`update wh_stock_counts set status = 'rejected', rejected_by = $2, rejected_at = now() where id = $1`, [stale.id, sup2]);
   const avail = Number((await one(`select on_hand_qty - reserved_qty n from warehouse_stock where warehouse_id = 'FS-01' and item_id = $1`, [V1.item_id])).n);
-  const partnerVar = (await one(`select v.id from dropship_variants v join dropship_products p on p.id = v.product_id where p.fulfilment_type = 'extended_catalog' limit 1`))?.id;
+  const partnerVar = (await one(`select v.id from dropship_variants v join dropship_products p on p.id = v.product_id where p.fulfilment_type = 'extended_catalog' and p.status = 'active' and p.visible_to_org_id is null limit 1`))?.id;
   await as(merchant, 'aal1');
   const m0 = (await one(`select get_dropship_variant_stock($1) s`, [V1.id])).s;
+  await as(admin);
+  const s0 = (await one(`select get_dropship_variant_stock($1) s`, [V1.id])).s;
   await owner();
   await db.query(`update dropship_variants set buffer_qty = $2 where id = $1`, [V1.id, avail - 5]);
   await as(merchant, 'aal1');
   const m5 = (await one(`select get_dropship_variant_stock($1) s`, [V1.id])).s;
+  await as(admin);
+  const s5 = (await one(`select get_dropship_variant_stock($1) s`, [V1.id])).s;
   await owner();
   await db.query(`update dropship_variants set buffer_qty = $2 where id = $1`, [V1.id, avail]);
   await as(merchant, 'aal1');
@@ -282,18 +294,20 @@ try {
   const mPartner = partnerVar ? (await one(`select get_dropship_variant_stock($1) s`, [partnerVar])).s : null;
   const privateFn = await tryq(`select ds_variant_sellable_qty($1)`, [V1.id]);
   const viewRows = await all(`select * from variant_stock where variant_id = $1`, [V1.id]);
+  await as(admin);
+  const sOut = (await one(`select get_dropship_variant_stock($1) s`, [V1.id])).s;
   await as(null, 'aal1', 'anon');
   const anonView = await tryq(`select * from variant_stock limit 1`);
   await as(admin);
   const staffView = await all(`select * from variant_stock where variant_id = $1 and warehouse_code = 'FS-01'`, [V1.id]);
   await owner();
-  const ALLOWED = ['sellable_qty', 'stock_status', 'stock_tracked'];
-  const FORBIDDEN = /mode|fulfil|supplier|warehouse|bin|lot|location|on_hand|reserved|available|buffer|stock_qty/i;
+  const ALLOWED = ['stock_status', 'stock_tracked'];
+  const FORBIDDEN = /mode|fulfil|supplier|warehouse|bin|lot|location|on_hand|reserved|available|buffer|stock_qty|sellable_qty/i;
   const clean = (o) => !!o && Object.keys(o).every((k) => ALLOWED.includes(k)) && !Object.keys(o).some((k) => FORBIDDEN.test(k));
-  ok(clean(m0) && clean(m5) && clean(mOut) && (mPartner === null || clean(mPartner)) && typeof m0.sellable_qty === 'number',
-    `merchant payload is the sellable number + its label only: ${JSON.stringify(m0)}${mPartner ? ` · partner ${JSON.stringify(mPartner)}` : ''}`);
-  ok(m0.sellable_qty === avail && m5.sellable_qty === 5 && m5.stock_status === 'low' && mOut.sellable_qty === 0 && mOut.stock_status === 'out',
-    `buffer applied: available ${avail} → buffer ${avail - 5} shows 5 (low); buffer = available shows 0 (out of stock)`);
+  ok(clean(m0) && clean(m5) && clean(mOut) && (mPartner === null || clean(mPartner)) && !('sellable_qty' in m0),
+    `merchant payload is label-only (no sellable_qty): ${JSON.stringify(m0)}${mPartner ? ` · partner ${JSON.stringify(mPartner)}` : ''}`);
+  ok(s0.sellable_qty === avail && s5.sellable_qty === 5 && m5.stock_status === 'low' && sOut.sellable_qty === 0 && mOut.stock_status === 'out',
+    `buffer applied: staff sees available ${avail} → buffer ${avail - 5} shows 5 (low) → ${sOut.sellable_qty} (out); merchant sees labels (${m0.stock_status} → ${m5.stock_status} → ${mOut.stock_status})`);
   ok(denied(privateFn) && viewRows.length === 0 && denied(anonView) && staffView.length === 1 && staffView[0].available === avail,
     `merchants can't call the private helper or read variant_stock; anon is refused; staff read the view (${[privateFn.err?.slice(0, 40), viewRows.length, anonView.err?.slice(0, 40), staffView.length, staffView[0]?.available].join(' | ')})`);
 

@@ -260,8 +260,9 @@ export function ChooseHowToPay({
     });
   }
 
-  // If there is already an active Payment protection hold on this order, render the status timeline + dispute controls
-  if (existingHold) {
+  // If there is an active/prior Payment protection hold on this order, render the status timeline + dispute controls.
+  // SRC-002: Only suppress the remaining payment selector when amountCents <= 0 (i.e. current tranche is covered).
+  const holdCard = existingHold ? (() => {
     const remainingHeld =
       Number(existingHold.amount_cents) -
       Number(existingHold.released_cents) -
@@ -389,6 +390,10 @@ export function ChooseHowToPay({
         )}
       </div>
     );
+  })() : null;
+
+  if (holdCard && amountCents <= 0) {
+    return holdCard;
   }
 
   // If there is already an active Pay-later reservation awaiting shipment invoice
@@ -412,6 +417,7 @@ export function ChooseHowToPay({
 
   return (
     <div className="space-y-5" data-testid="choose-how-to-pay">
+      {holdCard}
       <div>
         <h3 className="text-base font-semibold text-ink">Choose how to pay</h3>
         <p className="text-xs text-muted">

@@ -267,7 +267,7 @@ describe('ODS T9 orders · money flow = today’s actions behind the T8 two-pers
     expect(await runTwoPersonPayment(deps)).toMatchObject({ kind: 'second-approver', code: 'APR-00031' });
     expect(log).toEqual(['ready', 'request']);
   });
-  it('fallback before migration 255: today’s flow runs exactly as today', async () => {
+  it('approvals gate fails closed when the gate RPC is unavailable', async () => {
     const log: string[] = [];
     const r = await runTwoPersonPayment({
       ready: async () => ({ ok: false, error: 'off', unavailable: true }),
@@ -276,8 +276,8 @@ describe('ODS T9 orders · money flow = today’s actions behind the T8 two-pers
       markExecuted: async () => ({ ok: true, data: null }),
       log: (s) => log.push(s),
     });
-    expect(r).toMatchObject({ kind: 'saved', message: 'Payment recorded' });
-    expect(log).toEqual(['ready', 'execute']);
+    expect(r).toMatchObject({ kind: 'error', message: 'off' });
+    expect(log).toEqual(['ready']);
   });
 });
 

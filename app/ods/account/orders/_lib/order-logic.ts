@@ -321,6 +321,24 @@ export type PaymentChoices = {
 };
 
 /**
+ * SRC-002: Compute the remaining unfunded amount due on an order and whether an active Payment protection hold
+ * already covers the current payment step (which suppresses further pay buttons until the next balance stage).
+ */
+export function computeOrderPayState(p: {
+  due: { purpose: 'deposit' | 'balance'; amount: number } | null;
+  totalCents: number;
+  paidCents: number;
+  activeHeldCents: number;
+}): { amountToPay: number; blockingHold: boolean } {
+  const held = Math.max(0, Number(p.activeHeldCents) || 0);
+  const rawDue = p.due ? Math.max(0, p.due.amount) : 0;
+  const amountToPay = Math.max(0, rawDue - held);
+  const remainingTotal = Math.max(0, p.totalCents - p.paidCents);
+  const blockingHold = amountToPay <= 0 && held > 0 && remainingTotal > 0;
+  return { amountToPay, blockingHold };
+}
+
+/**
  * Which pay buttons show. Mirrors today's order page: quick wallet = due && wallet on && no protection hold && no credit
  * reservation; the option matrix gates pay now / Payment protection; online needs an active provider. Pay later has its
  * own gate (`payLaterChoice`, credit-eligible companies only).

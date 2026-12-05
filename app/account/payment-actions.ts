@@ -26,7 +26,42 @@ export async function startOnlineCheckoutAction(input: {
   if (!s.org) return { ok: false, error: 'Complete your company profile first.' };
 
   const sb = await createClient();
-  const idempotencyKey = `chk:${input.paymentOption}:${input.targetType}:${input.targetId}:${input.amountCents}:${Date.now()}`;
+  const methodKind = input.methodKind ?? 'card';
+  const savePaymentMethod = Boolean(input.savePaymentMethod);
+
+  const { data: existingPending } = await sb
+    .from('payment_checkouts')
+    .select('id, idempotency_key')
+    .eq('org_id', s.org.id)
+    .eq('service', input.service)
+    .eq('payment_option', input.paymentOption)
+    .eq('target_type', input.targetType)
+    .eq('target_id', input.targetId)
+    .eq('base_amount_cents', input.amountCents)
+    .eq('currency', input.currency)
+    .eq('method_kind', methodKind)
+    .eq('save_payment_method', savePaymentMethod)
+    .eq('status', 'pending')
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  let idempotencyKey = (existingPending?.idempotency_key as string | undefined) ?? '';
+  if (!idempotencyKey) {
+    const { count } = await sb
+      .from('payment_checkouts')
+      .select('id', { count: 'exact', head: true })
+      .eq('org_id', s.org.id)
+      .eq('payment_option', input.paymentOption)
+      .eq('target_type', input.targetType)
+      .eq('target_id', input.targetId)
+      .eq('base_amount_cents', input.amountCents)
+      .eq('currency', input.currency)
+      .eq('method_kind', methodKind)
+      .neq('status', 'pending');
+    idempotencyKey = `chk:${input.paymentOption}:${input.targetType}:${input.targetId}:${input.amountCents}:${methodKind}:a${count ?? 0}`;
+  }
 
   const { data, error } = await sb.rpc('create_payment_checkout', {
     p_org: s.org.id,
@@ -36,9 +71,9 @@ export async function startOnlineCheckoutAction(input: {
     p_target_id: input.targetId,
     p_base_amount_cents: input.amountCents,
     p_currency: input.currency,
-    p_method_kind: input.methodKind ?? 'card',
+    p_method_kind: methodKind,
     p_preferred_provider: null,
-    p_save_payment_method: Boolean(input.savePaymentMethod),
+    p_save_payment_method: savePaymentMethod,
     p_idempotency_key: idempotencyKey,
   });
 

@@ -32,6 +32,12 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
   await owner();
+  if (ctx.staging && fs.existsSync('supabase/migrations/20261101000312_w2_revenue_reporting_and_paylater.sql')) {
+    const applied312 = (await one(`select count(*)::int n from public._migrations where name = '20261101000312_w2_revenue_reporting_and_paylater.sql'`)).n;
+    if (!applied312) {
+      await db.query(fs.readFileSync('supabase/migrations/20261101000312_w2_revenue_reporting_and_paylater.sql', 'utf8'));
+    }
+  }
 
   // ── 1. Schema columns, defaults & grants ──
   const cols = await all(`
@@ -182,6 +188,14 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
   // ── 4. Top-up prepayment (confirm_bank_transfer): 0 VAT ──
   await as(orgAE.uid, 'aal1');
   const topupReq = (await one(`select submit_bank_transfer(1000000, $1 || '/slip.pdf', 'TT-UAE-1') id`, [orgAE.org])).id;
+  if ((await one(`select to_regclass('public.staff_approvals') t`)).t) {
+    await as(finUid, 'aal2');
+    const req = (await one(`select staff_approval_request('payment', 1000000, 'USD', 'UAE top-up test', 'wallet_topup', $1, $2, '{}'::jsonb, null) x`, [topupReq, orgAE.org])).x;
+    if (req?.id) {
+      await as(adminUid, 'aal2');
+      await db.query(`select staff_approval_decide($1, true, 'confirmed', null)`, [req.id]);
+    }
+  }
   await as(adminUid, 'aal2');
   const topupReceiptId = (await one(`select confirm_bank_transfer($1, 1000000, 'AE-REF-001', null) id`, [topupReq])).id;
   await owner();
@@ -491,14 +505,35 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
   const repRows = await all(`select * from division_report(null, null, true)`);
   const repTotal = repRows.reduce((s, r) => s + Number(r.revenue_converted_minor), 0);
   await owner();
-  const NOT_PF = `coalesce(j.idempotency_key, '') !~ '^(pi|poolpi|doc-ar):' and not (j.ref_type = 'document' and exists (select 1 from documents x where x.id = j.ref_id and x.doc_type = 'proforma_invoice'))`;
+  const NOT_PF = `coalesce(j.idempotency_key, '') !~ '^(pi|poolpi|doc-ar|doc-void|poolcancel-ar|poolcancel-refund|pooldefault|escrow-pi-rev|cc):'
+    and not (j.ref_type = 'document' and exists (select 1 from documents x where x.id = j.ref_id and (x.doc_type = 'proforma_invoice' or (x.doc_type in ('commercial_invoice', 'credit_note') and coalesce(x.status, '') not in ('void', 'cancelled')))))
+    and not (j.ref_type = 'order' and exists (select 1 from documents x where x.order_id = j.ref_id and x.doc_type = 'commercial_invoice' and coalesce(x.status, '') not in ('void', 'cancelled')))
+    and not (j.ref_type = 'store_order' and (
+      (coalesce(j.idempotency_key, '') ~ '^(ds-charge|ds-paylater-ar|pay-ds-agg):' and exists (select 1 from dropship_order_intake x join documents d on d.id = x.invoice_id where x.store_order_id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+      or (coalesce(j.idempotency_key, '') ~ '^ds-refund:' and exists (select 1 from dropship_order_intake x join documents d on d.id = x.credit_document_id where x.store_order_id = j.ref_id and d.doc_type = 'credit_note' and coalesce(d.status, '') not in ('void', 'cancelled')))
+      or (coalesce(j.idempotency_key, '') ~ '^ds10-reweigh:' and exists (select 1 from dropship_reweighs rw join documents d on d.id = rw.invoice_id where rw.store_order_id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+      or (coalesce(j.idempotency_key, '') ~ '^ds10-reweigh-refund:' and exists (select 1 from dropship_reweighs rw join documents d on d.id = rw.credit_document_id where rw.store_order_id = j.ref_id and d.doc_type = 'credit_note' and coalesce(d.status, '') not in ('void', 'cancelled')))
+    ))
+    and not (j.ref_type = 'wallet_hold' and exists (select 1 from escrow_holds h join documents d on d.id = h.invoice_id where h.id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+    and not (j.ref_type = 'dropship_plan_charge' and exists (select 1 from dropship_plan_charges c join documents d on d.id = c.invoice_id where c.id = j.ref_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled')))
+    and not (j.ref_type = 'payment' and (
+      exists (select 1 from payment_checkouts chk join documents d on d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled') and chk.target_type = 'saas_subscription' and d.data ->> 'subscription_id' = chk.target_id::text where chk.id = j.ref_id)
+      or exists (select 1 from payments p join documents d on d.order_id = p.order_id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled') where p.id = j.ref_id)
+    ))`;
+  const PAID_B2B_ORD = `o.status <> 'cancelled' and o.total_cents > 0 and o.paid_cents >= o.total_cents
+    and not exists (select 1 from documents d where d.order_id = o.id and d.doc_type = 'commercial_invoice' and coalesce(d.status, '') not in ('void', 'cancelled'))
+    and not exists (select 1 from payments p join journals j on j.ref_type = 'payment' and j.ref_id = p.id join ledger_entries le on le.journal_id = j.id join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where p.order_id = o.id)
+    and not exists (select 1 from journals j join ledger_entries le on le.journal_id = j.id join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue' where j.ref_type = 'order' and j.ref_id = o.id and coalesce(j.idempotency_key, '') !~ '^(pi|poolpi|paylater-ar|poolcancel-ar|poolcancel-refund|pooldefault|escrow-pi-rev|cc):')`;
   const DOC_NET = `coalesce(subtotal_cents, greatest(0::bigint, coalesce(amount_cents, 0) - coalesce(vat_cents, 0)), 0)`;
+  const ORD_NET = `coalesce(o.subtotal_cents, greatest(0::bigint, coalesce(o.total_cents, 0) - coalesce(o.vat_cents, 0)), 0)`;
   const expExVatRev = Number((await one(`
     select coalesce((select sum(convert_amount((le.credit_cents - le.debit_cents)::bigint, la.currency, current_platform_currency()))
       from ledger_entries le join ledger_accounts la on la.id = le.account_id and la.kind = 'revenue'
       join journals j on j.id = le.journal_id where ${NOT_PF}), 0)
     + coalesce((select sum(convert_amount(case doc_type when 'credit_note' then -(${DOC_NET}) else (${DOC_NET}) end, coalesce(currency, 'USD'), current_platform_currency()))
-      from documents where doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0) n
+      from documents where doc_type in ('commercial_invoice', 'credit_note') and coalesce(status, '') not in ('void', 'cancelled')), 0)
+    + coalesce((select sum(convert_amount(${ORD_NET}, coalesce(o.currency, 'USD'), current_platform_currency()))
+      from orders o where ${PAID_B2B_ORD}), 0) n
   `)).n);
   const netVatLiability = await vatBal();
   const ledgerDiff = (await one(`select coalesce(sum(debit_cents - credit_cents), 0)::text diff from ledger_entries`)).diff;

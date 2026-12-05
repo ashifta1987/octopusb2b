@@ -17,7 +17,7 @@ export const maxDuration = 60;
 async function guard(action: 'view' | 'edit') {
   const s = await getSession();
   if (!s) return problem(401, 'UNAUTHORIZED', 'Sign in first.', { message: 'Sign in first.' });
-  if (!can(s, 'integrations', action)) return problem(403, 'FORBIDDEN', `Needs integrations:${action}.`, { message: `You need the integrations:${action} permission.` });
+  if (!s.isStaff || s.aal !== 'aal2' || !can(s, 'integrations', action)) return problem(403, 'FORBIDDEN', `Needs integrations:${action}.`, { message: `You need the integrations:${action} permission.` });
   return null;
 }
 

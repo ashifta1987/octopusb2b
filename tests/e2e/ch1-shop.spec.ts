@@ -52,9 +52,9 @@ test.beforeAll(async () => {
   } finally { await db.end(); }
   expect(products.length, 'needs live products with MOQ > 1 on staging').toBeGreaterThanOrEqual(2);
   buyer = await createTempCustomer('ch1'); created.push(buyer);
-  // the sourcing / sample fees are charged from the wallet (settings): a temporary credit limit, removed with the org
+  // the sourcing / sample fees are charged from the wallet (settings): a funded wallet top-up (FIN-007: credit limits retired), removed with the org
   const db2 = pgClient(); await db2.connect();
-  try { await db2.query(`insert into wallet_credit_limits(org_id, limit_minor, currency, note) values ($1, 100000, current_platform_currency(), 'e2e ch1')`, [buyer.orgId]); } finally { await db2.end(); }
+  try { await db2.query(`select post_journal('e2e ch1 wallet top-up (test)', jsonb_build_array(jsonb_build_object('account', cash_account(current_platform_currency()), 'debit', 100000, 'credit', 0), jsonb_build_object('account', wallet_account($1::uuid, current_platform_currency()), 'debit', 0, 'credit', 100000, 'org', $1::text)), null, 'topup', 'organization', $1::uuid)`, [buyer.orgId]); } finally { await db2.end(); }
 });
 
 test.afterAll(async () => {

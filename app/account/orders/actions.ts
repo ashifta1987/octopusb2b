@@ -27,9 +27,20 @@ export async function payFromWallet(orderId: string): Promise<ActionResult> {
     balance_due_at: (o.balance_due_at as string | null) ?? null,
   });
   if (!due) return { ok: false, error: 'Nothing is due on this order right now.' };
+  const { data: holdRows } = await sb
+    .from('escrow_holds')
+    .select('amount_cents, released_cents, refunded_cents, status')
+    .eq('order_id', orderId)
+    .in('status', ['held', 'partially_released', 'disputed']);
+  const activeHeld = (holdRows ?? []).reduce(
+    (sum, h) => sum + Math.max(0, Number(h.amount_cents) - Number(h.released_cents) - Number(h.refunded_cents)),
+    0,
+  );
+  const amountDue = Math.max(0, due.amount - activeHeld);
+  if (amountDue <= 0) return { ok: false, error: 'This payment is already covered by Payment protection.' };
   const { error } = await sb.rpc('record_payment', {
     p_order: orderId,
-    p_amount: due.amount,
+    p_amount: amountDue,
     p_method: 'wallet',
     p_reference: `WALLET-${o.code}-${due.purpose}`,
     p_provider_event: null,

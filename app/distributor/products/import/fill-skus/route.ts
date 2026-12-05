@@ -8,7 +8,7 @@ import { categoryCode, nextSkus, normalizeSku } from '@/lib/sku';
  *  (e.g. FST-000123), checked against every SKU ever used on the platform (sku_reservations) and against the file itself. */
 export async function POST(req: Request) {
   const s = await getSession();
-  if (!s || (!s.isAdmin && !s.roles.includes('distributor'))) return new Response('Forbidden', { status: 403 });
+  if (!s || !s.isStaff || s.aal !== 'aal2' || (!s.isAdmin && !s.roles.includes('distributor'))) return new Response('Forbidden', { status: 403 });
   const fd = await req.formData().catch(() => null);
   const file = fd?.get('file');
   if (!(file instanceof File) || !/\.xlsx$/i.test(file.name) || file.size > 4 * 1024 * 1024) return new Response('Upload the filled template (.xlsx, up to 4 MB).', { status: 400 });

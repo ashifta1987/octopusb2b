@@ -7,7 +7,7 @@ import { loadGeography } from '../data';
 export async function GET(req: Request) {
   const s = await getSession();
   if (!s) return new Response('Unauthorized', { status: 401 });
-  if (!s.isStaff || !can(s, 'customers', 'view')) return new Response('Forbidden', { status: 403 });
+  if (!s.isStaff || s.aal !== 'aal2' || !can(s, 'customers', 'view')) return new Response('Forbidden', { status: 403 });
   const p = new URL(req.url).searchParams;
   const days = Number(p.get('period') || 0);
   const { rows, ctx } = await loadGeography({

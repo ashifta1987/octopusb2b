@@ -92,9 +92,9 @@ test.describe('ODS T5a · real cart (@writes: temporary staging customer, migrat
   let c: TempCustomer | null = null;
   test.beforeAll(async () => {
     c = await createTempCustomer(`ods-t5-${Date.now().toString(36)}`);
-    // today's quote_list_submit charges the sourcing fee (settings) from the wallet: a temporary credit limit, removed with the org (same as ch1-shop)
+    // today's quote_list_submit charges the sourcing fee (settings) from the wallet: a funded wallet top-up (FIN-007: credit limits retired), removed with the org (same as ch1-shop)
     const db0 = pgClient(); await db0.connect();
-    try { await assertStagingDatabase(db0); await db0.query(`insert into wallet_credit_limits(org_id, limit_minor, currency, note) values ($1, 100000, current_platform_currency(), 'e2e ods-t5')`, [c.orgId]); } finally { await db0.end(); }
+    try { await assertStagingDatabase(db0); await db0.query(`select post_journal('e2e ods-t5 wallet top-up (test)', jsonb_build_array(jsonb_build_object('account', cash_account(current_platform_currency()), 'debit', 100000, 'credit', 0), jsonb_build_object('account', wallet_account($1::uuid, current_platform_currency()), 'debit', 0, 'credit', 100000, 'org', $1::text)), null, 'topup', 'organization', $1::uuid)`, [c.orgId]); } finally { await db0.end(); }
   });
   test.afterAll(async () => {
     if (c) await purgeTestOrgs([c.orgId], [c.id]);

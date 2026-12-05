@@ -32,17 +32,23 @@ export type SuppliersActions = {
   remove: (prev: R | null, fd: FormData) => Promise<R>;
   setCanonical: (supplierId: string, variantId: string) => Promise<R>;
 };
-export type SuppliersPerms = { canCreate: boolean; canEdit: boolean; isAdmin: boolean };
+export type SupplierVerifPending = { id: string; requested_by: string; requested_at: string; request_note: string | null };
+export type SuppliersPerms = { canCreate: boolean; canEdit: boolean; canApprove?: boolean; isAdmin: boolean; userId?: string };
+export type SupplierVerificationActions = {
+  request: (supplierId: string, note?: string) => Promise<R>;
+  decide: (supplierId: string, approve: boolean, note?: string) => Promise<R>;
+};
 export type SuppliersScreenProps = {
   state: 'ok' | 'loading' | 'forbidden';
   rows: SupplierRow[] | null;
   includeArchived: boolean;
   q: string;
-  selected: { id: string; variants: Variant[]; delPreview: DelPreview | null } | null;
+  selected: { id: string; variants: Variant[]; delPreview: DelPreview | null; pendingVerif?: SupplierVerifPending | null } | null;
   creating: boolean;
   countries: [string, string][];
   perms: SuppliersPerms;
   actions: SuppliersActions;
+  verification?: SupplierVerificationActions;
   division?: { code: string | null; name: string | null };
   divisionOptions?: SupplierDivisionOption[];
   defaultDivisionId?: string;
@@ -58,7 +64,7 @@ const CRUMBS = [{ label: 'Catalogue', href: '/office/products' }, { label: 'Supp
  * restore and Admin-only delete. Staff only.
  */
 export function SuppliersScreen({
-  state, rows, includeArchived, q: q0, selected, creating, countries, perms, actions,
+  state, rows, includeArchived, q: q0, selected, creating, countries, perms, actions, verification,
   division, divisionOptions, defaultDivisionId, basePath = '/admin/suppliers', extraParams, fixture,
 }: SuppliersScreenProps) {
   const router = useRouter();
@@ -143,11 +149,13 @@ export function SuppliersScreen({
           x={sel}
           variants={selected.variants}
           delPreview={selected.delPreview}
+          pendingVerif={selected.pendingVerif ?? null}
           countries={countries}
           divisionOptions={divisionOptions}
           defaultDivisionId={defaultDivisionId}
           perms={perms}
           actions={actions}
+          verification={verification}
           onClose={() => go({})}
           onDone={() => !fixture && router.refresh()}
         />
@@ -172,27 +180,28 @@ export function SuppliersScreen({
 }
 
 function SupplierDrawer({
-  x, variants, delPreview, countries, divisionOptions, defaultDivisionId, perms, actions, onClose, onDone,
+  x, variants, delPreview, pendingVerif = null, countries, divisionOptions, defaultDivisionId, perms, actions, verification, onClose, onDone,
 }: {
-  x: SupplierRow | null; variants: Variant[]; delPreview: DelPreview | null; countries: [string, string][];
+  x: SupplierRow | null; variants: Variant[]; delPreview: DelPreview | null; pendingVerif?: SupplierVerifPending | null; countries: [string, string][];
   divisionOptions?: SupplierDivisionOption[]; defaultDivisionId?: string;
-  perms: SuppliersPerms; actions: SuppliersActions; onClose: () => void; onDone: () => void;
+  perms: SuppliersPerms; actions: SuppliersActions; verification?: SupplierVerificationActions; onClose: () => void; onDone: () => void;
 }) {
   const isNew = !x;
   const canSave = isNew ? perms.canCreate : perms.canEdit;
   const [tab, setTab] = useState('details');
   const [f, setF] = useState({
     legal_name: x?.legal_name ?? '', country: x?.country ?? '', city: x?.city ?? '', supplier_type: x?.supplier_type ?? 'Manufacturer', main_categories: x?.main_categories ?? '',
-    contact_name: x?.contact_name ?? '', contact_email: x?.contact_email ?? '', contact_phone: x?.contact_phone ?? '', verified: !!x?.verified,
+    contact_name: x?.contact_name ?? '', contact_email: x?.contact_email ?? '', contact_phone: x?.contact_phone ?? '',
     division_id: x?.division_id ?? defaultDivisionId ?? divisionOptions?.find((d) => d.code === 'SRC')?.id ?? divisionOptions?.[0]?.id ?? '',
   });
   const [err, setErr] = useState<string | null>(null);
   const [confirmCode, setConfirmCode] = useState('');
   const save = useRun(onDone);
   const sw = useRun(onDone);
+  const ver = useRun(onDone);
   const danger = useRun(onDone);
   const c = useConfirm();
-  const set = (k: keyof typeof f, v: string | boolean) => setF({ ...f, [k]: v });
+  const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v });
   const submit = () => {
     const bad = validateSupplier(f);
     setErr(bad);
@@ -201,7 +210,6 @@ function SupplierDrawer({
     if (x) fd.set('id', x.id);
     (['legal_name', 'country', 'city', 'supplier_type', 'main_categories', 'contact_name', 'contact_email', 'contact_phone'] as const).forEach((k) => fd.set(k, String(f[k])));
     if (f.division_id) fd.set('division_id', f.division_id);
-    if (f.verified) fd.set('verified', 'on');
     save.run(() => (x ? actions.update(null, fd) : actions.create(null, fd)), x ? 'Supplier saved' : 'Supplier created');
   };
   const ro = !canSave;
@@ -231,7 +239,27 @@ function SupplierDrawer({
         <Field label="Contact phone"><Input value={f.contact_phone} onChange={(e) => set('contact_phone', e.target.value)} disabled={ro} maxLength={40} /></Field>
       </div>
       <Field label="Contact email"><Input type="email" value={f.contact_email} onChange={(e) => set('contact_email', e.target.value)} disabled={ro} /></Field>
-      <label className="inline-flex items-center gap-2 text-ods-small"><input type="checkbox" className="size-4" checked={f.verified} onChange={(e) => set('verified', e.target.checked)} disabled={ro} /> Verified supplier (badge shown to buyers)</label>
+      <div className="rounded-ods-control border border-ods-line px-3 py-2 text-ods-small">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>Verification: <b>{x?.verified ? 'Verified (two-person approved)' : 'Not verified'}</b></span>
+          {x && !x.verified && verification && (perms.canEdit || perms.canApprove) ? (
+            !pendingVerif ? (
+              <Button size="sm" variant="secondary" loading={ver.pending} onClick={() => c.open({ title: `Request verification for ${x.code}?`, text: 'Two distinct staff must verify a supplier. A colleague with Suppliers approve permission must give the second approval.', confirmLabel: 'Request verification', onYes: () => ver.run(() => verification.request(x.id)) })}>Request verification</Button>
+            ) : pendingVerif.requested_by === perms.userId ? (
+              <PillView p={{ label: 'Waiting for 2nd approver', tone: 'warning' }} />
+            ) : perms.canApprove ? (
+              <span className="flex items-center gap-2">
+                <Button size="sm" loading={ver.pending} onClick={() => c.open({ title: `Verify ${x.code}?`, text: 'Buyers will see the Verified factory badge.', confirmLabel: 'Approve verification', onYes: () => ver.run(() => verification.decide(x.id, true)) })}>Approve</Button>
+                <Button size="sm" variant="secondary" loading={ver.pending} onClick={() => ver.run(() => verification.decide(x.id, false, 'Rejected in Suppliers drawer'))}>Reject</Button>
+              </span>
+            ) : (
+              <PillView p={{ label: 'Waiting for approver', tone: 'warning' }} />
+            )
+          ) : null}
+        </div>
+        {!x ? <p className="m-0 mt-1 text-ods-slate">New suppliers start unverified; two staff members approve verification after creation.</p> : null}
+        <RunMsg msg={ver.msg} />
+      </div>
       {err ? <Note tone="danger" role="alert">{err}</Note> : null}
       <RunMsg msg={save.msg} testId="supplier-msg" />
       {ro ? <p className="m-0 text-ods-small text-ods-slate">View only. Editing needs the Suppliers edit permission.</p> : null}

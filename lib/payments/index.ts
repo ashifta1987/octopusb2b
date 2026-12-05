@@ -39,7 +39,7 @@ export function getPaymentProviderAdapter(name: PaymentProviderName): PaymentPro
     case 'airwallex':
       return airwallexProviderAdapter;
     case 'mock':
-      if (process.env.APP_ENVIRONMENT !== 'staging') {
+      if (process.env.APP_ENVIRONMENT !== 'staging' || process.env.VERCEL_ENV === 'production') {
         throw new Error('MOCK_PROVIDER_REQUIRES_STAGING_ENV');
       }
       return mockProviderAdapter;
@@ -57,7 +57,7 @@ export function getPaymentProviderAdapter(name: PaymentProviderName): PaymentPro
 export function resolveActiveOnlineProvider(
   rows: PaymentProviderSettingRow[] | null | undefined,
 ): PaymentProviderSettingRow | null {
-  const isStagingEnv = process.env.APP_ENVIRONMENT === 'staging';
+  const isStagingEnv = process.env.APP_ENVIRONMENT === 'staging' && process.env.VERCEL_ENV !== 'production';
   for (const r of rows ?? []) {
     if (!r.enabled) continue;
     if (r.provider === 'mock') {

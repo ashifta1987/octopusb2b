@@ -101,7 +101,7 @@ export default async function WalletAdminPage() {
       </div>
 
       <div id="credit" className="scroll-mt-6">
-      <Card className="mb-6" title="Credit facility" action={<span className="text-xs text-muted">Wallets may go below zero down to the credit limit · {s.isAdmin ? 'Admin can edit' : 'Admin only'}</span>}>
+      <Card className="mb-6" title="Credit facility (retired)" action={<span className="text-xs text-muted">Wallet overdraft credit is retired · use Finance › Credit terms</span>}>
         <div className="px-6 pb-2 grid gap-6 lg:grid-cols-[1fr_1.6fr]">
           <div>
             <h3 className="font-semibold mb-1">Default limit</h3>

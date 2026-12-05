@@ -35,7 +35,10 @@ const one = async (q, p) => (await db.query(q, p)).rows[0];
 const all = async (q, p) => (await db.query(q, p)).rows;
 const as = async (uid, aal = 'aal1') => {
   await db.query('reset role');
-  await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: uid, role: 'authenticated', aal })]);
+  const ts = Math.floor(Date.now() / 1000);
+  await db.query(`select set_config('request.jwt.claims', $1, true)`, [
+    JSON.stringify({ sub: uid, role: 'authenticated', aal, amr: [{ method: aal === 'aal2' ? 'totp' : 'password', timestamp: ts }] }),
+  ]);
   await db.query('set local role authenticated');
 };
 const tryq = async (q, p) => {

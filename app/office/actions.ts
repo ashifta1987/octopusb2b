@@ -8,6 +8,8 @@ import { getCarrier, type RateQuote } from '@/lib/adapters';
 import { toCents, money, mapDbError } from '@/lib/format';
 import { ddpShipmentGateError, isOrderBlIncoterm, validateOrderBl } from '@/lib/orders/gates';
 import { actionSession, fail, ok, type Result } from '@/components/backoffice/server-utils';
+import { markStaffApprovalExecuted, requestStaffApproval, staffApprovalReady } from '@/lib/office/approvals';
+import { runTwoPersonPayment } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import { kycMessageRequired, kycMessageRequiredText } from '@/lib/kyc-message';
 import { B2B_SHIPMENTS_PATH } from '@/lib/warehouse-retire';
 
@@ -253,10 +255,26 @@ export async function recordPayment(orderId: string, fd: FormData): Promise<Resu
   const cents = toCents(p.data.amount);
   if (!Number.isFinite(cents) || cents <= 0) return fail('Amount must be greater than 0.');
   const sb = await createClient();
-  const { error } = await sb.rpc('record_payment', { p_order: orderId, p_amount: cents, p_method: p.data.method, p_reference: p.data.reference, p_provider_event: null });
-  if (error) return fail(error);
+  const { data: o } = await sb.from('orders').select('id, code, org_id, currency').eq('id', orderId).maybeSingle();
+  if (!o) return fail('Order not found.');
+  const currency = String(o.currency ?? 'USD').trim() || 'USD';
+  const outcome = await runTwoPersonPayment({
+    ready: () => staffApprovalReady({ kind: 'payment', refType: 'order', refId: orderId, amountMinor: cents }),
+    request: () => requestStaffApproval({
+      kind: 'payment', amountMinor: cents, currency, refType: 'order', refId: orderId, orgId: o.org_id as string | null,
+      reason: `Record payment on order ${o.code ?? orderId} · bank reference ${p.data.reference}`,
+      details: { order_id: orderId, order_code: o.code ?? null, method: p.data.method, reference: p.data.reference, amount_minor: cents },
+    }),
+    execute: async () => {
+      const { error } = await sb.rpc('record_payment', { p_order: orderId, p_amount: cents, p_method: p.data.method, p_reference: p.data.reference, p_provider_event: null });
+      return error ? { ok: false, error: error.message } : { ok: true, message: 'Payment recorded' };
+    },
+    markExecuted: (a) => markStaffApprovalExecuted(a),
+  });
   revalidatePath(`/office/orders/${orderId}`); revalidatePath('/office/orders'); revalidatePath(B2B_SHIPMENTS_PATH);
-  return ok(undefined, 'Payment recorded');
+  if (outcome.kind === 'saved') return ok(undefined, outcome.message);
+  if (outcome.kind === 'step-up') return fail('STEP_UP_REQUIRED');
+  return fail(outcome.message);
 }
 
 /* ───────── B2B shipping (YunExpress via CarrierAdapter) — Warehouse OS › B2B shipments (W7) ─────────

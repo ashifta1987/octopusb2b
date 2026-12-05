@@ -152,14 +152,13 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
                 </div>
               ) : t === 'credit' ? (
                 <div className="flex flex-col gap-3" data-testid="wallet-credit">
+                  <Note tone="info">Wallet overdraft credit is retired. Wallets spend real funds only; Net credit terms live under <a href="/admin/finance/credit" className="font-semibold underline">Finance › Credit terms</a> with two-person approval.</Note>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="m-0 text-ods-small text-ods-slate">
-                      Wallets may go below zero down to the credit limit. Default: <b className="text-ods-text">{fmtMinor(Number(d?.creditDefault.amount_minor ?? 0), d?.creditDefault.currency ?? d?.platformCurrency)}</b>
-                      {d?.creditDefault.verified_only !== false ? ' (KYC-verified only)' : ''} · credit used now <b className="text-ods-text">{fmtMinor(d?.creditUsedMinor ?? 0, d?.platformCurrency)}</b>
+                      Default limit: <b className="text-ods-text">{fmtMinor(0, d?.platformCurrency)}</b> (retired) · negative wallet balances shown below: <b className="text-ods-text">{fmtMinor(d?.creditUsedMinor ?? 0, d?.platformCurrency)}</b>
                     </p>
-                    <Button variant="secondary" iconStart={Pencil} onClick={() => setCreditOpen(true)} disabled={!perms.isAdmin} disabledReason={!perms.isAdmin ? 'Admin only.' : undefined} data-testid="edit-credit">Edit limits</Button>
+                    <Button variant="secondary" iconStart={Pencil} onClick={() => setCreditOpen(true)} disabled={!perms.isAdmin} disabledReason={!perms.isAdmin ? 'Admin only.' : undefined} data-testid="edit-credit">Clear legacy limits</Button>
                   </div>
-                  {d?.creditDefault.currency && d.creditDefault.currency !== d.platformCurrency ? <Note tone="warning">The default is in {d.creditDefault.currency} but the platform bills in {d.platformCurrency}, so it does not apply. Save it in {d.platformCurrency}.</Note> : null}
                   <OctopusDataGrid<CreditRow> label="Wallet credit" data-testid="wallet-credit-grid" rows={d?.credit ?? []} columns={creditCols} getRowId={(r) => r.org_id} error={d?.credit === null ? 'We couldn’t load the credit facility. Try again.' : undefined} emptyTitle="No customers yet" headingLevel={2} searchPlaceholder="Search customer" pagination />
                 </div>
               ) : t === 'topups' ? (

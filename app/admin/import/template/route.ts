@@ -1,4 +1,5 @@
 import { getSession, can } from '@/lib/auth';
+import { isRestrictedDistributor } from '@/lib/distributor/access-rules';
 import { createAdminClient } from '@/lib/supabase/server';
 import { buildTemplate } from '@/lib/import/template';
 import { exportSupplierWorkbookData } from '@/lib/import/export';
@@ -9,12 +10,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Bulk-import workbook download (ADDON-29).
  * ?kind=blank[&supplier=<uuid>]  → empty 20-column template (Supplier sheet pre-filled when a supplier is chosen)
  * ?kind=prefilled&supplier=<uuid> → that supplier's current products, ready to edit and re-upload.
- * Requires products:edit.
+ * Requires products:edit on an AAL2 unrestricted staff session (blocks distributors).
  */
 export async function GET(req: Request) {
   const s = await getSession();
   if (!s) return new Response('Unauthorized', { status: 401 });
-  if (!can(s, 'products', 'edit')) return new Response('Forbidden', { status: 403 });
+  if (!s.isStaff || s.aal !== 'aal2' || !can(s, 'products', 'edit') || isRestrictedDistributor(s)) {
+    return new Response('Forbidden', { status: 403 });
+  }
   const url = new URL(req.url);
   const kind = url.searchParams.get('kind') === 'prefilled' ? 'prefilled' : 'blank';
   const supplierId = url.searchParams.get('supplier') || '';

@@ -194,7 +194,11 @@ await test('wallet cannot go below its credit limit', async () => {
   );
   const over = await q(
     `select la.code, la.org_id, la.currency, sum(le.credit_cents - le.debit_cents) bal from ledger_entries le join ledger_accounts la on la.id = le.account_id
-     where la.code like 'wallet:%' group by la.code, la.org_id, la.currency
+     where la.code like 'wallet:%'
+     -- Phase 0A (314, FIN-007): legacy overdraft is retired (credit limit 0). Seed organisations keep their historic negative
+     -- balances from the retired overdraft (data is never rewritten by a migration); every other wallet must hold.
+       and not coalesce((select o.is_seed from organizations o where o.id = la.org_id), false)
+     group by la.code, la.org_id, la.currency
      having sum(le.credit_cents - le.debit_cents) < -wallet_credit_limit(la.org_id, la.currency)`,
   );
   assert(over.rows.length === 0, `${over.rows.length} wallet(s) below their credit limit`);
@@ -285,6 +289,16 @@ await test('API RPCs: explicit org, cross-org quote rejected, order created (ser
       [rfqSeed.id, sup.id],
     );
   }
+  const walletOn = (await one(`select setting_bool('wallet_enabled') v`)).v;
+  if (walletOn && Number((await one(`select wallet_available($1) a`, [buyerOrg])).a) < 5000) {
+    await q(
+      `select post_journal('RLS API test topup', jsonb_build_array(
+         jsonb_build_object('account', cash_account('USD'), 'debit', 50000, 'credit', 0),
+         jsonb_build_object('account', wallet_account($1, 'USD'), 'debit', 0, 'credit', 50000, 'org', $1)
+       ), 'rls-api-topup-' || gen_random_uuid(), 'topup', 'organization', $1)`,
+      [buyerOrg],
+    );
+  }
   await q(`select set_config('request.jwt.claims', '{"role":"service_role"}', true)`);
   await q('set local role service_role');
   const before = Number((await one('select wallet_balance($1) b', [buyerOrg])).b);
@@ -292,7 +306,6 @@ await test('API RPCs: explicit org, cross-org quote rejected, order created (ser
   const rfq = await one('select org_id, status, fee_minor from rfqs where id = $1', [rfqId]);
   assert(rfq.org_id === buyerOrg && rfq.status === 'submitted', 'RFQ not created for the given org');
   const after = Number((await one('select wallet_balance($1) b', [buyerOrg])).b);
-  const walletOn = (await one(`select setting_bool('wallet_enabled') v`)).v;
   if (walletOn) assert(before - after === Number(rfq.fee_minor), `wallet charged ${before - after}, fee ${rfq.fee_minor}`);
   const ev = await one(`select count(*)::int n from outbox_events where aggregate_id = $1 and event_type = 'rfq.submitted'`, [rfqId]);
   assert(ev.n === 1, 'rfq.submitted outbox event missing');

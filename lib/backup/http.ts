@@ -15,7 +15,7 @@ export function fail(error: string, status = 400, extra: Record<string, unknown>
 export async function gate(action: string): Promise<{ session: Session } | { response: Response }> {
   const session = await getSession();
   if (!session) return { response: fail('UNAUTHORIZED', 401) };
-  if (!can(session, 'backups', action)) return { response: fail('FORBIDDEN', 403) };
+  if (!session.isStaff || session.aal !== 'aal2' || !can(session, 'backups', action)) return { response: fail('FORBIDDEN', 403) };
   return { session };
 }
 

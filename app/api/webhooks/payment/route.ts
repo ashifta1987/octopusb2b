@@ -5,13 +5,15 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { sha256, traceLog } from '@/lib/trace';
 
 /**
- * POST /api/webhooks/payment — payment partner webhook (SPEC §7, P5).
- * The adapter verifies the signature (PAYMENT_WEBHOOK_SECRET / WEBHOOK_SIGNING_SECRET).
- * `topup.succeeded` → finds the pending wallet_topups row by reference (or id) and calls confirm_topup, which posts the
- * ledger credit. Idempotent by provider event id (journal idempotency key `topup-evt:<id>`; credited top-ups no-op).
- * Order payments (`payment.succeeded`) are matched by Finance in the back office for now (logged, acknowledged).
+ * POST /api/webhooks/payment — legacy staging-only payment partner webhook (SPEC §7, P5).
+ * Refused with 404 whenever APP_ENVIRONMENT !== 'staging' or VERCEL_ENV === 'production'.
+ * Verifies the signature with dedicated PAYMENT_WEBHOOK_SECRET (never falls back to WEBHOOK_SIGNING_SECRET).
+ * `topup.succeeded` → requires mandatory positive amount matching wallet_topups.amount_cents and calls confirm_topup.
  */
 export async function POST(req: Request) {
+  if (process.env.APP_ENVIRONMENT !== 'staging' || process.env.VERCEL_ENV === 'production') {
+    return problem(404, 'NOT_FOUND', 'Not found.');
+  }
   const raw = await req.text();
   const sb = createAdminClient();
   const t0 = Date.now();
@@ -22,6 +24,13 @@ export async function POST(req: Request) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     traceLog('warn', 'payment_webhook_rejected', { reason: msg });
+    if (msg === 'Not available') {
+      return problem(404, 'NOT_FOUND', 'Not found.');
+    }
+    if (msg === 'NOT_CONFIGURED') {
+      await sb.from('integration_logs').insert({ integration_code: 'payment', direction: 'in', status: 503, summary: 'webhook secret not configured (PAYMENT_WEBHOOK_SECRET missing)', endpoint, request_sha: sha256(raw), duration_ms: Date.now() - t0 });
+      return problem(503, 'NOT_CONFIGURED', 'Payment webhook secret is not configured.');
+    }
     await sb.from('integration_logs').insert({ integration_code: 'payment', direction: 'in', status: msg === 'BAD_SIGNATURE' ? 401 : 400, summary: `webhook rejected: ${msg} (hmac ${msg === 'BAD_SIGNATURE' ? 'failed' : 'ok'})`.slice(0, 500), endpoint, request_sha: sha256(raw), duration_ms: Date.now() - t0 });
     return msg === 'BAD_SIGNATURE' ? problem(401, 'BAD_SIGNATURE', 'Invalid or expired signature.') : problem(400, 'INVALID_PAYLOAD', 'Could not parse webhook.');
   }
@@ -55,7 +64,11 @@ export async function POST(req: Request) {
       results.push({ event: ev.providerEventId, outcome: 'already_credited' });
       continue;
     }
-    if (ev.amountCents && Number(ev.amountCents) !== Number(topup.amount_cents)) {
+    if (typeof ev.amountCents !== 'number' || !Number.isFinite(ev.amountCents) || ev.amountCents <= 0) {
+      results.push({ event: ev.providerEventId, outcome: 'amount_missing' });
+      continue;
+    }
+    if (Number(ev.amountCents) !== Number(topup.amount_cents)) {
       results.push({ event: ev.providerEventId, outcome: 'amount_mismatch' });
       continue;
     }

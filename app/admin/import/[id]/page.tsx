@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
+import { isRestrictedDistributor } from '@/lib/distributor/access-rules';
 import { createClient } from '@/lib/supabase/server';
 import { portalProducts } from '@/components/backoffice/hidden-columns';
 import { Card, PageHeader, Notice, StatusBadge, Table, Stat } from '@/components/ui';
@@ -19,6 +20,7 @@ const TABLES: [keyof ImportDiff, string][] = [['suppliers', 'Suppliers'], ['prod
 export default async function ImportRunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await requireStaff('products', 'edit', `/admin/import/${id}`);
+  if (isRestrictedDistributor(s)) redirect('/forbidden');
   const sb = await createClient();
   const { data: run } = await sb.from('import_runs').select('*').eq('id', id).maybeSingle();
   if (!run) notFound();

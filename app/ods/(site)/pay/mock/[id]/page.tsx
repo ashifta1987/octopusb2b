@@ -11,7 +11,7 @@ import { Container } from '../../../_components/blocks';
 import { OdsMockCheckoutClient } from './_components/mock-checkout-client';
 
 async function MockCheckoutContent({ params }: { params: Promise<{ id: string }> }) {
-  if (process.env.APP_ENVIRONMENT !== 'staging') {
+  if (process.env.APP_ENVIRONMENT !== 'staging' || process.env.VERCEL_ENV === 'production') {
     notFound();
   }
   const { id } = await params;

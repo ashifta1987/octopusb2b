@@ -20,6 +20,7 @@ import { CANCELLABLE, dueNow, nowMs } from '@/components/account/order-utils';
 import { DOC_TYPE_LABEL, CUSTOMER_DOC_TYPES, UUID_RE, dateText, isCustomerDocType, moneyText } from './commerce-format';
 import { docStatusName } from '../../invoices/_lib/invoice-logic';
 import {
+  computeOrderPayState,
   currentStepIndex,
   holdStatusName,
   isDisputed,
@@ -119,7 +120,7 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
     safe(sb.from('shipments').select('id, code, order_id, store_order_id, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at').eq('order_id', id).order('created_at', { ascending: false })),
     safe(sb.from('proforma_invoices').select('number').eq('order_id', id).maybeSingle()),
     o.division_id ? safe(sb.from('divisions').select('code').eq('id', o.division_id).maybeSingle()) : Promise.resolve(null),
-    safe(sb.from('escrow_holds').select('id, amount_cents, released_cents, refunded_cents, currency, release_rule, milestone_label, status, dispute_reason').eq('order_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()),
+    safe(sb.from('escrow_holds').select('id, amount_cents, released_cents, refunded_cents, currency, release_rule, milestone_label, status, dispute_reason, created_at').eq('order_id', id).order('created_at', { ascending: false })),
     safe(sb.from('credit_reservations').select('id, status, net_days, invoice_trigger, amount_cents').eq('order_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()),
     safe(sb.from('payment_provider_settings').select('provider, display_name, enabled, methods, priority, legal_entity_id, fee_mode, fee_bp, fee_fixed_cents').eq('enabled', true).order('priority', { ascending: true })),
     safe(sb.from('payments').select('id, purpose, method, amount_cents, currency, reference, status, created_at, confirmed_at').eq('order_id', id).order('created_at')),
@@ -150,7 +151,10 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
 
   // ── payment panel (today's data; the buttons call today's actions) ──
   let payment: OrderPaymentPanelVM | null = null;
-  const showPayment = raw !== 'cancelled' && (!!due || depositLeft > 0 || !!holdRow || !!resRow);
+  const holds = ((holdRow ?? []) as unknown) as { id: string; amount_cents: number; released_cents: number; refunded_cents: number; currency: string; milestone_label: string; status: string; dispute_reason: string | null }[];
+  const activeHolds = holds.filter((x) => ['held', 'partially_released', 'disputed'].includes(x.status) && Number(x.amount_cents) - Number(x.released_cents) - Number(x.refunded_cents) > 0);
+  const activeHeldCents = activeHolds.reduce((s, x) => s + Math.max(0, Number(x.amount_cents) - Number(x.released_cents) - Number(x.refunded_cents)), 0);
+  const showPayment = raw !== 'cancelled' && (!!due || depositLeft > 0 || activeHolds.length > 0 || holds.length > 0 || !!resRow);
   try {
     const { data: optionRows } = await sb
       .from('payment_option_settings')
@@ -159,8 +163,8 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
     const provider = resolveActiveOnlineProvider(((providerRows ?? []) as unknown) as PaymentProviderSettingRow[]);
     const acct = await getCompanyBankAccount(cur);
     const bankBlock = content.blocks['payment.bank_details'] ?? content.blocks['bank.details'] ?? null;
-    const h = holdRow as { id: string; amount_cents: number; released_cents: number; refunded_cents: number; currency: string; milestone_label: string; status: string; dispute_reason: string | null } | null;
-    const held = h ? Number(h.amount_cents) - Number(h.released_cents) - Number(h.refunded_cents) : 0;
+    const h = activeHolds[0] ?? holds[0] ?? null;
+    const held = h ? activeHeldCents || Math.max(0, Number(h.amount_cents) - Number(h.released_cents) - Number(h.refunded_cents)) : 0;
     const hold: OrderHoldVM | null = h
       ? {
           id: h.id,
@@ -174,20 +178,26 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
         }
       : null;
     const r = resRow as { status: string; net_days: number; invoice_trigger: string; amount_cents: number } | null;
-    const amountCents = due?.amount ?? (depositLeft > 0 ? Math.max(0, balanceCents) : 0);
+    const payState = computeOrderPayState({
+      due,
+      totalCents: money.total_cents,
+      paidCents: money.paid_cents,
+      activeHeldCents,
+    });
+    const amountCents = payState.amountToPay;
     const options = ((optionRows ?? []) as unknown) as OptionRow[];
     const credit = (creditData as CreditStatusLike | null) ?? null;
-    const later = payLaterChoice({ amountCents, options, credit, hasHold: !!hold, reservationReserved: r?.status === 'reserved', cancelled: raw === 'cancelled' });
+    const later = payLaterChoice({ amountCents, options, credit, hasHold: payState.blockingHold, reservationReserved: r?.status === 'reserved', cancelled: raw === 'cancelled' });
     payment = {
       service,
       currencyCode: (cur as 'USD' | 'CNY' | 'HKD') ?? 'USD',
       amountCents,
       duePurpose: due?.purpose ?? null,
       choices: paymentChoices({
-        dueAmount: due?.amount ?? null,
+        dueAmount: amountCents > 0 ? amountCents : null,
         amountCents,
         walletEnabled: Boolean(settings.wallet_enabled),
-        hasHold: !!hold,
+        hasHold: payState.blockingHold,
         hasReservation: !!r,
         options,
         hasProvider: !!provider,
@@ -201,6 +211,7 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
       providerName: provider?.display_name ?? null,
       providerSurcharge: provider?.fee_mode === 'surcharge',
       hold,
+      blockingHold: payState.blockingHold,
       payLater:
         later.show && credit
           ? {

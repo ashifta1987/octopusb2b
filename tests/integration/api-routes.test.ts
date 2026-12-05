@@ -312,7 +312,10 @@ describe('cron + incoming webhooks', () => {
     const { POST } = await import('@/app/api/webhooks/yunexpress/route');
     const body = JSON.stringify({ events: [{ id: 'vitest-' + Date.now(), tracking_no: 'NO-SUCH-TRACKING', status: 'in_transit', description: 'x', time: new Date().toISOString() }] });
     expect((await POST(new Request(BASE, { method: 'POST', body, headers: { 'Octopus-Signature': 't=1,v1=bad' } }))).status).toBe(401);
-    const secret = process.env.YUNEXPRESS_WEBHOOK_SECRET || process.env.WEBHOOK_SIGNING_SECRET!;
+    if (process.env.WEBHOOK_SIGNING_SECRET && process.env.WEBHOOK_SIGNING_SECRET !== process.env.YUNEXPRESS_WEBHOOK_SECRET) {
+      expect((await POST(new Request(BASE, { method: 'POST', body, headers: { 'Octopus-Signature': signPayload(body, process.env.WEBHOOK_SIGNING_SECRET) } }))).status).toBe(401);
+    }
+    const secret = process.env.YUNEXPRESS_WEBHOOK_SECRET!;
     const r = await POST(new Request(BASE, { method: 'POST', body, headers: { 'Octopus-Signature': signPayload(body, secret) } }));
     expect(r.status).toBe(200);
     expect((await r.json()).unknown).toEqual(['NO-SUCH-TRACKING']);
@@ -321,7 +324,10 @@ describe('cron + incoming webhooks', () => {
     const { POST } = await import('@/app/api/webhooks/payment/route');
     const body = JSON.stringify({ id: 'evt_vitest_' + Date.now(), type: 'topup.succeeded', data: { reference: 'NO-SUCH-REF', amount: 100 } });
     expect((await POST(new Request(BASE, { method: 'POST', body, headers: { 'Octopus-Signature': 't=1,v1=bad' } }))).status).toBe(401);
-    const secret = process.env.PAYMENT_WEBHOOK_SECRET || process.env.WEBHOOK_SIGNING_SECRET!;
+    if (process.env.WEBHOOK_SIGNING_SECRET && process.env.WEBHOOK_SIGNING_SECRET !== process.env.PAYMENT_WEBHOOK_SECRET) {
+      expect((await POST(new Request(BASE, { method: 'POST', body, headers: { 'Octopus-Signature': signPayload(body, process.env.WEBHOOK_SIGNING_SECRET) } }))).status).toBe(401);
+    }
+    const secret = process.env.PAYMENT_WEBHOOK_SECRET!;
     const r = await POST(new Request(BASE, { method: 'POST', body, headers: { 'Octopus-Signature': signPayload(body, secret) } }));
     expect(r.status).toBe(200);
     expect((await r.json()).results[0].outcome).toBe('unmatched');
