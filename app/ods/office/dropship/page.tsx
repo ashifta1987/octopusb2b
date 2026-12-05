@@ -1,6 +1,7 @@
 // ODS T9 · /office/dropship (Dropship products & HS review, Part 7.6). Replaces T8 re-export.
 // Same guard (requireDropshipStaff(false)), same reads, same Support (!canSeeCosts) white-label stripping, same bulkArchiveDropshipProducts action.
 import { Suspense } from 'react';
+import { QuoteReadinessNotice } from '@/components/backoffice/quote-readiness-notice';
 import { Skeleton } from '@octopus/ui/components/states';
 import { requireDropshipStaff } from '@/lib/dropship-staff';
 import { dropshipSettings } from '@/lib/dropship';
@@ -30,6 +31,7 @@ type ItemMasterRow = {
 export default function OdsDropshipCatalogPage({ searchParams }: { searchParams: Promise<SP> }) {
   return (
     <Suspense fallback={<Skeleton lines={6} label="Loading Dropshipping catalogue…" />}>
+      <QuoteReadinessNotice />
       <Content searchParams={searchParams} />
     </Suspense>
   );

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { QuoteReadinessNotice } from '@/components/backoffice/quote-readiness-notice';
 import Link from 'next/link';
 import { requireDropshipStaff } from '@/lib/dropship-staff';
 import { dropshipSettings } from '@/lib/dropship';
@@ -68,6 +69,7 @@ function hsSourceLabel(src: string | null): string {
 export default function Page({ searchParams }: { searchParams: Promise<SP> }) {
   return (
     <Suspense fallback={<div className="card p-6 text-ink" role="status">Loading Dropshipping catalogue…</div>}>
+      <QuoteReadinessNotice />
       <StaffDropshipList searchParams={searchParams} />
     </Suspense>
   );

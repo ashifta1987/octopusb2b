@@ -191,7 +191,7 @@ export function CatalogReviewPanel({
             <ul className="m-0 mt-2 list-none space-y-1.5 p-0 text-ods-small">
               {checklist.checks.map((c) => (
                 <li key={c.key} className="flex flex-wrap items-center gap-2">
-                  <StatusPill tone={!c.ok ? 'danger' : c.warn ? 'warning' : 'success'}>{!c.ok ? 'Missing' : c.warn ? 'Optional' : 'Done'}</StatusPill>
+                  <StatusPill tone={c.ok ? 'success' : 'danger'}>{c.ok ? 'Done' : 'Missing'}</StatusPill>
                   <span>{c.label}</span>
                 </li>
               ))}

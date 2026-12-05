@@ -123,8 +123,8 @@ export type PublishChecklistResult = {
   ready: boolean;
   blockers: string[];
   warnings: string[];
-  /** 304: `warn` marks a non-blocking item (Octopus shipping routes) that is worth fixing */
-  checks: { key: string; ok: boolean; warn?: boolean; label: string }[];
+  /** 307: exactly five product checks — content_images, brand_review, supplier_verified, physical_data, hs_verified */
+  checks: { key: string; ok: boolean; label: string }[];
 };
 
 const VariantInputSchema = z.object({

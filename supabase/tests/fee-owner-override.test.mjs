@@ -91,8 +91,9 @@ try {
   ok(aud && aud.action === 'fee_version.override_approval' && aud.details?.approval_kind === 'owner_override',
     `audit log: "${aud?.action}" — distinct from a normal approval ("fee_version.activated")`);
   const blockedAfter = await one(`select get_dropship_publish_checklist(p.id)::text c from dropship_products p order by p.created_at limit 1`);
-  ok(/No active processing fee schedule/i.test(blockedBefore.c) && !/No active processing fee schedule/i.test(blockedAfter.c),
-    'with an active version the "No active processing fee schedule" blocker clears');
+  // 307: the fee schedule is no longer a publish check (Warehousing); orders refuse with NO_FEE_VERSION instead
+  ok(!/processing fee schedule/i.test(blockedBefore.c) && !/processing fee schedule/i.test(blockedAfter.c),
+    'the fee schedule is not a publish blocker before or after activation (307)');
 
   // a normal second-person approval stays distinguishable
   await as(ownerU);

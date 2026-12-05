@@ -217,9 +217,8 @@ try {
   ok(
     chkBeforeHs.ready === false
       && chkBeforeHs.blockers.some((b) => /HS code not checked/i.test(b))
-      && !chkBeforeHs.blockers.some((b) => /route|rate|duty/i.test(b))
-      && chkBeforeHs.warnings.some((w) => /No Octopus shipping route yet/i.test(w)),
-    'Correction 7 (304): checklist blocks when HS code is unverified; 0 active routes is a warning, not a blocker',
+      && !JSON.stringify([chkBeforeHs.blockers, chkBeforeHs.warnings, chkBeforeHs.checks]).match(/route|rate card|duty/i),
+    'Correction 7 (307): checklist blocks when HS code is unverified; routes are not a product check at all',
   );
 
   // Verify HS code, add AE DDP route + CA DDP route (CA has NO duty_rate_entries!) -> blocked ONLY by CA DDP duty!

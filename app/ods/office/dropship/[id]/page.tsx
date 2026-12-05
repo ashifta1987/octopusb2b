@@ -1,6 +1,7 @@
 // ODS T9 · /office/dropship/[id] (Edit Dropshipping product, StaffProductEdit.html). Replaces T8 re-export.
 // Same guard (requireDropshipStaff(false)), same reads, same Support (!canSeeCosts) white-label stripping, same DropshipProductForm.
 import { Suspense } from 'react';
+import { QuoteReadinessNotice } from '@/components/backoffice/quote-readiness-notice';
 import { notFound } from 'next/navigation';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
 import { Skeleton } from '@octopus/ui/components/states';
@@ -224,6 +225,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="grid min-w-0 gap-ods-gap">
+      <QuoteReadinessNotice productStatus={initial.status} />
       <KpiStrip
         variant="strip"
         label="Product record summary"

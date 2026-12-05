@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { QuoteReadinessNotice } from '@/components/backoffice/quote-readiness-notice';
 import { notFound } from 'next/navigation';
 import { requireDropshipStaff } from '@/lib/dropship-staff';
 import { dropshipSettings } from '@/lib/dropship';
@@ -406,6 +407,8 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
   };
 
   return (
+    <>
+    <QuoteReadinessNotice productStatus={initial.status} />
     <DropshipProductForm
       initial={initial}
       supplierProducts={supplierProducts}
@@ -420,5 +423,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       minMarginBp={cfg.minMarginBp}
       categoryMinMarginBp={cfg.categoryMinMarginBp}
     />
+    </>
   );
 }

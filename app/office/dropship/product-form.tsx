@@ -431,155 +431,56 @@ export function DropshipProductForm({
   // 305: duty entries are no longer used here (duty is never Octopus money); dutyEntries stays in the props for now
   void dutyEntries;
 
-  // Live client-side publish checklist (mirrors get_dropship_publish_checklist)
+  // Live client-side publish checklist — the same five product checks, keys, labels and blockers as
+  // get_dropship_publish_checklist (307), so the form shows what the server will decide while you edit. Nothing about
+  // fees, routes, rate cards or duty: those belong to Warehousing and Shipping, not to a product.
   const liveChecklist = useMemo(() => {
     const blockers: string[] = [];
-    const checks: { key: string; ok: boolean; warn?: boolean; label: string }[] = [];
+    const activeRoutes = routes.filter((r) => r.is_active);
 
-    const contentOk =
-      title.trim().length >= 3 && description.trim().length > 0 && images.length >= 1;
+    // 1. title, description, at least 1 image (and a variant)
     if (!title.trim()) blockers.push('Title is empty');
     if (!description.trim()) blockers.push('Description is empty');
     if (images.length < 1) blockers.push('Add at least 1 product image');
+    if (variants.length === 0) blockers.push('Add at least 1 product variant');
+    const contentOk = Boolean(title.trim()) && Boolean(description.trim()) && images.length >= 1 && variants.length > 0;
+
+    // 2. copied images reviewed for supplier branding
+    const copied = images.filter((u) => u in brandReview || unsavedCopies.includes(u)).length;
     const unreviewed = images.filter((u) => brandReview[u] || unsavedCopies.includes(u)).length;
     if (unreviewed) blockers.push('Auto-copied image not yet reviewed for supplier branding');
-    checks.push({
-      key: 'content_images',
-      ok: contentOk,
-      label: contentOk
-        ? `Title, description, ${images.length} ${images.length === 1 ? 'image' : 'images'}`
-        : images.length < 1
-          ? 'Title, description, at least 1 image required'
-          : 'Title and description required',
-    });
 
-    if (images.some((u) => u in brandReview || unsavedCopies.includes(u))) {
-      checks.push({
-        key: 'brand_review',
-        ok: unreviewed === 0,
-        label: unreviewed === 0 ? 'Copied images reviewed for supplier branding' : 'Auto-copied image not yet reviewed for supplier branding',
-      });
-    }
-
-    const hasLinkedSp =
-      sourceType === 'own_warehouse' ||
-      Boolean(defaultSpId) ||
-      variants.some((v) => Boolean(v.supplier_product_id));
+    // 3. supplier verified in Sourcing
+    const hasLinkedSp = sourceType === 'own_warehouse' || Boolean(defaultSpId) || variants.some((v) => Boolean(v.supplier_product_id));
     if (!hasLinkedSp) blockers.push('Supplier missing in Sourcing');
-    checks.push({
-      key: 'supplier_verified',
-      ok: hasLinkedSp,
-      label: hasLinkedSp ? 'Supplier verified in Sourcing' : 'Supplier missing in Sourcing',
-    });
 
-    const physOk =
-      Boolean(originCountry.trim()) &&
-      weightGNum > 0 &&
-      dimLNum > 0 &&
-      dimWNum > 0 &&
-      dimHNum > 0;
-    if (!physOk) blockers.push('Weight, box size, or country of origin missing');
-    checks.push({
-      key: 'physical_data',
-      ok: physOk,
-      label: physOk ? 'Weight, box size, origin' : 'Weight, box size, or origin missing',
-    });
+    // 4. weight, box size, origin (and a price from somewhere)
+    const physDataOk = Boolean(originCountry.trim()) && weightGNum > 0 && dimLNum > 0 && dimWNum > 0 && dimHNum > 0;
+    if (!physDataOk) blockers.push('Weight, box size, or country of origin missing');
+    const hasPrice = Boolean(productPriceCentsStr.trim()) || priceTiers.length > 0 || activeRoutes.length > 0;
+    if (!hasPrice) blockers.push('Set a product price');
+    const physOk = physDataOk && hasPrice;
 
+    // 5. HS code checked against the tariff
     const hsOk = Boolean(hsCode.trim()) && (hsVerified || hsAttested);
     if (!hsOk) blockers.push('HS code not checked');
-    checks.push({
-      key: 'hs_verified',
-      ok: hsOk,
-      label: hsOk ? 'HS code checked' : 'HS code not checked',
-    });
 
-    if (processingFeeCents == null) blockers.push('No active processing fee schedule');
-    checks.push({
-      key: 'fee_schedule',
-      ok: processingFeeCents != null,
-      label: processingFeeCents != null ? 'Processing fee schedule active' : 'No active processing fee schedule',
-    });
-    const activeRoutes = routes.filter((r) => r.is_active);
-    if (!productPriceCentsStr.trim() && priceTiers.length === 0 && activeRoutes.length === 0) blockers.push('Set a product price');
-
-    // 304: Octopus shipping routes never block publishing — what is missing is a warning (Octopus shipping is simply not
-    // offered there; Self ship still is for own-warehouse stock)
-    const routeIssues: string[] = [];
-    for (const rt of activeRoutes) {
-      const rc = rcByKey.get(`${rt.destination_country}:${rt.shipping_method}`);
-      if (!rc) {
-        routeIssues.push(`${rt.destination_country} (${rt.shipping_method}): no shipping rate set — Octopus shipping not offered there`);
-      } else if (
-        (hasBattery && !rc.allows_battery) ||
-        (hasLiquid && !rc.allows_liquid) ||
-        (hasMagnet && !rc.allows_magnet) ||
-        (hasPowder && !rc.allows_powder)
-      ) {
-        routeIssues.push(`${rt.destination_country} (${rt.shipping_method}): shipping lane does not allow restricted goods`);
-      }
-      // 305: no duty check — duty is never Octopus money (the carrier, or the buyer for DAP, handles it)
-    }
-    const warnings: string[] = [];
-    if (activeRoutes.length === 0) {
-      warnings.push(
-        fulfilmentType === 'fast_ship'
-          ? 'No Octopus shipping route yet — customers can only self ship (their courier collects from our warehouse)'
-          : 'No Octopus shipping route yet, and this product is not stocked in our warehouse, so customers can’t order it until a route with a rate card exists',
-      );
-    }
-    warnings.push(...routeIssues);
-    checks.push({
-      key: 'routes_ready',
-      ok: true,
-      warn: activeRoutes.length === 0 || routeIssues.length > 0,
-      label:
-        activeRoutes.length === 0
-          ? fulfilmentType === 'fast_ship'
-            ? 'Octopus shipping: no routes yet — self ship only'
-            : 'Octopus shipping: no routes yet'
-          : routeIssues.length > 0
-            ? `Octopus shipping: ${routeIssues[0]}`
-            : `Octopus shipping: ${activeRoutes.length} active ${activeRoutes.length === 1 ? 'route' : 'routes'}`,
-    });
-
-    if (flaggedImages.length > 0) {
-      warnings.push(`${flaggedImages.length} ${flaggedImages.length === 1 ? 'image' : 'images'} flagged`);
-    }
-    return {
-      ready: blockers.length === 0,
-      blockers,
-      checks,
-      warnings,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const checks: { key: string; ok: boolean; label: string }[] = [
+      { key: 'content_images', ok: contentOk, label: contentOk
+          ? `Title, description, ${images.length} ${images.length === 1 ? 'image' : 'images'}`
+          : variants.length === 0 && images.length >= 1 ? 'Add at least 1 product variant'
+          : images.length < 1 ? 'Title, description, at least 1 image required' : 'Title and description required' },
+      { key: 'brand_review', ok: unreviewed === 0, label: unreviewed > 0 ? 'Auto-copied image not yet reviewed for supplier branding'
+          : copied > 0 ? 'Copied images reviewed for supplier branding' : 'No copied images to review' },
+      { key: 'supplier_verified', ok: hasLinkedSp, label: hasLinkedSp ? 'Supplier verified in Sourcing' : 'Supplier not linked in Sourcing' },
+      { key: 'physical_data', ok: physOk, label: physOk ? 'Weight, box size, origin' : physDataOk && !hasPrice ? 'Set a product price' : 'Weight, box size, or origin missing' },
+      { key: 'hs_verified', ok: hsOk, label: hsOk ? 'HS code checked against the tariff' : 'HS code not checked' },
+    ];
+    const warnings = flaggedImages.length > 0 ? [`${flaggedImages.length} ${flaggedImages.length === 1 ? 'image' : 'images'} flagged`] : [];
+    return { ready: blockers.length === 0, blockers, checks, warnings };
   }, [
-    title,
-    description,
-    images,
-    sourceType,
-    defaultSpId,
-    variants,
-    originCountry,
-    weightGNum,
-    dimLNum,
-    dimWNum,
-    dimHNum,
-    hsCode,
-    hsVerified,
-    routes,
-    processingFeeCents,
-    rcByKey,
-    hasBattery,
-    hasLiquid,
-    hasMagnet,
-    hasPowder,
-    flaggedImages,
-    brandReview,
-    unsavedCopies,
-    hsAttested,
-    fulfilmentType,
-    productPriceCentsStr,
-    priceTiers,
+    title, description, images, sourceType, defaultSpId, variants, originCountry, weightGNum, dimLNum, dimWNum, dimHNum,
+    hsCode, hsVerified, routes, flaggedImages, brandReview, unsavedCopies, hsAttested, productPriceCentsStr, priceTiers,
   ]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2157,9 +2058,9 @@ export function DropshipProductForm({
             <ul className="list-none m-0 p-0 text-[14px] space-y-2">
               {liveChecklist.checks.map((c) => (
                 <li key={c.key} className="flex items-center gap-2 flex-wrap">
-                  <span className={`ds-badge ${!c.ok ? 'ds-badge-bad' : c.warn ? 'ds-badge-warn' : 'ds-badge-ok'}`}>
-                    <DsIcon name={!c.ok ? 'stop' : c.warn ? 'alert' : 'check'} size={12} strokeWidth={2.2} />
-                    {!c.ok ? 'Missing' : c.warn ? 'Optional' : 'Done'}
+                  <span className={`ds-badge ${c.ok ? 'ds-badge-ok' : 'ds-badge-bad'}`}>
+                    <DsIcon name={c.ok ? 'check' : 'stop'} size={12} strokeWidth={2.2} />
+                    {c.ok ? 'Done' : 'Missing'}
                   </span>
                   <span>{c.label}</span>
                 </li>

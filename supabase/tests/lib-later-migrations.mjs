@@ -30,6 +30,7 @@ const PRE_DOWN_FIXUPS = {
     `alter table public.fee_versions disable trigger user`,
     `update public.fee_versions f set approved_by = (select u.id from auth.users u where u.id <> f.proposed_by order by u.created_at limit 1)
       where f.approved_by is not null and f.approved_by = f.proposed_by`,
+    `update public.fee_versions set status = 'rejected' where status = 'withdrawn'`,
     `alter table public.fee_versions enable trigger user`,
   ],
 };

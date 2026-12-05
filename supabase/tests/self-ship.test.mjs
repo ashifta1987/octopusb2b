@@ -76,8 +76,9 @@ try {
   const rr = (c0.checks ?? []).find((x) => x.key === 'routes_ready');
   ok(routes === 0 && c0.ready === true && !(c0.blockers ?? []).some((b) => /route|rate|duty|weight|restricted/i.test(b)),
     `no routes, no rate cards, no duty: ready (blockers: ${JSON.stringify(c0.blockers)})`);
-  ok(rr?.ok === true && rr?.warn === true && /self ship only/.test(rr.label) && (c0.warnings ?? []).some((w) => /customers can only self ship/.test(w)),
-    `the missing shipping is shown as a warning: "${rr?.label}" / "${(c0.warnings ?? [])[0]}"`);
+  // 307: routes, rate cards and duty are no longer on the product checklist at all (Shipping › Shipping rates shows coverage)
+  ok(!rr && !JSON.stringify([c0.checks, c0.warnings]).match(/route|rate card|duty/i),
+    'routes / rate cards / duty are not on the product checklist (307: shown in Shipping by destination and method)');
 
   // checklist and gate agree in every case
   const cases = [

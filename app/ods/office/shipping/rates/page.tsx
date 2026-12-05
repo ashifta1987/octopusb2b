@@ -1,6 +1,7 @@
 // ODS T9 · /office/shipping/rates (moved from /office/dropship/rates) (Shipping rates, StaffRateCards.html). Replaces T8 re-export.
 // Same guard (requireFeesRatesDutyStaff + !canReadRates redirect('/forbidden')), same RPCs (list_shipping_rate_cards, list_rate_card_imports).
 import { Suspense } from 'react';
+import { RouteCoverageCard } from '@/components/backoffice/route-coverage-card';
 import { redirect } from 'next/navigation';
 import { Skeleton } from '@octopus/ui/components/states';
 import { requireFeesRatesDutyStaff } from '@/lib/dropship-staff';
@@ -42,10 +43,13 @@ async function Content() {
   const imports = (importsRes.data ?? []) as RateImport[];
 
   return (
-    <RatesScreen
-      cards={cards}
-      imports={imports}
-      access={{ userId: access.session.userId, canEditRates: access.canEditRates }}
-    />
+    <div className="grid min-w-0 gap-4">
+      <RatesScreen
+        cards={cards}
+        imports={imports}
+        access={{ userId: access.session.userId, canEditRates: access.canEditRates }}
+      />
+      <RouteCoverageCard />
+    </div>
   );
 }

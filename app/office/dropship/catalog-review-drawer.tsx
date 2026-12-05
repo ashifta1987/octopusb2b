@@ -307,9 +307,9 @@ export function CatalogReviewDrawer({
           <ul className="list-none m-0 mt-2 p-0 text-[14px] space-y-1.5">
             {checklist.checks.map((c) => (
               <li key={c.key} className="flex items-center gap-2 flex-wrap">
-                <span className={`ds-badge ${!c.ok ? 'ds-badge-bad' : c.warn ? 'ds-badge-warn' : 'ds-badge-ok'}`}>
-                  <DsIcon name={!c.ok ? 'stop' : c.warn ? 'alert' : 'check'} size={12} strokeWidth={2.2} />
-                  {!c.ok ? 'Missing' : c.warn ? 'Optional' : 'Done'}
+                <span className={`ds-badge ${c.ok ? 'ds-badge-ok' : 'ds-badge-bad'}`}>
+                  <DsIcon name={c.ok ? 'check' : 'stop'} size={12} strokeWidth={2.2} />
+                  {c.ok ? 'Done' : 'Missing'}
                 </span>
                 <span>{c.label}</span>
               </li>

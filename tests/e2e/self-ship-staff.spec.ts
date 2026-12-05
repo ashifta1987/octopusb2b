@@ -51,9 +51,9 @@ test('product editor: shipping is chosen per order; routes never block; Collecti
   await expect(page.getByTestId('input-self-collect')).toHaveCount(0);
   await expect(page.getByTestId('input-offers-delivery')).toHaveCount(0);
   const card = page.getByTestId('publish-checklist-card').first();
-  const shipLine = card.locator('li', { hasText: 'Octopus shipping:' });
-  await expect(shipLine).toHaveCount(1);
-  await expect(shipLine).not.toContainText('Missing');
+  // 307: routes are not a product check — the checklist has exactly the five product checks
+  await expect(card.locator('li', { hasText: 'Octopus shipping' })).toHaveCount(0);
+  await expect(card.locator('li', { hasText: /fee schedule/i })).toHaveCount(0);
 
   // supplier (extended_catalog): Octopus shipping only, said plainly
   await page.goto(`/office/dropship/${ids!.supplier}`);

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { RouteCoverageCard } from '@/components/backoffice/route-coverage-card';
 import { redirect } from 'next/navigation';
 import { DsPageHeader, DsSkeleton } from '@/components/dropship-ui';
 import { requireFeesRatesDutyStaff } from '@/lib/dropship-staff';
@@ -43,6 +44,7 @@ async function Guarded() {
         ) : undefined}
       />
       <RatesClient cards={cards} imports={imports} access={{ userId: access.session.userId, canEditRates: access.canEditRates }} />
+      <RouteCoverageCard />
     </div>
   );
 }
