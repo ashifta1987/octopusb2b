@@ -88,7 +88,7 @@ export type AttentionItem =
   | { kind: 'to_pay'; order: string; amount_cents: number; wallet_cents: number; href: string }
   | { kind: 'plan_grace' | 'plan_paused'; until: string | null; href: string }
   | { kind: 'plan_trial'; days: number; href: string }
-  | { kind: 'hold_high_risk' | 'hold_address' | 'hold_stock_shortage' | 'hold_duty_unknown'; order: string; message: string | null; href: string }
+  | { kind: 'hold_high_risk' | 'hold_address' | 'hold_stock_shortage' | 'hold_duty_unknown' | 'hold_delivery_choice'; order: string; message: string | null; href: string }
   | { kind: 'rate_unmapped'; rate_name: string; href: string }
   | { kind: 'push_failed'; count: number; href: string }
   | { kind: 'margin'; product: string | null; href: string }

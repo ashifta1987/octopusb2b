@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { DsBadge, DsButton, DsCard, DsEmptyState, DsTableCard } from '@/components/dropship-ui';
 import { fmtWh } from '@/lib/warehouse-inbound';
-import { ORDER_STATUS, SOURCE_TEXT, type OrdersBoard } from '@/lib/warehouse-orders';
+import { ORDER_STATUS, SOURCE_TEXT, selfShipText, type OrdersBoard } from '@/lib/warehouse-orders';
 import { importDropshipAction, retryAllocationAction } from '../order-actions';
 import { MsgLine, useRun } from '../wh-run';
 import { DgBadge, OrderStatusBadge } from './order-bits';
@@ -69,6 +69,7 @@ export function OrdersClient({ board }: { board: OrdersBoard }) {
                   <DgBadge kinds={o.dg_kinds} />
                   {o.override_locked && <DsBadge tone="bad" icon="lock">Override locked</DsBadge>}
                   {o.store_order_cancelled && <DsBadge tone="bad">Dropship order cancelled</DsBadge>}
+                  {selfShipText(o) && <DsBadge tone="info" testId={`wh-self-ship-${o.code}`}>{selfShipText(o)}</DsBadge>}
                   {o.status === 'new' && (
                     <DsButton variant="link" disabled={t.pending} onClick={() => t.run(() => retryAllocationAction(o.id, o.code))} testId={`wh-retry-${o.code}`}>Check stock again</DsButton>
                   )}

@@ -31,6 +31,14 @@ const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 const MIG = '20261101000303_fulfilment_options.sql';
 const checklist = async (pid) => { await owner(); return (await one(`select get_dropship_publish_checklist($1) c`, [pid])).c; };
 
+// 304 supersedes this file: shipping is no longer a product property (no per-product delivery / collection switches, shipping
+// never blocks publishing, and Self ship is chosen per order). The current rules are covered by supabase/tests/self-ship.test.mjs.
+if ((await one(`select count(*)::int n from _migrations where name = '20261101000304_dropship_self_ship.sql'`)).n) {
+  console.log('– superseded by migration 304 (self ship); see supabase/tests/self-ship.test.mjs');
+  await db.end();
+  process.exit(0);
+}
+
 try {
   await db.query('begin');
   if (!(await one(`select count(*)::int n from _migrations where name = $1`, [MIG])).n) { await db.query(fs.readFileSync(`supabase/migrations/${MIG}`, 'utf8')); console.log('  (303 applied inside this transaction)'); }

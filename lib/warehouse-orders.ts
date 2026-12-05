@@ -126,7 +126,20 @@ export type OrderRow = {
   store_order: string | null; store_order_cancelled: boolean | null; external_ref: string | null; ship_name: string; ship_country: string;
   has_dangerous_goods: boolean; dg_kinds: string[]; exception_reason: string | null; lines: number; units: number; picked: number; packed: number;
   override_locked: boolean; created_at: string; allocated_at: string | null; picked_at: string | null; packed_at: string | null;
+  /** 304: how a dropship order leaves — the customer's courier collects (Self ship) or Octopus ships it */
+  delivery?: 'self_ship' | 'octopus_shipping' | null;
+  collection?: { status: string; collection_date: string | null; carrier_name: string | null; carrier_ref: string | null;
+                 collected_by_name: string | null; released_at: string | null } | null;
 };
+
+/** 304: one line for a Self ship order on the warehouse boards (no label: the customer's courier collects) */
+export function selfShipText(o: Pick<OrderRow, 'delivery' | 'collection'>): string | null {
+  if (o.delivery !== 'self_ship') return null;
+  const c = o.collection;
+  if (c?.status === 'collected') return `Self ship · collected${c.collected_by_name ? ` by ${c.collected_by_name}` : ''}`;
+  const who = c?.carrier_name ? ` · ${c.carrier_name}${c.collection_date ? ` on ${c.collection_date}` : ''}` : ' · courier not booked yet';
+  return `Self ship — customer's courier collects, no label${who}`;
+}
 export type OrdersBoard = {
   orders: OrderRow[]; counts: Record<string, number>; can_import: boolean;
   dropship_ready: { id: string; order_number: string; created_at: string; items: number; units: number }[];

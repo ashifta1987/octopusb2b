@@ -139,9 +139,10 @@ try {
   ok(/permission denied/.test(snapRead.err ?? '') && ownRead.rows.length === 1 && ownRead.rows[0].status === 'awaiting_payment',
     'merchant reads their collection (awaiting payment) but not the staff-only price snapshot');
 
-  // booking before payment / packing
+  // booking before payment / packing: since 304 the courier details can be given at order time (the collection stays
+  // 'awaiting payment' and becomes 'booked' when packed)
   const early = await tryq(`select ds_collection_book($1, current_date + 1, 'DHL', 'ABC123') r`, [r1.store_order_id]);
-  ok(/NOT_READY/.test(early.err ?? ''), `booking is refused until the order is packed ("${(early.err ?? '').slice(0, 80)}")`);
+  ok(!early.err && early.rows[0].r.status === 'awaiting_payment', `courier details accepted before packing; still ${early.rows[0]?.r?.status ?? early.err}`);
 
   // ── 5. pay: invoice without shipping or duty lines, FCA terms; locked afterwards ──
   const ch = await rpc(`select ds_order_charge($1::uuid[], 'wallet') r`, [[r1.store_order_id]]);
@@ -175,7 +176,7 @@ try {
   await db.query(`update wh_orders set status = 'packed', box_id = '${box}', measured_weight_g = 600, packed_at = now(),
                     override_at = now(), override_weight_g = 600, override_reason = 'self-collect test', battery_mark = true, updated_at = now() where id = $1`, [wo.id]);
   const ready = await one(`select status, ready_at from ds_collections where store_order_id = $1`, [r1.store_order_id]);
-  ok(ready.status === 'ready' && ready.ready_at, 'packing makes the collection ready');
+  ok(ready.status === 'booked' && ready.ready_at, 'packing makes the collection ready — booked straight away, as the courier was given earlier');
   const parcel = await one(`select id from wh_parcels where order_id = $1 limit 1`, [wo.id]);
   const lbl = await tryq(`insert into wh_shipments (order_id, parcel_id, warehouse_code, carrier, tracking_no, label_path) values ($1, $2, $3, '4px', 'SBX1234567', 'x')`, [wo.id, parcel?.id ?? null, wo.warehouse_code]);
   ok(/COLLECTION_NO_LABEL/.test(lbl.err ?? ''), `a label for a collection order is refused by the database ("${(lbl.err ?? '').slice(0, 80)}")`);
@@ -203,9 +204,9 @@ try {
      from store_orders so join wh_orders o on o.store_order_id = so.id join ds_collections c on c.store_order_id = so.id where so.id = $1 and o.id = $2`, [r1.store_order_id, wo.id]);
   const shipRows = (await one(`select count(*)::int n from shipments where store_order_id = $1`, [r1.store_order_id])).n;
   const task = await one(`select action, detail from dropship_channel_tasks where store_order_id = $1 and action = 'send_tracking' order by created_at desc limit 1`, [r1.store_order_id]);
-  ok(rel.ok === true && after.status === 'collected' && after.wh_status === 'shipped' && after.staff_stage === 'handed_over' && after.merchant_status === 'shipped'
+  ok(rel.ok === true && after.status === 'collected' && after.wh_status === 'shipped' && after.staff_stage === 'delivered' && after.merchant_status === 'delivered'
      && after.collected_by_name === 'Li Wei' && after.released_by === packer && shipRows === 0,
-    `hand-over: collected, warehouse order shipped, order handed over (merchant: ${after.merchant_status}), no tracking row`);
+    `hand-over: collected, warehouse order shipped, order completed (304: merchant sees ${after.merchant_status}), no tracking row`);
   ok(task && task.detail.tracking_token === null && JSON.stringify(task.detail.tracking_numbers) === '["MF-778812"]' && task.detail.carrier === 'Merchant Freight Co',
     `the store hears the merchant's own carrier and reference, no Octopus tracking link (${JSON.stringify(task?.detail ?? null)})`);
 

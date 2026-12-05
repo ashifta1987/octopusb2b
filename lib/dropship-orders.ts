@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/server';
  */
 
 export type PaymentOption = 'wallet' | 'protection' | 'pay_later';
-export type HoldCode = 'high_risk' | 'address' | 'stock_shortage' | 'duty_unknown';
+export type HoldCode = 'high_risk' | 'address' | 'stock_shortage' | 'duty_unknown' | 'delivery_choice';
 
 export type OrderRow = {
   id: string;
@@ -102,7 +102,11 @@ export type CollectionPoint = {
 };
 export type CollectOptions = {
   point: CollectionPoint | null;
-  orders: { store_order_id: string; fulfilment_mode: 'octopus_ships' | 'buyer_collects'; eligible: boolean; blockers: string[] }[];
+  orders: {
+    store_order_id: string; fulfilment_mode: 'octopus_ships' | 'buyer_collects'; eligible: boolean; blockers: string[];
+    /** 304: Octopus shipping is offered only when it can be priced */
+    octopus?: { available: boolean; reason?: string; code?: string };
+  }[];
 };
 export type Collection = {
   id: string; status: 'awaiting_payment' | 'ready' | 'booked' | 'collected' | 'cancelled'; warehouse_code: string;

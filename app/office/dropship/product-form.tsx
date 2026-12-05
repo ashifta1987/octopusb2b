@@ -237,10 +237,8 @@ export function DropshipProductForm({
   const [fulfilmentType, setFulfilmentType] = useState<'fast_ship' | 'extended_catalog'>(
     initial.fulfilment_type,
   );
-  const [selfCollect, setSelfCollect] = useState(initial.self_collect_enabled);
-  const [offersDelivery, setOffersDelivery] = useState(initial.offers_delivery ?? true);
-  // collection-only: the buyer's carrier collects at our warehouse — no route, rate card or duty entry is needed
-  const collectOnly = !offersDelivery && fulfilmentType === 'fast_ship' && selfCollect;
+  // 304: shipping is not a product property — the customer picks Self ship or Octopus shipping per order, so the editor no longer
+  // carries delivery / collection switches and routes never block publishing.
   const [defaultSpId, setDefaultSpId] = useState(initial.default_supplier_product_id);
   const [visibleToOrgId, setVisibleToOrgId] = useState(initial.visible_to_org_id);
   const [originCountry, setOriginCountry] = useState(initial.origin_country);
@@ -450,7 +448,7 @@ export function DropshipProductForm({
   // Live client-side publish checklist (mirrors get_dropship_publish_checklist)
   const liveChecklist = useMemo(() => {
     const blockers: string[] = [];
-    const checks: { key: string; ok: boolean; label: string }[] = [];
+    const checks: { key: string; ok: boolean; warn?: boolean; label: string }[] = [];
 
     const contentOk =
       title.trim().length >= 3 && description.trim().length > 0 && images.length >= 1;
@@ -509,58 +507,65 @@ export function DropshipProductForm({
       label: hsOk ? 'HS code checked' : 'HS code not checked',
     });
 
+    if (processingFeeCents == null) blockers.push('No active processing fee schedule');
+    checks.push({
+      key: 'fee_schedule',
+      ok: processingFeeCents != null,
+      label: processingFeeCents != null ? 'Processing fee schedule active' : 'No active processing fee schedule',
+    });
     const activeRoutes = routes.filter((r) => r.is_active);
+    if (!productPriceCentsStr.trim() && priceTiers.length === 0 && activeRoutes.length === 0) blockers.push('Set a product price');
+
+    // 304: Octopus shipping routes never block publishing — what is missing is a warning (Octopus shipping is simply not
+    // offered there; Self ship still is for own-warehouse stock)
     const routeIssues: string[] = [];
-    const offersCollection = fulfilmentType === 'fast_ship' && selfCollect;
-    if (!offersDelivery && !offersCollection) {
-      routeIssues.push('This product offers neither delivery nor buyer collection — choose at least one before publishing');
-    } else if (!offersDelivery) {
-      if (processingFeeCents == null) routeIssues.push('No active processing fee schedule');
-    } else if (activeRoutes.length === 0) {
-      routeIssues.push('Add at least 1 active shipping route');
-    } else if (processingFeeCents == null) {
-      routeIssues.push('No active processing fee schedule');
-    } else {
-      for (const rt of activeRoutes) {
-        const rc = rcByKey.get(`${rt.destination_country}:${rt.shipping_method}`);
-        if (!rc) {
-          routeIssues.push(`${rt.destination_country} (${rt.shipping_method}): no shipping rate set`);
-        } else if (
-          (hasBattery && !rc.allows_battery) ||
-          (hasLiquid && !rc.allows_liquid) ||
-          (hasMagnet && !rc.allows_magnet) ||
-          (hasPowder && !rc.allows_powder)
-        ) {
-          routeIssues.push(
-            `${rt.destination_country} (${rt.shipping_method}): restricted goods not supported`,
-          );
-        }
-        // Correction 7: Missing duty blocks ONLY DDP routes; DAP routes show "Duties paid by buyer"
-        if (rt.incoterm === 'DDP' && !lookupDuty(rt.destination_country, hsCode)) {
-          routeIssues.push(`${rt.destination_country} route (${rt.shipping_method}): duty not set`);
-        }
+    for (const rt of activeRoutes) {
+      const rc = rcByKey.get(`${rt.destination_country}:${rt.shipping_method}`);
+      if (!rc) {
+        routeIssues.push(`${rt.destination_country} (${rt.shipping_method}): no shipping rate set — Octopus shipping not offered there`);
+      } else if (
+        (hasBattery && !rc.allows_battery) ||
+        (hasLiquid && !rc.allows_liquid) ||
+        (hasMagnet && !rc.allows_magnet) ||
+        (hasPowder && !rc.allows_powder)
+      ) {
+        routeIssues.push(`${rt.destination_country} (${rt.shipping_method}): shipping lane does not allow restricted goods`);
+      }
+      if (rt.incoterm === 'DDP' && !lookupDuty(rt.destination_country, hsCode)) {
+        routeIssues.push(`${rt.destination_country} route (${rt.shipping_method}): duty not set — Octopus shipping (duties paid) not offered there`);
       }
     }
-    blockers.push(...routeIssues);
+    const warnings: string[] = [];
+    if (activeRoutes.length === 0) {
+      warnings.push(
+        fulfilmentType === 'fast_ship'
+          ? 'No Octopus shipping route yet — customers can only self ship (their courier collects from our warehouse)'
+          : 'No Octopus shipping route yet, and this product is not stocked in our warehouse, so customers can’t order it until a route with a rate card exists',
+      );
+    }
+    warnings.push(...routeIssues);
     checks.push({
       key: 'routes_ready',
-      ok: routeIssues.length === 0,
+      ok: true,
+      warn: activeRoutes.length === 0 || routeIssues.length > 0,
       label:
-        routeIssues.length === 0
-          ? !offersDelivery
-            ? 'Shipping rate and duty: Not required — buyer collects'
-            : `${activeRoutes.length} active ${activeRoutes.length === 1 ? 'route' : 'routes'}`
-          : routeIssues[0],
+        activeRoutes.length === 0
+          ? fulfilmentType === 'fast_ship'
+            ? 'Octopus shipping: no routes yet — self ship only'
+            : 'Octopus shipping: no routes yet'
+          : routeIssues.length > 0
+            ? `Octopus shipping: ${routeIssues[0]}`
+            : `Octopus shipping: ${activeRoutes.length} active ${activeRoutes.length === 1 ? 'route' : 'routes'}`,
     });
 
+    if (flaggedImages.length > 0) {
+      warnings.push(`${flaggedImages.length} ${flaggedImages.length === 1 ? 'image' : 'images'} flagged`);
+    }
     return {
       ready: blockers.length === 0,
       blockers,
       checks,
-      warnings:
-        flaggedImages.length > 0
-          ? [`${flaggedImages.length} ${flaggedImages.length === 1 ? 'image' : 'images'} flagged`]
-          : [],
+      warnings,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -588,9 +593,9 @@ export function DropshipProductForm({
     brandReview,
     unsavedCopies,
     hsAttested,
-    offersDelivery,
-    selfCollect,
     fulfilmentType,
+    productPriceCentsStr,
+    priceTiers,
   ]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -684,8 +689,6 @@ export function DropshipProductForm({
         productPriceCentsStr.trim() !== '' ? Math.max(0, Math.round(Number(productPriceCentsStr))) : null,
       source_type: sourceType,
       fulfilment_type: fulfilmentType,
-      self_collect_enabled: fulfilmentType === 'fast_ship' ? selfCollect : false,
-      offers_delivery: offersDelivery,
       default_supplier_product_id: defaultSpId || null,
       visible_to_org_id: visibleToOrgId || null,
       origin_country: originCountry.trim() ? originCountry.trim().toUpperCase() : null,
@@ -950,41 +953,14 @@ export function DropshipProductForm({
               )}
             </div>
 
-            <div data-testid="fulfilment-options">
-              <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  disabled={!canEdit}
-                  checked={offersDelivery}
-                  onChange={(e) => setOffersDelivery(e.target.checked)}
-                  className="w-4 h-4 accent-ink"
-                  data-testid="input-offers-delivery"
-                />
-                <span>Octopus delivers to the buyer</span>
-              </label>
-              <p className="m-0 text-[12px] text-muted">
-                Delivery needs at least one active route with a shipping rate and, for duties-paid routes, a duty entry. A product must offer delivery, collection or both.
+            <div data-testid="fulfilment-options" className="text-[13px] text-muted space-y-1">
+              <p className="m-0">
+                <strong className="text-ink">How it ships is chosen per order.</strong>{' '}
+                {fulfilmentType === 'fast_ship'
+                  ? 'Self ship: the customer’s own courier collects from our warehouse (no rate card or duty needed). Octopus shipping: offered only where a route below has a rate card (and, for duties paid, a duty entry).'
+                  : 'This product is not stocked in our warehouse, so it can’t be self shipped: customers can order it only where a route below has a rate card (and, for duties paid, a duty entry).'}
               </p>
             </div>
-            {fulfilmentType === 'fast_ship' ? (
-              <div data-testid="self-collect-section">
-                <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={!canEdit}
-                    checked={selfCollect}
-                    onChange={(e) => setSelfCollect(e.target.checked)}
-                    className="w-4 h-4 accent-ink"
-                    aria-describedby="self-collect-help"
-                    data-testid="input-self-collect"
-                  />
-                  <span>Buyer may collect from our warehouse (FCA)</span>
-                </label>
-                <p id="self-collect-help" className="m-0 text-[12px] text-muted">
-                  Merchants may choose to have their own carrier collect this product from the Octopus warehouse and pay product + processing only.
-                </p>
-              </div>
-            ) : null}
 
             {canSeeCosts && (linkMsg || autofill) ? (
               <div className="text-[13px] space-y-1" data-testid="sourcing-link-status">
@@ -1765,14 +1741,11 @@ export function DropshipProductForm({
               )}
             </div>
 
-            {collectOnly ? (
-              <p className="px-5 pt-4 m-0 text-[13px] text-muted" data-testid="routes-collect-only">
-                Collection only: the buyer&rsquo;s carrier collects from the Octopus warehouse, so no route, shipping rate or duty entry is needed. Routes added here are ignored until delivery is offered.
-              </p>
-            ) : null}
             {routes.length === 0 ? (
               <p className="p-5 m-0 text-[14px] text-muted">
-                {collectOnly ? 'No routes — not required for a collection-only product.' : 'No routes configured. Add at least 1 active route before publishing.'}
+                {fulfilmentType === 'fast_ship'
+                  ? 'No routes yet. Customers can self ship (their courier collects from our warehouse); add a route with a rate card to offer Octopus shipping too.'
+                  : 'No routes yet. Add a route with a rate card so customers can order this product.'}
               </p>
             ) : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Routes and price split">
@@ -1924,18 +1897,14 @@ export function DropshipProductForm({
                             {processingFeeCents != null ? usd(processingFeeCents) : '—'}
                           </td>
                           <td className="tabular-nums whitespace-nowrap">
-                            {collectOnly ? (
-                              <span className="text-[12.5px] text-muted" data-testid="route-not-required">Not required — buyer collects</span>
-                            ) : shipCardCents != null ? (
+                            {shipCardCents != null ? (
                               <span>{usd(shipCardCents)} · rate card</span>
                             ) : (
                               <span className="ds-badge ds-badge-warn">No rate set</span>
                             )}
                           </td>
                           <td className="tabular-nums whitespace-nowrap" data-testid="route-duty-display">
-                            {collectOnly ? (
-                              <span className="text-[12.5px] text-muted">Not required — buyer collects</span>
-                            ) : r.incoterm === 'DAP' ? (
+                            {r.incoterm === 'DAP' ? (
                               <span className="text-[12.5px] text-muted">
                                 Duties paid by buyer
                               </span>
@@ -1982,9 +1951,7 @@ export function DropshipProductForm({
                                 {shipCardCents != null && !ddpDutyMissing ? usd(ourCost) : '—'}
                               </td>
                               <td className="whitespace-nowrap" data-testid="route-margin">
-                                {collectOnly ? (
-                                  <span className="text-[12.5px] text-muted">Not required — buyer collects</span>
-                                ) : ddpDutyMissing ? (
+                                {ddpDutyMissing ? (
                                   <span className="ds-badge ds-badge-warn">
                                     <DsIcon name="alert" size={12} strokeWidth={2.2} />
                                     Can&apos;t calculate: duty missing
@@ -2222,9 +2189,9 @@ export function DropshipProductForm({
             <ul className="list-none m-0 p-0 text-[14px] space-y-2">
               {liveChecklist.checks.map((c) => (
                 <li key={c.key} className="flex items-center gap-2 flex-wrap">
-                  <span className={`ds-badge ${c.ok ? 'ds-badge-ok' : 'ds-badge-bad'}`}>
-                    <DsIcon name={c.ok ? 'check' : 'stop'} size={12} strokeWidth={2.2} />
-                    {c.ok ? 'Done' : 'Missing'}
+                  <span className={`ds-badge ${!c.ok ? 'ds-badge-bad' : c.warn ? 'ds-badge-warn' : 'ds-badge-ok'}`}>
+                    <DsIcon name={!c.ok ? 'stop' : c.warn ? 'alert' : 'check'} size={12} strokeWidth={2.2} />
+                    {!c.ok ? 'Missing' : c.warn ? 'Optional' : 'Done'}
                   </span>
                   <span>{c.label}</span>
                 </li>

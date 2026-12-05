@@ -217,8 +217,9 @@ try {
   ok(
     chkBeforeHs.ready === false
       && chkBeforeHs.blockers.some((b) => /HS code not checked/i.test(b))
-      && chkBeforeHs.blockers.some((b) => /active shipping route/i.test(b)),
-    'Correction 7: checklist blocks when HS code is unverified and active routes = 0',
+      && !chkBeforeHs.blockers.some((b) => /route|rate|duty/i.test(b))
+      && chkBeforeHs.warnings.some((w) => /No Octopus shipping route yet/i.test(w)),
+    'Correction 7 (304): checklist blocks when HS code is unverified; 0 active routes is a warning, not a blocker',
   );
 
   // Verify HS code, add AE DDP route + CA DDP route (CA has NO duty_rate_entries!) -> blocked ONLY by CA DDP duty!
@@ -229,10 +230,10 @@ try {
            ($1, 'CA', 'express', 'DDP', 2500, 700, 0, 4, 7, true)
   `, [importedProd.id]);
 
-  const ddpBlockErr = (await tryq(`select publish_dropship_product($1)`, [importedProd.id])).err;
+  const chkDdp = (await one(`select get_dropship_publish_checklist($1) c`, [importedProd.id])).c;
   ok(
-    /PUBLISH_BLOCKED.*CA route \(express\): duty not set/i.test(ddpBlockErr ?? ''),
-    'Correction 7: missing duty_rate_entries row blocks publish for DDP route (CA)',
+    chkDdp.warnings.some((w) => /CA route \(express\): duty not set/i.test(w)) && !chkDdp.blockers.some((b) => /duty/i.test(b)),
+    'Correction 7 (304): a missing DDP duty entry (CA) is reported as a warning — Octopus shipping (duties paid) is simply not offered there',
   );
 
   // Switch CA route from DDP -> DAP: missing duty entry does NOT block DAP!

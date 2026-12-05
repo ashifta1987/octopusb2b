@@ -25,6 +25,13 @@ const PRE_DOWN_FIXUPS = {
     `update public.dropship_image_copies set review_cleared_by = (select id from auth.users order by created_at limit 1) where not needs_brand_review and review_cleared_by is null`,
     `update public.hs_suggestion_runs set accepted_by = (select id from auth.users order by created_at limit 1) where accepted_index is not null and accepted_by is null`,
   ],
+  // 301's down restores "approver ≠ proposer"; owner-override approvals (approver = proposer) exist once 301 has been used
+  '20261101000301_fee_owner_override.sql': [
+    `alter table public.fee_versions disable trigger user`,
+    `update public.fee_versions f set approved_by = (select u.id from auth.users u where u.id <> f.proposed_by order by u.created_at limit 1)
+      where f.approved_by is not null and f.approved_by = f.proposed_by`,
+    `alter table public.fee_versions enable trigger user`,
+  ],
 };
 
 /** Runs the down files of `later` newest first. Pass `max` (e.g. MAX_UNWIND) to skip when too many are applied. */

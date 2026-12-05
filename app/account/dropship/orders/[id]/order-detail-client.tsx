@@ -167,7 +167,7 @@ export function OrderDetailClient({ detail: d, orgId, countryNames, collection =
             <div className="ds-row"><span className="ds-mut">Packaging</span><span>Included</span></div>
             {collecting ? (
               <>
-                <div className="ds-row" data-testid="cost-shipping-fca"><span className="ds-mut">Shipping</span><span>Arranged by you (FCA Octopus warehouse)</span></div>
+                <div className="ds-row" data-testid="cost-shipping-fca"><span className="ds-mut">Shipping · Self ship</span><span>US$0.00 · your courier&rsquo;s own collection (FCA Octopus warehouse)</span></div>
                 <div className="ds-row"><span className="ds-mut">Duties and tax</span><span>The buyer&rsquo;s, at destination</span></div>
               </>
             ) : (
@@ -468,15 +468,17 @@ function CollectionCard({ orderId, collection: c, point, onDone }: {
   const [pending, start] = useTransition();
   const status = !c ? null : c.status;
   const label: Record<string, string> = {
-    awaiting_payment: 'Waiting for payment', ready: 'Packed — ready for collection', booked: 'Collection booked', collected: 'Collected', cancelled: 'Cancelled',
+    awaiting_payment: 'Being prepared', ready: 'Packed — ready for collection', booked: 'Collection booked', collected: 'Collected', cancelled: 'Cancelled',
   };
+  const early = status === 'awaiting_payment';
   function book(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     start(async () => {
       const r = await bookCollectionAction(orderId, form);
       if (!r.ok) { setError(r.message); return; }
-      onDone({ tone: 'ok', title: 'Collection booked', text: 'Liability passes to your carrier at hand-over.' });
+      onDone({ tone: 'ok', title: early ? 'Courier details saved' : 'Collection booked',
+        text: early ? 'The collection is booked as soon as the order is packed. Liability passes to your carrier at hand-over.' : 'Liability passes to your carrier at hand-over.' });
     });
   }
   return (
@@ -499,16 +501,16 @@ function CollectionCard({ orderId, collection: c, point, onDone }: {
           <span className="block text-muted" data-testid="collection-address-not-set">The collection address is not set yet. Octopus adds it before your collection date.</span>
         )}
       </div>
-      {(status === 'ready' || status === 'booked') && (
+      {(status === 'awaiting_payment' || status === 'ready' || status === 'booked') && (
         <form onSubmit={book} className="mt-3 grid gap-2" data-testid="collection-book">
           <DsInput label="Collection date" type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} required />
           <DsInput label="Your carrier" value={form.carrier} onChange={(e) => setForm((f) => ({ ...f, carrier: e.target.value }))} required maxLength={80} />
           <DsInput label="Carrier reference (optional)" value={form.ref} onChange={(e) => setForm((f) => ({ ...f, ref: e.target.value }))} maxLength={80} />
           {error && <p role="alert" className="m-0 text-[13px] text-bad" data-testid="collection-error">{error}</p>}
-          <DsButton type="submit" icon="check" loading={pending} disabled={pending} testId="collection-book-save">{status === 'booked' ? 'Change booking' : 'Book collection'}</DsButton>
+          <DsButton type="submit" icon="check" loading={pending} disabled={pending} testId="collection-book-save">{status === 'booked' || (early && c?.booked_at) ? 'Change courier details' : early ? 'Save courier details' : 'Book collection'}</DsButton>
         </form>
       )}
-      {status === 'awaiting_payment' && <p className="m-0 mt-2 text-[13px] text-muted">You can book the collection once the order is paid and packed.</p>}
+      {early && <p className="m-0 mt-2 text-[13px] text-muted" data-testid="collection-early-note">Self ship: give your courier&rsquo;s name, reference and date now or later. We pick and pack once the order is paid; the collection is booked when it is packed.</p>}
       <p className="m-0 mt-3 text-[12px] text-muted">Liability passes to your carrier at hand-over. Import duties and taxes at destination are the buyer&rsquo;s. Returns go through Octopus support; no return label is issued.</p>
     </DsCard>
   );

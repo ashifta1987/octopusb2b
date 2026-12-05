@@ -26,6 +26,7 @@ function attention(a: AttentionItem, f: DropshipFeatures): { tag: string; text: 
     case 'hold_high_risk': return { tag: 'On hold', text: `Order ${a.order} was rated high risk by the store. Not charged yet.`, action: 'Review', href: a.href };
     case 'hold_address': return { tag: 'On hold', text: `Order ${a.order}: the address failed our check.`, action: 'Fix address', href: a.href };
     case 'hold_duty_unknown': return { tag: 'On hold', text: `Order ${a.order}: duties for this country are not known yet. Not charged.`, action: 'Open', href: a.href };
+    case 'hold_delivery_choice': return { tag: 'On hold', text: `Order ${a.order}: Octopus shipping isn't available there, so it is set to Self ship. Confirm or cancel. Not charged.`, action: 'Open', href: a.href };
     case 'hold_stock_shortage': return { tag: 'On hold', text: `Order ${a.order}: not enough stock right now.`, action: 'Open', href: a.href };
     case 'rate_unmapped': return f.packing ? { tag: 'Shipping', text: `Store rate "${a.rate_name}" is not mapped. Orders use the fallback.`, action: 'Map it', href: a.href } : null;
     case 'push_failed': return f.pushed ? { tag: 'Push', text: `${a.count} push${a.count === 1 ? '' : 'es'} failed.`, action: 'Review', href: a.href } : null;

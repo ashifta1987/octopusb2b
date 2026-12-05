@@ -308,14 +308,14 @@ test('Correction 6, 7 & StaffImport: >2,000 rows error state, Sourcing item impo
   await page.getByTestId('input-hs-verified').check();
 
   // Add SA route (SA has active shipping rate card on staging, NO duty_rate_entries):
-  //  · DDP -> Publish button disabled ("SA route ...: duty not set")
-  //  · DAP -> shows "Duties paid by buyer" and enables Publish!
+  //  · DDP -> "SA route ...: duty not set" is a warning only (304: Octopus shipping is just not offered there); Publish stays enabled
+  //  · DAP -> shows "Duties paid by buyer"
   await page.getByTestId('add-route-btn').click();
   await page.getByTestId('route-country').first().selectOption('SA');
   await page.getByTestId('route-method').first().selectOption('standard');
   await page.getByTestId('route-incoterm').first().selectOption('DDP');
-  await expect(page.getByTestId('publish-btn')).toBeDisabled();
   await expect(page.getByTestId('publish-checklist-card')).toContainText(/SA route.*duty not set/i);
+  await expect(page.getByTestId('publish-btn')).toBeEnabled();
 
   await page.getByTestId('route-incoterm').first().selectOption('DAP');
   await expect(page.getByTestId('route-duty-display').first()).toContainText('Duties paid by buyer');

@@ -1,4 +1,4 @@
-// Warehouse OS · Collections (self-collect, migration 296): the buyer's own carrier collects packed orders from the Octopus
+// ODS T9 · Warehouse OS · Collections (self-collect, migration 296): the buyer's own carrier collects packed orders from the Octopus
 // warehouse (FCA). No label is printed; the hand-over is recorded with the collector's name and a proof file.
 import { Suspense } from 'react';
 import { Skeleton } from '@octopus/ui/components/states';
@@ -25,7 +25,7 @@ async function Content() {
       <WhOdsHeader
         access={access}
         title="Collections"
-        subtitle={`${access.current ? access.current.name : 'All warehouses'} · the buyer’s own carrier collects packed orders here (FCA). No label is printed.`}
+        subtitle={`${access.current ? access.current.name : 'All warehouses'} · Self ship: the customer’s own courier collects packed orders here (FCA). No label is printed.`}
       />
       <CollectionsScreen rows={rows} point={point} />
     </div>

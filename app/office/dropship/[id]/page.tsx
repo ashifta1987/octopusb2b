@@ -347,7 +347,11 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
         : '',
     hs_code: primaryIm?.hs_code ? String(primaryIm.hs_code) : '',
     hs_verified: Boolean(primaryIm?.hs_verified),
-    hs_attestation: ((await sb.rpc('ds_hs_attestation_for_product', { p_product: id })).data ?? null) as InitialProductData['hs_attestation'],
+    // Support (!canSeeCosts) never receives the Sourcing SKU (white-label): it is stripped before it reaches the page data
+    hs_attestation: await (async () => {
+      const a = ((await sb.rpc('ds_hs_attestation_for_product', { p_product: id })).data ?? null) as InitialProductData['hs_attestation'];
+      return a && !staff.canSeeCosts ? { ...a, source_sku: null } : a;
+    })(),
     has_battery: Boolean(primaryIm?.has_battery),
     has_liquid: Boolean(primaryIm?.has_liquid),
     has_magnet: Boolean(primaryIm?.has_magnet),

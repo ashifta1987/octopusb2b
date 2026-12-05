@@ -4,12 +4,13 @@ import { createTempStaff, deleteTempStaff, staffLogin, type TempStaff } from './
 import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
 
 /**
- * Self-collect, staff side (migration 296) — STAGING ONLY. Read-only against existing staging data:
- *  · an own-warehouse (fast_ship) product shows the "Buyer may collect from our warehouse (FCA)" switch;
- *  · a supplier (extended_catalog) product shows nothing about it at all;
- *  · Warehouse OS → Collections opens (menu entry next to Stock disposal) with the no-label hand-over wording.
+ * Self ship, staff side (migrations 296 + 304) — STAGING ONLY. Read-only against existing staging data:
+ *  · the product editor has no per-product delivery / collection switches any more: it says how shipping is chosen per order
+ *    (own-warehouse products: Self ship or Octopus shipping; supplier products: Octopus shipping only);
+ *  · Octopus shipping routes never block: the checklist's shipping line is "Optional" (warning) or "Done", never "Missing";
+ *  · Warehouse OS → Collections opens with the Self ship wording; the orders board and Dispatch still load.
  * Nothing is saved. The only data written is the temporary staff user, deleted in afterAll.
- * Run: E2E_ODS_PREVIEW=on npx playwright test tests/e2e/self-collect-staff.spec.ts --reporter=line
+ * Run both trees: E2E_ODS_PREVIEW=on npx playwright test tests/e2e/self-ship-staff.spec.ts, and again without the flag.
  */
 let staff: TempStaff | null = null;
 let ids: { own: string; supplier: string } | null = null;
@@ -35,35 +36,42 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await deleteTempStaff(staff); });
 
-test('product editor: the FCA switch is on own-warehouse products only; Collections screen opens', async ({ page }) => {
+test('product editor: shipping is chosen per order; routes never block; Collections, orders board and Dispatch load', async ({ page }) => {
   test.setTimeout(150_000);
   page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 600)));
 
   await staffLogin(page, staff!, `/office/dropship/${ids!.own}`);
 
-  // own warehouse (fast_ship): the switch and its help text
+  // own warehouse (fast_ship): Self ship or Octopus shipping, chosen per order — no switches
   await page.goto(`/office/dropship/${ids!.own}`);
   await expect(page.getByTestId('dropship-product-form')).toBeVisible();
-  const section = page.getByTestId('self-collect-section');
-  await expect(section).toBeVisible();
-  await expect(section.getByTestId('input-self-collect')).toHaveAttribute('type', 'checkbox');
-  await expect(section).toContainText('Buyer may collect from our warehouse (FCA)');
-  await expect(section).toContainText('Merchants may choose to have their own carrier collect this product from the Octopus warehouse and pay product + processing only.');
+  const note = page.getByTestId('fulfilment-options');
+  await expect(note).toContainText('How it ships is chosen per order.');
+  await expect(note).toContainText('Self ship: the customer’s own courier collects from our warehouse');
+  await expect(page.getByTestId('input-self-collect')).toHaveCount(0);
+  await expect(page.getByTestId('input-offers-delivery')).toHaveCount(0);
+  const card = page.getByTestId('publish-checklist-card').first();
+  const shipLine = card.locator('li', { hasText: 'Octopus shipping:' });
+  await expect(shipLine).toHaveCount(1);
+  await expect(shipLine).not.toContainText('Missing');
 
-  // supplier (extended_catalog): nothing at all — no disabled control, no explanation
+  // supplier (extended_catalog): Octopus shipping only, said plainly
   await page.goto(`/office/dropship/${ids!.supplier}`);
   await expect(page.getByTestId('dropship-product-form')).toBeVisible();
-  await expect(page.getByTestId('self-collect-section')).toHaveCount(0);
+  await expect(page.getByTestId('fulfilment-options')).toContainText('can’t be self shipped');
   await expect(page.getByTestId('input-self-collect')).toHaveCount(0);
-  await expect(page.getByText('Buyer may collect', { exact: false })).toHaveCount(0);
 
   // Warehouse OS → Collections
   await page.goto('/office/warehouse/collections');
   await expect(page.getByTestId('wh-collections-page')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('wh-collections-page')).toContainText('Self ship: the customer’s own courier collects packed orders here (FCA)');
   await expect(page.getByTestId('wh-collections-waiting')).toContainText('no label is printed for collection orders. Liability passes to the carrier at hand-over.');
   await expect(page.getByTestId('wh-collections-done')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Collections', exact: true }).first()).toHaveAttribute('href', '/office/warehouse/collections');
+
+  // orders board: any Self ship order carries its line
+  await page.goto('/office/warehouse/orders');
+  for (const b of await page.locator('[data-testid^="wh-self-ship-"]').all()) await expect(b).toContainText('Self ship');
 
   // Dispatch still loads with the collection check (any collection order there carries the badge and no "Make label")
   await page.goto('/office/warehouse/dispatch');

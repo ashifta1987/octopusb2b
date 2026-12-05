@@ -94,10 +94,10 @@ export function OrdersClient({ data, collect = { point: null, orders: [] }, coun
       const res = await setFulfilmentAction(r.id, mode);
       if (!res.ok) setNotice({ tone: 'bad', title: 'Delivery not changed', text: res.message, testId: 'orders-notice' });
       else setNotice({ tone: 'ok', testId: 'orders-notice',
-        title: mode === 'buyer_collects' ? `${orderName(r)}: your carrier collects` : `${orderName(r)}: Octopus ships`,
+        title: mode === 'buyer_collects' ? `${orderName(r)}: Self ship` : `${orderName(r)}: Octopus shipping`,
         text: mode === 'buyer_collects'
-          ? `You pay product and processing only: ${usd(res.data.total_cents ?? null)}. Liability passes to your carrier at hand-over.`
-          : `Back to delivered by Octopus: ${usd(res.data.total_cents ?? null)}.` });
+          ? `Your courier collects from the Octopus warehouse. You pay product and processing only: ${usd(res.data.total_cents ?? null)}. Liability passes to your courier at hand-over.`
+          : `Octopus ships it to your buyer: ${usd(res.data.total_cents ?? null)}.` });
       router.refresh();
     });
   }
@@ -308,15 +308,16 @@ export function OrdersClient({ data, collect = { point: null, orders: [] }, coun
 }
 
 /**
- * Delivery per unpaid order. "Buyer collects" (FCA Octopus warehouse) appears only when every line may be collected; a mixed
- * order (some lines collectable, some not) names the items that keep it with Octopus — by product, never by supplier. An order
- * with no collectable line shows nothing at all.
+ * Delivery per unpaid order (304): Self ship (the customer's courier collects from the Octopus warehouse, FCA) or Octopus shipping.
+ * Self ship appears only when every line is stocked in our warehouse; a mixed order names the items that keep it with Octopus —
+ * by product, never by supplier. Octopus shipping appears only when it can be priced; otherwise the reason is shown.
  */
 function DeliveryChoice({ row, opt, disabled, onChange }: {
   row: OrderRow; opt: CollectOptions['orders'][number] | undefined; disabled: boolean; onChange: (m: 'octopus_ships' | 'buyer_collects') => void;
 }) {
   if (!opt) return null;
   const collecting = opt.fulfilment_mode === 'buyer_collects';
+  const octopusOff = opt.octopus?.available === false;
   const titles = Array.from(new Set(row.items.map((i) => i.title)));
   const mixed = !opt.eligible && opt.blockers.length > 0 && opt.blockers.length < titles.length;
   if (!opt.eligible && !collecting) {
@@ -333,14 +334,23 @@ function DeliveryChoice({ row, opt, disabled, onChange }: {
         <select className="ds-input !min-h-[36px] !w-auto !py-1 text-[13px]" value={opt.fulfilment_mode} disabled={disabled}
           onChange={(e) => onChange(e.target.value as 'octopus_ships' | 'buyer_collects')} aria-label={`Delivery for ${row.external_order_name ?? row.order_number}`}
           data-testid={`delivery-${row.order_number}`}>
-          <option value="octopus_ships">Octopus ships</option>
-          <option value="buyer_collects">Buyer collects</option>
+          <option value="octopus_ships" disabled={octopusOff}>{octopusOff ? 'Octopus shipping (not available)' : 'Octopus shipping'}</option>
+          <option value="buyer_collects">Self ship (your courier collects)</option>
         </select>
       </label>
       {collecting && (
         <p className="m-0 mt-1 text-[12px] text-muted" data-testid={`delivery-note-${row.order_number}`}>
-          Product + processing only. Your carrier collects from the Octopus warehouse (FCA); liability passes to your carrier at hand-over.
+          Shipping US$0.00 — your courier&rsquo;s own collection from the Octopus warehouse (FCA). You pay product + processing; liability passes to your courier at hand-over.
         </p>
+      )}
+      {collecting && octopusOff && (
+        <p className="m-0 mt-1 text-[12px] text-muted" data-testid={`delivery-octopus-off-${row.order_number}`}>
+          {`Octopus shipping isn\u2019t available: ${opt.octopus?.reason ?? 'it can\u2019t be priced'}.`}
+        </p>
+      )}
+      {row.hold_code === 'delivery_choice' && (
+        <button type="button" className="mt-1 text-[12px] font-semibold text-coral-text underline" disabled={disabled}
+          onClick={() => onChange('buyer_collects')} data-testid={`delivery-confirm-${row.order_number}`}>Confirm Self ship</button>
       )}
     </div>
   );
