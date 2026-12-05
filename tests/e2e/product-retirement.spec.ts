@@ -76,4 +76,11 @@ test('Pause is one click; archive with stock needs a reason, offers Pause instea
   const row = await db(async (c) => (await c.query(`select status::text, archive_reason, archived_by from dropship_products where id = $1`, [product!.id])).rows[0]);
   expect(row).toMatchObject({ status: 'archived', archive_reason: 'E2E: end of line, selling the rest through the 3PL', archived_by: staff!.id });
   expect(await onHand()).toBe(before);                                      // catalogue change wrote no stock
+
+  // the archived product's units are still there to dispose of in Warehouse OS
+  await page.goto('/office/warehouse/disposals');
+  const form = page.getByTestId('wh-disposal-form');
+  await expect(form).toBeVisible();
+  await form.getByTestId('dsp-product').fill('E2E retirement');
+  await expect(form.getByRole('list', { name: 'Products' })).toContainText(TITLE);
 });
