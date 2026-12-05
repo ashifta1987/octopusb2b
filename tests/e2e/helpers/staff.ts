@@ -55,7 +55,9 @@ export async function deleteTempStaff(t: TempStaff | null) {
   // The stock ledger is append-only (warehouse_stock_movements.actor_id keeps who moved stock), so a temp person who
   // posted stock movements can't be deleted: lock them out for good instead (banned, no staff roles, no warehouse access).
   const { count } = await t.admin.from('warehouse_stock_movements').select('id', { count: 'exact', head: true }).eq('actor_id', t.id);
-  if ((count ?? 0) > 0) {
+  // fee versions keep who proposed / approved them (ON DELETE RESTRICT, accountability): same lock-out instead of deletion
+  const { count: fees } = await t.admin.from('fee_versions').select('id', { count: 'exact', head: true }).or(`proposed_by.eq.${t.id},approved_by.eq.${t.id}`);
+  if ((count ?? 0) > 0 || (fees ?? 0) > 0) {
     await t.admin.from('warehouse_staff').delete().eq('user_id', t.id);
     await t.admin.from('division_members').delete().eq('user_id', t.id);
     await t.admin.from('user_roles').delete().eq('user_id', t.id);

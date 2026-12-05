@@ -11,14 +11,16 @@ export type FeeVersion = {
   weigh_tolerance_g: number | null; weigh_tolerance_pct: number | null; dispute_window_days: number | null;
   effective_from: string | null; superseded_at: string | null; note: string | null;
   proposed_by: string; proposed_by_name: string | null; approved_by_name: string | null; created_at: string;
+  /** 301: how it was approved — a second person, or the owner override (with the owner's reason) */
+  approval_kind?: 'second_person' | 'owner_override' | null; override_reason?: string | null;
 };
-export type FeesAccess = { userId: string; canProposeFee: boolean; canApproveFee: boolean; readOnly: boolean };
+export type FeesAccess = { userId: string; canProposeFee: boolean; canApproveFee: boolean; readOnly: boolean; isOwner?: boolean; otherApprovers?: number | null };
 
 const STATUS_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'info' | 'neutral'> = {
   active: 'ok', pending_approval: 'warn', rejected: 'bad', superseded: 'neutral',
 };
 const STATUS_LABEL: Record<string, string> = {
-  active: 'Active', pending_approval: 'Waiting for approval', rejected: 'Rejected', superseded: 'Replaced',
+  active: 'Active', pending_approval: 'Waiting for approval', rejected: 'Rejected', superseded: 'Replaced', withdrawn: 'Withdrawn',
 };
 const NOT_SET = 'Not set';
 const usd = (c: number | null | undefined) => (c == null ? NOT_SET : money(c, 'USD'));

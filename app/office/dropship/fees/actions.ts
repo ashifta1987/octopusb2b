@@ -52,8 +52,14 @@ export async function proposeFeeVersionAction(fd: FormData): Promise<EaResult> {
     p_weigh_tolerance_pct: tolPct,
     p_dispute_window_days: dispute,
     p_branded_packaging_cents: branded,
+    p_supersede: String(fd.get('supersede') ?? '').trim() || null,
   });
-  if (error) return dbError(error.message);
+  if (error) {
+    // 301: an identical proposal is already waiting — say so and point at it (the id is in brackets at the end)
+    const dup = error.message.match(/^DUPLICATE_PENDING:\s*(.*?)\s*\[([0-9a-f-]{36})\]\s*$/);
+    if (dup) return { ok: false, code: 'DUPLICATE_PENDING', error: dup[1], data: undefined, message: dup[2] };
+    return dbError(error.message);
+  }
   revalidatePath(PATH);
   return { ok: true, message: 'Proposed. A second person must approve it before it is used.' };
 }
@@ -65,6 +71,41 @@ export async function activateFeeVersionAction(id: string): Promise<EaResult> {
   if (error) return dbError(error.message);
   revalidatePath(PATH);
   return { ok: true, message: 'Approved and active.' };
+}
+
+/** 301: the proposer withdraws their own pending proposal. */
+export async function withdrawFeeVersionAction(id: string, reason?: string): Promise<EaResult> {
+  await requireFeesRatesDutyStaff(PATH);
+  const sb = await createClient();
+  const { error } = await sb.rpc('withdraw_fee_version', { p_fee_version_id: id, p_reason: reason?.trim() || null });
+  if (error) return dbError(error.message);
+  revalidatePath(PATH);
+  return { ok: true, message: 'Withdrawn.' };
+}
+
+/** 301: OWNER OVERRIDE — the owner activates a version they proposed; typed reason; recorded as an override everywhere. */
+export async function approveFeeVersionAsOwnerAction(id: string, reason: string): Promise<EaResult> {
+  await requireFeesRatesDutyStaff(PATH);
+  if (String(reason ?? '').trim().length < 10) return { ok: false, error: 'Write why you approve this yourself (at least 10 characters).' };
+  const sb = await createClient();
+  const { error } = await sb.rpc('approve_fee_version_as_owner', { p_fee_version_id: id, p_reason: reason.trim(), p_no_second_approver: true });
+  if (error) return dbError(error.message);
+  revalidatePath(PATH);
+  revalidatePath('/office/dropship', 'layout');
+  return { ok: true, message: 'Active — approved as owner. The override and your reason are recorded on the version and in the audit log.' };
+}
+
+/** 301: clean up — own proposals are withdrawn, other people's are rejected; each one reported. */
+export async function closeFeeVersionsBulkAction(ids: string[], reason: string): Promise<EaResult<{ id: string; version: number; result: string; reason?: string }[]>> {
+  await requireFeesRatesDutyStaff(PATH);
+  if (!ids.length) return { ok: false, error: 'Choose the proposals to close.' };
+  if (String(reason ?? '').trim().length < 3) return { ok: false, error: 'Say why these proposals are closed.' };
+  const sb = await createClient();
+  const { data, error } = await sb.rpc('close_fee_versions_bulk', { p_ids: ids, p_reason: reason.trim() });
+  if (error) return dbError(error.message);
+  revalidatePath(PATH);
+  const rows = (data ?? []) as { id: string; version: number; result: string; reason?: string }[];
+  return { ok: true, data: rows, message: rows.map((r) => `v${r.version} ${r.result}${r.reason ? ` (${r.reason})` : ''}`).join(' · ') };
 }
 
 export async function rejectFeeVersionAction(id: string, reason: string): Promise<EaResult> {

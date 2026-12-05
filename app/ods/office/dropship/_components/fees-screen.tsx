@@ -10,10 +10,13 @@ import { StatusPill } from '@octopus/ui/components/status-pill';
 import { fmtDate } from '@/lib/format';
 import {
   activateFeeVersionAction,
+  approveFeeVersionAsOwnerAction,
+  closeFeeVersionsBulkAction,
   decideMarkupAction,
   proposeFeeVersionAction,
   proposeMarkupAction,
   rejectFeeVersionAction,
+  withdrawFeeVersionAction,
   withdrawMarkupAction,
 } from '@/app/office/dropship/fees/actions';
 import type { FeeVersion, FeesAccess } from '@/app/office/dropship/fees/fees-client';
@@ -198,6 +201,12 @@ export function FeesScreen({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [overrideId, setOverrideId] = useState<string | null>(null);
+  const [overrideReason, setOverrideReason] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [bulkReason, setBulkReason] = useState('');
+  const [dupLink, setDupLink] = useState<{ version: number | null; text: string } | null>(null);
+  const [supersede, setSupersede] = useState('');
 
   const active = fees.find((r) => r.status === 'active');
   const waiting = fees.filter((r) => r.status === 'pending_approval');
@@ -243,7 +252,7 @@ export function FeesScreen({
       <MarkupPanel page={markup} fixture={fixture} />
 
       <Panel
-        title={active ? `Merchant fees · version ${active.version}, from ${fmtDate(active.effective_from)}` : 'Merchant fees'}
+        title={active ? `Merchant fees · version ${active.version}, from ${fmtDate(active.effective_from)}${active.approval_kind === 'owner_override' ? ' · approved by owner override' : ''}` : 'Merchant fees'}
         description={active ? undefined : 'No active fee version yet. Merchant prices can\u2019t be quoted until one is approved.'}
         headingLevel={2}
         bodyClassName={active ? 'p-0' : undefined}
@@ -292,11 +301,17 @@ export function FeesScreen({
             {waiting.map((w) => {
               const mine = w.proposed_by === access.userId;
               return (
-                <div key={w.id} className="grid gap-2 border-b border-ods-line pb-3 last:border-0 last:pb-0" data-testid={`pending-fee-${w.version}`}>
-                  <div className="text-ods-body">
+                <div key={w.id} id={`pending-fee-${w.version}`} className="grid gap-2 border-b border-ods-line pb-3 last:border-0 last:pb-0 scroll-mt-20" data-testid={`pending-fee-${w.version}`}>
+                  <div className="text-ods-body flex gap-2 items-start">
+                    {waiting.length > 1 && (access.canApproveFee || access.canProposeFee) ? (
+                      <input type="checkbox" className="mt-1" aria-label={`Select version ${w.version}`} checked={picked.includes(w.id)}
+                        onChange={(e) => setPicked((p) => (e.target.checked ? [...p, w.id] : p.filter((x) => x !== w.id)))} data-testid={`pick-fee-${w.version}`} />
+                    ) : null}
+                    <div>
                     <strong>Version {w.version}</strong> · first {usdOrUnknown(w.pick_pack_first_cents)} · extra {usdOrUnknown(w.pick_pack_extra_cents)} · packaging {usdOrUnknown(w.packaging_cents)} · branded {usdOrUnknown(w.branded_packaging_cents)} · tolerance {w.weigh_tolerance_g ?? '—'} g / {w.weigh_tolerance_pct ?? '—'} % · disputes {w.dispute_window_days ?? '—'} days
                     <div className="text-ods-small text-ods-slate">
                       Proposed by {w.proposed_by_name ?? 'staff'} on {fmtDate(w.created_at)}{w.note ? ` · ${w.note}` : ''} · orders already paid keep the version used at payment
+                    </div>
                     </div>
                   </div>
                   {rejectId === w.id ? (
@@ -328,7 +343,7 @@ export function FeesScreen({
                           Approve and activate
                         </Button>
                       ) : null}
-                      {access.canApproveFee || access.canProposeFee ? (
+                      {(access.canApproveFee || access.canProposeFee) && !mine ? (
                         <Button
                           variant="secondary"
                           size="sm"
@@ -339,12 +354,66 @@ export function FeesScreen({
                           Reject
                         </Button>
                       ) : null}
+                      {mine ? (
+                        <Button variant="secondary" size="sm" disabled={pending} data-testid={`withdraw-fee-${w.version}`}
+                          onClick={() => run(withdrawFeeVersionAction(w.id))}>
+                          Withdraw
+                        </Button>
+                      ) : null}
+                      {mine && access.isOwner ? (
+                        <Button variant="secondary" size="sm" disabled={pending} data-testid={`owner-approve-fee-${w.version}`}
+                          onClick={() => { setOverrideId(w.id); setOverrideReason(''); }}>
+                          Approve as owner (no second approver available)
+                        </Button>
+                      ) : null}
                     </div>
                   )}
+                  {overrideId === w.id ? (
+                    <form
+                      className="grid gap-2 rounded-ods-control border border-ods-warning bg-ods-warning-tint p-3"
+                      data-testid={`owner-override-form-${w.version}`}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        run(approveFeeVersionAsOwnerAction(w.id, overrideReason).then((x) => { if (x.ok) setOverrideId(null); return x; }));
+                      }}
+                    >
+                      <p className="m-0 text-ods-small">
+                        <b>Owner override.</b> Normally a second person approves fee changes. Use this only when nobody else can.
+                        {access.otherApprovers === 0
+                          ? ' Nobody else currently holds approval rights for fees.'
+                          : access.otherApprovers != null
+                            ? ` ${access.otherApprovers} other ${access.otherApprovers === 1 ? 'person holds' : 'people hold'} approval rights — ask them first if you can.`
+                            : ''}
+                        {' '}It is recorded as an owner override, with your reason, on the version and in the audit log.
+                      </p>
+                      <Field label="Why are you approving this yourself?" required>
+                        <Input value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} maxLength={1000} autoFocus data-testid="owner-override-reason" />
+                      </Field>
+                      <div className="flex gap-2">
+                        <Button type="submit" size="sm" disabled={pending || overrideReason.trim().length < 10}
+                          disabledReason={overrideReason.trim().length < 10 ? 'Write the reason (at least 10 characters)' : undefined} data-testid="owner-override-submit">
+                          Approve as owner and activate
+                        </Button>
+                        <Button variant="link" size="sm" onClick={() => setOverrideId(null)}>Cancel</Button>
+                      </div>
+                    </form>
+                  ) : null}
                 </div>
               );
             })}
           </div>
+          {picked.length > 0 ? (
+            <form className="mt-3 flex flex-wrap items-end gap-2 border-t border-ods-line pt-3" data-testid="fee-bulk-close"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(closeFeeVersionsBulkAction(picked, bulkReason).then((x) => { if (x.ok) { setPicked([]); setBulkReason(''); } return x; }));
+              }}>
+              <Field label={`Close ${picked.length} selected (yours are withdrawn, others are rejected)`} required className="min-w-[260px]">
+                <Input value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} placeholder="e.g. duplicate proposals from retries" data-testid="fee-bulk-reason" />
+              </Field>
+              <Button type="submit" variant="danger" size="sm" disabled={pending || bulkReason.trim().length < 3} data-testid="fee-bulk-submit">Close selected</Button>
+            </form>
+          ) : null}
         </Panel>
       ) : null}
 
@@ -368,6 +437,13 @@ export function FeesScreen({
                 const fd = new FormData(e.currentTarget);
                 start(async () => {
                   const r = await proposeFeeVersionAction(fd);
+                  if (!r.ok && r.code === 'DUPLICATE_PENDING') {
+                    const v = waiting.find((x) => x.id === r.message)?.version ?? null;
+                    setDupLink({ version: v, text: r.error ?? 'An identical proposal is already waiting.' });
+                    setMsg(null);
+                    return;
+                  }
+                  setDupLink(null);
                   setMsg({ ok: r.ok, text: r.ok ? r.message ?? 'Proposed.' : r.error ?? 'Could not propose.' });
                 });
               }}
@@ -382,6 +458,19 @@ export function FeesScreen({
               <Field label="or tolerance (%)"><Input name="tol_pct" inputMode="decimal" defaultValue={active?.weigh_tolerance_pct ?? ''} /></Field>
               <Field label="Dispute window (days)"><Input name="dispute_days" inputMode="numeric" defaultValue={active?.dispute_window_days ?? ''} /></Field>
               <Field label="Note"><Input name="note" placeholder="Why this change" /></Field>
+              {waiting.filter((x) => x.proposed_by === access.userId).length > 0 ? (
+                <Field label="Replace my waiting proposal" hint="It is withdrawn (kept in history) and these values are proposed instead">
+                  <select name="supersede" className="ods-input" value={supersede} onChange={(e) => setSupersede(e.target.value)} data-testid="propose-supersede">
+                    <option value="">No — propose alongside</option>
+                    {waiting.filter((x) => x.proposed_by === access.userId).map((x) => <option key={x.id} value={x.id}>Version {x.version}</option>)}
+                  </select>
+                </Field>
+              ) : null}
+              {dupLink ? (
+                <div className="ods-tablet:col-span-3 rounded-ods-control border border-ods-warning bg-ods-warning-tint p-3 text-ods-small" role="alert" data-testid="propose-duplicate">
+                  {dupLink.text} {dupLink.version != null ? <a className="font-semibold underline" href={`#pending-fee-${dupLink.version}`}>Go to version {dupLink.version}</a> : null}
+                </div>
+              ) : null}
               <div className="ods-tablet:col-span-3">
                 <Button type="submit" size="sm" loading={pending} data-testid="propose-fee-submit">Propose changes</Button>
               </div>
@@ -431,7 +520,17 @@ export function FeesScreen({
                     <td className="font-mono">{usdOrUnknown(f.branded_packaging_cents)}</td>
                     <td>{f.weigh_tolerance_g ?? '—'} g / {f.weigh_tolerance_pct ?? '—'} % · {f.dispute_window_days ?? '—'} days</td>
                     <td>{f.proposed_by_name ?? '—'}<div className="text-ods-small text-ods-slate">{fmtDate(f.created_at)}</div></td>
-                    <td>{f.approved_by_name ?? '—'}{f.effective_from ? <div className="text-ods-small text-ods-slate">{fmtDate(f.effective_from)}</div> : null}</td>
+                    <td data-testid={`fee-approval-${f.version}`}>
+                      {f.approval_kind === 'owner_override' ? (
+                        <>
+                          <StatusPill tone="warning">Owner override</StatusPill> {f.approved_by_name ?? '—'}
+                          <div className="text-ods-small text-ods-slate">No second approver · {f.override_reason}</div>
+                        </>
+                      ) : (
+                        <>{f.approved_by_name ?? '—'}{f.approval_kind === 'second_person' ? <span className="text-ods-small text-ods-slate"> · second person</span> : null}</>
+                      )}
+                      {f.effective_from ? <div className="text-ods-small text-ods-slate">{fmtDate(f.effective_from)}</div> : null}
+                    </td>
                   </tr>
                 ))
               )}

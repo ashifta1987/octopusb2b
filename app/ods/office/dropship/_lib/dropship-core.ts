@@ -94,6 +94,7 @@ export const DUTY_ENTRY_LABEL: Record<string, string> = {
 export const FEE_STATUS_TONE: Record<string, PillTone> = {
   active: 'success',
   pending_approval: 'warning',
+  withdrawn: 'neutral',
   rejected: 'danger',
   superseded: 'neutral',
 };
@@ -101,6 +102,7 @@ export const FEE_STATUS_TONE: Record<string, PillTone> = {
 export const FEE_STATUS_LABEL: Record<string, string> = {
   active: 'Active',
   pending_approval: 'Waiting for approval',
+  withdrawn: 'Withdrawn',
   rejected: 'Rejected',
   superseded: 'Replaced',
 };
