@@ -1,5 +1,6 @@
 -- down 300 · editable item-master shipping data. The audit trail and the new carton / product-size numbers are dropped
 -- (corrected free text on products and the corrected weight / box / origin / HS on item_master stay — they are data).
+drop function if exists public.im_item_for_product(uuid);
 drop function if exists public.im_save_shipping(uuid, jsonb, text, boolean);
 drop function if exists public.im_shipping_check(uuid, jsonb);
 drop function if exists public.im_guard();

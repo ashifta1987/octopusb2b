@@ -118,6 +118,11 @@ grant select, insert on public.item_master_changes to service_role;
 create or replace function public.item_master_changes_immutable()
 returns trigger language plpgsql set search_path = public as $$
 begin
+  -- the one write allowed: a deleted staff user's id becomes NULL (ON DELETE SET NULL) — everything else is fixed (lesson of 294)
+  if tg_op = 'UPDATE' and new.changed_by is null and old.changed_by is not null
+     and (to_jsonb(new) - 'changed_by') = (to_jsonb(old) - 'changed_by') then
+    return new;
+  end if;
   raise exception 'AUDIT_IMMUTABLE: the item-master change log is append-only';
 end $$;
 revoke all on function public.item_master_changes_immutable() from public, anon, authenticated;
@@ -421,3 +426,26 @@ begin
 end $$;
 revoke all on function public.im_save_shipping(uuid, jsonb, text, boolean) from public, anon;
 grant execute on function public.im_save_shipping(uuid, jsonb, text, boolean) to authenticated, service_role;
+
+-- the edit screen's read: the Sourcing product's own figures (some products columns are hidden from signed-in users)
+create or replace function public.im_item_for_product(p_product uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  p public.products;
+  im public.item_master;
+begin
+  perform public.im_guard();
+  select * into p from public.products where id = p_product;
+  if p.id is null or p.item_id is null then return null; end if;
+  select * into im from public.item_master where id = p.item_id;
+  return jsonb_build_object(
+    'product_id', p.id, 'item_id', p.item_id, 'sku', p.sku, 'title', p.title, 'moq', p.moq,
+    'supplier_text', jsonb_build_object('net_weight', p.net_weight, 'product_size', p.product_size_mm, 'retail_box', p.colour_box_mm,
+                                        'carton_size', p.carton_size_mm, 'qty_per_carton', p.qty_per_carton, 'gross_weight', p.gross_weight),
+    'item', jsonb_build_object('weight_g', im.weight_g, 'box', case when im.box_l_cm is not null then jsonb_build_array(im.box_l_cm, im.box_w_cm, im.box_h_cm) end,
+                               'product', case when im.product_l_cm is not null then jsonb_build_array(im.product_l_cm, im.product_w_cm, im.product_h_cm) end,
+                               'carton', case when im.carton_l_cm is not null then jsonb_build_array(im.carton_l_cm, im.carton_w_cm, im.carton_h_cm) end,
+                               'qty_per_carton', im.qty_per_carton, 'carton_gross_g', im.carton_gross_g, 'origin_country', im.origin_country, 'hs_code', im.hs_code));
+end $$;
+revoke all on function public.im_item_for_product(uuid) from public, anon;
+grant execute on function public.im_item_for_product(uuid) to authenticated, service_role;

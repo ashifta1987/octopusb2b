@@ -341,6 +341,7 @@ function ProductDrawer({ p, onClose, actions, onDone }: { p: ProductDetail; onCl
           <KV k="Origin">{p.origin ?? '—'}</KV>
           <KV k="HS code"><span className="font-mono">{p.hs_code ?? '—'}</span>{p.hs_code_status ? ` · ${p.hs_code_status}` : ''}{p.hs_code_source ? ` · ${p.hs_code_source}` : ''}{p.hs_code_note ? ` · ${p.hs_code_note}` : ''}</KV>
           <KV k="Weight & box">{p.weight_box}</KV>
+          <KV k="Correct figures"><Link href={`/office/products/${p.id}/shipping`} className="font-semibold underline" data-testid="edit-item-shipping">Edit shipping &amp; customs data</Link></KV>
           <KV k="Shipping flags">{p.shippingFlags}</KV>
           <KV k="Flags">{p.flags || '—'}</KV>
         </dl>

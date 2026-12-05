@@ -255,6 +255,8 @@ export function DropshipProductForm({
   const [autofill, setAutofill] = useState<SourcingAutofill | null>(null);
   // physical facts are read-only while they follow a link (the server takes them from the link on save anyway)
   const t1Locked = Boolean(linkedSpId && autofill);
+  // the Sourcing item behind the read-only figures: corrections are made there (and flow to every linked product)
+  const sourceProductId = supplierProducts.find((sp) => sp.supplier_product_id === linkedSpId)?.sourcing_product_id ?? null;
   const [linkMsg, setLinkMsg] = useState<string | null>(null);
   const [scrubNotes, setScrubNotes] = useState<{ title: Removal[]; description: Removal[] }>({ title: [], description: [] });
   const [proposal, setProposal] = useState<{ field: 'title' | 'description'; current: string; next: string; replace: boolean }[] | null>(null);
@@ -1276,6 +1278,11 @@ export function DropshipProductForm({
             <h2 className="m-0 text-[18px] font-bold flex items-center gap-2 text-ink">
               <DsIcon name="globe" size={18} className="text-coral-text" />
               <span>Shipping and customs data (shared item master)</span>
+              {sourceProductId ? (
+                <Link href={`/office/products/${sourceProductId}/shipping`} className="ms-auto text-[13px] font-semibold text-coral-text underline" data-testid="fix-at-source">
+                  Fix at source
+                </Link>
+              ) : null}
             </h2>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -120,6 +120,9 @@ try {
   await owner();
   const tamperOwner = await tryq(`delete from item_master_changes where item_id = $1`, [f8.item_id]);
   ok(/permission denied/.test(tamper.err ?? '') && /AUDIT_IMMUTABLE/.test(tamperOwner.err ?? ''), 'the change log is append-only (staff have no write grant; even the database owner is refused)');
+  const delUser = await tryq(`delete from auth.users where id = $1`, [staff]);
+  const kept = await one(`select count(*)::int n, count(changed_by)::int with_user from item_master_changes where item_id = $1`, [f8.item_id]);
+  ok(!delUser.err && kept.n >= 2 && kept.with_user === 0, `deleting the staff user keeps every audit row (who becomes empty)${delUser.err ? ' — ' + delUser.err : ''}`);
 } catch (e) {
   failed++;
   console.log('✘ unexpected error:', e.message);
