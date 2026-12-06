@@ -25,6 +25,21 @@ Resume here after any interruption. **No commercial values anywhere in this fold
 | 8 | Test proof (transient values only), regression, desktop/mobile | pending |
 | 9 | Deliverables: before/after tables, matrices, calculator inventory, implementation log, redacted QA report, staging rollback, empty release checklist, must-stay-disabled list | pending |
 
+## Scope expansion approved 7 Dec 2026 02:55 IST (do not restart completed work)
+Rules: explicit zero = FREE; NULL = NOT SET / REQUEST QUOTATION; positive/percentage = chargeable; everything editable; no commercial or operating-expense values entered; no live billing / auto-deduction activation; existing zero rows NOT converted to NULL without approval; production unchanged.
+| Wave | Scope | Migration(s) | Status |
+|---|---|---|---|
+| W0a | PV2-D design (extended with precedence, dashboard, leakage, profitability, wizard) | docs only | in progress |
+| W0b | PV2-A wallet gateway + emergency stop + billable events + wallet_enabled enforcement + replay/zero-fallback fixes | 322 | in progress |
+| W1 | PV2-B wallet management: mandates/service-wise auto-debit controls/limits, holds & partial capture, low-balance alerts, failed-payment recovery, statements, daily reconciliation, independent adjustment approval | 323 | pending (after PV2-A) |
+| W2 | Pricing core: typed rate models, precedence, versions, bulk draft, scheduled activation, rollback, engine | 324+ | pending (after design) |
+| W3 | Readiness dashboard (pricing_registry, clickable counts) + Pricing & Calculators nav | 324+ | pending |
+| W4 | Revenue leakage control | 324+ | pending |
+| W5 | Profitability dashboard (opex fields) | 324+ | pending |
+| W6 | Launch preparation wizard (per-department activation) | 324+ | pending |
+| W7 | Calculators A–L | 324+ | pending |
+| T  | Browser-failure triage (classic + ODS, pre-existing vs regression); before/after readiness matrix | none | classic run finishing |
+
 ## Deliverables (all under docs/pricing-v2/)
 baseline/ · coverage.csv · wallet-readiness.csv · calculators.md · implementation-log.md · qa-report.md · rollback.md · release-config-checklist.md (field names + units only) · must-stay-disabled.md
 
