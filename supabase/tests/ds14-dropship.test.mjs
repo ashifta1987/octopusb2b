@@ -328,14 +328,14 @@ export async function runDs14Checks(db, ctx) {
   const shipped = await rpc(`select ds_sup_order_ship($1, 'yunexpress', null, 'YT1234567890') r`, [mine.id]);
   ok(shipped.status === 'shipped' && shipped.all_shipped === true, 'mark shipped');
   await owner();
-  const sh = await one(`select s.carrier_code, s.tracking_no, s.store_order_id, s.tracking_token from shipments s where s.store_order_id = $1`, [oMain]);
+  const sh = await one(`select s.code, s.carrier_code, s.tracking_no, s.store_order_id, s.tracking_token from shipments s where s.store_order_id = $1`, [oMain]);
   const so = await one(`select staff_stage, merchant_status from store_orders where id = $1`, [oMain]);
   ok(sh && sh.carrier_code === 'yunexpress' && sh.tracking_no === 'YT1234567890' && /^[0-9a-f]{32,64}$/.test(sh.tracking_token), 'a shipment with the tracking number and a public tracking token exists');
   ok(so.staff_stage === 'handed_over' && so.merchant_status === 'shipped', 'order status feeds through: staff handed over, merchant label Shipped');
   const ev = await one(`select kind, title, body from dropship_order_events where store_order_id = $1 and kind = 'shipped'`, [oMain]);
-  ok(ev && /YT1234567890/.test(ev.body) && !new RegExp(`${S1.code}|TEST DS14 supplier`).test(JSON.stringify(ev)), 'merchant timeline: Shipped with the tracking number, never the supplier');
+  ok(ev && ev.body.includes(sh.code) && !/YT1234567890/.test(ev.body) && !new RegExp(`${S1.code}|TEST DS14 supplier`).test(JSON.stringify(ev)), 'merchant timeline: Shipped with our SHP- reference, never the carrier number or supplier');
   const task = await one(`select status, detail from dropship_channel_tasks where store_order_id = $1 and action = 'update_tracking'`, [oMain]);
-  ok(task && task.status === 'waiting_store' && task.detail.tracking[0].tracking_no === 'YT1234567890', 'store sync task: update_tracking waiting_store (honest: nothing is sent until the store connection exists)');
+  ok(task && task.status === 'waiting_store' && task.detail.tracking_token === sh.tracking_token && task.detail.tracking_numbers?.[0] === sh.code && !JSON.stringify(task.detail).includes('YT1234567890'), 'store sync task: update_tracking waiting_store with /t/ token + SHP- reference, never carrier number');
   await as(S1.uid);
   ok(/NOT_OPEN/.test(await err(`select ds_sup_order_ship($1, 'yunexpress', null, 'YT1234567891')`, [mine.id])), 'a shipped order cannot be shipped again');
   ok((await rpc(`select ds_sup_orders() r`)).orders.find((o) => o.id === mine.id).tracking_no === 'YT1234567890', 'the Shipped tab shows the tracking number');
@@ -352,8 +352,11 @@ export async function runDs14Checks(db, ctx) {
   await rpc(`select ds_sup_slip($1) r`, [two2.id]);
   ok((await rpc(`select ds_sup_order_ship($1, '4px', null, 'FPX-445566') r`, [two2.id])).all_shipped === true, 'two suppliers: the second shipment completes the order');
   await owner();
+  const shTwo = await all(`select s.code, s.tracking_token from dropship_partner_orders x join shipments s on s.id = x.shipment_id where x.store_order_id = $1 order by x.shipped_at, x.id`, [oTwo]);
+  const taskTwo = await one(`select detail from dropship_channel_tasks where store_order_id = $1 and action = 'update_tracking'`, [oTwo]);
   ok((await one(`select merchant_status from store_orders where id = $1`, [oTwo])).merchant_status === 'shipped' && (await one(`select count(*)::int n from dropship_channel_tasks where store_order_id = $1 and action = 'update_tracking'`, [oTwo])).n === 1
-    && (await one(`select jsonb_array_length(detail -> 'tracking')::int n from dropship_channel_tasks where store_order_id = $1 and action = 'update_tracking'`, [oTwo])).n === 2, 'two suppliers: Shipped once, one store task with both tracking numbers');
+    && taskTwo?.detail?.tracking_token === shTwo[0]?.tracking_token && taskTwo?.detail?.tracking_numbers?.length === 2 && !/LE-998877|Local Express|FPX-445566/.test(JSON.stringify(taskTwo?.detail ?? {})),
+    'two suppliers: Shipped once, one store task with primary /t/ token + both SHP- references (no carrier numbers/names)');
   // cancelled order + problem + take back
   await owner();
   const oCancel = await mkOrder([dp1]);
@@ -620,6 +623,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let failed = 0;
   try {
     await db.query('begin');
+    const mig319 = '20261101000319_store_tracking_branded_link.sql';
+    if (!(await db.query(`select 1 from public._migrations where name = $1`, [mig319])).rowCount && fs.existsSync(`supabase/migrations/${mig319}`)) {
+      await db.query(fs.readFileSync(`supabase/migrations/${mig319}`, 'utf8'));
+    }
     failed = await runDs14Checks(db, {
       UP, DOWN, MIG, staging: true,
       unwindLater: async (c) => { later = await appliedAfter(c, MIG); await unwind(c, later, MAX_UNWIND); },

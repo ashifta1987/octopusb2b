@@ -53,6 +53,25 @@ export function serverRuntimeDeps(): RuntimeDeps {
       return Object.fromEntries((data ?? []).map((r) => [r.variant_gid as string, r.variant_id as string]));
     },
     origin: (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '') || null,
+    carrierTrackingNumbers: async (storeOrderId, reshipStoreOrderId) => {
+      const ids = reshipStoreOrderId ? [storeOrderId, reshipStoreOrderId] : [storeOrderId];
+      const [sh, po, wo] = await Promise.all([
+        sb.from('shipments').select('tracking_no').in('store_order_id', ids).not('tracking_no', 'is', null),
+        sb.from('dropship_partner_orders').select('tracking_no').in('store_order_id', ids).not('tracking_no', 'is', null),
+        sb.from('wh_orders').select('id').in('store_order_id', ids),
+      ]);
+      if (sh.error || po.error || wo.error) throw new Error('The tracking numbers could not be checked.');
+      const woIds = (wo.data ?? []).map((r) => r.id as string);
+      const wh = woIds.length
+        ? await sb.from('wh_shipments').select('tracking_no').in('order_id', woIds).neq('status', 'voided').not('tracking_no', 'is', null)
+        : { data: [], error: null };
+      if (wh.error) throw new Error('The tracking numbers could not be checked.');
+      return [
+        ...(sh.data ?? []).map((r) => r.tracking_no as string),
+        ...(po.data ?? []).map((r) => r.tracking_no as string),
+        ...(wh.data ?? []).map((r) => r.tracking_no as string),
+      ].filter(Boolean);
+    },
   };
 }
 

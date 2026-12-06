@@ -27,6 +27,8 @@ export type RuntimeDeps = {
   resolveStoreVariants?: (connectionId: string, refs: string[]) => Promise<Record<string, string>>;
   /** absolute origin for the merchant-branded /t/<token> link; null → no link is sent */
   origin: string | null;
+  /** Defense in depth: carrier tracking numbers known on this order (never sent to stores unless buyer_collects). */
+  carrierTrackingNumbers?: (storeOrderId: string, reshipStoreOrderId?: string | null) => Promise<string[]>;
   now?: () => Date;
 };
 
@@ -176,16 +178,29 @@ export const toStoreTask = (r: TaskRow): StoreTask => ({
 });
 
 /** The shipment a store receives: tracking numbers, the mapped tracking company (never a supplier name) and our branded /t/ link. */
-export function shipmentFromTask(t: StoreTask, trackingCompany: string, origin: string | null): InternalShipment {
+export function shipmentFromTask(
+  t: StoreTask,
+  trackingCompany: string,
+  origin: string | null,
+  carrierNumbers?: ReadonlySet<string>,
+): InternalShipment {
   const d = t.detail;
-  const nums = Array.isArray(d.tracking_numbers) ? d.tracking_numbers.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()) : [];
-  const token = typeof d.tracking_token === 'string' && d.tracking_token ? d.tracking_token : null;
+  const rawNums = Array.isArray(d.tracking_numbers)
+    ? d.tracking_numbers.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim())
+    : [];
+  const blocked = !d.collected && carrierNumbers?.size
+    ? new Set([...carrierNumbers].map((x) => x.trim().toLowerCase()).filter(Boolean))
+    : null;
+  const nums = blocked ? rawNums.filter((n) => !blocked.has(n.toLowerCase())) : rawNums;
+  const rawTok = typeof d.tracking_token === 'string' ? d.tracking_token.trim() : '';
+  const token = rawTok !== '' ? rawTok : null;
   return {
     storeOrderNumber: t.orderNumber,
     externalOrderId: t.externalOrderId,
     externalOrderName: t.externalOrderName,
     trackingNumbers: nums,
     trackingCompany: trackingCompany || 'Other',
+    // Always build the merchant-branded /t/<token> URL from origin + tracking_token; never derive from url_template.
     trackingUrl: token && origin ? new URL(`/t/${encodeURIComponent(token)}`, origin).toString() : null,
     shippedAt: typeof d.shipped_at === 'string' ? d.shipped_at : null,
   };
@@ -208,8 +223,20 @@ export async function runTasks(deps: RuntimeDeps, limit = 50): Promise<LoopResul
       if (!conn) throw new ConnectorError('INVALID_INPUT', 'Store connection not found.');
       const connector = deps.getConnector(conn.platform);
       if (t.action === 'send_tracking' || t.action === 'update_tracking') {
-        const company = await deps.trackingCompany(typeof t.detail.carrier === 'string' ? t.detail.carrier : null, conn.platform);
-        const shipment = shipmentFromTask(t, company, deps.origin);
+        const reshipId = typeof t.detail.reship_store_order_id === 'string' ? t.detail.reship_store_order_id : null;
+        const [company, blockedList] = await Promise.all([
+          deps.trackingCompany(typeof t.detail.carrier === 'string' ? t.detail.carrier : null, conn.platform),
+          deps.carrierTrackingNumbers && !t.detail.collected
+            ? deps.carrierTrackingNumbers(t.storeOrderId, reshipId)
+            : Promise.resolve([]),
+        ]);
+        const rawCount = Array.isArray(t.detail.tracking_numbers)
+          ? t.detail.tracking_numbers.filter((x): x is string => typeof x === 'string' && x.trim() !== '').length
+          : 0;
+        const shipment = shipmentFromTask(t, company, deps.origin, blockedList.length ? new Set(blockedList) : undefined);
+        if (rawCount > 0 && shipment.trackingNumbers.length === 0) {
+          throw new ConnectorError('INVALID_INPUT', 'Refused raw carrier tracking number.');
+        }
         if (!shipment.trackingNumbers.length && !shipment.trackingUrl) throw new ConnectorError('INVALID_INPUT', 'No tracking number yet.');
         const r = await connector.sendTracking(conn, shipment);
         ok = r.ok;

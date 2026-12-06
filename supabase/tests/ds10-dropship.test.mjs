@@ -213,12 +213,25 @@ export async function runDs10Checks(db, ctx) {
   await as(support, 'aal2');
   const rs = await rpc(`select ds10_case_reship($1, 'Sorry for the trouble.', null) r`, [c1.id]);
   const reship = rs?.reship_store_order_id ? await so(rs.reship_store_order_id) : null;
-  const rwo = reship ? await one(`select warehouse_code, status, source from wh_orders where store_order_id = $1`, [reship.id]) : null;
-  const task = await one(`select status, detail from dropship_channel_tasks where store_order_id = $1 and action = 'update_tracking'`, [o1.id]);
+  const rwo = reship ? await one(`select id, warehouse_code, status, source from wh_orders where store_order_id = $1`, [reship.id]) : null;
+  const taskBeforeShip = await one(`select status, detail from dropship_channel_tasks where store_order_id = $1 and action = 'update_tracking'`, [o1.id]);
   ok(rs.status === 'reshipped' && reship && Number(reship.total_cents) === 0 && reship.payment_state === 'paid' && rwo?.source === 'dropship' && rwo.warehouse_code === defW
      && ['allocated', 'new'].includes(rwo.status) && (await walletOf(A.org)) === wBeforeReship,
     `reship: new order ${reship?.order_number} (US$0.00, no charge) + warehouse order at ${defW} (${rwo?.status})`);
-  ok(task?.status === 'waiting_store' && task.detail.reship_store_order_id === reship?.id, 'the store is told the new tracking later (channel task waiting for the store connection)');
+  ok(!taskBeforeShip, 'no premature empty update_tracking task before the reship ships');
+  // When the reship warehouse order ships, c1_wh_order_shipped enqueues update_tracking on the original store order with token + WS- ref
+  await owner();
+  const rBox = (await one(`insert into wh_boxes (warehouse_code, code, name, tare_g) values ($1, $2, 'DS10 Reship Box', 50) returning id`, [rwo.warehouse_code, `D10B-${Date.now().toString(36).toUpperCase().slice(-8)}`])).id;
+  const rAcc = (await one(`insert into wh_carrier_accounts (warehouse_code, carrier, name, mode) values ($1, '4px', $2, 'sandbox') returning id`, [rwo.warehouse_code, `D10-${stamp}`])).id;
+  const rSvc = (await one(`insert into wh_carrier_services (account_id, warehouse_code, code, name) values ($1, $2, 'D10', 'D10') returning id`, [rAcc, rwo.warehouse_code])).id;
+  await db.query(`update wh_orders set box_id = $2, expected_weight_g = 500, tolerance_g = 50, measured_weight_g = 500, battery_mark = has_dangerous_goods, packed_at = now(), status = 'labelled' where id = $1`, [rwo.id, rBox]);
+  const rPar = (await one(`insert into wh_parcels (order_id, warehouse_code, seq, source, status, box_id, expected_weight_g, tolerance_g, measured_weight_g, closed_at) values ($1, $2, 1, 'single', 'closed', $3, 500, 50, 500, now()) returning id`, [rwo.id, rwo.warehouse_code, rBox])).id;
+  const rWs = (await one(`insert into wh_shipments (order_id, parcel_id, warehouse_code, account_id, service_id, carrier, service_code, service_name, tracking_no, label_path, sandbox, status, confirmed_at, handed_over_at)
+    values ($1, $2, $3, $4, $5, '4px', 'D10', 'D10', '4PX888111222CN', 'd10.pdf', false, 'handed_over', now(), now()) returning code`, [rwo.id, rPar, rwo.warehouse_code, rAcc, rSvc])).code;
+  await db.query(`select public.wh_order_maybe_ship($1)`, [rwo.id]);
+  const task = await one(`select status, detail from dropship_channel_tasks where store_order_id = $1 and action = 'update_tracking'`, [o1.id]);
+  ok(task?.status === 'waiting_store' && task.detail.reship_store_order_id === reship?.id && /^[0-9a-f]{32,64}$/.test(task.detail.tracking_token ?? '') && task.detail.tracking_numbers?.[0] === rWs,
+    `once the reship ships, update_tracking queues on the original order with /t/ token + ${rWs}`);
   const tr1 = await one(`select status from tickets where id = $1`, [case1.ticket_id]);
   ok(tr1.status === 'resolved', 'the claim ticket is resolved with the decision');
 
@@ -519,6 +532,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let failed = 0;
   try {
     await db.query('begin');
+    const mig319 = '20261101000319_store_tracking_branded_link.sql';
+    if (!(await db.query(`select 1 from public._migrations where name = $1`, [mig319])).rowCount && fs.existsSync(`supabase/migrations/${mig319}`)) {
+      await db.query(fs.readFileSync(`supabase/migrations/${mig319}`, 'utf8'));
+    }
     failed = await runDs10Checks(db, {
       UP, DOWN, MIG, staging: true,
       unwindLater: async (c) => { later = await appliedAfter(c, MIG); await unwind(c, later, MAX_UNWIND); },
