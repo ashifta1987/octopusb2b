@@ -1,9 +1,14 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { DsIcon } from '@/components/dropship-ui';
+import {
+  buildSourcingPickerHref,
+  clampSourcingPickerPage,
+  type SourcingPickerPagination,
+} from '@/lib/dropship-sourcing-picker';
 import { sanitiseCsvCellClient } from './csv-client-util';
 import {
   previewDropshipCsv,
@@ -40,16 +45,87 @@ type CommitSummary = {
 const usd = (c: number) =>
   `US$ ${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+function SourcingSearchBar({
+  initialQ,
+  pending,
+  onSubmitQuery,
+}: {
+  initialQ: string;
+  pending: boolean;
+  onSubmitQuery: (query: string) => void;
+}) {
+  const [searchText, setSearchText] = useState(initialQ);
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    onSubmitQuery(searchText);
+  };
+
+  return (
+    <form
+      action="/office/dropship/import#sourcing-items-table"
+      method="get"
+      onSubmit={handleSubmit}
+      role="search"
+      aria-label="Search Sourcing items"
+      className="flex w-full sm:w-auto flex-wrap items-center gap-2"
+      data-testid="sourcing-search-form"
+    >
+      <label htmlFor="sourcing-search-q" className="sr-only">
+        Search by product title or Sourcing model number
+      </label>
+      <input
+        id="sourcing-search-q"
+        name="q"
+        type="search"
+        value={searchText}
+        onChange={(e) => setSearchText(e.target.value)}
+        placeholder="Search title or Sourcing model no."
+        className="ds-input min-w-[200px] flex-1 sm:w-64 sm:flex-initial"
+        data-testid="sourcing-search-input"
+      />
+      <button
+        type="submit"
+        disabled={pending}
+        className="ds-btn ds-btn-secondary"
+        data-testid="sourcing-search-submit"
+      >
+        Search
+      </button>
+      {initialQ && (
+        <Link
+          href="/office/dropship/import#sourcing-items-table"
+          className="ds-btn ds-btn-secondary"
+          data-testid="sourcing-search-clear"
+        >
+          Clear
+        </Link>
+      )}
+    </form>
+  );
+}
+
 export function DropshipCsvImportClient({
   candidates,
   recentJobs,
   canSeeCosts,
+  sourcingQuery = '',
+  sourcingPagination,
 }: {
   candidates: SourcingCandidateOption[];
   recentJobs: ImportJobSummary[];
   canSeeCosts: boolean;
+  sourcingQuery?: string;
+  sourcingPagination?: SourcingPickerPagination;
 }) {
   const router = useRouter();
+  const pagination = sourcingPagination ?? clampSourcingPickerPage(1, candidates.length);
+  const sourcingHref = (targetPage: number) =>
+    buildSourcingPickerHref('/office/dropship/import', {
+      q: sourcingQuery,
+      page: targetPage,
+      hash: 'sourcing-items-table',
+    });
   const [sourceMode, setSourceMode] = useState<'csv' | 'sourcing' | 'one'>('csv');
   const [fileName, setFileName] = useState<string | null>(null);
   const [csvText, setCsvText] = useState('');
@@ -568,6 +644,61 @@ export function DropshipCsvImportClient({
               </tbody>
             </table>
           </div>
+          {pagination.totalCount > 0 && (
+            <nav
+              aria-label="Sourcing items pagination"
+              className="px-5 py-3 border-t border-line flex flex-wrap items-center justify-between gap-3"
+              data-testid="sourcing-pagination"
+            >
+              <span className="text-[13px] text-muted tabular-nums" aria-live="polite">
+                Showing {pagination.from}–{pagination.to} of {pagination.totalCount}
+                {pagination.totalPages > 1
+                  ? ` · Page ${pagination.page} of ${pagination.totalPages}`
+                  : ''}
+              </span>
+              {pagination.totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  {pagination.page > 1 ? (
+                    <Link
+                      href={sourcingHref(pagination.page - 1)}
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-prev"
+                    >
+                      Previous
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-prev"
+                    >
+                      Previous
+                    </button>
+                  )}
+                  {pagination.page < pagination.totalPages ? (
+                    <Link
+                      href={sourcingHref(pagination.page + 1)}
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-next"
+                    >
+                      Next
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-next"
+                    >
+                      Next
+                    </button>
+                  )}
+                </div>
+              )}
+            </nav>
+          )}
+
           <div className="px-5 py-3 border-t border-line text-[13px] text-muted">
             Cost and supplier are never read from the file: they come from the Sourcing item linked
             by the model no., so prices can&apos;t be typed wrong.
@@ -867,17 +998,57 @@ export function DropshipCsvImportClient({
           className="card p-0 overflow-hidden"
           data-testid="sourcing-import-section"
         >
-          <div className="px-5 py-4 border-b border-line">
-            <h2 className="m-0 text-[18px] font-bold flex items-center gap-2 text-ink">
-              <DsIcon name="package" size={18} className="text-coral-text" />
-              <span>Or: from a Sourcing item</span>
-            </h2>
+          <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="m-0 text-[18px] font-bold flex items-center gap-2 text-ink">
+                <DsIcon name="package" size={18} className="text-coral-text" />
+                <span>Or: from a Sourcing item</span>
+              </h2>
+              <p className="m-0 mt-1 text-[13px] text-muted tabular-nums" data-testid="sourcing-count-summary">
+                {pagination.totalCount === 0
+                  ? sourcingQuery
+                    ? `0 matching "${sourcingQuery}"`
+                    : '0 Sourcing items'
+                  : `Showing ${pagination.from}–${pagination.to} of ${pagination.totalCount}${
+                      sourcingQuery ? ` matching "${sourcingQuery}"` : ''
+                    }`}
+              </p>
+            </div>
+
+            <SourcingSearchBar
+              key={sourcingQuery}
+              initialQ={sourcingQuery}
+              pending={pending}
+              onSubmitQuery={(raw) => {
+                startTransition(() => {
+                  router.push(
+                    buildSourcingPickerHref('/office/dropship/import', {
+                      q: raw,
+                      page: 1,
+                      hash: 'sourcing-items-table',
+                    }),
+                  );
+                });
+              }}
+            />
           </div>
 
           {candidates.length === 0 ? (
-            <p className="p-5 m-0 text-[14px] text-muted">
-              No Sourcing items available yet.
-            </p>
+            <div className="p-5 flex flex-wrap items-center justify-between gap-3" data-testid="sourcing-empty-state">
+              <p className="m-0 text-[14px] text-muted">
+                {sourcingQuery
+                  ? `No Sourcing items match "${sourcingQuery}".`
+                  : 'No Sourcing items available yet.'}
+              </p>
+              {sourcingQuery && (
+                <Link
+                  href="/office/dropship/import#sourcing-items-table"
+                  className="ds-btn ds-btn-secondary"
+                >
+                  Clear search
+                </Link>
+              )}
+            </div>
           ) : (
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Sourcing items">
               <table className="ds-tbl min-w-[820px]">
@@ -891,7 +1062,7 @@ export function DropshipCsvImportClient({
                   </tr>
                 </thead>
                 <tbody>
-                  {candidates.slice(0, 25).map((cand) => (
+                  {candidates.map((cand) => (
                     <tr key={cand.supplier_product_id} data-testid="sourcing-candidate-row">
                       <td>
                         <div className="font-medium text-ink">
@@ -970,6 +1141,61 @@ export function DropshipCsvImportClient({
                 </tbody>
               </table>
             </div>
+          )}
+
+          {pagination.totalCount > 0 && (
+            <nav
+              aria-label="Sourcing items pagination"
+              className="px-5 py-3 border-t border-line flex flex-wrap items-center justify-between gap-3"
+              data-testid="sourcing-pagination"
+            >
+              <span className="text-[13px] text-muted tabular-nums" aria-live="polite">
+                Showing {pagination.from}–{pagination.to} of {pagination.totalCount}
+                {pagination.totalPages > 1
+                  ? ` · Page ${pagination.page} of ${pagination.totalPages}`
+                  : ''}
+              </span>
+              {pagination.totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  {pagination.page > 1 ? (
+                    <Link
+                      href={sourcingHref(pagination.page - 1)}
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-prev"
+                    >
+                      Previous
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-prev"
+                    >
+                      Previous
+                    </button>
+                  )}
+                  {pagination.page < pagination.totalPages ? (
+                    <Link
+                      href={sourcingHref(pagination.page + 1)}
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-next"
+                    >
+                      Next
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="ds-btn ds-btn-secondary"
+                      data-testid="sourcing-page-next"
+                    >
+                      Next
+                    </button>
+                  )}
+                </div>
+              )}
+            </nav>
           )}
 
           <div className="px-5 py-3 border-t border-line text-[13px] text-muted">
