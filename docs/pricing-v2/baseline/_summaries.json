@@ -1,0 +1,321 @@
+[
+  {
+    "coverage_rows": 22,
+    "key": "B1-sourcing",
+    "status_counts": {
+      "\"present but unverified\"": 2,
+      "\"quote only\"": 1,
+      "conflicting": 1,
+      "duplicate": 2,
+      "missing": 8,
+      "partial": 8
+    },
+    "top_gaps": [
+      "01b/01c/01d/01e RFQ credits, trial allowance, priority tier, and standard vs special pricing are completely missing.",
+      "01a/04a/05a/06a/07a skip billing or leave uninvoiced 'requested' rows when wallet_enabled=false (live DB state) and treat NULL service_prices as 0 via coalesce(...,0).",
+      "01a core_submit_rfq lacks DB idempotency on rfqs for /request/sourcing & /api/v1/rfqs and has zero reversal/refund on RFQ expiry or rejection.",
+      "01 vs 50 overlap: create_dropship_product_request writes into public.rfqs (SRC) while charging dropship_request instead of rfq.",
+      "02 Purchasing commission is completely missing; 03b Sourcing quote resale margin & min_margin_pct limits are ignored by send_quote/core_approve_quote.",
+      "03a Catalog markup points to Admin > Wallets & payments for pricing.default_markup_pct, which has no edit UI anywhere and falls back to hardcoded <PCT>.",
+      "04 Sample is fragmented: flat service_prices ignores qty/freight & never credits bulk orders, quotes.sample_price_cents has no checkout, and Dropship samples emit no OCT- invoice.",
+      "08 Media billing is missing; 09 Visit China requires an open tk_client_projects row, only exposes extra_traveller_day_cents in Admin UI, and blocks paid-trip cancellation."
+    ],
+    "unverified": [
+      "DB integration suites (supabase/tests/turnkey-t6.test.mjs, turnkey-t5.test.mjs, sec0a-w4-refunds-samples.test.mjs, order-inspection-payment-gates.test.mjs, ds-open-access.test.mjs, import-roundtrip.test.mjs) were not executed under the read-only baseline rule.",
+      "E2E trace scripts (tests/e2e/trace/chain-02-rfq-to-order.mjs, chain-05-service-qc.mjs, tests/e2e/turnkey-t6.spec.ts) were not executed.",
+      "Runtime wallet debits/refunds for sample/qc/factory_audit/certification service_requests and tk_trips have 0 non-seed rows on staging and 0 on live (only 1 seed rfq_fees and 1 seed service_fees journal exist on staging).",
+      "Live DB currently has wallet_enabled=false and zero-valued active rows across all 8 service_prices codes, so live paid service flows cannot execute."
+    ],
+    "wallet_rows": 9
+  },
+  {
+    "coverage_rows": 15,
+    "key": "B2-brand",
+    "status_counts": {
+      "\"existing verified\"": 1,
+      "\"present but unverified\"": 1,
+      "blocked": 1,
+      "conflicting": 3,
+      "missing": 6,
+      "partial": 3
+    },
+    "top_gaps": [
+      "MMB has no quote, deposit, milestone, or payment flow (brand_projects has 0 price columns; set_brand_project_status allows jumping to production/stocked unpaid; 0 callers of issue_service_proforma for 'brand')",
+      "No pricing, table, or billing for design (package vs standalone artwork), proof approval (ProofReply files a support ticket), extra revisions, physical branding methods, or custom pack labour/kitting",
+      "M299 pp_on_brand_production auto-creates exclusive private_pools with agreed_unit_cost_cents=NULL and coalesce(quantity,<FALLBACK_QTY>) on status='production' with zero payment gate; pp_record_title has 0 app callers",
+      "brand_project_paid() checks journals.ref_type='brand_project' while pay_service_proforma posts ref_type='document' (broken linkage; 0 real paid brand documents on staging)",
+      "Dropship fee_versions.branded_packaging_cents (NULL on all 7 staging versions & live) feeds ds_variant_landed pricing previews via ds_packaging_extra_cents() but is omitted from get_dropship_order_quote, store_orders, and pack-client.tsx",
+      "Dropship fee_versions.packaging_cents is labeled 'Protective packaging' in Admin while ds_packing_get marks protective unset, ds_packing_save blocks 'protective', and get_dropship_order_quote adds packaging_cents to every order anyway",
+      "Dropship parcel sticker & insert card checkboxes are permanently disabled (FEE_NOT_SET, no fee_versions columns); dropship_packing_settings.gift_message and packing_slip save to DB but are ignored by packing slip & pack station code",
+      "3PL packaging materials (wh_materials/wh_material_usage) are unpopulated on staging (0 rows), skip Dropship orders (org_id=NULL), and post invoice revenue to rev:warehouse instead of rev:warehouse:packaging"
+    ],
+    "unverified": [
+      "10b (missing): no brand quote/milestone tables or RPCs exist",
+      "10c (partial): backend issue_service_proforma/pay_service_proforma/issue_payment_refund exist but 0 UI callers for 'brand' and brand_project_paid() ref_type mismatch; staging has 3 awaiting_payment test/seed brand proformas and 0 paid/commercial_invoices",
+      "10d (partial): M299 brand->pool trigger & pp_record_title exist in DB (stock-pools-brand-moq.test.mjs not run), 0 private_pools on staging, 0 UI callers for pp_record_title",
+      "10e (partial): Shop RFQ customisation workaround (SRC) not verified end-to-end with OEM pricing split",
+      "11a (missing): no package vs standalone artwork pricing or proof approval entity",
+      "11b (missing): no brand artwork revision counter or surcharge",
+      "12a (missing): no physical branding setup/per-unit pricing (brand.methods has MOQ/days only, no admin UI)",
+      "12b (blocked): Dropship sticker/insert disabled (FEE_NOT_SET; no fee_versions columns)",
+      "12c (conflicting): packing_slip & gift_message settings save but are ignored downstream",
+      "13a (conflicting): branded_packaging_cents is NULL on staging/live and omitted from get_dropship_order_quote despite ds_variant_landed inclusion",
+      "13b (conflicting): packaging_cents billed unconditionally in get_dropship_order_quote while Admin calls it Protective and Merchant UI blocks Protective as unset",
+      "13c (missing): brand_projects.packaging has no pricing/quote path",
+      "13d (present but unverified): 3PL wh_materials/wh_invoice_compute DB tests (w3b/w6) not run in read-only audit; 0 materials/usage/invoices on staging",
+      "13e (missing): no custom pack labour / kitting fee schedule exists"
+    ],
+    "wallet_rows": 11
+  },
+  {
+    "coverage_rows": 14,
+    "key": "B3-pools",
+    "status_counts": {
+      "missing": 1,
+      "partial": 8,
+      "present but unverified": 5
+    },
+    "top_gaps": [
+      "Card/bank pledge deposit UI dead end: joinPool creates pending pledges reserving filled_qty without calling create_payment_checkout('pool_pledge') and mock returnUrl lacks pool_pledge (4/4 live card pledges withdrawn).",
+      "No pooled goods margin engine or UI: pools share price_tiers with Sourcing; pricing.default_markup_pct has no admin edit UI, products.markup_pct is unset (0/346), and product_costs is missing on 191/239 live staging priced products.",
+      "Supplier PO cost & accounting gap: settle_pool creates PO-POOL-* in hardcoded 'USD' using single lowest product_costs (NULL when missing) with zero ap:suppliers or COGS journal.",
+      "Hardcoded numeric literals & zero fallbacks: numeric rule/markup/storage defaults in migrations 100/152/270/298/313/314, shared.ts, pool-logic.ts, and admin/import actions plus coalesce(im.box_*, 0) silently accruing zero storage CBM.",
+      "Ignored pledge & settlement fields: pool_pledges.max_unit_price_minor and rollover_next are saved but ignored; settle_pool omits address_id and sets shipping_cents to zero; Join/Order UIs still add retired walletCredit.",
+      "MOQ default & refund defects: pool_check_confirmed confirms supplier POs below MOQ after defaults with no shortfall journal; pool_refund_deposit skips paid_at IS NULL rows (1 open staging pledge affected).",
+      "Private pool MOQ/MMB allocation & title RPCs (pp_allocate_moq, pp_record_title) have no UI, lack pool-status/invoice-link guards, and pp_on_brand_production fires without checking brand deposit payment.",
+      "Notifications, duplicates & live blockers: pool expired/cancelled/defaulted/withdrawn emit no customer notifications; classic vs ODS routes duplicate UIs; live has providers disabled, wallet_enabled=false, and 0 active fee_versions."
+    ],
+    "unverified": [
+      "DB .mjs suites (pools.test.mjs, pool-variant-address.test.mjs, sec0a-plb-pools-payments.test.mjs, sec0a-fin004-015-paylater-poolpi.test.mjs, stock-pools.test.mjs, stock-pools-flow.test.mjs, stock-pools-brand-moq.test.mjs) were not executed under read-only audit rules.",
+      "Online card/aggregator webhooks and Payment protection holds on pool pledges/orders end-to-end against real providers (all providers disabled on live; staging mock-only).",
+      "Private stock pool end-to-end DB execution (0 private_pools, 0 stock_purchases, 0 pp_storage_accruals rows on staging and live)."
+    ],
+    "wallet_rows": 5
+  },
+  {
+    "coverage_rows": 27,
+    "key": "B4-turnkey",
+    "status_counts": {
+      "\"present but unverified\"": 3,
+      "\"quote only\"": 1,
+      "conflicting": 1,
+      "duplicate": 1,
+      "missing": 3,
+      "partial": 18
+    },
+    "top_gaps": [
+      "Hardcoded commercial rules in SQL & TS: approval multiplier (231_t3:101,386; lib/turnkey/format.ts:123), free drawing allowance & extra % rate (232_t4:103,475,571,576; format.ts:147,149), fee/trip caps (231_t3:82; 234_t5:101; 237_t6:244,560-564), and passport retention fallback (238_t7:567; 311:367).",
+      "Saved-but-ignored setting: turnkey.am_waiver_threshold_cents is editable in /admin/turnkey/settings (tk_set_am_waiver_threshold) and unset on staging/live, but zero RPCs/UI apply it (238_t7:573), and account_manager has no stage rule in tk_stage_fee_rules.",
+      "Unconfigurable base fees & USD lock: 10 of 11 tk_services.from_cents values and included_travellers have no admin edit UI (only extra_traveller_day_cents is editable), and all tk_* fee tables enforce currency='USD'.",
+      "Missing cancellation void & refund UI: tk_set_project_status('cancelled') leaves unpaid Turnkey proformas payable and counted in T7 ageing; paid Turnkey proformas/invoices have no refund UI (issue_payment_refund has 0 app callers; tk_cancel_trip rejects paid trips).",
+      "payment_option_settings mismatch: DB enables pay_now, payment_protection, and pay_later for service='turnkey' while UI exposes wallet + bank_transfer only; direct webhook/escrow/pay_later calls either misroute cash stream to service_fees (316:791) or leave documents.paid_cents=0 so stage gates stay locked.",
+      "Missing Turnkey modules: 18 Process QC (tk_inspections.kind allows factory_audit or pre_shipment only), multi-milestone billing schedules (only single quote deposit + single balance exist), and person-day/expense approval billing are absent.",
+      "06/19 Factory Audit duplication & zero fallback: factory_audit is configured separately in services/service_prices (SRC wallet_charge, core_request_service 275:133 coalesce(...,0) fallback, no proforma when wallet off) and tk_services/tk_inspections (TK proforma).",
+      "ODS UI gap & unscheduled retention job: ODS TurnkeyDetailView (turnkey-detail-view.tsx:83-90) omits trip fees from 'What's next' dues, client tripPrice (format.ts:363) duplicates SQL tk_trip_estimate, and tk_purge_trip_passports_by_setting() (238_t7:689) has no cron schedule."
+    ],
+    "unverified": [
+      "End-to-end DB & Playwright suites (supabase/tests/turnkey-t0-t1..t7.test.mjs, proforma-invoicing.test.mjs, tests/e2e/turnkey-*.spec.ts): not executed under strict read-only baseline mandate (Vitest unit tests cover pure helpers only).",
+      "Runtime Turnkey financial lifecycle in staging/live: 0 rows exist in tk_project_fees, tk_drawing_versions, tk_drawing_extra_fees, tk_factory_quotes, tk_client_quotes, tk_inspections, tk_inspection_fees, tk_quote_balances, tk_shipments, tk_trips, tk_trip_fees, and Turnkey documents/payments; wallet_enabled=false on live.",
+      "16.3-reports, 20.3-am-assignment-cover, 09.5-visit-china-hotel-help: present in schema/UI and helper-tested, not runtime-verified against live/staging transaction data."
+    ],
+    "wallet_rows": 11
+  },
+  {
+    "coverage_rows": 17,
+    "key": "B5-warehouse",
+    "status_counts": {
+      "blocked": 1,
+      "conflicting": 1,
+      "missing": 8,
+      "partial": 7
+    },
+    "top_gaps": [
+      "7 services + 1 sub-item have no fee field or billing: 22b pallet receiving, 29 counting, 30 labels, 31 inbound pickup, 32 ageing, 33 special storage, 35 kitting, 36 disposal",
+      "24a 3PL cubic storage (storage_per_cbm_month_cents) always outputs not_measured in wh_invoice_compute and is omitted from quotes and /3pl",
+      "Unit & overlap mismatch (24/32/45): 3PL CBM storage is monthly (unbilled) vs Dropship private-stock CBM storage (fee_versions + pp_storage_accruals) daily",
+      "No 3PL invoice void/credit/reversal path: wh_invoice_guard blocks mutations while tk_void_fee_document/decide_finance_approval reject 3PL proformas and issue_payment_refund has no UI",
+      "Zero/NULL billing gaps: receiving uses declared wh_asns.cartons (not counted); loose-bin & open-pallet stock store free; wh_pack_void_material ignores invoiced_at; pp_storage_accrue treats NULL box dims as zero",
+      "Hidden zero fallbacks & hardcoded defaults/USD: fees/actions.ts:29-30,49 (hidden return_handling_cents zero fallback), wh_invoice_issue/compute hardcode USD, and rates-client/screen:38,42,70,82 client-only quote",
+      "3PL revenue lumps into rev:warehouse instead of rev:warehouse:storage|pickpack|packaging|returns|handling; wh_set_material_charge lacks 2-person approval",
+      "Staging & live have 0 wh_rate_versions, 0 wh_clients, 0 wh_invoices, 0 wh_materials, 0 wh_returns, and payment_option_settings (pay_later/payment_protection) for warehouse are ignored"
+    ],
+    "unverified": [
+      "22a, 23, 25, 26, 27, 28, 34 end-to-end DB billing & wallet execution: staging and live hold 0 wh_rate_versions, 0 wh_clients, 0 wh_invoices, 0 wh_materials, 0 wh_returns, 0 wh_pallet_stays; DB suites (w1/w3b/w5/w6-warehouse.test.mjs) were not executed per Rule 1",
+      "Wallet payment path on 3PL wh_invoices (pay_service_proforma with p_method='wallet'): w6-warehouse.test.mjs & w6-warehouse.spec.ts test bank_transfer only, not wallet on 3PL invoices",
+      "24b private-stock CBM accrual/billing (pp_storage_accrue / pp_storage_bill): 0 pp_storage_accruals rows on staging/live and 0 active fee_versions on live; stock-pools-flow.test.mjs not executed per Rule 1"
+    ],
+    "wallet_rows": 15
+  },
+  {
+    "coverage_rows": 22,
+    "key": "B6-logistics",
+    "status_counts": {
+      "blocked": 2,
+      "conflicting": 3,
+      "existing_verified": 2,
+      "missing": 7,
+      "partial": 7,
+      "present_but_unverified": 1
+    },
+    "top_gaps": [
+      "Live DB is unconfigured/blocked: 0 shipping_rate_cards, 0 active fee_versions, 0 wh_carrier_accounts, and wallet_enabled=false.",
+      "Peak surcharge & customer notice, signature/DG/oversize surcharges, remote-area billing, and shipping insurance (CHECK insurance_bp = 0) are missing or disabled.",
+      "3PL parcel postage/freight pallets (wh_shipments, wh_rate_versions, wh_invoice_compute) and standalone /account/shipping quotes are unbuilt.",
+      "B2B Sourcing create_b2b_shipment never bills buyers, reconciles shipments.rate_cents vs orders.shipping_cents, or posts exp:shipping:carrier.",
+      "Conflicting calculators & zero fallbacks: test_rate_card_quote, dropship_rate_estimate, quote_carrier_rates, and staff Dropship previews omit markup/fuel/volumetric divisor or hardcode numeric literals; ds16_shipping_markup_pct falls back NULL to zero.",
+      "Dropship wallet paths (ds_order_charge_core, create_dropship_sample_order, ds10_reweigh_decide) bypass wallet_enabled, and re-weighs post no exp:shipping:carrier cost delta (v_with_costs=false).",
+      "CLAUDE.md Rule 1 violated: carrier code sits in lib/adapters/index.ts and lib/carriers/ (not lib/integrations/<slug>/), with carrier literals/dropdowns outside adapters (including shop drawer request-path-drawers.tsx:1722-1723).",
+      "Live YunExpress WOS labels are NOT_BUILT, B2B YunExpress throws outside staging, and FourPxAdapter is unverified against a real carrier account."
+    ],
+    "unverified": [
+      "Staging DB rolled-back integration tests (duty-removed.test.mjs, self-ship.test.mjs, cost-centres.test.mjs, sec0a-w4-refunds-samples.test.mjs, ds8/ds10/ds16) were not executed under read-only baseline rules.",
+      "Live carrier API behavior for FourPxAdapter and YunExpressAdapter (no live carrier calls permitted or credentials verified).",
+      "Browser E2E flows across classic and ODS shipping/rates/fees/b2b-shipments/dropship order checkout screens.",
+      "Fuel surcharge (>0 bp) and remote-area surcharge runtime paths on staging (0 active cards on staging have fuel_surcharge_bp > 0 or remote_area_fee_cents set)."
+    ],
+    "wallet_rows": 10
+  },
+  {
+    "coverage_rows": 23,
+    "key": "B7-dropship",
+    "status_counts": {
+      "conflicting": 2,
+      "duplicate": 2,
+      "missing": 2,
+      "partial": 16,
+      "quote_only": 1
+    },
+    "top_gaps": [
+      "Live DB blocked: fee_versions active=0 (NO_FEE_VERSION), shipping_rate_cards=0, wallet_enabled=false, and dropship.markup missing (lib/dropship.ts:239 hardcoded fallback literal)",
+      "Duplicate/broken SaaS plans (47/53): ds_plan_state (247:385), ds_billing_charge (272:3726), and ds_billing_jobs (247:807) omit platform='shopify' filter so non-Shopify stores skip billing; subscribe_saas_plan (272:1637) hardcodes SRC division & subscribeSaasPlanAction (payment-actions.ts:276) hardcodes /pay/mock/ redirect; RFQ allowance completely missing",
+      "create_dropship_store_order (308:643-653) ignores dropship_price_tiers and pool_kind='private' when writing store_order_items for octopus_ships, skewing ds10_return_suggest (246:1295)",
+      "Aggregator UI missing for dropship orders (zero callers of create_payment_checkout(target_type='dropship_order') despite FIN-010 316 webhook support) & dropship/pay_later bills immediately in ds_order_charge_core ignoring payment_option_settings trigger='shipment'",
+      "Packaging & return handling gaps: fee_versions.packaging_cents labeled 'Protective packaging' in staff UIs conflicts with disabled Protective tier in ds_packing_get/save (240:1732,1775); branded_packaging_cents shown in ds_variant_landed is never billed on real orders; return_handling_cents is hidden in UIs, never invoiced, and never posts rev:warehouse:returns",
+      "Hardcoded/stale previews & zero fallbacks: landed-cost/page.tsx:173-174 fallback literal; product-form.tsx:383,396-408,1641-1657 & ods/office/dropship/page.tsx:246-264 use ?? 0 and omit fuel_surcharge_bp & ds16_shipping_markup_pct; requests/page.tsx:33 omits packaging_cents; dropship-nav.ts:40 links Stores to placeholder /account/dropship/stores instead of /account/dropship/integrations",
+      "Private pool & fee schedule gaps: pp_storage_accrue (298:424) reads current active fee_versions instead of pool.fee_version_id; MOQ/Brand auto-conversions (299) set storage_free_days=null; issue_payment_refund on proformas (314:1060) omits rev:dropship:goods/rev:warehouse:storage reversal; classic fees-client.tsx lacks 301 owner override & bulk close UIs",
+      "Re-weigh, insurance, samples & requests gaps: active staging fee_versions has weigh tolerances NULL (TOLERANCE_NOT_SET) & insurance_bp CHECK locks off; sample orders omit OCT-DS- invoices; paid product requests skip charging silently when wallet_enabled=false & lack invoice/VAT/refund RPCs"
+    ],
+    "unverified": [
+      "42.1 (partial)",
+      "42.2 (partial)",
+      "42.3 (partial)",
+      "43.1 (partial)",
+      "43.2 (conflicting)",
+      "43.3 (quote only)",
+      "43.4 (partial)",
+      "43.5 (partial)",
+      "44.1 (partial)",
+      "44.2 (missing)",
+      "44.3 (partial)",
+      "45.1 (partial)",
+      "46.1 (partial)",
+      "46.2 (partial)",
+      "46.3 (partial)",
+      "46.4 (partial)",
+      "47.1 (duplicate)",
+      "47.2 (duplicate)",
+      "47.3 (missing)",
+      "48.1 (conflicting)",
+      "49.1 (partial)",
+      "50.1 (partial)",
+      "51.1 (partial)"
+    ],
+    "wallet_rows": 12
+  },
+  {
+    "coverage_rows": 25,
+    "key": "B8-finance",
+    "status_counts": {
+      "\"existing verified\"": 2,
+      "conflicting": 6,
+      "duplicate": 1,
+      "missing": 6,
+      "partial": 10
+    },
+    "top_gaps": [
+      "4 conflicting approval thresholds (finance_approval_limit_cents=0 on live, office.second_approver_over_cents, payments.approval_threshold_cents, dropship.claim_second_approver_over_cents) with 3 lacking admin UI and live having only 1 active staff account",
+      "Legacy decide_finance_approval (272:2652) bypasses 314 paid_cents & already-credited refund caps; issue_payment_refund('original_method') never calls Stripe/Airwallex adapter.refund()",
+      "Chart of Accounts lacks exp:processor_fees, exp:bank_fees, exp:fx_variance, rev:fx, rev:saas, rev:late_fees, exp:partner_commission, and ap:partners; absorbed processor fees & bank shortfalls are omitted from GL",
+      "Ignored settings: payments.late_fee_enabled / late_fee_bp and advertising/pay_later/period_end save in DB/UI with zero execution cron or billing logic",
+      "Advertising route /account/ads redirects away (no /supplier/ads or ODS route), job_reset_ad_budgets un-pauses manual/admin pauses at midnight, and supplier_id-only campaigns auto-pause",
+      "Wallet withdrawals are unbuilt (wallet_withdrawals=0, decide_finance_approval debits nothing), online top-up has no customer UI, and orphaned wallet_holds (place_hold) hardcodes USD & wallet_balance",
+      "Multi-currency credit sums in checkout_pay_later, get_customer_credit_status, and admin credit/receivables pages mix currencies without conversion; dropship_fx_rates=0 rows and ECB omits AED",
+      "Duplicate platform plan schemas (saas_plans vs dropship_plans) & partner commissions (ds14_partner_accrue) tied only to legacy dropship_plan_charges with no GL journal or payout flow"
+    ],
+    "unverified": [
+      "Stripe & Airwallex live/sandbox checkouts, fees, and adapter.refund()/getPayment() (both disabled on staging & live; no provider API calls permitted)",
+      "payment_provider_settings fee_mode='surcharge' runtime flow (all 3 providers set to 'absorb' on staging & live; untested in payments-three-options.test.mjs)",
+      "Online wallet_topup via aggregator UI (no customer UI button exists; backend webhook only)",
+      "wallet_withdrawals request, approval debit, and payout execution (0 rows; unimplemented)",
+      "advertising/pay_later & warehouse/pay_later period_end batch invoicing (no cron/RPC exists)",
+      "payments.late_fee_enabled & payments.late_fee_bp runtime calculation & invoicing (ignored in run_credit_and_saas_overdue_check)",
+      "dropship_fx_rates ECB feed & non-ECB currencies like AED (0 rows on staging & live)",
+      "dropship_partner_commissions payout & void/clawback (0 rows; payout RPC/UI unbuilt; plan fees disabled)",
+      "Live DB runtime execution of Phase 0A fixes (live is at migration 309 vs staging at 321; wallet_enabled=false & providers disabled on live)"
+    ],
+    "wallet_rows": 6
+  },
+  {
+    "coverage_rows": 20,
+    "key": "B9-wallet",
+    "status_counts": {
+      "conflicting": 1,
+      "existing_verified": 5,
+      "missing": 1,
+      "partial": 11,
+      "present_but_unverified": 2
+    },
+    "top_gaps": [
+      "wallet_enabled kill switch is ignored by wallet_charge, record_ad_click, ds_order_charge_core, ds_billing_charge, subscribe_saas_plan, create_escrow_hold_internal, place_hold, and ds10_reweigh_decide; core_submit_rfq and create_dropship_product_request silently grant free requests when false",
+      "Wallet withdrawals are unimplemented end-to-end: wallet_withdrawals has 0 staging rows, no insert/payout RPC, no journal debit in decide_finance_approval('withdrawal'), and ODS Withdraw button is disabled",
+      "Idempotency-after-insert bugs allow duplicate free rows on replay in core_submit_rfq (rfqs has no idempotency_key), create_dropship_product_request, and subscribe_saas_plan (creates duplicate subscription and paid invoice before post_journal)",
+      "Staging hold_subledger_matches_table is false (open test_asn wallet_hold mismatch), ADDON-41 wallet_holds / lib/core/wallet.ts has zero app/lib/cron callers, and expire_holds is unscheduled",
+      "Hardcoded numeric literals (values redacted) exist in top-up min/max (app/account/wallet/actions.ts:10, migration 177:319, migration 060:547), milestone splits & thresholds (migration 314:155,167,168,974; migration 208:167,298,1011,1750-1752; migration 315; app/admin/finance/page.tsx:55; app/ods/admin/finance/_accounts-b/core.ts:85)",
+      "Staging retains 3 retired wallet_credit_limits rows and 1 negative wallet ledger account, while classic and ODS /admin/wallet still render retired credit forms and getWalletFunds adds balance + credit instead of using available_minor",
+      "Customer /account/wallet (classic & ODS), my_wallet_summary(), ds_wallet_get(), and place_hold() hardcode USD; ledger-data.ts:27-32 classifies hold_prot: under other instead of hold; apply_currency_switch skips hold:, hold_prot:, and escrow:pools",
+      "Classic app/account/orders/[id]/page.tsx omits onPayNowWalletAction on ChooseHowToPay (keeping its wallet button disabled); wallet_charge, capture_hold, and sample orders create zero invoice/receipt documents; staging has 2 open mock missing_in_ledger alerts"
+    ],
+    "unverified": [
+      "55.3 confirm_bank_transfer / reject_bank_transfer (one-app-shared.test.mjs not executed under 6-suite cap)",
+      "55.4 online wallet_topup checkout flow (no UI caller; create_payment_checkout lacks wallet_topup target check)",
+      "55.8 ADDON-41 wallet_holds place_hold / capture_hold / release_hold / refund_capture (one-app-shared.test.mjs not executed under 6-suite cap; zero app callers)",
+      "55.10 ds_order_charge_core store order wallet path (ds8-dropship.test.mjs not executed under 6-suite cap)",
+      "55.11 ds_billing_charge monthly dropship plan wallet debit (ds12-dropship.test.mjs not executed under 6-suite cap)",
+      "55.12 ds10_reweigh_decide & ds10_reweigh_dispute_decide (ds10-dropship.test.mjs not executed under 6-suite cap)",
+      "55.15 apply_currency_switch wallet conversion (no run test coverage)",
+      "55.16 /account/wallet, /account/ledger, /account/ledger/statement, /api/v1/wallet read paths (inspected only)",
+      "55.17 run_payment_reconciliation & subledger reconciliation (inspected + queried on staging only)"
+    ],
+    "wallet_rows": 34
+  },
+  {
+    "coverage_rows": 34,
+    "key": "B10-architecture",
+    "status_counts": {
+      "\"existing verified\"": 4,
+      "\"present but unverified\"": 1,
+      "conflicting": 7,
+      "duplicate": 1,
+      "missing": 2,
+      "partial": 19
+    },
+    "top_gaps": [
+      "Pricing fragmented across 13+ tables, ~30 commercial site_settings keys, and 8 divergent maker-checker flows with no unified rate enum.",
+      "75 staging SQL functions and multiple UI paths coerce NULL fee/rate fields to 0 (e.g., core_submit_rfq, core_request_service, dropship_rate_estimate, ds16_shipping_markup_pct, propose_fee_version).",
+      "Hardcoded numeric fallbacks (values redacted) remain in final.tsx, lib/dropship.ts, product-form.tsx, new/page.tsx, ads-form.tsx, core.ts, tripPrice, and SQL RPCs (recompute_sell_prices, core_approve_quote, send_quote, open_pool, dropship_rate_estimate, test_rate_card_quote).",
+      "Duplicate/conflicting models: saas_plans vs dropship_plans, legacy dropship_rates still read on home DropPreview, retired wallet_credit_limits active on live (309), and 4 overlapping approval threshold keys.",
+      "Ignored or unbillable settings: payments.late_fee_*, turnkey.interest_threshold, dropship.handling_days, remote_area_fee_cents (boolean only), wh_rate_versions.storage_per_cbm_month_cents (unbillable), and customer_limits/manager_limits.",
+      "Missing admin UIs/broken key path: pricing.default_markup_pct, dropship.markup, saas_plans, internal_charge_rules, payment_provider_settings.fee_bp/fee_fixed_cents, 10 of 11 tk_services, and dotted site_settings blocked by actions.ts regex.",
+      "Client-only calculators (3PL monthly quote on /office/warehouse/rates, Dropship route margin in product-form.tsx) omit CBM/materials/fuel/markup and diverge from server billing.",
+      "Pricing admin navigation and RBAC are split across 4 auth axes and section-nav + dropship_v2_ui flags, leaving Fees and plans & Client rates absent from top-level sidebars."
+    ],
+    "unverified": [
+      "wh_rate_versions (0 rows on staging & live) \u2014 3PL rate billing and client monthly quote runtime behavior unverified end-to-end.",
+      "dropship_plans & saas_plans (0 active plans; saas_billing_settings.enabled = false) \u2014 subscription auto-charge runtime unverified.",
+      "internal_charge_rules (4 inactive rows with NULL rates) & dropship_partner_rules (0 rows) \u2014 accrual/GL posting unverified.",
+      "customer_credit_terms (0 rows) & payment_option_settings (24 rows; direct table edits) \u2014 E2E checkout/pay-later runtime unverified in read-only baseline.",
+      "wh_materials (0 rows) & dropship_fx_rates (0 rows) \u2014 live billing/reprice runtime unverified."
+    ],
+    "wallet_rows": 1
+  }
+]
