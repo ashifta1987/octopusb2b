@@ -83,6 +83,10 @@ try {
     }
   }
 
+  // Explicitly opt AE-SANFORD into charges_vat inside rolled-back tx so AE Dropship card-order + cancel VAT reversal checks keep exercising 5% VAT
+  if ((await one(`select count(*)::int n from information_schema.columns where table_schema = 'public' and table_name = 'legal_entities' and column_name = 'charges_vat'`)).n > 0) {
+    await db.query(`update public.legal_entities set charges_vat = true where code = 'AE-SANFORD'`);
+  }
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const uMerch = await mkUser(`sec0a-fin10-m-${stamp}@example.com`);
   const uAdmin = await mkUser(`sec0a-fin10-adm-${stamp}@example.com`, 'admin', 'DS');

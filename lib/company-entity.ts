@@ -16,6 +16,7 @@ export const UAE_ENTITY = {
   phone: '+971 52 195 2552',
   email: 'support@hostoctopus.com',
   website: 'octopusb2b.com',
+  charges_vat: false,
 } as const;
 
 export const LEGACY_SZ_ENTITY_ID = '00000000-0000-0000-0000-000000000001';
@@ -33,11 +34,12 @@ export type EntityLike = {
   address?: string | null;
   phone?: string | null;
   brand?: string | null;
+  charges_vat?: boolean | null;
 };
 
-/** True when the entity row represents a UAE VAT-registered seller (e.g. Sanford Middle East DWC LLC). */
+/** True when the entity row represents a VAT-charging UAE seller (registered in Dubai/UAE, TRN present, and charges_vat = true). */
 export function isUaeVatEntity(ent: EntityLike | null | undefined): boolean {
-  if (!ent) return false;
+  if (!ent || ent.charges_vat !== true) return false;
   const reg = (ent.registered_in ?? '').trim().toUpperCase();
   const hasUaeJurisdiction =
     reg === 'AE' ||

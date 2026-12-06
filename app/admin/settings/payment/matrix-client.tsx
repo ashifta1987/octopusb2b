@@ -25,6 +25,7 @@ type LegalEntityRow = {
   active_from: string;
   is_default: boolean;
   status: string;
+  charges_vat?: boolean;
 };
 
 const SERVICE_LABELS: Record<string, string> = {

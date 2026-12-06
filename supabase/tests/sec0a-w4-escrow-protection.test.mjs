@@ -96,6 +96,10 @@ try {
       await db.query(fs.readFileSync(MIG_PATH, 'utf8'));
     }
   }
+  // Explicitly opt AE-SANFORD into charges_vat inside rolled-back tx to keep testing FIN-003(c) 5% VAT path
+  if ((await one(`select count(*)::int n from information_schema.columns where table_schema = 'public' and table_name = 'legal_entities' and column_name = 'charges_vat'`)).n > 0) {
+    await db.query(`update public.legal_entities set charges_vat = true where code = 'AE-SANFORD'`);
+  }
 
   const custAE = await mkUser('custae');
   const custUS = await mkUser('custus');

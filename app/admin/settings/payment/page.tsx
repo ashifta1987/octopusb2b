@@ -43,7 +43,7 @@ async function PaymentSettingsContent() {
       .order('priority', { ascending: true }),
     sb
       .from('legal_entities')
-      .select('id, code, legal_name, legal_name_ar, registration_no, tax_id, address, registered_in, phone, default_currency, active_from, is_default, status')
+      .select('id, code, legal_name, legal_name_ar, registration_no, tax_id, address, registered_in, phone, default_currency, active_from, is_default, status, charges_vat')
       .order('is_default', { ascending: false })
       .order('created_at', { ascending: true }),
   ]);

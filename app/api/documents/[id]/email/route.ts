@@ -31,7 +31,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     doc.legal_entity_id
       ? sb
           .from('legal_entities')
-          .select('code, legal_name, legal_name_ar, registration_no, tax_id, registered_in, address, phone')
+          .select('code, legal_name, legal_name_ar, registration_no, tax_id, registered_in, address, phone, charges_vat')
           .eq('id', doc.legal_entity_id as string)
           .maybeSingle()
       : Promise.resolve({ data: null }),

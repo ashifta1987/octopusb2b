@@ -58,6 +58,10 @@ try {
     }
   }
 
+  // Explicitly opt AE-SANFORD into charges_vat inside rolled-back tx so AE MOQ pool tests keep exercising vat:output double-booking checks
+  if ((await one(`select count(*)::int n from information_schema.columns where table_schema = 'public' and table_name = 'legal_entities' and column_name = 'charges_vat'`)).n > 0) {
+    await db.query(`update public.legal_entities set charges_vat = true where code = 'AE-SANFORD'`);
+  }
   await db.query(`update site_settings set value = '"USD"'::jsonb where key = 'platform_currency'`);
   await db.query(`update payment_provider_settings set enabled = (provider = 'mock'), fee_mode = 'absorb', fee_bp = 0, fee_fixed_cents = 0, priority = case when provider = 'mock' then 1 else 10 end`);
 

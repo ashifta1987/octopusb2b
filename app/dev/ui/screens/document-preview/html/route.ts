@@ -22,6 +22,7 @@ const UAE_COMPANY: Record<string, unknown> = {
   email: UAE_ENTITY.email,
   website: UAE_ENTITY.website,
   brand: UAE_ENTITY.trading_as,
+  charges_vat: true,
 };
 
 const SZ_COMPANY: Record<string, unknown> = {
@@ -39,6 +40,7 @@ const SZ_COMPANY: Record<string, unknown> = {
   email: UAE_ENTITY.email,
   website: UAE_ENTITY.website,
   brand: UAE_ENTITY.trading_as,
+  charges_vat: true,
 };
 
 const ADCB_BANK: BankAccount = {

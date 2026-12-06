@@ -139,7 +139,7 @@ export async function loadDocument(id: string, opts: { staff?: boolean } = {}): 
     doc.legal_entity_id
       ? sb
           .from('legal_entities')
-          .select('id, code, legal_name, legal_name_cn, legal_name_ar, registration_no, tax_id, address, address_cn, registered_in, phone')
+          .select('id, code, legal_name, legal_name_cn, legal_name_ar, registration_no, tax_id, address, address_cn, registered_in, phone, charges_vat')
           .eq('id', doc.legal_entity_id as string)
           .maybeSingle()
       : Promise.resolve({ data: null }),
@@ -166,6 +166,7 @@ export async function loadDocument(id: string, opts: { staff?: boolean } = {}): 
         registered_in: ent.registered_in ?? null,
         phone: ent.phone ?? rawCo?.phone ?? null,
         legal_entity_code: ent.code,
+        charges_vat: Boolean(ent.charges_vat),
       }
     : rawCo;
   const order = (orderR.data as Row | null) ?? null;

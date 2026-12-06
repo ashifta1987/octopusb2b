@@ -38,6 +38,12 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
       await db.query(fs.readFileSync('supabase/migrations/20261101000312_w2_revenue_reporting_and_paylater.sql', 'utf8'));
     }
   }
+  if (ctx.staging && fs.existsSync('supabase/migrations/20261101000318_no_vat_free_zone_entity.sql')) {
+    const applied318 = (await one(`select count(*)::int n from public._migrations where name = '20261101000318_no_vat_free_zone_entity.sql'`)).n;
+    if (!applied318) {
+      await db.query(fs.readFileSync('supabase/migrations/20261101000318_no_vat_free_zone_entity.sql', 'utf8'));
+    }
+  }
 
   // ── 1. Schema columns, defaults & grants ──
   const cols = await all(`
@@ -184,6 +190,13 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
       && sw2.alreadySwitched === true && Number(switchAudit.n) >= 1 && !sw1.after?.pages_about?.body?.includes('100074493600003100074493600003'),
     'company_profile & pages.about updated, switch script is idempotent on replay, audit row written',
   );
+
+  // Migration 318 (owner decision 6 Dec 2026): free-zone AE-SANFORD defaults charges_vat = false; explicitly enable inside rolled-back tx to verify VAT machinery
+  const hasChargesVatCol = (await one(`select count(*)::int n from information_schema.columns where table_schema = 'public' and table_name = 'legal_entities' and column_name = 'charges_vat'`)).n > 0;
+  if (hasChargesVatCol) {
+    ok(uaeEntRow.charges_vat === false, 'AE-SANFORD defaults charges_vat = false (free-zone entity)');
+    await db.query(`update public.legal_entities set charges_vat = true where id = $1`, [UAE_ENTITY.id]);
+  }
 
   // ── 4. Top-up prepayment (confirm_bank_transfer): 0 VAT ──
   await as(orgAE.uid, 'aal1');

@@ -41,7 +41,7 @@ async function Content() {
     sb.from('company_profile').select('legal_name').eq('id', 1).maybeSingle(),
     sb.from('payment_option_settings').select('service, option, enabled, min_amount_cents, max_amount_cents, release_rule, auto_release_days, pay_later_invoice_trigger').order('service').order('option'),
     sb.from('payment_provider_settings').select('provider, display_name, enabled, methods, priority, legal_entity_id, fee_mode, fee_bp, fee_fixed_cents').order('priority', { ascending: true }),
-    sb.from('legal_entities').select('id, code, legal_name, legal_name_ar, registration_no, tax_id, address, registered_in, phone, default_currency, active_from, is_default, status').order('is_default', { ascending: false }).order('created_at', { ascending: true }),
+    sb.from('legal_entities').select('id, code, legal_name, legal_name_ar, registration_no, tax_id, address, registered_in, phone, default_currency, active_from, is_default, status, charges_vat').order('is_default', { ascending: false }).order('created_at', { ascending: true }),
   ]);
   const defaultEntity = (entities ?? []).find((e) => e.is_default && e.status === 'active');
   return (
