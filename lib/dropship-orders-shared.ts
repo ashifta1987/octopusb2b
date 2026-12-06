@@ -79,6 +79,7 @@ export function paymentLabel(r: OrderRow): { label: string; tone: Tone } {
   }
   if (r.payment_state === 'paid') {
     if (r.payment_option === 'pay_later') return { label: r.invoice_due_at ? `Pay later · due ${fmtDay(r.invoice_due_at)}` : 'Pay later', tone: 'info' };
+    if (r.payment_option === 'aggregator') return { label: 'Card · paid', tone: 'ok' };
     return { label: 'Wallet · paid', tone: 'ok' };
   }
   // unpaid

@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/server';
  */
 
 export type PaymentOption = 'wallet' | 'protection' | 'pay_later';
+export type OrderPaymentOption = PaymentOption | 'aggregator';
 export type HoldCode = 'high_risk' | 'address' | 'stock_shortage' | 'delivery_choice';
 
 export type OrderRow = {
@@ -37,7 +38,7 @@ export type OrderRow = {
   hold_code: HoldCode | null;
   hold_message: string | null;
   address_issue: string | null;
-  payment_option: PaymentOption | null;
+  payment_option: OrderPaymentOption | null;
   payment_due_at: string | null;
   expired_at: string | null;
   days_left: number | null;

@@ -113,7 +113,7 @@ export function orderProgress(d: {
   const paid = Boolean(d.charged_at);
   const steps: { label: string; done: boolean; detail?: string }[] = [
     { label: d.channel === 'shopify' ? 'Order received from Shopify' : 'Order received', done: true },
-    { label: d.payment_option === 'protection' ? 'Paid with payment protection' : d.payment_option === 'pay_later' ? 'On invoice' : 'Paid from wallet', done: paid },
+    { label: d.payment_option === 'protection' ? 'Paid with payment protection' : d.payment_option === 'pay_later' ? 'On invoice' : d.payment_option === 'aggregator' ? 'Paid online' : 'Paid from wallet', done: paid },
     { label: 'Address checked', done: paid && d.address_ok },
     { label: 'Packing', done: d.packed || d.handed_over, detail: !d.packing_started && !d.cancelled ? 'You can still change the address or cancel until it is packed' : undefined },
     { label: 'Shipped', done: d.handed_over },

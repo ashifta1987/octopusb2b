@@ -40,7 +40,7 @@ export type OrderDetail = {
   other_items: number;
   cost: { product_cents: number; processing_cents: number; shipping_cents: number | null; total_cents: number | null; refunded_cents: number };
   payment: {
-    option: 'wallet' | 'protection' | 'pay_later' | null; charged_cents: number | null; charged_at: string | null; invoice_number: string | null;
+    option: 'wallet' | 'protection' | 'pay_later' | 'aggregator' | null; charged_cents: number | null; charged_at: string | null; invoice_number: string | null;
     invoice_status: string | null; protection_status: string | null; protection_release_at: string | null; hold_code: string | null;
     hold_message: string | null; expired_at: string | null; payment_due_at: string | null;
   };

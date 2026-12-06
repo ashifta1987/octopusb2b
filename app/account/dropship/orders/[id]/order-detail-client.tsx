@@ -30,7 +30,7 @@ const STATUS: Record<string, { label: string; tone: DsBadgeTone }> = {
   awaiting_payment: { label: 'Awaiting payment', tone: 'warn' }, on_hold: { label: 'On hold', tone: 'bad' }, processing: { label: 'Processing', tone: 'info' },
   shipped: { label: 'Shipped', tone: 'ok' }, delivered: { label: 'Delivered', tone: 'ok' }, cancelled: { label: 'Cancelled', tone: 'neutral' }, refunded: { label: 'Refunded', tone: 'neutral' },
 };
-const PAY_LABEL: Record<string, string> = { wallet: 'Wallet', protection: 'Payment protection', pay_later: 'Invoice' };
+const PAY_LABEL: Record<string, string> = { wallet: 'Wallet', protection: 'Payment protection', pay_later: 'Invoice', aggregator: 'Card / bank' };
 
 export function OrderDetailClient({ detail: d, orgId, countryNames, collection = null, point = null }: {
   detail: OrderDetail; orgId: string; countryNames: Record<string, string>; collection?: Collection | null; point?: CollectionPoint | null;
