@@ -31,3 +31,4 @@ baseline/ · coverage.csv · wallet-readiness.csv · calculators.md · implement
 ## Log
 - 7 Dec 2026 02:25 IST — branch created; baseline workers launched.
 - 7 Dec 2026 02:50 IST — Phase 1 BASELINE done (10 auditors, 219 coverage rows, 114 wallet rows) and redaction-scanned. Before snapshots: `coverage-before.csv`, `wallet-readiness-before.csv`, `baseline/summary-*.md`. Phase 2 merge done.
+- 7 Dec 2026 02:52 IST — OWNER DECISION: **FREE = explicit zero, revisable at any time.** NULL = UNSET (quote required; never charges, never looks free). No separate FREE flag. Existing zero-valued rows stay FREE (behaviour unchanged). Open item for owner: services previously described as "quoted later" that hold zero will count as FREE unless set to UNSET before release.
