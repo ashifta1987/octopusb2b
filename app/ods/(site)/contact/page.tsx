@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { Card } from '@octopus/ui/components/card';
 import { Skeleton } from '@octopus/ui/components/states';
 import { buttonClass } from '@octopus/ui/styles';
-import { getBillingEntity, getSiteContent, type BillingEntity, type Branch } from '@/lib/content';
+import { billingEntityLabel, getBillingEntity, getSiteContent, type Branch } from '@/lib/content';
 import { getPage } from '@/components/store/data';
 import { Prose } from '@/components/store/seo';
 import { siteImage } from '@/lib/site-images';
@@ -134,9 +134,10 @@ async function ContactContent() {
               ) : null}
 
               {billing && (billing.status === 'active' || billing.status === 'upcoming') ? (
-                <Tier id="tier-billing" title={billingTierTitle(billing)}>
+                <Tier id="tier-billing" title={billingEntityLabel(billing)}>
                   <Card className="flex-1" title={billing.legal_name} headingLevel={4} description={billing.registered_in ?? undefined}>
                     <address className="flex flex-col gap-1 text-ods-table not-italic text-ods-text">
+                      {billing.registration_no ? <div className="text-ods-slate">{billing.registration_no}</div> : null}
                       {billing.address ? <div>{billing.address}</div> : null}
                       {billing.address_cn ? (
                         <div className="text-ods-slate" lang="zh-CN">
@@ -167,15 +168,6 @@ async function ContactContent() {
       <FinalCta />
     </>
   );
-}
-
-/** "Invoicing and billing entity", plus "— from <date>" while the legal entity is still upcoming (switches by itself on activation). */
-function billingTierTitle(e: BillingEntity): string {
-  const base = 'Invoicing and billing entity';
-  if (e.status !== 'upcoming' || !e.active_from) return base;
-  const d = new Date(e.active_from);
-  if (Number.isNaN(d.getTime())) return base;
-  return `${base} — from ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`;
 }
 
 /** One tier: a heading and its cards stacked in one column, so a single card never leaves an empty grid column. */
