@@ -253,36 +253,51 @@ test.afterAll(async ({}, testInfo) => {
         }
       }
 
-      // 2. Unpublish and supersede any active transient rate rows with DISABLED (published=false)
+      // 2. Unpublish and retire/end-date every transient version (no active/open-ended rows left behind)
       for (const av of activatedVersions) {
         await setDbStaffClaims(db, adminU.id);
-        await db.query(`select public.pricing_publish_version($1, $2, false, $3)`, [
-          av.table,
-          av.id,
-          `E2E afterAll unpublish (${stamp})`,
-        ]);
+        await db.query(`savepoint sp_unpub`);
+        try {
+          await db.query(`select public.pricing_publish_version($1, $2, false, $3)`, [
+            av.table,
+            av.id,
+            `E2E afterAll unpublish (${stamp})`,
+          ]);
+          await db.query(`release savepoint sp_unpub`);
+        } catch {
+          await db.query(`rollback to savepoint sp_unpub`);
+        }
 
-        const disablePayload =
-          av.table === 'service_rate_versions'
-            ? { rate_status: 'DISABLED', service_code: 'rfq', plan_code: e2ePlan, currency: 'USD', unit: 'per_rfq', customer_visible: false }
-            : { rate_status: 'DISABLED', currency: 'KWD', unit: 'percentage_bp', customer_visible: false };
+        await db.query(`savepoint sp_retire`);
+        try {
+          await db.query(`select public.pricing_retire_version($1, $2, $3)`, [
+            av.table,
+            av.id,
+            `E2E afterAll retire (${stamp})`,
+          ]);
+          await db.query(`release savepoint sp_retire`);
+        } catch {
+          await db.query(`rollback to savepoint sp_retire`);
+        }
+      }
 
-        await setDbStaffClaims(db, finA.id);
-        const v2Res = await db.query(
-          `select public.pricing_create_draft($1, $2::jsonb, $3, $4, false) as id`,
-          [av.table, JSON.stringify(disablePayload), av.scope, `E2E afterAll supersede to DISABLED (${stamp})`],
-        );
-        const v2Id = v2Res.rows[0].id as string;
-        await db.query(`select public.pricing_submit_version($1, $2, $3)`, [
-          av.table,
-          v2Id,
-          `E2E afterAll submit (${stamp})`,
-        ]);
+      // Defensive sweep for any remaining draft/submitted/approved/scheduled/active rows in this stamp scope
+      for (const tbl of ['service_rate_versions', 'purchasing_commission_versions'] as const) {
         await setDbStaffClaims(db, adminU.id);
-        await db.query(
-          `select public.pricing_approve_version($1, $2, $3, null, 'UTC', true, false, null)`,
-          [av.table, v2Id, `E2E afterAll disable (${stamp})`],
+        const pending = await db.query(
+          `select id from public.${tbl} where scope_key like $1 and status in ('draft','submitted','approved','scheduled')`,
+          [`${e2eScope}%`],
         );
+        for (const r of pending.rows) {
+          await db.query(`select public.pricing_cancel_version($1, $2, $3)`, [tbl, r.id, `E2E afterAll cancel (${stamp})`]);
+        }
+        const actives = await db.query(
+          `select id from public.${tbl} where scope_key like $1 and status = 'active'`,
+          [`${e2eScope}%`],
+        );
+        for (const r of actives.rows) {
+          await db.query(`select public.pricing_retire_version($1, $2, $3)`, [tbl, r.id, `E2E afterAll sweep retire (${stamp})`]);
+        }
       }
 
       await db.query(`select set_config('request.jwt.claims', '', true)`);

@@ -127,24 +127,54 @@ test.afterAll(async ({}, testInfo) => {
   try {
     await assertStagingDatabase(db);
     if (adminU) {
-      await db.query(`select set_config('request.jwt.claims', $1, true)`, [
-        JSON.stringify({
-          sub: adminU.id,
-          role: 'authenticated',
-          aal: 'aal2',
-          amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) }],
-        }),
-      ]);
-      for (const tbl of ['operating_expenses', 'service_rate_versions']) {
-        const left = await db.query(
-          `select id from public.${tbl} where scope_key like $1 and status in ('draft','submitted','approved','scheduled')`,
+      await db.query('begin');
+      try {
+        await db.query(`select set_config('request.jwt.claims', $1, true)`, [
+          JSON.stringify({
+            sub: adminU.id,
+            role: 'authenticated',
+            aal: 'aal2',
+            amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) }],
+          }),
+        ]);
+        for (const tbl of ['operating_expenses', 'service_rate_versions']) {
+          const left = await db.query(
+            `select id from public.${tbl} where scope_key like $1 and status in ('draft','submitted','approved','scheduled')`,
+            [`e2e-pv2-%${stamp}%`],
+          );
+          for (const r of left.rows) {
+            await db.query(`select public.pricing_cancel_version($1, $2, 'E2E PV2-UI4a afterAll cleanup')`, [tbl, r.id]);
+          }
+          const actives = await db.query(
+            `select id from public.${tbl} where scope_key like $1 and status = 'active'`,
+            [`e2e-pv2-%${stamp}%`],
+          );
+          for (const r of actives.rows) {
+            await db.query(`select public.pricing_retire_version($1, $2, 'E2E PV2-UI4a afterAll retire')`, [tbl, r.id]);
+          }
+        }
+        const batches = await db.query(
+          `select b.id from public.pricing_batch_drafts b
+            where b.status <> 'cancelled'
+              and (
+                coalesce(b.note, '') like $1
+                or exists (
+                  select 1 from public.service_rate_versions srv
+                   where srv.id = any(b.created_version_ids)
+                     and srv.scope_key like $1
+                )
+              )`,
           [`e2e-pv2-%${stamp}%`],
         );
-        for (const r of left.rows) {
-          await db.query(`select public.pricing_cancel_version($1, $2, 'E2E PV2-UI4a afterAll cleanup')`, [tbl, r.id]);
+        for (const b of batches.rows) {
+          await db.query(`select public.pricing_cancel_batch_draft($1, 'E2E PV2-UI4a afterAll batch cleanup')`, [b.id]);
         }
+        await db.query(`select set_config('request.jwt.claims', '', true)`);
+        await db.query('commit');
+      } catch (e) {
+        await db.query('rollback').catch(() => {});
+        throw e;
       }
-      await db.query(`select set_config('request.jwt.claims', '', true)`);
     }
   } finally {
     await db.end();

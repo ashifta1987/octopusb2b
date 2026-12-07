@@ -159,19 +159,30 @@ test.afterAll(async ({}, testInfo) => {
       await db.query(`select public.pricing_rollback_department_switch('DS', 'E2E afterAll safety rollback to OFF')`);
       await db.query(`select set_config('request.jwt.claims', '', true)`);
     }
-    // Cancel any leftover pending draft/submitted/scheduled versions created in this test scope
+    // Cancel any leftover pending draft/submitted/scheduled versions and retire any active rows created in this test scope
     const left = await db.query(
-      `select id from public.commercial_rule_versions where scope_key = $1 and status in ('draft','submitted','approved','scheduled')`,
-      [e2eScope],
+      `select id, status from public.commercial_rule_versions where scope_key like $1 and status in ('draft','submitted','approved','scheduled','active')`,
+      [`${e2eScope}%`],
     );
     if (left.rows.length && adminU) {
-      await db.query(`select set_config('request.jwt.claims', $1, true)`, [
-        JSON.stringify({ sub: adminU.id, role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) }] }),
-      ]);
-      for (const r of left.rows) {
-        await db.query(`select public.pricing_cancel_version('commercial_rule_versions', $1, 'E2E afterAll cleanup')`, [r.id]);
+      await db.query('begin');
+      try {
+        await db.query(`select set_config('request.jwt.claims', $1, true)`, [
+          JSON.stringify({ sub: adminU.id, role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) }] }),
+        ]);
+        for (const r of left.rows) {
+          if (r.status === 'active') {
+            await db.query(`select public.pricing_retire_version('commercial_rule_versions', $1, 'E2E afterAll retire')`, [r.id]);
+          } else {
+            await db.query(`select public.pricing_cancel_version('commercial_rule_versions', $1, 'E2E afterAll cleanup')`, [r.id]);
+          }
+        }
+        await db.query(`select set_config('request.jwt.claims', '', true)`);
+        await db.query('commit');
+      } catch (e) {
+        await db.query('rollback').catch(() => {});
+        throw e;
       }
-      await db.query(`select set_config('request.jwt.claims', '', true)`);
     }
   } finally {
     await db.end();

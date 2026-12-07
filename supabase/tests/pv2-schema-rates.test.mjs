@@ -136,12 +136,22 @@ try {
   }
 
   // ── 1. Zero pre-seeded commercial rows across ALL new tables ──
-  // Rows left by earlier browser-test runs (scope_key 'e2e-pv2-…', status withdrawn/draft) are test fixtures, not seeded
-  // commercial data; governance history is immutable so they cannot be deleted — exclude them from the emptiness check.
+  // Closed/cancelled rows left by earlier browser-test runs (scope_key 'e2e-pv2-…', status <> 'active') are immutable
+  // test fixture history and cannot be deleted — exclude closed fixtures while still failing on ANY active or non-e2e row.
   const nonEmpty = [];
   for (const t of ALL_NEW_TABLES) {
     const hasScopeKey = (await one(`select count(*)::int n from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = 'scope_key'`, [t])).n > 0;
-    const res = await tryq(`select count(*)::int n from public.${t}${hasScopeKey ? ` where coalesce(scope_key, '') not like 'e2e-pv2-%'` : ''}`);
+    let whereSql = '';
+    if (hasScopeKey) {
+      whereSql = ` where coalesce(scope_key, '') not like 'e2e-pv2-%' or status = 'active'`;
+    } else if (t === 'service_rate_tiers') {
+      whereSql = ` where not exists (select 1 from public.service_rate_versions srv where srv.id = rate_version_id and coalesce(srv.scope_key, '') like 'e2e-pv2-%' and srv.status <> 'active')`;
+    } else if (t === 'purchasing_commission_tiers') {
+      whereSql = ` where not exists (select 1 from public.purchasing_commission_versions pcv where pcv.id = rate_version_id and coalesce(pcv.scope_key, '') like 'e2e-pv2-%' and pcv.status <> 'active')`;
+    } else if (t === 'pricing_batch_drafts') {
+      whereSql = ` where not (status = 'cancelled' and (coalesce(note, '') like '%e2e-pv2-%' or exists (select 1 from public.service_rate_versions srv where srv.id = any(created_version_ids) and coalesce(srv.scope_key, '') like 'e2e-pv2-%')))`;
+    }
+    const res = await tryq(`select count(*)::int n from public.${t}${whereSql}`);
     if (res.err) {
       nonEmpty.push(`${t} (${res.err})`);
     } else if (res.rows[0].n !== 0) {

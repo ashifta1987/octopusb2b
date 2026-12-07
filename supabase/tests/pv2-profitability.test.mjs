@@ -120,8 +120,8 @@ try {
   const catProd = await one(`select id from public.products where status = 'live' limit 1`);
   const sup = await one(`select id from public.suppliers limit 1`);
 
-  // ── 1. operating_expenses starts empty, governed, strictly INTERNAL_COST & unpublishable ──
-  const initialOpexCount = (await one(`select count(*)::int n from public.operating_expenses`)).n;
+  // ── 1. operating_expenses starts empty (excluding closed e2e-pv2 test history), governed, strictly INTERNAL_COST & unpublishable ──
+  const initialOpexCount = (await one(`select count(*)::int n from public.operating_expenses where coalesce(scope_key, '') not like 'e2e-pv2-%' or status = 'active'`)).n;
   const isReg = (await one(`select exists(select 1 from public.pricing_governed_tables where table_name = 'operating_expenses') v`)).v;
   ok(initialOpexCount === 0 && isReg === true,
     'operating_expenses starts with 0 rows and is registered in pricing_governed_tables');
