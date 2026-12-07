@@ -177,3 +177,155 @@ export interface PricingVersionImpact {
     frozen_quote_ids: string[];
   };
 }
+
+// ───────── Pricing v2 Core Engine & Calculator A–L Types (Migrations 330–332) ─────────
+
+export const PRICING_CALCULATOR_CODES = [
+  'A',
+  'B',
+  'C',
+  'D',
+  'E',
+  'F',
+  'G',
+  'H',
+  'I',
+  'J',
+  'K',
+  'L',
+] as const;
+
+export type PricingCalculatorCode = (typeof PRICING_CALCULATOR_CODES)[number];
+
+export type PricingCalcType =
+  | 'event'
+  | PricingCalculatorCode
+  | 'membership'
+  | 'rfq_sample'
+  | 'sourcing'
+  | 'branding'
+  | 'turnkey'
+  | 'visit_china'
+  | 'moq_pool'
+  | 'dropship'
+  | 'private_stock'
+  | 'warehouse'
+  | 'shipping'
+  | 'ads_finance'
+  | 'profitability'
+  | 'consolidated_quote';
+
+export type PricingAudience = 'customer' | 'staff';
+
+export interface PricingEngineLine {
+  code: string;
+  label?: string;
+  rate_status?: PricingRateStatus | string;
+  display_state?: PricingDerivedState | string;
+  rate_table?: string | null;
+  rate_version_id?: string | null;
+  scope_level?: number | null;
+  formula?: string | null;
+  base_minor?: number | null;
+  qty?: number | null;
+  unit?: string | null;
+  unit_rate_minor?: number | null;
+  rate_bp?: number | null;
+  discount_minor?: number | null;
+  surcharge_minor?: number | null;
+  tax_minor?: number | null;
+  due_now_minor?: number | null;
+  due_later_minor?: number | null;
+  amount_minor: number | null;
+  status?: string;
+}
+
+export interface PricingInclusionItem {
+  code: string;
+  reason?: string;
+  overlap_key?: string;
+  count?: number;
+}
+
+export interface PricingExclusionItem {
+  code: string;
+  reason?: string;
+}
+
+export interface PricingBaseRequest {
+  calc_type?: PricingCalcType;
+  calc_code?: string;
+  org_id?: string | null;
+  currency?: string;
+  as_of?: string | null;
+  persist?: boolean;
+  frozen_calc_id?: string | null;
+  freeze_target_type?: string | null;
+  freeze_target_id?: string | null;
+  accept_freeze?: boolean;
+  simulate_scheduled?: boolean;
+  promo_code?: string | null;
+  [key: string]: unknown;
+}
+
+export interface PricingCalculationResult {
+  ok: boolean;
+  calc_code: string;
+  calculation_version: number;
+  calculation_id?: string | null;
+  freeze_id?: string | null;
+  frozen?: boolean;
+  revision_no?: number;
+  requires_reacceptance?: boolean;
+  scope_changed?: boolean;
+  later_rate_changes_ignored?: boolean;
+  audience: PricingAudience;
+  currency: string;
+  fx_rate_id?: string | null;
+  rate_version_ids?: string[];
+  rate_version_refs?: Array<Record<string, unknown>>;
+  lines: PricingEngineLine[];
+  inclusions: PricingInclusionItem[];
+  exclusions: PricingExclusionItem[];
+  assumptions: string[];
+  formula_summary?: string | null;
+  subtotal_minor: number | null;
+  discount_minor: number;
+  surcharge_minor: number;
+  tax_minor: number;
+  total_due_now_minor: number | null;
+  total_due_later_minor: number | null;
+  total_minor: number | null;
+  requires_quote: boolean;
+  blocked_reasons: string[];
+  valid_until?: string | null;
+  inputs_hash?: string;
+  scope_hash?: string;
+  hash?: string;
+  route?: string;
+  proposed_calculation?: PricingCalculationResult;
+  staff_only_details?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface PricingFreezeActionResult {
+  ok: boolean;
+  code?: string;
+  freeze_id: string;
+  already_frozen?: boolean;
+  scope_changed?: boolean;
+  requires_reacceptance?: boolean;
+  revision_no?: number;
+  acceptance_id?: string;
+  calculation_id?: string;
+  previous_scope_hash?: string | null;
+  current_scope_hash?: string | null;
+}
+
+export interface PricingCalculatorMeta {
+  code: PricingCalculatorCode;
+  rpcName: string;
+  title: string;
+  visibility: 'customer_and_staff' | 'staff_only' | 'customer_safe_staff_extended';
+  legacyFallbacks: readonly string[];
+}
