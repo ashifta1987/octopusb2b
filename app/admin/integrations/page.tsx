@@ -24,13 +24,16 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const sb = await createClient();
   const outboxFilter = sp.outbox === 'all' ? null : ['failed', 'dead'];
   const outboxQ = sb.from('outbox_events').select('id, event_type, aggregate_type, status, attempts, last_error, available_at, created_at').order('created_at', { ascending: false }).limit(40);
-  const [{ data: integrations }, { data: outbox }, { data: deliveries }, { data: logs }, counts, { data: postmanLogs }] = await Promise.all([
+  const [{ data: integrations }, { data: outbox }, { data: deliveries }, { data: logs }, counts, { data: postmanLogs }, { data: carrierAccounts }] = await Promise.all([
     sb.from('integrations').select('code, name, kind, mode, status, config, last_tested_at, updated_at').order('kind'),
     outboxFilter ? outboxQ.in('status', outboxFilter) : outboxQ,
     sb.from('webhook_deliveries').select('id, event_type, response_status, attempts, delivered_at, created_at, webhook_endpoints(url)').order('created_at', { ascending: false }).limit(20),
     sb.from('integration_logs').select('id, integration_code, direction, status, summary, created_at').order('created_at', { ascending: false }).limit(25),
     Promise.all(['pending', 'failed', 'dead'].map((st) => sb.from('outbox_events').select('id', { count: 'exact', head: true }).eq('status', st))),
     sb.from('integration_logs').select('id, direction, status, summary, created_at').eq('integration_code', 'postman').order('created_at', { ascending: false }).limit(20),
+    // Carrier cards: the source of truth is Shipping › Carriers (wh_carrier_accounts, read under its own RLS). Each active
+    // account's mode is shown; the integrations row's own mode is not used for carriers.
+    sb.from('wh_carrier_accounts').select('carrier, name, mode, warehouse_code').eq('active', true).order('name'),
   ]);
   const [pendingN, failedN, deadN] = counts.map((c) => c.count ?? 0);
   const list = integrations ?? [];
@@ -64,13 +67,35 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               </div>
             </div>
             <dl className="mt-4 text-sm grid grid-cols-2 gap-y-1">
-              <dt className="text-muted">Status</dt><dd><StatusBadge status={i.status} /></dd>
-              <dt className="text-muted">Mode</dt><dd><StatusBadge status={i.mode} label={humanize(i.mode)} tone={i.mode === 'live' ? 'green' : undefined} /></dd>
+              {i.kind === 'carrier' ? (() => {
+                const mine = (carrierAccounts ?? []).filter((a) => a.carrier === i.code);
+                return (
+                  <>
+                    <dt className="text-muted">Status</dt><dd>{mine.length ? <StatusBadge status={i.status} /> : <StatusBadge status="not_configured" label="No active carrier account" />}</dd>
+                    <dt className="text-muted">Mode</dt>
+                    <dd className="flex flex-col gap-1">
+                      {mine.length ? mine.map((a) => (
+                        <span key={`${a.warehouse_code}-${a.name}`} className="flex flex-wrap items-center gap-1">
+                          <StatusBadge status={a.mode} label={a.mode === 'live' ? 'Live · billable' : humanize(a.mode)} tone={a.mode === 'live' ? 'green' : undefined} />
+                          <span className="text-xs text-muted">{a.name}</span>
+                        </span>
+                      )) : <span className="text-muted">—</span>}
+                    </dd>
+                  </>
+                );
+              })() : (
+                <>
+                  <dt className="text-muted">Status</dt><dd><StatusBadge status={i.status} /></dd>
+                  <dt className="text-muted">Mode</dt><dd><StatusBadge status={i.mode} label={humanize(i.mode)} tone={i.mode === 'live' ? 'green' : undefined} /></dd>
+                </>
+              )}
               <dt className="text-muted">Last tested</dt><dd>{fmtDate(i.last_tested_at, true)}</dd>
             </dl>
             <CurrencyLine kind={i.kind} config={i.config} />
             <div className="mt-auto pt-4 border-t border-line flex flex-wrap items-end gap-2 justify-between">
-              {edit ? (
+              {i.kind === 'carrier' ? (
+                <a className="text-sm text-coral-text font-semibold" href="/office/shipping/carriers">Mode and credentials: Shipping › Carriers →</a>
+              ) : edit ? (
                 <ActionForm action={saveIntegrationMode} className="flex items-end gap-2" submitLabel="Set" submitClass="btn btn-ghost btn-sm" inline confirm={`Change the mode of ${i.name}? Live mode uses real credentials and real money / shipments.`}>
                   <input type="hidden" name="code" value={i.code} />
                   <label className="sr-only" htmlFor={`mode-${i.code}`}>Mode</label>

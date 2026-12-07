@@ -1,8 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { getAiAdapter } from '@/lib/adapters/ai';
-import { getCarrier } from '@/lib/adapters';
 import { logIntegration } from '@/lib/adapters/traced';
+import { CarrierError, credentialsPresent, getCarrierAdapter } from '@/lib/carriers';
 import { AfterShipAdapter } from '@/lib/integrations/aftership';
 import { aftershipCredentials, aftershipPrefix } from '@/lib/integrations/aftership/credentials';
 import { guard, fail, ok, type Result } from '@/components/admin/server';
@@ -37,10 +37,44 @@ export async function testConnection(code: string): Promise<Result> {
       okFlag = !!r.seo_title;
       summary = `AI adapter mode: ${ai.mode}${ai.mode === 'mock' ? ' (OPENAI_API_KEY not set — mock output)' : ''}. Sample SEO title: “${r.seo_title}”`;
     } else if (code === 'yunexpress') {
-      const c = getCarrier('yunexpress');
-      const q = await c.priceTrial({ fromCountry: 'CN', toCountry: 'NL', weightKg: 1, parcels: 1 });
-      okFlag = q.length > 0;
-      summary = `YunExpress mode: ${c.mode}. Price trial CN→NL 1 kg returned ${q.length} services, cheapest $${(Math.min(...q.map((x) => x.priceCents)) / 100).toFixed(2)}.`;
+      // The path the product uses: the ACTIVE YunExpress accounts on Shipping › Carriers (wh_carrier_accounts) through the
+      // Warehouse OS adapter (lib/carriers/yunexpress.ts) — not the legacy B2B adapter, whose price trial only reads our own
+      // rate cards and never contacts YunExpress. Each account's own mode is reported (integrations.mode is not used here).
+      // Credentials are resolved server-side by the env-var NAME the account stores (rule 2); every call is logged (rule 4).
+      // validateCredentials() is a product-list read: it creates nothing and bills nothing.
+      const { data: accounts, error: accErr } = await g.sb.from('wh_carrier_accounts')
+        .select('id, name, mode, credential_env, warehouse_code').eq('carrier', 'yunexpress').eq('active', true).order('name');
+      if (accErr) return fail(accErr);
+      if (!accounts?.length) {
+        // Nothing to test is "not configured", not a fault: nothing is recorded, so no error status is written for it.
+        return fail('No active YunExpress carrier account. Add one on Shipping › Carriers (a warehouse admin sets its mode and credentials setting name there).');
+      }
+      const lines: string[] = [];
+      okFlag = true;
+      for (const a of accounts) {
+        const mode = a.mode === 'live' ? 'live' : 'sandbox';
+        const label = `${a.name} (${a.warehouse_code}, ${mode === 'live' ? 'LIVE — billable account' : 'sandbox account'})`;
+        const ref = { carrier: 'yunexpress' as const, mode: mode as 'live' | 'sandbox', credentialEnv: a.credential_env };
+        if (!credentialsPresent(ref)) {
+          okFlag = false;
+          lines.push(`${label}: credentials are not set on the server (${a.credential_env ?? '(no setting name)'}_APP_ID / _APP_SECRET).`);
+          continue;
+        }
+        let r: { ok: boolean; message: string };
+        try {
+          r = await getCarrierAdapter(ref, {
+            onCall: (c) => logIntegration({
+              code: 'yunexpress', direction: 'out', endpoint: c.endpoint, status: c.status, durationMs: c.durationMs,
+              summary: `YunExpress ${c.endpoint} → ${c.status} (test connection, ${a.name}, ${mode})${c.outcome ? ` · ${c.outcome}` : ''}`,
+            }),
+          }).validateCredentials();
+        } catch (e) {
+          r = { ok: false, message: e instanceof CarrierError ? e.message : 'YunExpress could not be checked.' };
+        }
+        if (!r.ok) okFlag = false;
+        lines.push(`${label}: ${r.message}`);
+      }
+      summary = lines.join(' ');
     } else if (code === 'aftership') {
       // Same wiring as syncAfterShip(): mode gate first (AfterShip has no sandbox host and the adapter refuses non-live),
       // credentials resolved here by env-var name (rule 2), every call logged (rule 4). validateCredentials() is a
