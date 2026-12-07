@@ -26,6 +26,15 @@ export const YUNEXPRESS_SANDBOX_BASE = 'https://openapi-sbx.yunexpress.cn';
 
 type YunCreds = { appId: string; appSecret: string; base: string };
 
+/** Is this base URL YunExpress' sandbox (test) host? */
+export function isYunExpressSandboxBase(base: string): boolean {
+  try {
+    return new URL(base).host === new URL(YUNEXPRESS_SANDBOX_BASE).host;
+  } catch {
+    return false;
+  }
+}
+
 export function yunExpressCredentials(prefix: string | null): YunCreds | null {
   if (!prefix) return null;
   const appId = process.env[`${prefix}_APP_ID`];
@@ -88,11 +97,14 @@ const DUPLICATE_ORDER = new Set(['02039066', '02039015']);
 export class YunExpressAdapter implements CarrierAdapter {
   readonly carrier = 'yunexpress' as const;
   readonly mode = 'live' as const;
+  /** Pointed at https://openapi-sbx.yunexpress.cn (the account's `_API_BASE`): free test waybills, test prices. */
+  readonly testEndpoint: boolean;
   private readonly creds: YunCreds;
   constructor(prefix: string | null, private readonly fetchImpl: typeof fetch = fetch, private readonly opts: CarrierAdapterOptions = {}) {
     const c = yunExpressCredentials(prefix);
     if (!c) throw new CarrierError('NOT_CONNECTED', `YunExpress is not connected: the server settings ${prefix ?? '(none named)'}_APP_ID / _APP_SECRET are missing.`);
     this.creds = c;
+    this.testEndpoint = isYunExpressSandboxBase(c.base);
   }
 
   /** One integration_logs row per outbound call, through the caller's hook. Never contains a key or a token. */
@@ -362,7 +374,8 @@ export class YunExpressAdapter implements CarrierAdapter {
   async validateCredentials(): Promise<{ ok: boolean; message: string }> {
     try {
       const products = await this.call<{ product_code: string }[]>('GET', '/v1/basic-data/products/getlist');
-      return { ok: true, message: `YunExpress accepted the credentials (${Array.isArray(products) ? products.length : 0} shipping products on the account).` };
+      const where = this.testEndpoint ? ' — YunExpress TEST system: labels are free test waybills, nothing is billed' : ' — LIVE YunExpress system: every label is a billable shipment';
+      return { ok: true, message: `YunExpress accepted the credentials (${Array.isArray(products) ? products.length : 0} shipping products on the account)${where}.` };
     } catch (e) {
       return { ok: false, message: e instanceof Error ? e.message.slice(0, 280) : 'YunExpress could not be checked.' };
     }
