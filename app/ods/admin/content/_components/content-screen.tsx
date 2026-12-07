@@ -486,6 +486,9 @@ function BranchFields({ b, editable, countries }: { b: Record<string, unknown>; 
         </select>
       </label>
       {f('address', 'Address', {}, true)}
+      {f('address_cn', 'Address (Chinese)', { lang: 'zh-CN' }, true)}
+      {f('contact_person', 'Contact person')}
+      {f('landline', 'Landline')}
       {f('phone', 'Phone')}
       {f('email', 'Email', { type: 'email' })}
       <div className="grid grid-cols-2 items-end gap-3">

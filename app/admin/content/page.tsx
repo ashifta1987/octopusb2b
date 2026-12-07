@@ -398,6 +398,9 @@ function BranchFields({ b, editable, countries, prefix }: { b: Record<string, un
         </select>
       </Field>
       <Field label="Address" htmlFor={`${prefix}-address`} className="sm:col-span-3"><input id={`${prefix}-address`} name="address" className="input" defaultValue={v('address')} disabled={!editable} /></Field>
+      <Field label="Address (Chinese)" htmlFor={`${prefix}-address_cn`} className="sm:col-span-3"><input id={`${prefix}-address_cn`} name="address_cn" className="input" defaultValue={v('address_cn')} disabled={!editable} lang="zh-CN" /></Field>
+      <Field label="Contact person" htmlFor={`${prefix}-contact_person`}><input id={`${prefix}-contact_person`} name="contact_person" className="input" defaultValue={v('contact_person')} disabled={!editable} /></Field>
+      <Field label="Landline" htmlFor={`${prefix}-landline`}><input id={`${prefix}-landline`} name="landline" className="input" defaultValue={v('landline')} disabled={!editable} /></Field>
       <Field label="Phone" htmlFor={`${prefix}-phone`}><input id={`${prefix}-phone`} name="phone" className="input" defaultValue={v('phone')} disabled={!editable} /></Field>
       <Field label="Email" htmlFor={`${prefix}-email`}><input id={`${prefix}-email`} name="email" type="email" className="input" defaultValue={v('email')} disabled={!editable} /></Field>
       <div className="grid grid-cols-2 gap-3 items-end">

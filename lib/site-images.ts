@@ -72,7 +72,8 @@ const SLOTS = {
   // 10. About and contact
   'about-team': { file: 'about-team.webp', fallback: T('10-six-person-china-team.webp'), alt: 'The Octopus team in China.', ...HERO },
   'about-office': { file: 'about-office.webp', fallback: D('26-3pl-and-logistics-hero-image.webp'), alt: 'Inside the Octopus warehouse in Foshan.', ...PHOTO },
-  'contact-office': { file: 'contact-office.webp', fallback: T('02-enquiry-showroom-reception.webp'), alt: 'Octopus staff welcoming a visitor at reception.', ...PHOTO },
+  // real photo (owner, 8 Dec 2026): the Sanford Middle East building, Dubai Logistics District — 1024 × 483, shown uncropped
+  'contact-office': { file: 'contact-office.webp', fallback: T('02-enquiry-showroom-reception.webp'), alt: 'The Sanford Middle East DWC LLC building in Dubai Logistics District, Dubai Aviation City.', w: 1024, h: 483 },
 } satisfies Record<string, Slot>;
 
 export type SlotKey = keyof typeof SLOTS;

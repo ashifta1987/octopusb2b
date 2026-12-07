@@ -16,7 +16,7 @@ import { Container, FinalCta } from '../_components/blocks';
 
 export const metadata: Metadata = {
   title: 'About Octopus B2B',
-  description: 'Sanford Middle East DWC LLC (trading as Octopus B2B) and our verified sourcing offices across China: factory verification, QC and worldwide shipping.',
+  description: 'Sanford Middle East DWC LLC (trading as Octopus B2B) and our sourcing office in Foshan, China: factory verification, QC and worldwide shipping.',
   alternates: { canonical: '/about' },
 };
 
@@ -71,6 +71,9 @@ async function AboutContent() {
     legal_name: company?.legal_name,
     offices_word: offices.length ? word(offices.length) : null,
     Offices_word: offices.length ? cap(word(offices.length)) : null,
+    // singular/plural-safe wording: "office" with one office switched on, "offices" with more
+    offices_noun: offices.length === 1 ? 'office' : 'offices',
+    Offices_noun: offices.length === 1 ? 'Office' : 'Offices',
     countries: verified.countries || null,
     cities: offices.length ? listWords(offices.map((o) => o.city ?? o.name)) : null,
     deposit_pct: Number.isFinite(num('deposit_pct')) ? num('deposit_pct') : null,
@@ -79,13 +82,13 @@ async function AboutContent() {
   };
   const t = (key: string, fb = '') => fill(block(blocks, key, fb), vars);
 
-  let title = t('about.hero.title', 'Sourcing from {offices_word} China hubs. Shipping to {countries} countries.');
-  if (hasToken(title)) title = t('about.hero.title_plain', 'Sourcing from {offices_word} China hubs. Shipping worldwide.');
+  let title = t('about.hero.title', 'Sourcing across China from {cities}. Shipping to {countries} countries.');
+  if (hasToken(title)) title = t('about.hero.title_plain', 'Sourcing across China from {cities}. Shipping worldwide.');
   if (hasToken(title)) title = block(blocks, 'about.title', 'About Octopus B2B');
   const eyebrowText = t('about.hero.eyebrow', 'About · {legal_name}');
-  const [bRfq, bOffices, bWa] = copy(blocks, 'about.hero.buttons', 'Send us an RFQ|See our offices|WhatsApp sales');
+  const [bRfq, bOffices, bWa] = copy(blocks, 'about.hero.buttons', 'Send us an RFQ|See our {offices_noun}|WhatsApp sales', vars);
 
-  const labels = copy(blocks, 'about.stats.labels', 'Sourcing offices in China|Verified suppliers|Products listed|Markets we ship to|Markets with orders');
+  const labels = copy(blocks, 'about.stats.labels', 'Sourcing {offices_noun} in China|Verified suppliers|Products listed|Markets we ship to|Markets with orders', vars);
   const stats = [
     { v: offices.length ? n(offices.length) : '', l: labels[0] },
     { v: live.verifiedSuppliers ? n(live.verifiedSuppliers) : '', l: labels[1] },
@@ -102,7 +105,7 @@ async function AboutContent() {
     })
     .filter((p) => p.h && p.d && !hasToken(p.d));
 
-  const offTitle = t('about.offices.title', '{Offices_word} cities. {Offices_word} specialities.');
+  const offTitle = t('about.offices.title', 'On the ground in {cities}.');
   const promises = copy(blocks, 'about.promises', '', vars)
     .map((p) => {
       const [h, d] = p.split('~');
@@ -212,13 +215,13 @@ async function AboutContent() {
 
       <section id="offices" aria-labelledby="off-h" className="scroll-mt-20 bg-ods-surface py-12 ods-tablet:py-18">
         <Container>
-          <p className="text-ods-small font-bold tracking-wide text-ods-blue uppercase">{t('about.offices.eyebrow', 'Our offices in China')}</p>
+          <p className="text-ods-small font-bold tracking-wide text-ods-blue uppercase">{t('about.offices.eyebrow', 'Our {offices_noun} in China')}</p>
           <h2 id="off-h" className="mt-1 text-ods-h1 font-bold text-ods-navy">
-            {hasToken(offTitle) ? t('about.offices.eyebrow', 'Our offices in China') : offTitle}
+            {hasToken(offTitle) ? t('about.offices.eyebrow', 'Our {offices_noun} in China') : offTitle}
           </h2>
           {t('about.offices.intro') ? <p className="mt-2 max-w-[680px] text-ods-body text-ods-slate">{t('about.offices.intro')}</p> : null}
           {offices.length ? (
-            <div className="mt-8 grid gap-4 ods-tablet:grid-cols-2 ods-desktop:grid-cols-4">
+            <div className={`mt-8 grid gap-4 ${offices.length >= 4 ? 'ods-tablet:grid-cols-2 ods-desktop:grid-cols-4' : offices.length === 3 ? 'ods-tablet:grid-cols-3' : offices.length === 2 ? 'ods-tablet:grid-cols-2' : 'max-w-[480px]'}`}>
               {offices.map((o) => (
                 <OfficeCard key={o.id} o={o} />
               ))}
@@ -353,7 +356,7 @@ async function AboutContent() {
           <figure className="m-0 mt-6 flex flex-wrap items-center gap-6">
             <Image
               src="/images/team/team-01.webp"
-              alt="Shameer Abdul Vahab, CEO of Octopus Shenzhen at Octopus B2B"
+              alt="Shameer Abdul Vahab, CEO, Octopus B2B"
               width={800}
               height={800}
               quality={85}
@@ -363,7 +366,7 @@ async function AboutContent() {
             />
             <figcaption className="min-w-0">
               <span className="block text-ods-h2 font-bold text-ods-navy">Shameer Abdul Vahab</span>
-              <span className="mt-1 block text-ods-body text-ods-slate">CEO, Octopus Shenzhen</span>
+              <span className="mt-1 block text-ods-body text-ods-slate">CEO, Octopus B2B</span>
             </figcaption>
           </figure>
         </Container>
