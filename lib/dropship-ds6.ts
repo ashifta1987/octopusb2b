@@ -6,7 +6,7 @@ import type { PriceBand, Rounding } from '@/lib/dropship-pricing';
  * Octopus Dropship · Step 6 + 6b merchant — data loaders. Merchants read ONLY through the SECURITY DEFINER RPCs of
  * migration *_ds6_import_editor_pricing_packing (ds_import_list, ds_listing_get, ds_push_page, ds_pushed_list,
  * ds_pricing_get, ds_packing_get). They return merchant-safe fields only: the merchant's own copy, DS model numbers,
- * landed cost (product + processing + shipping + duties), prices, stock LABELS — never supplier, Sourcing or Octopus cost data.
+ * landed cost (product + processing + shipping), prices, stock LABELS — never supplier, Sourcing or Octopus cost data.
  */
 
 export type StockLabel = 'in_stock' | 'low' | 'out' | 'extended';
@@ -33,7 +33,7 @@ export type Rules = {
 export type Fx = { currency: string; rate: number | string; source_name: string | null; effective_from: string | null } | null;
 
 export type Landed =
-  | { ok: true; landed_usd_cents: number; product_cents: number; processing_cents: number; shipping_cents: number; duties_cents: number; packaging_cents: number; incoterm: 'DDP' | 'DAP'; country: string; method: string; billed_weight_g: number }
+  | { ok: true; landed_usd_cents: number; product_cents: number; processing_cents: number; shipping_cents: number; packaging_cents: number; incoterm: 'DDP' | 'DAP'; country: string; method: string; billed_weight_g: number }
   | { ok: false; code: string; message: string };
 
 export type ListingVariant = {

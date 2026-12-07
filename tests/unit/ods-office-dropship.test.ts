@@ -93,9 +93,8 @@ describe('ODS T9b6 Part A · Dropship route coverage, separation & static checks
     'app/ods/office/dropship/pack/[order]/page.tsx',
     'app/ods/office/dropship/requests/page.tsx',
     'app/ods/office/dropship/merchants/page.tsx',
-    'app/ods/office/dropship/fees/page.tsx',
-    'app/ods/office/dropship/compliance/page.tsx',
-    'app/ods/office/dropship/rates/page.tsx',
+    'app/ods/office/warehouse/fees/page.tsx',
+    'app/ods/office/shipping/rates/page.tsx',
     'app/ods/office/dropship/problems/page.tsx',
     'app/ods/office/dropship/approvals/page.tsx',
     'app/ods/office/dropship/suppliers/page.tsx',
@@ -116,9 +115,8 @@ describe('ODS T9b6 Part A · Dropship route coverage, separation & static checks
 
   it('keeps existing guards and server RPCs', () => {
     expect(src('app/ods/office/dropship/page.tsx')).toContain('requireDropshipStaff');
-    expect(src('app/ods/office/dropship/fees/page.tsx')).toContain('requireFeesRatesDutyStaff');
-    expect(src('app/ods/office/dropship/compliance/page.tsx')).toContain('requireFeesRatesDutyStaff');
-    expect(src('app/ods/office/dropship/rates/page.tsx')).toContain('requireFeesRatesDutyStaff');
+    expect(src('app/ods/office/warehouse/fees/page.tsx')).toContain('requireFeesRatesDutyStaff');
+    expect(src('app/ods/office/shipping/rates/page.tsx')).toContain('requireFeesRatesDutyStaff');
     expect(src('app/ods/office/dropship/merchants/page.tsx')).toContain('list_dropship_merchants_staff');
     expect(src('app/ods/office/dropship/test-order/page.tsx')).toContain('if (!isStaging()) notFound()');
   });
@@ -128,7 +126,9 @@ describe('ODS T9b6 Part A · Dropship route coverage, separation & static checks
     expect(files.length).toBeGreaterThan(25);
     for (const abs of files) {
       const text = readFileSync(abs, 'utf8');
-      expect(text, abs).not.toMatch(/from\s+['"][^'"]*office\/warehouse/);
+      // department homes: Fees and plans moved to /office/warehouse/fees; its ODS screen still lives here and imports the
+      // moved classic actions/types (app/office/warehouse/fees/*) — the only allowed reference to Warehouse
+      expect(text.replace(/from\s+['"]@\/app\/office\/warehouse\/fees\/[^'"]*['"]/g, ''), abs).not.toMatch(/from\s+['"][^'"]*office\/warehouse/);
       expect(text, abs).not.toContain('[4px]');
       if (text.includes('ds-scroll') && !abs.endsWith('ds-ods-ui.tsx')) {
         expect(text, abs).toMatch(/tabIndex=\{0\}|DsScrollRegion/);

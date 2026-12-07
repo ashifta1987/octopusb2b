@@ -72,20 +72,20 @@ export function toCsv(headers: string[], rows: unknown[][]): string {
 /** Report CSV: one row per charged order, numbers in US$ with two decimals, unknown sales left empty. */
 export const REPORT_CSV_HEADERS = [
   'Order', 'Store order', 'Date (UTC)', 'Country', 'Shipping', 'Buyer currency', 'FX to USD (locked at intake)', 'Store sales (USD)',
-  'Product (USD)', 'Processing (USD)', 'Shipping (USD)', 'Duties and tax (USD)', 'Refunds (USD)', 'Octopus costs (USD)', 'Profit before ads (USD)',
+  'Product (USD)', 'Processing (USD)', 'Shipping (USD)', 'Refunds (USD)', 'Octopus costs (USD)', 'Profit before ads (USD)',
   'Refunded', 'Delivered (UTC)', 'Delivery days',
 ];
 
 export function reportCsvRows(rows: {
   order_number: string; external_order_name: string | null; created_at: string; country: string | null; shipping_method: string | null;
   buyer_currency: string | null; fx_rate_to_usd: number | string | null; sales_usd_cents: number | null; product_cents: number;
-  processing_cents: number; shipping_cents: number; duties_cents: number; refunds_cents: number; costs_cents: number; profit_cents: number | null;
+  processing_cents: number; shipping_cents: number; refunds_cents: number; costs_cents: number; profit_cents: number | null;
   refunded: boolean; full_refund: boolean; delivered_at: string | null; delivery_days: number | string | null;
 }[]): unknown[][] {
   return rows.map((r) => [
     r.order_number, r.external_order_name ?? '', r.created_at.slice(0, 10), r.country ?? '', r.shipping_method ?? '', r.buyer_currency ?? '',
     r.fx_rate_to_usd ?? '', centsToDecimal(r.sales_usd_cents), centsToDecimal(r.product_cents), centsToDecimal(r.processing_cents),
-    centsToDecimal(r.shipping_cents), centsToDecimal(r.duties_cents), centsToDecimal(r.refunds_cents), centsToDecimal(r.costs_cents),
+    centsToDecimal(r.shipping_cents), centsToDecimal(r.refunds_cents), centsToDecimal(r.costs_cents),
     centsToDecimal(r.profit_cents), r.full_refund ? 'Fully refunded' : r.refunded ? 'Partly refunded' : '', r.delivered_at ? r.delivered_at.slice(0, 10) : '',
     r.delivery_days ?? '',
   ]);
@@ -138,7 +138,7 @@ export function planNotice(p: {
     return { tone: 'ok', title: 'Free for your company', text: 'Octopus Dropship is free for your company. No plan fee is charged.' };
   }
   if (p.channel === 'shopify') {
-    return { tone: 'info', title: 'Your plan is billed by Shopify', text: 'Billed through Shopify once your store is connected. Product, shipping and duty costs are paid to Octopus from your wallet.' };
+    return { tone: 'info', title: 'Your plan is billed by Shopify', text: 'Billed through Shopify once your store is connected. Product and shipping costs are paid to Octopus from your wallet.' };
   }
   if (p.status === 'trial' || p.status === 'none') {
     const left = p.trial_days_left ?? p.trial_days;

@@ -12,8 +12,8 @@ import { whKpiSlug } from '../_lib/wh-core';
 import { KeyValueList, WhInlineLink } from './wh-header-ods';
 import { MsgLine, WhPanel, WhStatus, WhTileGrid, type Msg } from './wh-ods';
 
-type Recount = { line_id: string; asn_code: string; warehouse_code: string; expected: number; item: ItemLabel; pass1: CountPass | null };
-type Blocked = { lot_id: string; lot_code: string; qty: number; asn_code: string | null; warehouse_code: string; expected: number | null; item: ItemLabel; can_approve: boolean; counts: CountPass[] };
+type Recount = { line_id: string; asn_code: string; warehouse_code: string; expected: number | null; item: ItemLabel; pass1: CountPass | null };
+type Blocked = { lot_id: string; lot_code: string; qty: number | null; asn_code: string | null; warehouse_code: string; expected: number | null; item: ItemLabel; can_approve: boolean; counts: CountPass[] };
 type Lot = { lot_id: string; lot_code: string; qty: number; status: string; warehouse_code: string; item: ItemLabel; created_at: string; serials: number; can_receive: boolean };
 export type CountsBoard = { me: string; recount: Recount[]; blocked: Blocked[]; lots: Lot[] };
 
@@ -35,12 +35,12 @@ function useCountRun() {
 
 function BlockedLot({ b, me }: { b: Blocked; me: string }) {
   const { pending, msg, run } = useCountRun();
-  const [qty, setQty] = useState(String(b.qty));
+  const [qty, setQty] = useState(b.qty == null ? '' : String(b.qty));
   const [reason, setReason] = useState('');
-  const second = b.counts.find((c) => c.pass === 2);
-  const own = second?.by === me;
+  // either counter is refused (the database refuses both since 289)
+  const own = b.counts.some((c) => c.by === me);
   const why = own
-    ? 'You did the recount; another supervisor approves this lot'
+    ? 'You counted this lot; another supervisor approves it'
     : !/^\d+$/.test(qty)
       ? 'Enter the approved quantity'
       : !reason.trim()
@@ -72,7 +72,9 @@ function BlockedLot({ b, me }: { b: Blocked; me: string }) {
           { label: 'Expected', value: b.expected ?? '—' },
           ...b.counts.map((c) => ({
             label: `Count ${c.pass}`,
-            value: `${c.good} good · ${c.damaged} damaged · ${c.by === me ? 'you' : (c.by_name ?? 'staff')}${c.note ? ` · “${c.note}”` : ''}`,
+            value: c.good != null
+              ? `${c.good} good · ${c.damaged ?? 0} damaged · ${c.by === me ? 'you' : (c.by_name ?? 'staff')}${c.note ? ` · “${c.note}”` : ''}`
+              : `by ${c.by === me ? 'you' : (c.by_name ?? 'staff')}`,
           })),
         ]}
       />
@@ -173,7 +175,7 @@ export function CountsScreen({ board }: { board: CountsBoard }) {
 
       <WhPanel
         title="Waiting for a recount"
-        subtitle="The first count differs from the notice. Someone other than the first counter counts again."
+        subtitle="The first count differs from the notice. Someone other than the first counter counts again, without seeing the first count."
         noPadding
         testId="wh-recount-list"
       >
@@ -186,15 +188,19 @@ export function CountsScreen({ board }: { board: CountsBoard }) {
                 <div>
                   <div className="font-semibold text-ods-navy">{itemText(r.item)}</div>
                   <div className="text-ods-small text-ods-slate">
-                    <span className="font-mono">{r.asn_code}</span> · expected {r.expected}
+                    <span className="font-mono">{r.asn_code}</span>
                     {r.pass1 ? (
-                      <> · count 1: {r.pass1.good} good, {r.pass1.damaged} damaged by {r.pass1.by === board.me ? 'you' : (r.pass1.by_name ?? 'staff')}</>
+                      <> · first count by {r.pass1.by === board.me ? 'you' : (r.pass1.by_name ?? 'staff')}</>
                     ) : null}
                   </div>
                 </div>
-                <Button href={`/office/warehouse/receive/${r.asn_code}`} variant="secondary" size="sm">
-                  Recount
-                </Button>
+                {r.pass1?.by === board.me ? (
+                  <span className="text-ods-small text-ods-slate">Someone else recounts</span>
+                ) : (
+                  <Button href={`/office/warehouse/inbound/${r.asn_code}/count`} variant="secondary" size="sm">
+                    Recount
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -203,7 +209,7 @@ export function CountsScreen({ board }: { board: CountsBoard }) {
 
       <WhPanel
         title="Blocked lots"
-        subtitle="Not on hand and can’t be picked until approved. The person who recounted can’t approve."
+        subtitle="Not on hand and can’t be picked until approved. Neither person who counted can approve."
         noPadding
         testId="wh-blocked-list"
       >

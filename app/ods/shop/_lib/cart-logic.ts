@@ -6,9 +6,8 @@
  *  - lineTotalMinor(kind, unit, qty)      sample = ONE fee per request (today's request_service charges once), else unit × qty
  *  - depositMinor(unit, qty, pct)         pool deposit held (same rounding as the database's round_minor with step 1)
  *  - isBelowMoq / sendBlockReason         Get a quote: "Send" is disabled while a line (not saved for later) is below MOQ
- *  - summarise(buy, quote, saved, duty)   CartSummary: subtotal by kind (pool = held deposit), what's due now, counts,
+ *  - summarise(buy, quote, saved)         CartSummary: subtotal by kind (pool = held deposit), what's due now, counts,
  *                                         header count = all lines
- *  - estimateDuty(lines)                  "Duty and VAT: on arrival, about …" from duty entries; null = "not known yet"
  *  - parseRecheck(raw)                    shop_cart_recheck() JSON → notices per line
  *  - noticeText / unavailableText         sentences for the re-check notices
  *  - mapCartError(e)                      RPC error → { code, message } (friendly, names the product and the fix)
@@ -46,7 +45,7 @@ export function sendBlockReason(quote: readonly QuoteLine[]): string | null {
   return null;
 }
 
-export function summarise(buy: readonly BuyLine[], quote: readonly QuoteLine[], saved: readonly (BuyLine | QuoteLine)[], duty: { minor: number } | null): CartSummary {
+export function summarise(buy: readonly BuyLine[], quote: readonly QuoteLine[], saved: readonly (BuyLine | QuoteLine)[]): CartSummary {
   const subtotalByKind: Partial<Record<BuyKind, number>> = {};
   let subtotal = 0;
   let held = 0;
@@ -67,33 +66,11 @@ export function summarise(buy: readonly BuyLine[], quote: readonly QuoteLine[], 
     quoteCount,
     savedCount: saved.length,
     headerCount: buyCount + quoteCount + saved.length,
-    dutyEstimate: duty,
   };
 }
 
 /** Header count without loading the lines (all lines, saved included). */
 export const headerCount = (buyLines: number, quoteLines: number) => Math.max(0, buyLines) + Math.max(0, quoteLines);
-
-export type DutyInput = { valueMinor: number; dutyBp: number; taxBp: number; deMinimisMinor: number | null };
-/**
- * About how much duty + VAT/GST is due on arrival, from the duty entries (lookup_duty_rate: duty_bp, tax_bp, de minimis).
- * Duty = value × duty %; tax on (value + duty) × tax %; nothing when the goods total is at or under the de minimis.
- * null ("not known yet") when there are no goods lines or any line has no entry.
- */
-export function estimateDuty(lines: readonly (DutyInput | null)[]): { minor: number } | null {
-  if (!lines.length || lines.some((l) => l == null)) return null;
-  const ls = lines as DutyInput[];
-  const total = ls.reduce((s, l) => s + Math.max(0, l.valueMinor), 0);
-  const minimis = ls.map((l) => l.deMinimisMinor).filter((x): x is number => x != null && x > 0);
-  if (minimis.length && total <= Math.min(...minimis)) return { minor: 0 };
-  let sum = 0;
-  for (const l of ls) {
-    const v = Math.max(0, l.valueMinor);
-    const duty = (v * Math.max(0, l.dutyBp)) / 10000;
-    sum += duty + ((v + duty) * Math.max(0, l.taxBp)) / 10000;
-  }
-  return { minor: Math.round(sum) };
-}
 
 /** Sentences for the "unavailable" reasons shop_cart_lines() / shop_cart_recheck() return (codes from the database). */
 export function unavailableText(reason: string): string {

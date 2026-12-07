@@ -208,7 +208,7 @@ async function OfficeOrderContent({ params }: { params: Promise<{ id: string }> 
                   {next.map((to) => ['cancelled', 'disputed'].includes(to)
                     ? <ReasonButton key={to} action={transitionOrder.bind(null, o.id, to)} label={humanize(to)} title={`${humanize(to)} ${o.code}`} className="btn btn-ghost btn-sm text-bad" danger confirmLabel={humanize(to)} />
                     : <ReasonButton key={to} action={transitionOrder.bind(null, o.id, to)} label={`→ ${humanize(to)}`} title={`Move ${o.code} to ${humanize(to)}`} placeholder="Note for the order timeline (optional)" required={false} className="btn btn-primary btn-sm" confirmLabel="Move" />)}
-                  {o.status === 'ready_to_ship' && <Link href={`/office/warehouse/b2b-shipments?order=${o.id}`} className="btn btn-primary btn-sm">Create shipment →</Link>}
+                  {o.status === 'ready_to_ship' && <Link href={`/office/shipping/b2b-shipments?order=${o.id}`} className="btn btn-primary btn-sm">Create shipment →</Link>}
                 </div>
               )}
               <p className="text-xs text-muted mt-3">Moves follow the order state machine; payment steps advance automatically when Finance matches money.</p>

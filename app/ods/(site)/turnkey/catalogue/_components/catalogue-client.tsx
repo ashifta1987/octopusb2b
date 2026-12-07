@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { Briefcase, Search } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
@@ -24,7 +25,9 @@ const PAGE = 48;
  */
 export function OdsCatalogueClient({ projects }: { projects: ProjectCard[] }) {
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
+  // ?category=<exact category> pre-selects a filter (links from the /turnkey category grid); unknown values are ignored
+  const wanted = useSearchParams().get('category') ?? '';
+  const [cat, setCat] = useState(() => (projects.some((p) => p.category === wanted) ? wanted : ''));
   const [size, setSize] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<ProjectCard | null>(null);

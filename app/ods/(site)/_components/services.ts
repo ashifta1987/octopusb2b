@@ -92,7 +92,7 @@ export const SITE_SERVICES: readonly SiteService[] = [
     examples: [
       { title: 'Pet grooming glove', lines: ['Your price and landed cost before you list', 'No minimum order', 'Ships under your brand'] },
       { title: 'Car phone holder', lines: ['Push to Shopify in one click', 'Paid per order from your wallet', 'Tracking sent to your store'] },
-      { title: 'Yoga resistance bands', lines: ['Delivery time shown on the product', 'Duties shown up front', 'Branded inserts with Make My Brand'] },
+      { title: 'Yoga resistance bands', lines: ['Delivery time shown on the product', 'Duty included in the shipping price', 'Branded inserts with Make My Brand'] },
     ],
     faq: [
       { q: 'Will my customers see your name?', a: 'No. Parcels and tracking show your brand only.' },
@@ -117,7 +117,7 @@ export const SITE_SERVICES: readonly SiteService[] = [
     examples: [
       { title: 'Storage', lines: ['Monthly storage per pallet or shelf', 'Stock counted on arrival', 'See stock in My account'] },
       { title: 'Fulfilment', lines: ['Pick, pack and ship per order', 'Branded packing with Make My Brand', 'Tracking for every parcel'] },
-      { title: 'Bulk shipments', lines: ['Combine products into one shipment', 'Sea or air', 'Duties shown before you ship'] },
+      { title: 'Bulk shipments', lines: ['Combine products into one shipment', 'Sea or air', 'Duty included in the shipping price'] },
     ],
     faq: [
       { q: 'Can I keep my goods in China and ship later?', a: 'Yes. We store, check and ship when you’re ready, in bulk or order by order.' },
@@ -185,12 +185,12 @@ export const siteService = (slug: string) => SITE_SERVICES.find((s) => s.slug ==
 export const FOOTER_COLUMNS = [
   { title: 'Services', links: SITE_SERVICES.map((s) => ({ label: s.name, href: s.href })) },
   {
-    title: 'Help',
+    title: 'Learn',
     links: [
       { label: 'How it works', href: '/how-it-works' },
+      { label: 'What is an MOQ?', href: '/services/pools#why' },
       { label: 'Shipping and duties', href: '/shipping' },
-      { label: 'FAQ', href: '/help#faq' },
-      { label: 'Contact us', href: '/help#contact' },
+      { label: 'Duties and HS codes', href: '/shipping#duties' },
     ],
   },
   {
@@ -198,6 +198,8 @@ export const FOOTER_COLUMNS = [
     links: [
       { label: 'About us', href: '/about' },
       { label: 'Become a supplier', href: '/suppliers' },
+      { label: 'Help and FAQ', href: '/help' },
+      { label: 'Contact', href: '/contact' },
     ],
   },
   {

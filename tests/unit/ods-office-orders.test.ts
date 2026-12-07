@@ -182,7 +182,7 @@ describe('ODS T9 order record · stepper, moves, primary action', () => {
     expect(primaryAction({ id: 'o', status: 'deposit_pending', balanceMinor: 10 }, fin)).toEqual({ kind: 'pay', label: 'Record deposit' });
     expect(primaryAction({ id: 'o', status: 'balance_pending', balanceMinor: 10 }, fin)).toEqual({ kind: 'pay', label: 'Record balance' });
     expect(primaryAction({ id: 'o', status: 'deposit_pending', balanceMinor: 10 }, ops)).toEqual({ kind: 'move', to: 'deposit_paid', label: 'Move to Deposit paid' });
-    expect(primaryAction({ id: 'o', status: 'ready_to_ship', balanceMinor: 0 }, ops)).toMatchObject({ kind: 'ship', href: '/office/warehouse/b2b-shipments?order=o' });
+    expect(primaryAction({ id: 'o', status: 'ready_to_ship', balanceMinor: 0 }, ops)).toMatchObject({ kind: 'ship', href: '/office/shipping/b2b-shipments?order=o' });
     expect(primaryAction({ id: 'o', status: 'pi_issued', balanceMinor: 10 }, ops)).toMatchObject({ kind: 'move', to: 'deposit_pending' });
     expect(primaryAction({ id: 'o', status: 'in_production', balanceMinor: 10 }, { canEdit: false, canPay: false })).toBeNull();
     expect(primaryAction({ id: 'o', status: 'cancelled', balanceMinor: 10 }, ops)).toBeNull();

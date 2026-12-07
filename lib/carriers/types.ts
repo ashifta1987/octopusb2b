@@ -1,7 +1,8 @@
 /**
  * Warehouse OS · W4 — carrier adapter interface (lib/carriers). Business code depends only on this; YunExpress / 4PX / sandbox
  * are swappable per warehouse account. Credentials are never in the database: an account names the server environment-variable
- * PREFIX (e.g. FOURPX_FS01) and the adapter reads `${prefix}_APP_KEY` / `${prefix}_APP_SECRET` at call time.
+ * PREFIX (e.g. FOURPX_FS01) and the adapter reads `${prefix}_APP_KEY` / `${prefix}_APP_SECRET` at call time (YunExpress:
+ * `${prefix}_APP_ID` / `${prefix}_APP_SECRET`, see lib/carriers/yunexpress.ts).
  */
 export type CarrierCode = 'yunexpress' | '4px';
 export type AccountMode = 'sandbox' | 'live';
@@ -38,7 +39,7 @@ export type LabelCustoms = {
   scope: 'dropship' | 'client_order' | 'domestic';
   currency: 'USD';
   declaredValueCents: number | null;
-  /** DDP = duties paid by the sender (us); DAP = paid by the receiver. The US is always DDP (DS16). */
+  /** Declaration term: DDP = duties paid by the sender (the carrier clears and pays them, included in its rate); DAP = paid by the receiver. */
   dutyType: 'DDP' | 'DAP' | null;
   items: LabelCustomsItem[];
 };
@@ -61,11 +62,55 @@ export interface CarrierAdapter {
   fetchTracking(trackingNo: string): Promise<CarrierTrackingEvent[]>;
   /** CONN S4 · "Test connection": do the server credentials work? Plain words for staff; never contains a key. */
   validateCredentials(): Promise<{ ok: boolean; message: string }>;
+  /** Live freight quote from the carrier, where the carrier offers one. Optional: adapters without it fall back to rate cards. */
+  quote?(req: QuoteRequest, opts?: { timeoutMs?: number }): Promise<QuoteOption[]>;
+  /**
+   * True when a LIVE-mode adapter is pointed at the carrier's own test system (its sandbox host): labels are real carrier
+   * test waybills, nothing is billable, and its prices are test prices that must never reach a customer.
+   */
+  readonly testEndpoint?: boolean;
+  /** The carrier's shipping products available to this account (for importing services), where the carrier offers a list. */
+  listServices?(country?: string): Promise<{ code: string; name: string }[]>;
 }
+
+/** Carrier-neutral freight quote request. Weights in grams, sizes in centimetres. */
+export type QuoteRequest = {
+  country: string;
+  weightG: number;
+  postcode?: string | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  battery?: boolean;
+  liquid?: boolean;
+  magnet?: boolean;
+};
+
+/** One priced option. `source` says where the number came from: the carrier's live API or our rate card. */
+export type QuoteOption = {
+  serviceCode: string;
+  serviceName: string;
+  /** total price in the currency's minor units (cents, fen) */
+  priceMinor: number;
+  /** ISO 4217 */
+  currency: string;
+  source: 'live' | 'rate_card';
+  daysMin?: number | null;
+  daysMax?: number | null;
+};
+
+/** One outbound carrier HTTP call, for integration_logs (the caller writes the row; adapters never touch the database). */
+export type CarrierCallLog = { endpoint: string; status: number; durationMs: number; error?: string };
+export type CarrierAdapterOptions = { onCall?: (c: CarrierCallLog) => void | Promise<void> };
 
 /** A carrier problem in words for staff (never contains credentials). */
 export class CarrierError extends Error {
-  constructor(public readonly code: 'NOT_CONNECTED' | 'SANDBOX_STAGING_ONLY' | 'NOT_BUILT' | 'CARRIER_REFUSED' | 'CARRIER_UNREACHABLE', message: string) {
+  constructor(
+    public readonly code: 'NOT_CONNECTED' | 'SANDBOX_STAGING_ONLY' | 'NOT_BUILT' | 'CARRIER_REFUSED' | 'CARRIER_UNREACHABLE',
+    message: string,
+    /** Set when the carrier already created a (billable) order before the failure, so the caller can cancel it. */
+    public readonly createdTrackingNo?: string,
+  ) {
     super(message);
     this.name = 'CarrierError';
   }

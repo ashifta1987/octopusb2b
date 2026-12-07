@@ -6,7 +6,7 @@ import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
 
 /**
  * Warehouse OS W7 (owner, 26 Nov 2026: "remove the old, follow the new") — the legacy shipping / pack screens are gone:
- *   /office/shipping[?order=] → /office/warehouse/b2b-shipments[?order=] (permanent redirect; Support: tracking only, no
+ *   /office/shipping[?order=] → /office/shipping/b2b-shipments[?order=] (permanent redirect; Support: tracking only, no
  *   carrier / rate / label; editors: carrier, rate, Label; never "Simulate event"); back-office menu item "B2B shipments";
  *   /office/dropship/queue → Warehouse OS Dropship orders, ?status=packing and /office/dropship/pack → packing station,
  *   /office/dropship/pack/WO-… → that warehouse order; staff without a warehouse role get a "moved" notice instead.
@@ -85,13 +85,13 @@ async function axe(page: Page, label: string) {
   expect(bad.map((v) => `${v.id}: ${v.nodes.length}`), `${label} axe serious/critical`).toEqual([]);
 }
 
-test('/office/shipping redirects to Warehouse OS B2B shipments; Support reads tracking without carrier, rate or label', async ({ browser }) => {
+test('/office/shipping redirects to Shipping › B2B shipments; Support reads tracking without carrier, rate or label', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   const page = await ctx.newPage();
   await staffLogin(page, support!, '/office/support');
   await page.goto('/office/shipping');
-  await expect(page).toHaveURL(/\/office\/warehouse\/b2b-shipments$/);
-  await expect(page.getByTestId('warehouse-staff-shell')).toBeVisible();
+  await expect(page).toHaveURL(/\/office\/shipping\/b2b-shipments$/);
+  await expect(page.getByTestId('shipping-staff-shell')).toBeVisible();
   await expect(page.locator('h1')).toContainText('B2B shipments');
   const row = page.getByTestId('b2b-shipments').locator('tr', { hasText: tracking! });
   await expect(row).toBeVisible();
@@ -105,13 +105,13 @@ test('/office/shipping redirects to Warehouse OS B2B shipments; Support reads tr
   expect(main).not.toContain('Ready to ship');
   await expect(page.locator('a[href^="/api/labels/"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Simulate event/i })).toHaveCount(0);
-  // no warehouse role: the Warehouse OS menu only offers B2B shipments
-  const nav = page.getByTestId('warehouse-sidebar');
+  // no warehouse role: the Shipping menu offers B2B shipments but not the warehouse-member screens
+  const nav = page.getByTestId('shipping-sidebar');
   await expect(nav.getByRole('link', { name: 'B2B shipments' })).toHaveAttribute('aria-current', 'page');
-  await expect(nav.getByRole('link', { name: 'Packing station' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Dispatch and freight' })).toHaveCount(0);
   // ?order= survives the redirect (it opens the shipment creator for orders editors)
   await page.goto(`/office/shipping?order=${orderId}`);
-  await expect(page).toHaveURL(new RegExp(`/office/warehouse/b2b-shipments\\?order=${orderId}$`));
+  await expect(page).toHaveURL(new RegExp(`/office/shipping/b2b-shipments\\?order=${orderId}$`));
   await ctx.close();
 });
 
@@ -120,12 +120,12 @@ test('Sourcing operations see carrier, rate and Label, the back-office menu says
   const page = await ctx.newPage();
   await staffLogin(page, ops!, '/office/orders');
   await page.goto('/office/orders');
-  // In ODS preview mode the main Services sidebar uses "Shipping" (Part 7.1, covered by ods-t9b6-twins); Warehouse OS menu still says "B2B shipments".
+  // In ODS preview mode the main Services sidebar uses "Shipping" (Part 7.1, covered by ods-t9b6-twins); the Shipping menu still says "B2B shipments".
   if (!process.env.E2E_ODS_PREVIEW) {
     await expect(page.getByRole('link', { name: 'B2B shipments' }).first()).toBeVisible();
   }
   await expect(page.locator('a[href="/office/shipping"]')).toHaveCount(0);
-  await page.goto('/office/warehouse/b2b-shipments');
+  await page.goto('/office/shipping/b2b-shipments');
   const row = page.getByTestId('b2b-shipments').locator('tr', { hasText: tracking! });
   await expect(row).toBeVisible();
   await expect(row.getByText('YunExpress')).toBeVisible();

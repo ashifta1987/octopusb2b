@@ -13,6 +13,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { DsIcon, type DsIconName } from './icons';
+import { DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 
 export { DsIcon, DS_ICONS, type DsIconName } from './icons';
 
@@ -1009,14 +1010,13 @@ export function DsTimeline({
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
- * 17. Price breakdown (Product, Processing, Shipping, Duties and tax, Landed —
- *     ALWAYS in that exact order)
+ * 17. Price breakdown (Product, Processing, Shipping, Landed — ALWAYS in that exact order) plus the DDP / DAP duty
+ *     LABEL (migration 308: no duty amount; DDP = included in the shipping price, DAP = paid by the buyer)
  * ─────────────────────────────────────────────────────────────────────────── */
 export function DsPriceBreakdown({
   product,
   processing,
   shipping,
-  duties,
   dutiesMode = 'DDP',
   landed,
   caption,
@@ -1025,7 +1025,6 @@ export function DsPriceBreakdown({
   product: ReactNode;
   processing: ReactNode;
   shipping: ReactNode;
-  duties: ReactNode;
   dutiesMode?: 'DDP' | 'DAP';
   landed: ReactNode;
   caption?: ReactNode;
@@ -1046,8 +1045,8 @@ export function DsPriceBreakdown({
         <span>{shipping}</span>
       </div>
       <div className="ds-row">
-        <span className="ds-mut">Duties and tax ({dutiesMode})</span>
-        <span>{duties}</span>
+        <span className="ds-mut">Duty and import tax ({dutiesMode})</span>
+        <span>{dutiesMode === 'DAP' ? 'Paid by buyer' : DUTY_INCLUDED_SHORT}</span>
       </div>
       <div className="ds-row font-bold border-t border-divider pt-2.5 mt-1">
         <span className="ds-mut">Landed cost</span>

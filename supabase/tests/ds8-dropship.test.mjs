@@ -6,7 +6,7 @@
 //     signed-in users. Merchant-readable columns don't look internal (customer-columns rule).
 //  1. Intake: only Octopus lines stored, mixed cart counted (+N items not from Octopus), dedupe on (org, channel, external
 //     id), no-Octopus order ignored, quote locked at intake (version IDs, FX, billed weight).
-//  2. Holds with exact reasons: high risk, address failed, duties not known, stock shortage — nothing charged.
+//  2. Holds with exact reasons: high risk, address failed, stock shortage — nothing charged (308: no duty hold).
 //  3. Auto-pay from the wallet: OCT-DS invoice (legal entity), lines, balanced journal, handoff to the warehouse.
 //  4. Not enough funds → awaiting payment (N days left, event), then paid oldest first when funds arrive.
 //  5. Charge and ship: auto-pay off → manual charge; bulk = oldest first, one refusal never undoes another; high risk
@@ -204,20 +204,24 @@ export async function runDs8Checks(db, ctx) {
   ok(rAd2.ok && (await so(rAd2.store_order_id)).hold_code === 'address', 'the store\'s own failed address check is honoured with its message');
   const rDu = await intake(A.org, `S-${stamp}-1039`, { address: { name: 'Tom B', line1: '1 Main St', city: 'Austin', postcode: '78701', country: 'US' } });
   const oDu = rDu.ok ? await so(rDu.store_order_id) : null;
-  ok(!rDu.ok || (oDu.total_cents == null ? oDu.hold_code === 'duty_unknown' && oDu.payment_state === 'unpaid' : true),
-    `duties not known (US DDP) → On hold: duties not known, never charged as 0 (${rDu.ok ? `total ${oDu.total_cents}` : rDu.code})`);
+  ok(!rDu.ok || (oDu.total_cents != null && oDu.hold_code !== 'duty_unknown'),
+    `US DDP order: known total, never held for duty (308: no duty hold) (${rDu.ok ? `total ${oDu.total_cents}` : rDu.code})`);
+  // 305/308: duty is in the shipping partner's price, so a US DDP order is charged like any other — not a held order
+  const chargedDu = rDu.ok && oDu.payment_state !== 'unpaid' ? Number(oDu.total_cents) : 0;
   await owner();
   const stockRows = await all(`select warehouse_id, reserved_qty from warehouse_stock where item_id = $1`, [v1.item_id]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   await db.query(`update warehouse_stock set reserved_qty = on_hand_qty where item_id = $1`, [v1.item_id]);
+  await db.query(`update warehouse_stock_owners set reserved_qty = on_hand_qty where item_id = $1`, [v1.item_id]);  // 297: per-owner balance mirrors the test edit
   const rSt = await intake(A.org, `S-${stamp}-1038`);
   const oSt = rSt.ok ? await so(rSt.store_order_id) : null;
   await owner();
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   for (const r of stockRows) await db.query(`update warehouse_stock set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, r.warehouse_id, r.reserved_qty]);
+  for (const r of stockRows) await db.query(`update warehouse_stock_owners set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, r.warehouse_id, r.reserved_qty]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', '', true)`);
   ok(rSt.ok && oSt.hold_code === 'stock_shortage' && oSt.payment_state === 'unpaid', `stock shortage → On hold: stock, not charged (${rSt.code ?? ''})`);
-  ok((await walletOf(A.org)) === walletA0, 'held orders charged nothing (wallet unchanged)');
+  ok((await walletOf(A.org)) === walletA0 - chargedDu, `held orders charged nothing (wallet unchanged${chargedDu ? `, apart from the US order charged ${chargedDu}` : ''})`);
 
   // ── 3b. the default warehouse (W7 moved the paid-event reservation from the legacy 'SZ-01' to default_warehouse_code()) ──
   await owner();
@@ -227,6 +231,7 @@ export async function runDs8Checks(db, ctx) {
   const defRow = await one(`select reserved_qty from warehouse_stock where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   await db.query(`update warehouse_stock set reserved_qty = on_hand_qty where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW]);
+  await db.query(`update warehouse_stock_owners set reserved_qty = on_hand_qty where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW]);
   const rDef = await intake(A.org, `S-${stamp}-1101`);
   const oDef = rDef.ok ? await so(rDef.store_order_id) : null;
   ok(rDef.ok && oDef.hold_code === 'stock_shortage' && oDef.payment_state === 'unpaid',
@@ -234,6 +239,7 @@ export async function runDs8Checks(db, ctx) {
   await owner();
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', 'true', true)`);
   await db.query(`update warehouse_stock set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW, defRow.reserved_qty]);
+  await db.query(`update warehouse_stock_owners set reserved_qty = $3 where item_id = $1 and warehouse_id = $2`, [v1.item_id, defW, defRow.reserved_qty]);
   await db.query(`select set_config('octopus.allow_warehouse_stock_sync', '', true)`);
 
   // ── 4. not enough funds → awaiting payment, then paid oldest first when funds arrive ──

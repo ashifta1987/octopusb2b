@@ -67,13 +67,13 @@ async function setupMerchant(m: TempCustomer) {
   for (const c of ['AE', 'US']) await sql(`insert into dropship_markets(org_id, country) values ($1, $2) on conflict do nothing`, [m.orgId, c]);
 }
 /** a charged store order straight in the tables (what intake + charge leave behind), for report numbers */
-async function seedOrder(orgId: string, o: { n: number; cur: string; fx: number | null; inc: 'DDP' | 'DAP'; prod: number; ship: number; duty: number | null; total: number;
+async function seedOrder(orgId: string, o: { n: number; cur: string; fx: number | null; inc: 'DDP' | 'DAP'; prod: number; ship: number; total: number;
   paid: boolean; qty: number; buyer: number | null; refunded?: number; delivered?: boolean; cancelled?: boolean }, v: { product_id: string; variant_id: string; item_id: string; model_no: string }) {
   const so = (await sql<{ id: string }>(`insert into store_orders (org_id, channel, external_order_id, external_order_name, buyer_name, shipping_address, destination_country, buyer_currency,
-      fx_rate_to_usd, shipping_method, incoterm, product_cents, processing_cents, shipping_cents, duties_cents, total_cents, payment_state, staff_stage, created_at, delivered_at, cancelled_at, is_test)
-    values ($1, 'csv', $2, $3, 'Omar Saleh', '{"city":"Dubai","country":"AE"}'::jsonb, 'AE', $4, $5, 'standard', $6, $7, 120, $8, $9, $10, $11, $12, now() - interval '3 days',
-      case when $13 then now() + interval '3 days' end, case when $14 then now() end, true) returning id`,
-    [orgId, `E2E-${stamp}-${o.n}`, `#${o.n}`, o.cur, o.fx, o.inc, o.prod, o.ship, o.duty, o.total, o.paid ? 'paid' : 'unpaid', o.paid ? 'packing' : 'unpaid', Boolean(o.delivered), Boolean(o.cancelled)]))[0].id;
+      fx_rate_to_usd, shipping_method, incoterm, product_cents, processing_cents, shipping_cents, total_cents, payment_state, staff_stage, created_at, delivered_at, cancelled_at, is_test)
+    values ($1, 'csv', $2, $3, 'Omar Saleh', '{"city":"Dubai","country":"AE"}'::jsonb, 'AE', $4, $5, 'standard', $6, $7, 120, $8, $9, $10, $11, now() - interval '3 days',
+      case when $12 then now() + interval '3 days' end, case when $13 then now() end, true) returning id`,
+    [orgId, `E2E-${stamp}-${o.n}`, `#${o.n}`, o.cur, o.fx, o.inc, o.prod, o.ship, o.total, o.paid ? 'paid' : 'unpaid', o.paid ? 'packing' : 'unpaid', Boolean(o.delivered), Boolean(o.cancelled)]))[0].id;
   await sql(`insert into store_order_items (store_order_id, product_id, variant_id, item_id, model_no, title_snapshot, fulfilment_type, qty, unit_product_cents, line_product_cents, buyer_unit_price_cents, declared_usd_cents)
     values ($1, $2, $3, $4, $5, 'E2E report product', 'fast_ship', $6, $7, $8, $9, 0)`, [so, v.product_id, v.variant_id, v.item_id, v.model_no, o.qty, o.prod / o.qty, o.prod, o.buyer]);
   await sql(`insert into dropship_order_intake (store_order_id, org_id, channel, charged_cents, charged_at, refunded_cents, payment_option)
@@ -108,10 +108,10 @@ test.beforeAll(async () => {
   const vs = await sql<{ product_id: string; variant_id: string; item_id: string; model_no: string }>(`select p.id product_id, v.id variant_id, v.item_id, v.model_no
      from dropship_variants v join dropship_products p on p.id = v.product_id where p.status = 'active' order by v.model_no limit 2`);
   if (vs.length < 2) throw new Error('need two active Dropship variants on staging');
-  await seedOrder(m1.orgId, { n: 1001, cur: 'USD', fx: null, inc: 'DDP', prod: 1000, ship: 500, duty: 200, total: 1820, paid: true, qty: 2, buyer: 3999, delivered: true }, vs[0]);
-  await seedOrder(m1.orgId, { n: 1002, cur: 'AED', fx: 0.2723, inc: 'DAP', prod: 800, ship: 400, duty: null, total: 1320, paid: true, qty: 1, buyer: 10000, refunded: 1320, cancelled: true }, vs[1]);
-  await seedOrder(m1.orgId, { n: 1003, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, duty: 100, total: 1020, paid: true, qty: 1, buyer: null }, vs[1]);
-  await seedOrder(m1.orgId, { n: 1004, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, duty: 100, total: 1020, paid: false, qty: 1, buyer: 2500 }, vs[1]);
+  await seedOrder(m1.orgId, { n: 1001, cur: 'USD', fx: null, inc: 'DDP', prod: 1000, ship: 500, total: 1620, paid: true, qty: 2, buyer: 3999, delivered: true }, vs[0]);
+  await seedOrder(m1.orgId, { n: 1002, cur: 'AED', fx: 0.2723, inc: 'DAP', prod: 800, ship: 400, total: 1320, paid: true, qty: 1, buyer: 10000, refunded: 1320, cancelled: true }, vs[1]);
+  await seedOrder(m1.orgId, { n: 1003, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, total: 920, paid: true, qty: 1, buyer: null }, vs[1]);
+  await seedOrder(m1.orgId, { n: 1004, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, total: 920, paid: false, qty: 1, buyer: 2500 }, vs[1]);
 });
 
 test.afterAll(async () => {
@@ -158,7 +158,7 @@ test('Dashboard @1280: real counts, needs attention, recent orders, wallet, sync
   await expect(main.getByTestId('dropship-active-start')).toBeVisible();
   await expect(main.getByTestId('dash-orders-value')).toHaveText('3');
   await expect(main.getByTestId('dash-sales-value')).toHaveText('US$80');
-  await expect(main.getByTestId('dash-costs-value')).toHaveText('US$28');
+  await expect(main.getByTestId('dash-costs-value')).toHaveText('US$25'); // migration 308: no duty in the totals (product + processing + shipping)
   await expect(main.getByTestId('dashboard-attention')).toBeVisible();
   await expect(main.getByTestId('dashboard-recent').locator('tbody tr')).toHaveCount(4);
   await expect(main.getByTestId('dashboard-sync')).toContainText('No store connected');
@@ -179,7 +179,8 @@ test('Reports @1280: KPIs, costs, top products, CSV, country filter', async ({ p
   await expect(main.getByTestId('kpi-delivery-value')).toHaveText('6.0 days');
   await expect(main.getByTestId('reports-unknown-sales')).toContainText('1 order without a store price');
   await expect(main.getByTestId('cost-processing')).toHaveText('US$2.40');
-  await expect(main.getByTestId('cost-total')).toHaveText('US$28.40');
+  await expect(main.getByTestId('cost-total')).toHaveText('US$25.40');
+  await expect(main.getByTestId('ds-reports-page')).not.toContainText(/Duties and tax/);
   await expect(main.getByTestId('reports-top')).toContainText('E2E report product');
   await expect(main.getByTestId('reports-weeks')).toBeVisible();
   const href = await main.getByTestId('reports-csv').getAttribute('href');

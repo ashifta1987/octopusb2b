@@ -19,7 +19,7 @@ import { ALL_ON, isEarlyAccess, type DropshipFeatureKey, type DropshipFeatures }
  */
 
 export type DropshipNavKey =
-  | 'dashboard' | 'find' | 'requests' | 'import_list' | 'pushed' | 'orders' | 'pricing' | 'packing' | 'stores'
+  | 'dashboard' | 'find' | 'requests' | 'import_list' | 'pushed' | 'orders' | 'private_stock' | 'pricing' | 'packing' | 'stores'
   | 'billing' | 'reports' | 'settings' | 'wallet' | 'support';
 
 type Def = { key: DropshipNavKey; label: string; href: string; feature: DropshipFeatureKey; earlyAccessOnly?: boolean; ariaLabel?: string };
@@ -33,6 +33,8 @@ export const DROPSHIP_NAV: readonly Def[] = [
   { key: 'import_list', label: 'Import list', href: '/account/dropship/catalogue?list=1', feature: 'import_list' },
   { key: 'pushed', label: 'Pushed products', href: '/account/dropship/pushed', feature: 'pushed' },
   { key: 'orders', label: 'Orders', href: '/account/dropship/orders', feature: 'orders' },
+  // 298: the merchant's own stock pools (request → quote → pay → in stock); shown with Orders (not in the early-access menu)
+  { key: 'private_stock', label: 'Private stock', href: '/account/dropship/private-stock', feature: 'orders' },
   { key: 'pricing', label: 'Pricing and sync', href: '/account/dropship/pricing', feature: 'pricing' },
   { key: 'packing', label: 'Packing and shipping', href: '/account/dropship/packing', feature: 'packing' },
   { key: 'stores', label: 'Stores', href: '/account/dropship/stores', feature: 'stores' },

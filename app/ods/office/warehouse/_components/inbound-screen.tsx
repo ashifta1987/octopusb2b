@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Inbound stock notices screen (Part B).
 import { useState } from 'react';
+import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { ASN_STATUS, SOURCE_LABEL, fmtDay, fmtWh, loadText, type AsnRow } from '@/lib/warehouse-inbound';
 import { WhInlineLink } from './wh-header-ods';
@@ -13,7 +14,7 @@ const FILTERS: [string, string, string[]][] = [
   ['cancelled', 'Cancelled', ['cancelled']],
 ];
 
-export function InboundScreen({ asns, warehouseNames }: { asns: AsnRow[]; warehouseNames: Record<string, string> }) {
+export function InboundScreen({ asns, warehouseNames, canCreate = false }: { asns: AsnRow[]; warehouseNames: Record<string, string>; canCreate?: boolean }) {
   const [filter, setFilter] = useState('open');
   const statuses = FILTERS.find((f) => f[0] === filter)?.[2] ?? [];
   const list = asns.filter((a) => statuses.includes(a.status));
@@ -47,7 +48,12 @@ export function InboundScreen({ asns, warehouseNames }: { asns: AsnRow[]; wareho
           <div className="p-4">
             <EmptyState
               title="No stock notices here"
-              description="Clients send notices from the Send stock tab of their portal."
+              description={canCreate
+                ? 'Clients send notices from the Send stock tab of their portal. For our own stock, or a delivery a client told you about, create one here.'
+                : 'Clients send notices from the Send stock tab of their portal.'}
+              action={canCreate ? (
+                <Button href="/office/warehouse/inbound/new" variant="secondary" data-testid="wh-inbound-empty-new">New stock notice</Button>
+              ) : undefined}
               headingLevel={3}
             />
           </div>

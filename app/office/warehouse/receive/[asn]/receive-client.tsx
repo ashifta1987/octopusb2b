@@ -67,7 +67,7 @@ function LineCard({ d, line }: { d: AsnDetail; line: Line }) {
   return (
     <DsCard title={itemText(line.item)} icon="box" testId={`wh-line-${line.item?.sku ?? line.id}`} actions={<DsBadge tone={tone}>{label}</DsBadge>}>
       <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1 m-0 text-[14px]">
-        <dt className="text-muted">Expected</dt><dd className="m-0 text-[20px] font-bold leading-tight" data-testid="wh-line-expected">{line.expected.toLocaleString('en-US')}</dd>
+        <dt className="text-muted">Expected</dt><dd className="m-0 text-[20px] font-bold leading-tight" data-testid="wh-line-expected">{line.expected?.toLocaleString('en-US') ?? 'Hidden (blind count)'}</dd>
         {line.item?.barcode && <><dt className="text-muted">Barcode</dt><dd className="m-0 font-mono">{line.item.barcode}</dd></>}
         {p1 && <><dt className="text-muted">Count 1</dt><dd className="m-0">{p1.good} good · {p1.damaged} damaged · {p1.by === d.me ? 'you' : p1.by_name ?? 'staff'}{p1.note ? ` · “${p1.note}”` : ''}</dd></>}
         {p2 && <><dt className="text-muted">Count 2</dt><dd className="m-0">{p2.good} good · {p2.damaged} damaged · {p2.by === d.me ? 'you' : p2.by_name ?? 'staff'}{p2.note ? ` · “${p2.note}”` : ''}</dd></>}

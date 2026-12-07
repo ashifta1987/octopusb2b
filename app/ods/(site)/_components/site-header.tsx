@@ -151,6 +151,7 @@ function SiteHeaderChrome({
         currentHref={currentHref}
         sticky={sticky}
         megaMenuTestIds={{ trigger: 'services-menu-trigger', panel: 'services-menu' }}
+        variant="site"
       />
       {report ? <ReportSiteUser user={user ?? null} /> : null}
     </>

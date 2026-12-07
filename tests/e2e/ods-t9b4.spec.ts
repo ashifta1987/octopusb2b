@@ -105,7 +105,7 @@ test.describe('ODS T9b4 · real screens (@writes: temporary staff member)', () =
       ['/admin/turnkey', 'tk-overview'], ['/admin/turnkey/projects', 'tk-projects'], ['/admin/turnkey/approvals', 'tk-approvals'],
       ['/admin/turnkey/reports', 'tk-reports'], ['/admin/turnkey/settings', 'tk-settings'],
       ['/admin/pools', 'pools-page'], ['/admin/brand-projects', 'brand-page'],
-      ['/office/warehouse/b2b-shipments', 'b2b-shipments-page'], ['/admin/geography', 'geo-grid'],
+      ['/office/shipping/b2b-shipments', 'b2b-shipments-page'], ['/admin/geography', 'geo-grid'],
     ] as const;
     for (const [p, id] of pages) {
       await open(page, p);

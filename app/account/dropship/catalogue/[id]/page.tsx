@@ -13,6 +13,7 @@ import {
   SHIP_LABEL,
   requireDropshipV2Merchant,
 } from '@/lib/dropship';
+import { DUTY_INCLUDED_NOTE, DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 import {
   DsBadge,
   DsCard,
@@ -170,12 +171,12 @@ async function Detail({
           'Product',
           'Processing',
           'Shipping',
-          'Duties and tax',
           'Landed cost',
-          'Duties',
+          'Terms',
         ]}
         footer={
           <span>
+            <span className="block mb-1" data-testid="routes-duty-note">{DUTY_INCLUDED_NOTE}</span>
             Processing covers pick, pack and standard packaging. Change DDP or DAP per country in{' '}
             <Link href="/account/dropship/packing" className="text-coral-text underline">
               Packing and shipping
@@ -193,16 +194,8 @@ async function Detail({
       >
         {tableRoutes.map((rt) => {
           const destName = COUNTRY_NAMES[rt.destination_country] ?? rt.destination_country;
-          const dutiesCell =
-            rt.incoterm === 'DAP'
-              ? 'Paid by buyer'
-              : !rt.duties_known || rt.duties_cents == null
-                ? 'Not set'
-                : `${usdShort(rt.duties_cents)} est.`;
-          const landedCell =
-            rt.incoterm === 'DAP' || rt.duties_known
-              ? usdShort(rt.landed_price_cents)
-              : '—';
+          // landed = product + processing + shipping (migration 308: no duty term; DDP / DAP is a label only)
+          const landedCell = usdShort(rt.landed_price_cents);
 
           return (
             <tr key={`${rt.destination_country}-${rt.shipping_method}`}>
@@ -212,17 +205,14 @@ async function Detail({
               <td className="mono">{rt.product_cents != null ? usdShort(rt.product_cents) : '—'}</td>
               <td className="mono">{rt.processing_cents != null ? usdShort(rt.processing_cents) : '—'}</td>
               <td className="mono">{rt.shipping_cents != null ? usdShort(rt.shipping_cents) : '—'}</td>
-              <td className="mono">{dutiesCell}</td>
               <td className="mono">
                 <strong>{landedCell}</strong>
               </td>
               <td>
                 {rt.incoterm === 'DAP' ? (
                   <DsBadge tone="info">Paid by buyer (DAP)</DsBadge>
-                ) : rt.duties_known ? (
-                  <DsBadge tone="ok">Included (DDP)</DsBadge>
                 ) : (
-                  <DsBadge tone="warn">Not set</DsBadge>
+                  <DsBadge tone="ok">{`${DUTY_INCLUDED_SHORT} (DDP)`}</DsBadge>
                 )}
               </td>
             </tr>

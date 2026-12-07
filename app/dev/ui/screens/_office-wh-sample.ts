@@ -42,12 +42,12 @@ export const WH_FLOOR_SCREENS = [
 ] as const;
 
 export const WH_OPS_SCREENS = [
-  ['dispatch', 'Dispatch & freight', '/office/warehouse/dispatch'],
+  ['dispatch', 'Dispatch & freight', '/office/shipping/dispatch'],
   ['labels', 'Label centre', '/office/warehouse/labels'],
   ['inbound', 'Inbound', '/office/warehouse/inbound'],
   ['materials', 'Materials', '/office/warehouse/materials'],
   ['transfers', 'Transfers', '/office/warehouse/transfers'],
-  ['carriers', 'Carriers & rules', '/office/warehouse/carriers'],
+  ['carriers', 'Carriers & rules', '/office/shipping/carriers'],
   ['clients', 'Clients', '/office/warehouse/clients'],
   ['rates', 'Rates & quotes', '/office/warehouse/rates'],
   ['invoices', 'Client invoices', '/office/warehouse/invoices'],

@@ -61,14 +61,14 @@ describe('ODS T9b6 Part B · Warehouse routes, floor layouts & HeldResults check
     'app/ods/office/warehouse/receive/[asn]/page.tsx',
     'app/ods/office/warehouse/dock/page.tsx',
     'app/ods/office/warehouse/scale/page.tsx',
-    'app/ods/office/warehouse/dispatch/page.tsx',
+    'app/ods/office/shipping/dispatch/page.tsx',
     'app/ods/office/warehouse/labels/page.tsx',
     'app/ods/office/warehouse/inbound/page.tsx',
     'app/ods/office/warehouse/materials/page.tsx',
     'app/ods/office/warehouse/transfers/page.tsx',
     'app/ods/office/warehouse/evidence/page.tsx',
     'app/ods/office/warehouse/evidence/[code]/page.tsx',
-    'app/ods/office/warehouse/carriers/page.tsx',
+    'app/ods/office/shipping/carriers/page.tsx',
     'app/ods/office/warehouse/clients/page.tsx',
     'app/ods/office/warehouse/rates/page.tsx',
     'app/ods/office/warehouse/invoices/page.tsx',
@@ -87,7 +87,7 @@ describe('ODS T9b6 Part B · Warehouse routes, floor layouts & HeldResults check
     for (const f of floors) {
       expect(src(`app/ods/office/warehouse/${f}/layout.tsx`)).toContain('data-density="comfortable"');
     }
-    expect(src('app/ods/office/warehouse/b2b-shipments/page.tsx')).toMatch(/^\/\/ ODS T9/);
+    expect(src('app/ods/office/shipping/b2b-shipments/page.tsx')).toMatch(/^\/\/ ODS T9/);
   });
 
   it('reuses HeldResults across dispatch, carriers, exceptions, returns & multi-parcel, and keeps confirm on invoice issue', () => {
@@ -111,7 +111,9 @@ describe('ODS T9b6 Part B · Warehouse routes, floor layouts & HeldResults check
     expect(files.length).toBeGreaterThan(45);
     for (const abs of files) {
       const text = readFileSync(abs, 'utf8');
-      expect(text, abs).not.toContain('office/dropship/_components');
+      // department homes: /office/warehouse/fees (moved from Dropshipping) still renders the Dropship ODS FeesScreen — the only exception
+      const allowed = abs.endsWith(join('warehouse', 'fees', 'page.tsx')) ? text.replace("from '@/app/ods/office/dropship/_components/fees-screen'", '') : text;
+      expect(allowed, abs).not.toContain('office/dropship/_components');
       expect(text, abs).not.toContain('office/dropship/_lib');
       expect(text, abs).not.toContain('[4px]');
       if (text.includes('ds-scroll') && !abs.endsWith('wh-ods.tsx')) {

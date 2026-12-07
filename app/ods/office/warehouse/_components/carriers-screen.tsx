@@ -7,10 +7,13 @@ import { Field } from '@octopus/ui/components/field';
 import { Input, Select, Textarea } from '@octopus/ui/components/input';
 import {
   decideRulesAction,
+  importCarrierServicesAction,
+  listCarrierProductsAction,
   proposeRulesAction,
   saveCarrierAccountAction,
   saveCarrierServiceAction,
   testCarrierAccountAction,
+  type CarrierProduct,
   type RuleInput,
 } from '@/app/office/warehouse/w4-actions';
 import {
@@ -55,6 +58,133 @@ function servicesOf(st: CarrierStation): ServiceForRules[] {
   );
 }
 
+type Limits = { level: string; max: string; battery: boolean; liquid: boolean; magnet: boolean };
+const NO_LIMITS: Limits = { level: 'standard', max: '', battery: false, liquid: false, magnet: true };
+
+function LimitFields({ v, set, idp }: { v: Limits; set: (v: Limits) => void; idp: string }) {
+  return (
+    <>
+      <div className="w-[140px]">
+        <Field label="Level" id={`${idp}-lvl`}>
+          <Select value={v.level} onChange={(e) => set({ ...v, level: e.target.value })}>
+            {LEVELS.map((l) => (
+              <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <div className="w-[160px]">
+        <Field label="Maximum weight (g)" id={`${idp}-max`}>
+          <Input inputMode="numeric" value={v.max} onChange={(e) => set({ ...v, max: e.target.value.replace(/\D/g, '').slice(0, 7) })} />
+        </Field>
+      </div>
+      <Checkbox label="Takes batteries" checked={v.battery} onCheckedChange={(b) => set({ ...v, battery: b })} />
+      <Checkbox label="Takes liquids" checked={v.liquid} onCheckedChange={(b) => set({ ...v, liquid: b })} />
+      <Checkbox label="Takes magnets" checked={v.magnet} onCheckedChange={(b) => set({ ...v, magnet: b })} />
+    </>
+  );
+}
+
+/** Import services: load the carrier's own product list, tick the ones to use, set our limits once for the batch. */
+function ImportServices({ a }: { a: CarrierAccount }) {
+  const { pending, msg, run } = useRun();
+  const [list, setList] = useState<CarrierProduct[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState('');
+  const [lim, setLim] = useState<Limits>(NO_LIMITS);
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (list ?? []).filter((p) => !t || p.code.toLowerCase().includes(t) || p.name.toLowerCase().includes(t));
+  }, [list, q]);
+  const toggle = (code: string, on: boolean) => {
+    const n = new Set(picked);
+    if (on) n.add(code); else n.delete(code);
+    setPicked(n);
+  };
+  return (
+    <details data-testid={`wh-import-${a.id}`}>
+      <summary className="flex min-h-8 cursor-pointer items-center text-ods-small font-semibold text-ods-info underline underline-offset-2">
+        Import services from {CARRIER_LABEL[a.carrier]}
+      </summary>
+      <div className="mt-2 flex flex-col gap-3">
+        {list === null ? (
+          <div>
+            <Button variant="secondary" size="sm" disabled={pending} data-testid={`wh-import-load-${a.id}`}
+              onClick={() => run(() => listCarrierProductsAction(a.id), (r) => { setList((r.data as CarrierProduct[]) ?? []); setPicked(new Set()); })}>
+              Load the carrier’s services
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="w-[260px]">
+              <Field label="Find a service" id={`wh-import-q-${a.id}`}>
+                <Input value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} placeholder="Code or name" />
+              </Field>
+            </div>
+            <WhScrollRegion label={`${CARRIER_LABEL[a.carrier]} services to import`}>
+              <ul className="m-0 flex max-h-[320px] list-none flex-col gap-1 overflow-y-auto p-0">
+                {shown.map((p) => (
+                  <li key={p.code} data-testid={`wh-import-item-${p.code}`}>
+                    <Checkbox
+                      label={`${p.name} · ${p.code}`}
+                      checked={p.added || picked.has(p.code)}
+                      disabled={p.added}
+                      disabledReason={p.added ? 'Already added to this account' : undefined}
+                      onCheckedChange={(v) => toggle(p.code, v)}
+                    />
+                  </li>
+                ))}
+                {shown.length === 0 ? <li className="text-ods-small text-ods-slate">No service matches.</li> : null}
+              </ul>
+            </WhScrollRegion>
+            <p className="m-0 text-ods-small text-ods-slate">
+              The carrier gives the code and name only. Set our limits for the services you tick; you can change each one afterwards.
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <LimitFields v={lim} set={setLim} idp={`wh-import-${a.id}`} />
+              <Button size="sm" disabled={pending || picked.size === 0} disabledReason={picked.size === 0 ? 'Tick at least one service' : undefined}
+                data-testid={`wh-import-submit-${a.id}`}
+                onClick={() => run(() => importCarrierServicesAction({
+                  accountId: a.id,
+                  items: (list ?? []).filter((p) => picked.has(p.code)).map((p) => ({ code: p.code, name: p.name })),
+                  level: lim.level, maxWeightG: lim.max, battery: lim.battery, liquid: lim.liquid, magnet: lim.magnet,
+                }), () => { setList(null); setPicked(new Set()); setQ(''); })}>
+                Import {picked.size || ''} selected
+              </Button>
+            </div>
+          </>
+        )}
+        <MsgLine msg={msg} testId={`wh-import-msg-${a.id}`} />
+      </div>
+    </details>
+  );
+}
+
+/** Change one service's own limits (level, maximum weight, batteries/liquids/magnets) — e.g. after importing it. */
+function EditService({ a, x }: { a: CarrierAccount; x: CarrierAccount['services'][number] }) {
+  const { pending, msg, run } = useRun();
+  const [v, setV] = useState<Limits>({
+    level: x.level, max: x.max_weight_g ? String(x.max_weight_g) : '', battery: x.accepts_battery, liquid: x.accepts_liquid, magnet: x.accepts_magnet !== false,
+  });
+  return (
+    <details data-testid={`wh-service-edit-${x.code}`}>
+      <summary className="cursor-pointer text-ods-small font-semibold text-ods-info underline underline-offset-2">
+        Edit limits<span className="sr-only"> {x.name}</span>
+      </summary>
+      <div className="mt-2 flex flex-wrap items-end gap-3">
+        <LimitFields v={v} set={setV} idp={`wh-svc-edit-${x.id}`} />
+        <Button size="sm" disabled={pending} onClick={() => run(() => saveCarrierServiceAction({
+          accountId: a.id, id: x.id, code: x.code, name: x.name, level: v.level, maxWeightG: v.max,
+          battery: v.battery, liquid: v.liquid, magnet: v.magnet, active: x.active,
+        }))}>
+          Save
+        </Button>
+      </div>
+      <MsgLine msg={msg} testId={`wh-service-edit-msg-${x.id}`} />
+    </details>
+  );
+}
+
 function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
   a: CarrierAccount; wh: string; canManage: boolean; credentialsOk: boolean; staging: boolean;
 }) {
@@ -85,7 +215,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
           credentialsOk ? (
             <WhStatus tone="success">Server credentials found</WhStatus>
           ) : (
-            <WhStatus tone="danger">{`Not connected: set ${a.credential_env}_APP_KEY and _APP_SECRET on the server`}</WhStatus>
+            <WhStatus tone="danger">{`Not connected: set ${a.credential_env}${a.carrier === 'yunexpress' ? '_APP_ID' : '_APP_KEY'} and _APP_SECRET on the server`}</WhStatus>
           )
         ) : null}
         {a.mode === 'sandbox' && !staging ? <WhStatus tone="danger">Sandbox does not work here</WhStatus> : null}
@@ -158,6 +288,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
                         {x.active ? 'Switch off' : 'Switch on'}
                         <span className="sr-only"> {x.name}</span>
                       </Button>
+                      <EditService a={a} x={x} />
                     </td>
                   ) : null}
                 </tr>
@@ -167,10 +298,12 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
         </WhScrollRegion>
       )}
 
+      {canManage && a.mode === 'live' && credentialsOk ? <ImportServices a={a} /> : null}
+
       {canManage ? (
         <details>
           <summary className="flex min-h-8 cursor-pointer items-center text-ods-small font-semibold text-ods-info underline underline-offset-2">
-            Add a service to {a.name}
+            Add a service to {a.name} by hand
           </summary>
           <form
             className="mt-2 flex flex-wrap items-end gap-3"
@@ -327,7 +460,7 @@ function Accounts({ st, staging, credentials }: {
             <Field
               label="Credentials setting name"
               id={`wh-acc-env-${wh}`}
-              hint="Prefix of the server settings _APP_KEY and _APP_SECRET"
+              hint="Prefix of the server settings: _APP_KEY + _APP_SECRET (4PX), _APP_ID + _APP_SECRET (YunExpress)"
             >
               <Input value={f.env} placeholder="FOURPX_FS01" maxLength={41} onChange={(e) => setF({ ...f, env: e.target.value.toUpperCase() })} />
             </Field>

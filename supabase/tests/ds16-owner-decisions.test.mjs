@@ -1,11 +1,11 @@
 // DS16 · Owner decisions of 26 Nov 2026 — DB checks for migration *_ds16_owner_decisions.
 // STAGING ONLY, one rolled-back transaction, acting as staff / merchants / suppliers / the service role through JWT claims (what PostgREST does).
 //  0. Structure: 3 new tables with RLS and no grant for signed-in users; RPCs revoked from anon; internals not callable; search_path=public.
-//  1. Owner values seeded as settings (deposit 30 / 50, markup 10, launch countries, US DDP no de minimis, refund rules, supplier rules).
+//  1. Owner values seeded as settings (deposit 30 / 50, markup 10, launch countries, refund rules, supplier rules; 308: no country duty rule).
 //  2. Shipping markup: merchant shipping line = rate-card cost × (1 + markup), half-up; staff see the cost, merchants never; two people
 //     change it (proposer refused, a second person approves); no other write path (even set_setting by an admin); history for re-weighs.
 //  3. Processing fee US$1.20 + US$0.40 as a fee version: proposed by one, the proposer can't activate, a second person activates; quotes use it.
-//  4. US = DDP only: a DAP quote is charged DDP, merchants can't save DAP for the US; a country rule's de minimis caps the duty table's.
+//  4. (308) DDP / DAP is a label only: a US DAP quote stays DAP at the same price, and merchants may save DAP for the US.
 //  5. Turnkey: standard quote 30 %, custom / branded project 50 % (frozen on the quote); flag needs a reason; admins set the custom %;
 //     T6 balance gate present.
 //  6. Refund rules: approval limit from the setting; lost only after 15 days without movement; damaged / wrong item within 7 days.
@@ -45,8 +45,8 @@ export async function runDs16Checks(db, ctx) {
   const TABLES = ['dropship_setting_changes', 'supplier_bank_detail_changes', 'ds16_settings_backup'];
   const RPC_FNS = ['tk_set_project_custom', 'tk_set_deposit_pct_custom', 'ds16_markup_page', 'ds16_markup_propose', 'ds16_markup_decide', 'ds16_markup_withdraw',
     'ds16_supplier_bank_page', 'ds16_supplier_bank_propose', 'ds16_supplier_bank_decide', 'ds_staff_rules_save_v2'];
-  const INTERNAL_FNS = ['ds16_shipping_markup_pct', 'ds16_markup_pct_at', 'ds16_country_rule', 'ds16_last_movement_at', 'ds16_notify_ds_staff', 'ds16_markup_can',
-    'tk_deposit_pct_custom', 'ds16_guard_protected_settings', 'ds16_duty_mode_guard', 'ds16_supplier_application_guard'];
+  const INTERNAL_FNS = ['ds16_shipping_markup_pct', 'ds16_markup_pct_at', 'ds16_last_movement_at', 'ds16_notify_ds_staff', 'ds16_markup_can',
+    'tk_deposit_pct_custom', 'ds16_guard_protected_settings', 'ds16_supplier_application_guard'];
   const setting = async (k) => (await one(`select value from site_settings where key = $1`, [k]))?.value ?? null;
   const ownerSet = async (k, v) => {
     await owner();
@@ -71,17 +71,17 @@ export async function runDs16Checks(db, ctx) {
   const cols = await all(`select table_name || '.' || column_name c from information_schema.columns where table_schema = 'public'
     and ((table_name = 'tk_client_projects' and column_name = 'custom_branded') or (table_name = 'supplier_applications' and column_name in ('first_approved_by', 'first_approved_at')))`);
   ok(cols.length === 3, 'new columns: tk_client_projects.custom_branded, supplier_applications.first_approved_by / _at');
-  const trg = await all(`select tgname from pg_trigger where not tgisinternal and tgname in ('trg_ds16_protected_settings', 'trg_ds16_duty_mode_guard', 'trg_ds16_supplier_application_guard')`);
-  ok(trg.length === 3, 'three guard triggers installed');
+  const trg = await all(`select tgname from pg_trigger where not tgisinternal and tgname in ('trg_ds16_protected_settings', 'trg_ds16_supplier_application_guard')`);
+  ok(trg.length === 2, 'two guard triggers installed (308: the DDP-only guard is gone)');
 
   // ── 1. owner values ──
   const S = {};
-  for (const k of ['turnkey.deposit_pct', 'turnkey.deposit_pct_custom', 'dropship.shipping_markup_pct', 'dropship_launch_countries', 'dropship.country_duty_rules',
+  for (const k of ['turnkey.deposit_pct', 'turnkey.deposit_pct_custom', 'dropship.shipping_markup_pct', 'dropship_launch_countries',
     'dropship.claim_window_days', 'dropship.lost_after_days', 'dropship.reweigh_dispute_days', 'dropship.claim_second_approver_over_cents', 'dropship_supplier_rules', 'dropship.returns']) S[k] = await setting(k);
   ok(S['turnkey.deposit_pct'] === 30 && S['turnkey.deposit_pct_custom'] === 50, 'Turnkey deposit 30 %, custom / branded 50 % (settings)');
   ok(S['dropship.shipping_markup_pct'] === 10, 'shipping markup 10 % (setting)');
   ok(JSON.stringify(S.dropship_launch_countries) === JSON.stringify(['AE', 'SA', 'GB', 'US']), 'launch countries AE, SA, GB, US');
-  ok(S['dropship.country_duty_rules']?.US?.incoterm === 'DDP' && S['dropship.country_duty_rules']?.US?.de_minimis_cents === 0, 'US = DDP, de minimis 0');
+  ok(!(await one(`select count(*)::int n from site_settings where key = 'dropship.country_duty_rules'`)).n, '308: no country duty rule setting');
   ok(S['dropship.claim_window_days'] === 7 && S['dropship.lost_after_days'] === 15 && S['dropship.reweigh_dispute_days'] === 7 && S['dropship.claim_second_approver_over_cents'] === 100000,
     'refund rules: photos 7 days, lost after 15 days, re-weigh disputes 7 days, second Finance approver above US$1,000');
   ok(S.dropship_supplier_rules?.price_auto_pct === 3 && S.dropship_supplier_rules?.price_cum_30d_pct === 5, 'supplier price rules: auto ≤ 3 %, review above 5 % in 30 days');
@@ -143,7 +143,7 @@ export async function runDs16Checks(db, ctx) {
     const halfUp = (c, pct) => Math.round((c * (100 + pct)) / 100);
     ok(qs.ok === true && Number(qs.shipping_cost_cents) > 0 && Number(qs.shipping_cents) === halfUp(Number(qs.shipping_cost_cents), 10) && Number(qs.shipping_markup_pct) === 10,
       `staff quote: shipping ${qs.shipping_cents} = cost ${qs.shipping_cost_cents} × 1.10, whole cents, half up`);
-    ok(Number(qs.total_known_cents) === Number(qs.product_cents) + Number(qs.processing_cents) + Number(qs.shipping_cents) + Number(qs.duties_cents ?? 0), 'the total adds the marked-up shipping line (integer cents)');
+    ok(Number(qs.total_known_cents) === Number(qs.product_cents) + Number(qs.processing_cents) + Number(qs.shipping_cents), 'the total adds the marked-up shipping line (integer cents)');
     const rcCost = await one(`select base_cents, per_100g_cents, step_g, fuel_surcharge_bp from shipping_rate_cards where id = $1`, [qs.version_ids.shipping_rate_card_id]);
     const cost = Number(rcCost.base_cents) + (Number(qs.billed_weight_g) / Number(rcCost.step_g)) * Number(rcCost.per_100g_cents);
     ok(Number(qs.shipping_cost_cents) === cost + Math.round((cost * Number(rcCost.fuel_surcharge_bp)) / 10000), 'the cost behind it is the rate card unchanged (rate cards stay at cost)');
@@ -228,33 +228,18 @@ export async function runDs16Checks(db, ctx) {
     ok(Number(q3.processing_cents) === 120 + 2 * 40 + Number(fv.p) && q3.version_ids.fee_version_id === fvId, `quote: processing for 3 items = 1.20 + 2 × 0.40 + packaging = ${q3.processing_cents}`);
   }
 
-  // ── 4. US = DDP, no de minimis ──
+  // ── 4. (308) DDP / DAP is a label: no country rule forces DDP, the price does not change ──
   if (v) {
     await as(adminA, 'aal2');
     const qus = await q('US', 'DAP');
-    ok(qus.ok === true && qus.incoterm === 'DDP' && qus.ddp_only === true && qus.duties_label !== 'Duties paid by buyer', 'US: a DAP quote is charged DDP (duties always charged)');
-    ok(qus.duties_cents === null ? qus.duties_status === 'not_known_yet' && qus.total_cents === null : Number(qus.duties_cents) >= 0, 'US duties unknown stay unknown (null, never 0)');
+    const qusDdp = await q('US', 'DDP');
+    ok(qus.ok === qusDdp.ok && (!qus.ok || (qus.incoterm === 'DAP' && !('ddp_only' in qus) && qus.duties_label === 'Duties paid by buyer' && Number(qus.total_cents) === Number(qusDdp.total_cents))),
+      `US: a DAP quote stays DAP and costs the same as DDP (${qus.ok ? qus.total_cents : qus.code})`);
     const qgb = await q('GB', 'DAP');
     ok(!qgb.ok || qgb.incoterm === 'DAP', 'GB: DAP is still allowed');
-    // the country rule's de minimis caps the duty table's (checked on AE where the active duty table has a de minimis)
-    await owner();
-    const dl = await one(`select lookup_duty_rate('AE', $1) d`, [v.hs_code]);
-    if (dl?.d && Number(dl.d.de_minimis_cents) > 0) {
-      await as(adminA, 'aal2');
-      const base = await q('AE');
-      await ownerSet('dropship.country_duty_rules', { US: { incoterm: 'DDP', de_minimis_cents: 0 }, AE: { de_minimis_cents: 0 } });
-      await as(adminA, 'aal2');
-      const capped = await q('AE');
-      // C0: an order quote without the buyer's price has no declared value; the duty is estimated on duty_estimate_basis_usd_cents
-      const decl = Number(base.declared_value_usd_cents ?? base.duty_estimate_basis_usd_cents);
-      const full = Math.round((decl * (Number(dl.d.duty_bp) + Number(dl.d.tax_bp))) / 10000);
-      ok(decl <= Number(dl.d.de_minimis_cents) && Number(capped.duties_cents) === full && Number(capped.duties_cents) >= Number(base.duties_cents),
-        `de minimis 0 in the country rule: full duty + tax charged (${base.duties_cents} → ${capped.duties_cents})`);
-      await ownerSet('dropship.country_duty_rules', { US: { incoterm: 'DDP', de_minimis_cents: 0 } });
-    } else ok(true, 'de minimis cap: no active duty row with a de minimis for this item (nothing to compare)');
   }
   await owner();
-  ok(/DDP_ONLY/.test(await err(`insert into dropship_duty_modes (org_id, country, mode) values ($1, 'US', 'DAP')`, [M.org])), 'merchants cannot save DAP for the US');
+  ok(!(await err(`insert into dropship_duty_modes (org_id, country, mode) values ($1, 'US', 'DAP')`, [M.org])), 'merchants may save DAP for the US (308: no DDP-only rule)');
   ok(!(await err(`insert into dropship_duty_modes (org_id, country, mode) values ($1, 'GB', 'DAP')`, [M.org])), 'DAP for GB still saves');
 
   // ── 5. Turnkey ──

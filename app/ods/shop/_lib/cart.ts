@@ -9,8 +9,8 @@ import { getCurrencyContext, toPlatform } from '@/lib/currency';
 import { nowIso } from '@/lib/core/account';
 import { priceForQuantity } from '../products/_lib/price';
 import {
-  BUY_KINDS, depositMinor, estimateDuty, fmtMinor, isBelowMoq, isMissingFunction, isMissingRelationOrColumn, lineTotalMinor,
-  parseRecheck, pickNotice, summarise, type DutyInput, type RecheckNotice,
+  BUY_KINDS, depositMinor, fmtMinor, isBelowMoq, isMissingFunction, isMissingRelationOrColumn, lineTotalMinor,
+  parseRecheck, pickNotice, summarise, type RecheckNotice,
 } from './cart-logic';
 import { CUSTOMISATION_OPTIONS, type BuyKind, type BuyLine, type CartImage, type CartView, type QuoteLine } from './cart-types';
 
@@ -28,8 +28,9 @@ import { CUSTOMISATION_OPTIONS, type BuyKind, type BuyLine, type CartImage, type
  *
  * Data read (customer-safe only, Part 1 rule 7): shop_cart_lines() (ids, titles, slug, image, pool code, prices, limits),
  * shop_carts (ship_to_country, ship_to_city), quote_list_items (id, product_id, quantity, target_price_minor, customisation,
- * saved_for_later), products (id, slug, title, unit, moq, image_url, status, archived_at, hs_code), price_tiers (min_qty,
- * unit_price_cents, currency — next-tier note), pools (code, product_id — open pools), lookup_duty_rate (duty estimate).
+ * saved_for_later), products (id, slug, title, unit, moq, image_url, status, archived_at), price_tiers (min_qty,
+ * unit_price_cents, currency — next-tier note), pools (code, product_id — open pools). No duty estimate (duty module
+ * removed, migration 308).
  * Never supplier / factory names or codes, model numbers, cost or margin.
  */
 
@@ -40,7 +41,7 @@ type LineRow = {
   max_qty: number | null; available: boolean | null; reason: string | null;
 };
 type QuoteRow = { id: string; product_id: string; quantity: number; target_price_minor?: number | string | null; customisation?: string | null; saved_for_later?: boolean | null };
-type ProductRow = { id: string; slug: string; title: string; unit: string | null; moq: number | null; image_url: string | null; status: string; archived_at: string | null; hs_code: string | null };
+type ProductRow = { id: string; slug: string; title: string; unit: string | null; moq: number | null; image_url: string | null; status: string; archived_at: string | null };
 
 const CUSTOM_IDS = new Set<string>(CUSTOMISATION_OPTIONS.map((o) => o.id));
 
@@ -87,22 +88,6 @@ async function readQuoteRows(orgId: string): Promise<{ rows: QuoteRow[]; extende
   return { rows: (old.data ?? []) as QuoteRow[], extended: false };
 }
 
-async function readDuty(country: string | null, goods: { productId: string; valueMinor: number }[], hsBy: Map<string, string | null>): Promise<{ minor: number } | null> {
-  if (!country || !goods.length) return null;
-  const sb = await createClient();
-  const codes = [...new Set(goods.map((g) => hsBy.get(g.productId) ?? ''))];
-  const rates = new Map<string, DutyInput | null>();
-  await Promise.all(codes.map(async (hs) => {
-    const { data, error } = await sb.rpc('lookup_duty_rate', { p_country: country, p_hs_code: hs || null });
-    const d = (error ? null : data) as { duty_bp?: number; tax_bp?: number; de_minimis_cents?: number | null } | null;
-    rates.set(hs, d && d.duty_bp != null ? { valueMinor: 0, dutyBp: Number(d.duty_bp), taxBp: Number(d.tax_bp ?? 0), deMinimisMinor: d.de_minimis_cents == null ? null : Number(d.de_minimis_cents) } : null);
-  }));
-  return estimateDuty(goods.map((g) => {
-    const r = rates.get(hsBy.get(g.productId) ?? '');
-    return r ? { ...r, valueMinor: g.valueMinor } : null;
-  }));
-}
-
 export async function buildCart(recheck = false): Promise<CartView> {
   const v = await getShopViewer();
   const org = v.org;
@@ -123,12 +108,12 @@ export async function buildCart(recheck = false): Promise<CartView> {
   const shipCountry = ((cartRes.data?.ship_to_country as string | null | undefined) ?? org.country ?? null)?.trim().toUpperCase() || null;
   const shipCity = (cartRes.data ? (cartRes.data.ship_to_city as string | null) : org.city) ?? null;
 
-  // products behind the quote lines + the goods lines (titles / slugs for quote lines, MOQ, HS code for the duty estimate)
+  // products behind the quote lines + the goods lines (titles / slugs for quote lines, MOQ)
   const productIds = [...new Set([...quote.rows.map((q) => q.product_id), ...lineRows.filter((l) => l.product_id).map((l) => l.product_id as string)])];
   const stockIds = [...new Set(lineRows.filter((l) => l.kind === 'stock' && l.product_id).map((l) => l.product_id as string))];
   const now = nowIso();
   const [prodRes, poolRes, tierRes, ctx] = await Promise.all([
-    productIds.length ? sb.from('products').select('id, slug, title, unit, moq, image_url, status, archived_at, hs_code').in('id', productIds) : Promise.resolve({ data: [], error: null }),
+    productIds.length ? sb.from('products').select('id, slug, title, unit, moq, image_url, status, archived_at').in('id', productIds) : Promise.resolve({ data: [], error: null }),
     quote.rows.length
       ? createPublicClient().from('pools').select('code, product_id, deadline_at').in('product_id', [...new Set(quote.rows.map((q) => q.product_id))]).eq('status', 'open').gt('deadline_at', now).order('deadline_at')
       : Promise.resolve({ data: [], error: null }),
@@ -190,11 +175,6 @@ export async function buildCart(recheck = false): Promise<CartView> {
   const buy = buyAll.filter((l) => !l.savedForLater);
   const quoteLines = quoteAll.filter((l) => !l.savedForLater);
   const saved: (BuyLine | QuoteLine)[] = [...buyAll.filter((l) => l.savedForLater), ...quoteAll.filter((l) => l.savedForLater)];
-  const hsBy = new Map([...products.values()].map((p) => [p.id, p.hs_code]));
-  const goods = buy.filter((l) => (l.kind === 'stock' || l.kind === 'pool') && l.notice?.kind !== 'unavailable')
-    .map((l) => ({ productId: lineRows.find((r) => r.id === l.id)?.product_id ?? '', valueMinor: l.lineTotalMinor }))
-    .filter((g) => g.productId);
-  const duty = await readDuty(shipCountry, goods, hsBy).catch(() => null);
 
   return {
     shipTo: { country: shipCountry, countryName: countryName(shipCountry), city: shipCity },
@@ -204,7 +184,7 @@ export async function buildCart(recheck = false): Promise<CartView> {
     buy,
     quote: quoteLines,
     saved,
-    summary: summarise(buy, quoteLines, saved, duty),
+    summary: summarise(buy, quoteLines, saved),
     notices: re.notices.map((n) => n.notice),
   };
 }

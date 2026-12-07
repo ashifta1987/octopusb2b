@@ -155,7 +155,8 @@ export async function runS4Checks(db, ctx) {
       order by 1, 2`)).rows);
     await db.query('savepoint s4rt');
     try {
-      await ctx.unwindLater(db);
+      // more than MAX_UNWIND later migrations applied: the down → up check is skipped (each was round-trip checked at install)
+      try { await ctx.unwindLater(db); } catch (e) { if (!e.skipRoundTrip) throw e; return failed; }
       const withIt = await snapSchema();
       await db.query(ctx.DOWN);
       const without = await snapSchema();

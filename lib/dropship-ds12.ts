@@ -57,7 +57,7 @@ export type BillingPageData = PlanState & {
 
 export type PeriodSummary = {
   orders: number; sales_cents: number; orders_without_price: number; costs_cents: number; profit_cents: number;
-  product_cents: number; processing_cents: number; shipping_cents: number; duties_cents: number; refunds_cents: number;
+  product_cents: number; processing_cents: number; shipping_cents: number; refunds_cents: number;
   refunded_orders: number; refund_rate_bp: number | null; avg_delivery_days: number | null; delivered_orders: number;
 };
 
@@ -79,7 +79,7 @@ export type ReportsPageData = {
 export type ReportCsvRow = {
   store_order_id: string; order_number: string; external_order_name: string | null; created_at: string; country: string | null;
   shipping_method: string | null; buyer_currency: string | null; fx_rate_to_usd: number | string | null; sales_usd_cents: number | null;
-  product_cents: number; processing_cents: number; shipping_cents: number; duties_cents: number; refunds_cents: number; costs_cents: number;
+  product_cents: number; processing_cents: number; shipping_cents: number; refunds_cents: number; costs_cents: number;
   profit_cents: number | null; refunded: boolean; full_refund: boolean; delivered_at: string | null; shipped_at: string | null;
   delivery_days: number | string | null;
 };
@@ -88,7 +88,7 @@ export type AttentionItem =
   | { kind: 'to_pay'; order: string; amount_cents: number; wallet_cents: number; href: string }
   | { kind: 'plan_grace' | 'plan_paused'; until: string | null; href: string }
   | { kind: 'plan_trial'; days: number; href: string }
-  | { kind: 'hold_high_risk' | 'hold_address' | 'hold_stock_shortage' | 'hold_duty_unknown'; order: string; message: string | null; href: string }
+  | { kind: 'hold_high_risk' | 'hold_address' | 'hold_stock_shortage' | 'hold_delivery_choice'; order: string; message: string | null; href: string }
   | { kind: 'rate_unmapped'; rate_name: string; href: string }
   | { kind: 'push_failed'; count: number; href: string }
   | { kind: 'margin'; product: string | null; href: string }

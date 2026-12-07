@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkoutLabel, checkoutReason, dutyText, isCartNotReady, miniCartLines, noticeText, parseCartTab, poolCodeFromHref, recheckSummary,
+  checkoutLabel, checkoutReason, isCartNotReady, miniCartLines, noticeText, parseCartTab, poolCodeFromHref, recheckSummary,
   restQuoteHref, sendLabel, sendReason, shipToText, summaryRows, todayStep, cartTabHref,
 } from '@/app/ods/shop/cart/_lib/cart-ui';
 import type { BuyLine, CartView } from '@/app/ods/shop/_lib/cart-types';
@@ -10,7 +10,7 @@ const line = (o: Partial<BuyLine> & Pick<BuyLine, 'kind'>): BuyLine => ({
   unitPriceMinor: 780, lineTotalMinor: 156000, depositMinor: null, note: null, notice: null, savedForLater: false, ...o,
 });
 const summary = (o: Partial<CartView['summary']> = {}): CartView['summary'] => ({
-  subtotalByKind: {}, subtotalMinor: 0, heldDepositMinor: 0, buyCount: 0, quoteCount: 0, savedCount: 0, headerCount: 0, dutyEstimate: null, ...o,
+  subtotalByKind: {}, subtotalMinor: 0, heldDepositMinor: 0, buyCount: 0, quoteCount: 0, savedCount: 0, headerCount: 0, ...o,
 });
 const cart = (o: Partial<CartView> = {}): CartView => ({
   shipTo: { country: 'AE', countryName: 'United Arab Emirates', city: 'Dubai' }, canAct: true, roleReason: null, verified: true,
@@ -33,10 +33,6 @@ describe('summary', () => {
     const rows = summaryRows(summary({ subtotalByKind: { service: 4500, sample: 1800, pool: 33600, stock: 0 } }));
     expect(rows.map((r) => r.kind)).toEqual(['sample', 'pool', 'service']);
     expect(rows[1].label).toBe('MOQ pool deposits, held');
-  });
-  it('duty: estimate or "not known yet" (never invented)', () => {
-    expect(dutyText({ minor: 9000 })).toBe('On arrival, about US$ 90.00');
-    expect(dutyText(null)).toBe('On arrival, not known yet');
   });
   it('ship-to text and labels', () => {
     expect(shipToText({ country: 'AE', countryName: 'United Arab Emirates', city: 'Dubai' })).toBe('Dubai, United Arab Emirates');

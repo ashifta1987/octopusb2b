@@ -677,7 +677,7 @@ export function OdsBrandRequestWizard({
                 </span>
                 <span>Free</span>
               </div>
-              <p className="m-0 mt-1 text-ods-text">Your account manager sends a quote with the final price, delivery date, duties and shipping before you pay anything.</p>
+              <p className="m-0 mt-1 text-ods-text">Your account manager sends a quote with the final price, delivery date and shipping before you pay anything. Duty and import tax are paid by our shipping partner and included in the shipping price.</p>
             </div>
           </div>
         ) : null}

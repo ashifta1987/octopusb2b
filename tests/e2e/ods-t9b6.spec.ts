@@ -34,7 +34,6 @@ const PART_A_FIXTURES = [
   '/dev/ui/screens/office-dropship?screen=catalog-review&role=support',
   '/dev/ui/screens/office-dropship?screen=merchants',
   '/dev/ui/screens/office-dropship?screen=requests',
-  '/dev/ui/screens/office-dropship?screen=compliance',
   '/dev/ui/screens/office-dropship?screen=rates',
   '/dev/ui/screens/office-dropship?screen=fees',
   '/dev/ui/screens/office-dropship?screen=problems',
@@ -125,9 +124,6 @@ test.describe('ODS T9b6 · behaviour checks (fixtures)', () => {
     const mainText = await page.locator('main:visible').innerText();
     expect(mainText).not.toMatch(/SUP-NB-004|Ningbo Apex|NB-TM-600B|Sourcing cost|Our cost/i);
 
-    await open(page, '/dev/ui/screens/office-dropship?screen=compliance');
-    await expect(page.getByTestId('staff-compliance-page')).toContainText('Not known yet');
-
     await open(page, '/dev/ui/screens/office-dropship?screen=fees');
     await expect(page.getByTestId('markup-current')).toContainText('Not set — shipping is charged at cost');
   });
@@ -176,9 +172,8 @@ test.describe('ODS T9b6 · real screens (@writes: temporary staff member)', () =
       ['/office/dropship', 'staff-dropship-list'],
       ['/office/dropship/merchants', 'staff-merchants-page'],
       ['/office/dropship/requests', 'staff-dropship-requests-page'],
-      ['/office/dropship/compliance', 'staff-compliance-page'],
-      ['/office/dropship/rates', 'staff-rates-page'],
-      ['/office/dropship/fees', 'staff-fees-page'],
+      ['/office/shipping/rates', 'staff-rates-page'],
+      ['/office/warehouse/fees', 'staff-fees-page'],
       ['/office/dropship/problems', 'problems-page'],
       ['/office/dropship/approvals', 'staff-approvals-page'],
       ['/office/dropship/suppliers', 'staff-suppliers-page'],
@@ -202,12 +197,12 @@ test.describe('ODS T9b6 · real screens (@writes: temporary staff member)', () =
       ['/office/warehouse/counts', 'wh-counts-page'],
       ['/office/warehouse/dock', 'wh-dock-page'],
       ['/office/warehouse/scale', 'wh-scale-page'],
-      ['/office/warehouse/dispatch', 'wh-dispatch-page'],
+      ['/office/shipping/dispatch', 'wh-dispatch-page'],
       ['/office/warehouse/labels', 'wh-labels-page'],
       ['/office/warehouse/inbound', 'wh-inbound-page'],
       ['/office/warehouse/materials', 'wh-materials-page'],
       ['/office/warehouse/transfers', 'wh-transfers-page'],
-      ['/office/warehouse/carriers', 'wh-carriers-page'],
+      ['/office/shipping/carriers', 'wh-carriers-page'],
       ['/office/warehouse/clients', 'wh-clients-page'],
       ['/office/warehouse/rates', 'wh-rates-page'],
       ['/office/warehouse/invoices', 'wh-invoices-page'],

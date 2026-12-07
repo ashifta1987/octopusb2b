@@ -150,7 +150,7 @@ export function SupportNewTicket({ orders, defaultOrderId, orgId, now, defaultSu
       <div>
         <label className="label" htmlFor="tk-subject">Subject<span className="text-bad" aria-hidden> *</span></label>
         <input id="tk-subject" className="input" value={subject} onChange={(e) => setSubject(e.target.value)} required aria-required maxLength={200}
-          placeholder={category === 'complaint' ? 'e.g. Visible damage: 2 cartons crushed' : category === 'feedback' ? 'e.g. Great packaging on ORD-2202' : 'e.g. Question about DDP duties to Germany'} />
+          placeholder={category === 'complaint' ? 'e.g. Visible damage: 2 cartons crushed' : category === 'feedback' ? 'e.g. Great packaging on ORD-2202' : 'e.g. Question about delivery to Germany'} />
       </div>
 
       <div>

@@ -256,8 +256,8 @@ export async function runDs10Checks(db, ctx) {
     const inv = (await one(`insert into documents (org_id, division_id, legal_entity_id, doc_type, number, amount_cents, paid_cents, currency, status, payment_option, data)
        values ($1, division_id_of('DS'), $2, 'commercial_invoice', next_document_number('invoice', division_id_of('DS'), now(), $2), 150000, 150000, 'USD', 'paid', 'pay_now', '{"service":"dropship"}'::jsonb) returning id`, [A.org, legal])).id;
     const id = (await one(`insert into store_orders (org_id, channel, external_order_id, buyer_name, shipping_address, destination_country, buyer_currency, shipping_method,
-        product_cents, processing_cents, shipping_cents, duties_cents, total_cents, payment_state, staff_stage)
-       values ($1, 'manual', $2, 'Big Buyer', '{"line1":"1 Big St","city":"Dubai","country":"AE"}'::jsonb, 'AE', 'USD', 'standard', 140000, 4000, 6000, 0, 150000, 'paid', 'handed_over') returning id`, [A.org, `BIG-${stamp}-${n}`])).id;
+        product_cents, processing_cents, shipping_cents, total_cents, payment_state, staff_stage)
+       values ($1, 'manual', $2, 'Big Buyer', '{"line1":"1 Big St","city":"Dubai","country":"AE"}'::jsonb, 'AE', 'USD', 'standard', 140000, 4000, 6000, 150000, 'paid', 'handed_over') returning id`, [A.org, `BIG-${stamp}-${n}`])).id;
     await db.query(`insert into dropship_order_intake (store_order_id, org_id, channel, payment_option, charged_cents, charged_at, invoice_id) values ($1, $2, 'manual', 'wallet', 150000, now(), $3)`, [id, A.org, inv]);
     await db.query(`update documents set data = data || jsonb_build_object('store_order_id', $1::text) where id = $2`, [id, inv]);
     return { id, inv };

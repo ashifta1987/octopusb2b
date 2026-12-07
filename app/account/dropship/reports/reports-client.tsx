@@ -39,7 +39,7 @@ export function ReportsClient({ data, period, customFrom, customTo, badCustom, c
   const maxWeek = Math.max(1, ...data.weeks.map((w) => Math.abs(Number(w.profit_cents))));
   const route = data.delivery_route ? [data.delivery_route.country ? countryNames[data.delivery_route.country] ?? data.delivery_route.country : null, data.delivery_route.method ? METHOD[data.delivery_route.method] ?? data.delivery_route.method : null].filter(Boolean).join(', ') : null;
   const costs = [
-    ['Product', c.product_cents], ['Processing', c.processing_cents], ['Shipping', c.shipping_cents], ['Duties and tax', c.duties_cents],
+    ['Product', c.product_cents], ['Processing', c.processing_cents], ['Shipping', c.shipping_cents],
     ...(Number(c.refunds_cents) !== 0 ? [['Refunds', c.refunds_cents] as [string, number]] : []),
   ] as [string, number][];
 

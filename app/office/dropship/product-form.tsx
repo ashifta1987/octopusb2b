@@ -1,17 +1,23 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { DsIcon } from '@/components/dropship-ui';
 import {
   saveDropshipProduct,
+  sourcingAutofillForLink,
   uploadDropshipImage,
   estimateRouteFromRateCard,
   type ProductInput,
   type PublishChecklistResult,
   type SourcingSupplierProductOption,
+  type SourcingAutofill,
 } from './actions';
+import type { Removal } from '@/lib/dropship-whitelabel';
+import { HsSuggestPanel } from './hs-suggest-panel';
+import { RetirementControls } from './retirement-controls';
+import { addImagesFromSourcingAction, clearImageBrandReviewAction, copySourcingImagesForLinkAction } from './sourcing-image-actions';
 
 export type VariantRow = {
   id?: string | null;
@@ -30,7 +36,6 @@ export type RouteRow = {
   incoterm: 'DDP' | 'DAP';
   landed_price_cents: number;
   est_shipping_cents: number;
-  est_duties_cents: number;
   est_days_min: number;
   est_days_max: number;
   carrier: string;
@@ -54,15 +59,6 @@ export type RateCardHint = {
   allows_liquid: boolean;
   allows_magnet: boolean;
   allows_powder: boolean;
-};
-
-export type DutyEntryHint = {
-  country: string;
-  hs_prefix: string | null;
-  duty_bp: number;
-  tax_bp: number;
-  de_minimis_cents: number;
-  de_minimis_applies_to: string;
 };
 
 export type ProductHistoryItem = {
@@ -90,17 +86,26 @@ export type InitialProductData = {
   product_price_cents: number | null;
   source_type: 'own_warehouse' | 'partner_supplier';
   fulfilment_type: 'fast_ship' | 'extended_catalog';
+  /** Buyer may collect from the Octopus warehouse (FCA) — own-warehouse (fast_ship) products only (migration 296). */
+  self_collect_enabled: boolean;
+  /** 303: Octopus delivers to the buyer (routes and rate cards needed). At least one of delivery / collection to publish. */
+  offers_delivery?: boolean;
   default_supplier_product_id: string;
   visible_to_org_id: string;
   origin_country: string;
   hs_code: string;
   hs_verified: boolean;
+  /** 302: the tariff check that applies — confirmed on this item / inherited from the Sourcing item / needed */
+  hs_attestation?: {
+    state: 'confirmed' | 'inherited' | 'needed'; code: string | null; by_name?: string | null; at?: string | null;
+    on?: 'item_master' | 'this_product'; source_sku?: string | null; shared_item?: boolean; local_override?: boolean; code_source?: string | null;
+  } | null;
   has_battery: boolean;
   has_liquid: boolean;
   has_magnet: boolean;
   has_powder: boolean;
   is_fragile: boolean;
-  status: 'draft' | 'active' | 'archived';
+  status: 'draft' | 'active' | 'paused' | 'archived';
   needs_review: boolean;
   needs_review_reason: string | null;
   import_job_code: string | null;
@@ -110,6 +115,8 @@ export type InitialProductData = {
   price_tiers: PriceTierRow[];
   checklist?: PublishChecklistResult;
   history: ProductHistoryItem[];
+  /** Sourcing images copied onto this product and whether each still needs a brand review (migration 292). */
+  image_reviews?: { url: string; needs_brand_review: boolean }[];
 };
 
 const ORIGIN_OPTIONS: [string, string][] = [
@@ -144,6 +151,29 @@ function parseKeyValLines(text: string, sep = '\n'): Record<string, string> {
   return out;
 }
 
+function ScrubNote({ removed, testId }: { removed: Removal[]; testId: string }) {
+  if (!removed.length) return null;
+  return (
+    <p className="m-0 mt-1.5 text-[12px] text-warn" role="status" data-testid={testId}>
+      Removed from the Sourcing copy (merchants must never see who makes it):{' '}
+      {removed.map((r, i) => (
+        <span key={r.term}>
+          {i ? ', ' : ''}“<span className="mono">{r.term}</span>” — {r.reason}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Tier1Note({ field, testId }: { field: { state: string; message: string | null } | undefined; testId: string }) {
+  if (!field) return null;
+  return (
+    <div className={`text-[12px] mt-1 ${field.message && field.state !== 'sourcing' ? 'text-warn' : 'text-muted'}`} data-testid={testId}>
+      {field.message ?? 'From Sourcing'}
+    </div>
+  );
+}
+
 export function DropshipProductForm({
   initial,
   supplierProducts,
@@ -151,7 +181,6 @@ export function DropshipProductForm({
   supportedCountries,
   dropshipOrgs,
   rateCards,
-  dutyEntries,
   processingFeeCents,
   canEdit,
   canSeeCosts,
@@ -164,7 +193,6 @@ export function DropshipProductForm({
   supportedCountries: string[];
   dropshipOrgs: { id: string; name: string }[];
   rateCards: RateCardHint[];
-  dutyEntries: DutyEntryHint[];
   processingFeeCents: number | null;
   canEdit: boolean;
   canSeeCosts: boolean;
@@ -197,21 +225,149 @@ export function DropshipProductForm({
   const [fulfilmentType, setFulfilmentType] = useState<'fast_ship' | 'extended_catalog'>(
     initial.fulfilment_type,
   );
+  // 304: shipping is not a product property — the customer picks Self ship or Octopus shipping per order, so the editor no longer
+  // carries delivery / collection switches and routes never block publishing.
   const [defaultSpId, setDefaultSpId] = useState(initial.default_supplier_product_id);
   const [visibleToOrgId, setVisibleToOrgId] = useState(initial.visible_to_org_id);
   const [originCountry, setOriginCountry] = useState(initial.origin_country);
   const [hsCode, setHsCode] = useState(initial.hs_code);
   const [hsVerified, setHsVerified] = useState(initial.hs_verified);
+  // 302: when the code on screen is the one already checked (here or on the Sourcing item) there is nothing to tick again
+  const att = initial.hs_attestation ?? null;
+  const hsAttested = Boolean(att && (att.state === 'confirmed' || att.state === 'inherited') && att.code && hsCode.trim() === att.code);
   const [hasBattery, setHasBattery] = useState(initial.has_battery);
   const [hasLiquid, setHasLiquid] = useState(initial.has_liquid);
   const [hasMagnet, setHasMagnet] = useState(initial.has_magnet);
   const [hasPowder, setHasPowder] = useState(initial.has_powder);
   const [isFragile, setIsFragile] = useState(initial.is_fragile);
-  const [status, setStatus] = useState<'draft' | 'active' | 'archived'>(initial.status);
+  const [status, setStatus] = useState<'draft' | 'active' | 'paused' | 'archived'>(initial.status);
   const [variants, setVariants] = useState<VariantRow[]>(initial.variants);
   const [routes, setRoutes] = useState<RouteRow[]>(initial.routes);
   const [priceTiers, setPriceTiers] = useState<PriceTierRow[]>(initial.price_tiers);
   const [uploading, setUploading] = useState(false);
+
+  // ── Sourcing link auto-fill ──
+  // Tier 1 (physical facts, category) follows the CURRENT link, read-only. Tier 2 (title, description, first image) is
+  // copied once when an item is linked or changed — after the white-label scrub — and asks before replacing edits.
+  // Tier 3 (HS-checked tick, price, fee schedule, publish) is never auto-filled. Nothing is copied on page load.
+  const linkedSpId = defaultSpId || variants.find((v) => v.supplier_product_id)?.supplier_product_id || '';
+  const [autofill, setAutofill] = useState<SourcingAutofill | null>(null);
+  // physical facts are read-only while they follow a link (the server takes them from the link on save anyway)
+  const t1Locked = Boolean(linkedSpId && autofill);
+  // the Sourcing item behind the read-only figures: corrections are made there (and flow to every linked product)
+  const sourceProductId = supplierProducts.find((sp) => sp.supplier_product_id === linkedSpId)?.sourcing_product_id ?? null;
+  const [linkMsg, setLinkMsg] = useState<string | null>(null);
+  const [scrubNotes, setScrubNotes] = useState<{ title: Removal[]; description: Removal[] }>({ title: [], description: [] });
+  const [proposal, setProposal] = useState<{ field: 'title' | 'description'; current: string; next: string; replace: boolean }[] | null>(null);
+  // url → true while a copied Sourcing image still needs a person's brand review (saved products); unsaved on-link copies
+  const [brandReview, setBrandReview] = useState<Record<string, boolean>>(
+    () => Object.fromEntries((initial.image_reviews ?? []).map((r) => [r.url, r.needs_brand_review])),
+  );
+  const [unsavedCopies, setUnsavedCopies] = useState<string[]>([]);
+  const [imageMsg, setImageMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const applyTier1 = (d: SourcingAutofill) => {
+    setAutofill(d);
+    setCategory(d.category ?? '');
+    const t = d.tier1;
+    setWeightGStr(t.weightG.value != null ? String(t.weightG.value) : '');
+    setDimL(t.boxCm.value ? String(t.boxCm.value.l) : '');
+    setDimW(t.boxCm.value ? String(t.boxCm.value.w) : '');
+    setDimH(t.boxCm.value ? String(t.boxCm.value.h) : '');
+    setOriginCountry(t.origin.value ?? '');
+    const nextHs = t.hsCode.value ?? '';
+    if (nextHs !== hsCode) setHsVerified(false);  // a different HS code is not "checked" (Tier 3 is never ticked for you)
+    setHsCode(nextHs);
+  };
+
+  // Tier 1 of an existing link is shown on load (a live read — nothing is copied into the product)
+  useEffect(() => {
+    if (!linkedSpId || !canSeeCosts) return;
+    let live = true;
+    sourcingAutofillForLink(linkedSpId, initial.id ?? null).then((r) => {
+      if (!live) return;
+      if (r.ok) applyTier1(r.data);
+      else setLinkMsg(r.error);
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const linkSourcingItem = (spId: string) => {
+    setDefaultSpId(spId);
+    setLinkMsg(null);
+    setProposal(null);
+    if (!spId) {
+      setAutofill(null);
+      return;
+    }
+    startTransition(async () => {
+      const r = await sourcingAutofillForLink(spId, initial.id ?? null);
+      if (!r.ok) {
+        setAutofill(null);
+        setLinkMsg(r.error);
+        return;
+      }
+      const d = r.data;
+      applyTier1(d);
+      setScrubNotes({ title: d.tier2.title.removed, description: d.tier2.description.removed });
+      // Tier 2: fill empty fields; anything staff already wrote is only replaced after they say so
+      const ask: { field: 'title' | 'description'; current: string; next: string; replace: boolean }[] = [];
+      const t2 = { title: d.tier2.title.text, description: d.tier2.description.text };
+      if (t2.title) { if (!title.trim()) setTitle(t2.title); else if (title.trim() !== t2.title) ask.push({ field: 'title', current: title, next: t2.title, replace: false }); }
+      if (t2.description) { if (!description.trim()) setDescription(t2.description); else if (description.trim() !== t2.description) ask.push({ field: 'description', current: description, next: t2.description, replace: false }); }
+      // entry point 1 — images copy automatically only for a NEW product; an existing one uses "Add images from Sourcing"
+      if (!initial.id) {
+        const c = await copySourcingImagesForLinkAction(spId);
+        if (c.ok) {
+          setImages((prev) => [...prev, ...c.urls.filter((u) => !prev.includes(u))].slice(0, 10));
+          setUnsavedCopies((prev) => [...new Set([...prev, ...c.urls])]);
+          setImageMsg({ ok: true, text: c.summary });
+        } else {
+          setImageMsg({ ok: false, text: c.error });
+        }
+      }
+      setProposal(ask.length ? ask : null);
+    });
+  };
+
+  // entry point 2 — on demand, existing product: append, never replace; a person asked, so removed copies may come back
+  const addFromSourcing = () => {
+    if (!initial.id) return;
+    setImageMsg(null);
+    startTransition(async () => {
+      const r = await addImagesFromSourcingAction(initial.id as string);
+      if (!r.ok) { setImageMsg({ ok: false, text: r.error }); return; }
+      const res = r.result;
+      if (res.images) {
+        const added = res.images.filter((u) => !images.includes(u));
+        setImages(res.images);
+        if (added.length) setBrandReview((prev) => ({ ...prev, ...Object.fromEntries(added.map((u) => [u, true])) }));
+      }
+      setImageMsg({ ok: res.failures.length === 0, text: res.summary });
+    });
+  };
+
+  const tickBrandReview = (url: string) => {
+    if (!initial.id) return;
+    startTransition(async () => {
+      const r = await clearImageBrandReviewAction(initial.id as string, url);
+      if (r.ok) setBrandReview((prev) => ({ ...prev, [url]: false }));
+      else setImageMsg({ ok: false, text: r.error });
+    });
+  };
+
+  const applyProposal = () => {
+    if (!proposal) return;
+    startTransition(async () => {
+      for (const p of proposal) {
+        if (!p.replace) continue;
+        if (p.field === 'title') setTitle(p.next);
+        if (p.field === 'description') setDescription(p.next);
+      }
+      setProposal(null);
+    });
+  };
 
   const spById = useMemo(
     () => new Map(supplierProducts.map((sp) => [sp.supplier_product_id, sp])),
@@ -260,144 +416,56 @@ export function DropshipProductForm({
     return m;
   }, [rateCards]);
 
-  const lookupDuty = (country: string, hsRaw: string) => {
-    const digits = hsRaw.replace(/[^0-9]/g, '');
-    const cands = dutyEntries.filter((e) => {
-      if (e.country !== country) return false;
-      if (!e.hs_prefix) return true;
-      const pref = e.hs_prefix.replace(/[^0-9]/g, '');
-      return digits.length > 0 && digits.startsWith(pref);
-    });
-    if (cands.length === 0) return null;
-    cands.sort(
-      (a, b) =>
-        (b.hs_prefix ?? '').replace(/[^0-9]/g, '').length -
-        (a.hs_prefix ?? '').replace(/[^0-9]/g, '').length,
-    );
-    return cands[0];
-  };
-
-  // Live client-side publish checklist (mirrors get_dropship_publish_checklist)
+  // Live client-side publish checklist — the same five product checks, keys, labels and blockers as
+  // get_dropship_publish_checklist (307), so the form shows what the server will decide while you edit. Nothing about
+  // fees, routes or rate cards: those belong to Warehousing and Shipping, not to a product.
   const liveChecklist = useMemo(() => {
     const blockers: string[] = [];
-    const checks: { key: string; ok: boolean; label: string }[] = [];
+    const activeRoutes = routes.filter((r) => r.is_active);
 
-    const contentOk =
-      title.trim().length >= 3 && description.trim().length > 0 && images.length >= 1;
+    // 1. title, description, at least 1 image (and a variant)
     if (!title.trim()) blockers.push('Title is empty');
     if (!description.trim()) blockers.push('Description is empty');
     if (images.length < 1) blockers.push('Add at least 1 product image');
-    checks.push({
-      key: 'content_images',
-      ok: contentOk,
-      label: contentOk
-        ? `Title, description, ${images.length} ${images.length === 1 ? 'image' : 'images'}`
-        : images.length < 1
-          ? 'Title, description, at least 1 image required'
-          : 'Title and description required',
-    });
+    if (variants.length === 0) blockers.push('Add at least 1 product variant');
+    const contentOk = Boolean(title.trim()) && Boolean(description.trim()) && images.length >= 1 && variants.length > 0;
 
-    const hasLinkedSp =
-      sourceType === 'own_warehouse' ||
-      Boolean(defaultSpId) ||
-      variants.some((v) => Boolean(v.supplier_product_id));
+    // 2. copied images reviewed for supplier branding
+    const copied = images.filter((u) => u in brandReview || unsavedCopies.includes(u)).length;
+    const unreviewed = images.filter((u) => brandReview[u] || unsavedCopies.includes(u)).length;
+    if (unreviewed) blockers.push('Auto-copied image not yet reviewed for supplier branding');
+
+    // 3. supplier verified in Sourcing
+    const hasLinkedSp = sourceType === 'own_warehouse' || Boolean(defaultSpId) || variants.some((v) => Boolean(v.supplier_product_id));
     if (!hasLinkedSp) blockers.push('Supplier missing in Sourcing');
-    checks.push({
-      key: 'supplier_verified',
-      ok: hasLinkedSp,
-      label: hasLinkedSp ? 'Supplier verified in Sourcing' : 'Supplier missing in Sourcing',
-    });
 
-    const physOk =
-      Boolean(originCountry.trim()) &&
-      weightGNum > 0 &&
-      dimLNum > 0 &&
-      dimWNum > 0 &&
-      dimHNum > 0;
-    if (!physOk) blockers.push('Weight, box size, or country of origin missing');
-    checks.push({
-      key: 'physical_data',
-      ok: physOk,
-      label: physOk ? 'Weight, box size, origin' : 'Weight, box size, or origin missing',
-    });
+    // 4. weight, box size, origin (and a price from somewhere)
+    const physDataOk = Boolean(originCountry.trim()) && weightGNum > 0 && dimLNum > 0 && dimWNum > 0 && dimHNum > 0;
+    if (!physDataOk) blockers.push('Weight, box size, or country of origin missing');
+    const hasPrice = Boolean(productPriceCentsStr.trim()) || priceTiers.length > 0 || activeRoutes.length > 0;
+    if (!hasPrice) blockers.push('Set a product price');
+    const physOk = physDataOk && hasPrice;
 
-    const hsOk = Boolean(hsCode.trim()) && hsVerified;
+    // 5. HS code checked against the tariff
+    const hsOk = Boolean(hsCode.trim()) && (hsVerified || hsAttested);
     if (!hsOk) blockers.push('HS code not checked');
-    checks.push({
-      key: 'hs_verified',
-      ok: hsOk,
-      label: hsOk ? 'HS code checked' : 'HS code not checked',
-    });
 
-    const activeRoutes = routes.filter((r) => r.is_active);
-    const routeIssues: string[] = [];
-    if (activeRoutes.length === 0) {
-      routeIssues.push('Add at least 1 active shipping route');
-    } else if (processingFeeCents == null) {
-      routeIssues.push('No active processing fee schedule');
-    } else {
-      for (const rt of activeRoutes) {
-        const rc = rcByKey.get(`${rt.destination_country}:${rt.shipping_method}`);
-        if (!rc) {
-          routeIssues.push(`${rt.destination_country} (${rt.shipping_method}): no shipping rate set`);
-        } else if (
-          (hasBattery && !rc.allows_battery) ||
-          (hasLiquid && !rc.allows_liquid) ||
-          (hasMagnet && !rc.allows_magnet) ||
-          (hasPowder && !rc.allows_powder)
-        ) {
-          routeIssues.push(
-            `${rt.destination_country} (${rt.shipping_method}): restricted goods not supported`,
-          );
-        }
-        // Correction 7: Missing duty blocks ONLY DDP routes; DAP routes show "Duties paid by buyer"
-        if (rt.incoterm === 'DDP' && !lookupDuty(rt.destination_country, hsCode)) {
-          routeIssues.push(`${rt.destination_country} route (${rt.shipping_method}): duty not set`);
-        }
-      }
-    }
-    blockers.push(...routeIssues);
-    checks.push({
-      key: 'routes_ready',
-      ok: routeIssues.length === 0,
-      label:
-        routeIssues.length === 0
-          ? `${activeRoutes.length} active ${activeRoutes.length === 1 ? 'route' : 'routes'}`
-          : routeIssues[0],
-    });
-
-    return {
-      ready: blockers.length === 0,
-      blockers,
-      checks,
-      warnings:
-        flaggedImages.length > 0
-          ? [`${flaggedImages.length} ${flaggedImages.length === 1 ? 'image' : 'images'} flagged`]
-          : [],
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const checks: { key: string; ok: boolean; label: string }[] = [
+      { key: 'content_images', ok: contentOk, label: contentOk
+          ? `Title, description, ${images.length} ${images.length === 1 ? 'image' : 'images'}`
+          : variants.length === 0 && images.length >= 1 ? 'Add at least 1 product variant'
+          : images.length < 1 ? 'Title, description, at least 1 image required' : 'Title and description required' },
+      { key: 'brand_review', ok: unreviewed === 0, label: unreviewed > 0 ? 'Auto-copied image not yet reviewed for supplier branding'
+          : copied > 0 ? 'Copied images reviewed for supplier branding' : 'No copied images to review' },
+      { key: 'supplier_verified', ok: hasLinkedSp, label: hasLinkedSp ? 'Supplier verified in Sourcing' : 'Supplier not linked in Sourcing' },
+      { key: 'physical_data', ok: physOk, label: physOk ? 'Weight, box size, origin' : physDataOk && !hasPrice ? 'Set a product price' : 'Weight, box size, or origin missing' },
+      { key: 'hs_verified', ok: hsOk, label: hsOk ? 'HS code checked against the tariff' : 'HS code not checked' },
+    ];
+    const warnings = flaggedImages.length > 0 ? [`${flaggedImages.length} ${flaggedImages.length === 1 ? 'image' : 'images'} flagged`] : [];
+    return { ready: blockers.length === 0, blockers, checks, warnings };
   }, [
-    title,
-    description,
-    images,
-    sourceType,
-    defaultSpId,
-    variants,
-    originCountry,
-    weightGNum,
-    dimLNum,
-    dimWNum,
-    dimHNum,
-    hsCode,
-    hsVerified,
-    routes,
-    processingFeeCents,
-    rcByKey,
-    hasBattery,
-    hasLiquid,
-    hasMagnet,
-    hasPowder,
-    flaggedImages,
+    title, description, images, sourceType, defaultSpId, variants, originCountry, weightGNum, dimLNum, dimWNum, dimHNum,
+    hsCode, hsVerified, routes, flaggedImages, brandReview, unsavedCopies, hsAttested, productPriceCentsStr, priceTiers,
   ]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -432,7 +500,6 @@ export function DropshipProductForm({
     if (!r) return;
     const est = await estimateRouteFromRateCard({
       weight_g: billedWeightInfo.billedG ?? (weightGNum || 250),
-      unit_cost_cents: effectiveUnitCostCents,
       country: r.destination_country,
       method: r.shipping_method,
     });
@@ -443,8 +510,7 @@ export function DropshipProductForm({
       });
       return;
     }
-    const dutyPart = r.incoterm === 'DAP' ? 0 : est.est_duties_cents;
-    const baseCost = effectiveUnitCostCents + est.est_shipping_cents + dutyPart;
+    const baseCost = effectiveUnitCostCents + est.est_shipping_cents;
     const suggestedLanded = Math.max(
       baseCost + 100,
       Math.ceil((baseCost * 10000) / Math.max(1000, 10000 - effectiveMinMarginBp)),
@@ -455,7 +521,6 @@ export function DropshipProductForm({
           ? {
               ...row,
               est_shipping_cents: est.est_shipping_cents,
-              est_duties_cents: dutyPart,
               est_days_min: est.est_days_min,
               est_days_max: est.est_days_max,
               landed_price_cents: row.landed_price_cents > 0 ? row.landed_price_cents : suggestedLanded,
@@ -495,7 +560,8 @@ export function DropshipProductForm({
       visible_to_org_id: visibleToOrgId || null,
       origin_country: originCountry.trim() ? originCountry.trim().toUpperCase() : null,
       hs_code: hsCode.trim() || null,
-      hs_verified: hsVerified,
+      // an inherited / existing check is never re-written (re-ticking would re-sign it as this user; unticking would revoke it)
+      hs_verified: hsAttested ? undefined : hsVerified,
       has_battery: hasBattery,
       has_liquid: hasLiquid,
       has_magnet: hasMagnet,
@@ -514,7 +580,6 @@ export function DropshipProductForm({
         incoterm: r.incoterm,
         landed_price_cents: Number(r.landed_price_cents) || 0,
         est_shipping_cents: Number(r.est_shipping_cents) || 0,
-        est_duties_cents: r.incoterm === 'DAP' ? 0 : Number(r.est_duties_cents) || 0,
         est_days_min: Number(r.est_days_min) || 1,
         est_days_max: Number(r.est_days_max) || 1,
         carrier: r.carrier || null,
@@ -612,20 +677,11 @@ export function DropshipProductForm({
             >
               {pending ? 'Publishing…' : 'Publish'}
             </button>
-            {initial.id && status !== 'archived' && (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => submitWithStatus('archived')}
-                className="ds-btn ds-btn-danger"
-                data-testid="archive-btn"
-              >
-                Archive
-              </button>
-            )}
           </div>
         )}
       </header>
+
+      {initial.id ? <RetirementControls productId={initial.id} status={status} canEdit={canEdit} onStatus={setStatus} /> : null}
 
       {msg && (
         <div
@@ -735,7 +791,7 @@ export function DropshipProductForm({
                       id="f-sp"
                       disabled={!canEdit}
                       value={defaultSpId}
-                      onChange={(e) => setDefaultSpId(e.target.value)}
+                      onChange={(e) => linkSourcingItem(e.target.value)}
                       className="ds-input w-full"
                       data-testid="input-supplier-product"
                     >
@@ -762,6 +818,67 @@ export function DropshipProductForm({
                 </>
               )}
             </div>
+
+            <div data-testid="fulfilment-options" className="text-[13px] text-muted space-y-1">
+              <p className="m-0">
+                <strong className="text-ink">How it ships is chosen per order.</strong>{' '}
+                {fulfilmentType === 'fast_ship'
+                  ? 'Self ship: the customer’s own courier collects from our warehouse (no rate card needed). Octopus shipping: offered only where a route below has a rate card.'
+                  : 'This product is not stocked in our warehouse, so it can’t be self shipped: customers can order it only where a route below has a rate card.'}
+              </p>
+            </div>
+
+            {canSeeCosts && (linkMsg || autofill) ? (
+              <div className="text-[13px] space-y-1" data-testid="sourcing-link-status">
+                {autofill ? (
+                  <p className="m-0 text-muted">
+                    Linked to{' '}
+                    <Link href={autofill.link.href} className="text-coral-text hover:underline font-medium" data-testid="sourcing-item-link">
+                      {autofill.link.sku ?? 'the Sourcing item'}
+                    </Link>
+                    . Category, weight, box size, origin and HS code follow this item; title, description and the first image
+                    were copied once and are yours to edit.
+                  </p>
+                ) : null}
+                {linkMsg ? <p className="m-0 text-bad" role="alert">{linkMsg}</p> : null}
+              </div>
+            ) : null}
+
+            {proposal ? (
+              <div className="rounded-[12px] border border-warn-line bg-warn-bg p-4 space-y-3" data-testid="sourcing-diff" role="group" aria-label="Changes from the new Sourcing item">
+                <p className="m-0 text-[14px] font-semibold text-ink">
+                  The new Sourcing item has different copy. Tick what to replace — everything else stays as you wrote it.
+                </p>
+                <ul className="m-0 p-0 list-none space-y-2">
+                  {proposal.map((d, i) => (
+                    <li key={d.field} className="text-[13px]">
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="mt-1 w-4 h-4 accent-ink"
+                          checked={d.replace}
+                          onChange={(e) => setProposal((ps) => ps?.map((x, j) => (j === i ? { ...x, replace: e.target.checked } : x)) ?? null)}
+                          data-testid={`sourcing-diff-${d.field}`}
+                        />
+                        <span>
+                          <strong className="capitalize">{d.field}</strong>
+                          <span className="block text-muted">Now: {d.current.length > 160 ? `${d.current.slice(0, 160)}…` : d.current}</span>
+                          <span className="block">New: {d.next.length > 160 ? `${d.next.slice(0, 160)}…` : d.next}</span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="ds-btn ds-btn-primary" onClick={applyProposal} disabled={pending} data-testid="sourcing-diff-apply">
+                    Replace ticked fields
+                  </button>
+                  <button type="button" className="ds-btn ds-btn-secondary" onClick={() => setProposal(null)} data-testid="sourcing-diff-keep">
+                    Keep mine
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </section>
 
           {/* 2. Details for merchants */}
@@ -784,6 +901,7 @@ export function DropshipProductForm({
                 className="ds-input w-full"
                 data-testid="input-title"
               />
+              <ScrubNote removed={scrubNotes.title} testId="scrub-note-title" />
             </div>
 
             <div>
@@ -799,6 +917,7 @@ export function DropshipProductForm({
                 className="ds-input w-full !py-2.5"
                 data-testid="input-description"
               />
+              <ScrubNote removed={scrubNotes.description} testId="scrub-note-description" />
               <p className="m-0 mt-1.5 text-[12px] text-muted">
                 White-label rule: never include supplier or factory names, supplier codes, or
                 manufacturer SKUs.
@@ -810,21 +929,34 @@ export function DropshipProductForm({
                 <label htmlFor="f-cat" className="ds-label">
                   Category
                 </label>
-                <input
-                  id="f-cat"
-                  list="ds-cat-list"
-                  disabled={!canEdit}
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  placeholder="Home"
-                  className="ds-input w-full"
-                  data-testid="input-category"
-                />
-                <datalist id="ds-cat-list">
-                  {categories.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
+                {linkedSpId ? (
+                  <>
+                    <div id="f-cat" className="ds-input w-full flex items-center bg-tint/40" data-testid="input-category" aria-readonly="true">
+                      {category || <span className="text-muted">Not set in Sourcing</span>}
+                    </div>
+                    <div className="text-[12px] text-muted mt-1" data-testid="category-from-sourcing">
+                      From Sourcing (read-only){autofill && !autofill.category ? ' · the Sourcing item has no category' : ''}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <input
+                      id="f-cat"
+                      list="ds-cat-list"
+                      disabled={!canEdit}
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      placeholder="Choose a category"
+                      className="ds-input w-full"
+                      data-testid="input-category"
+                    />
+                    <datalist id="ds-cat-list">
+                      {categories.map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  </>
+                )}
               </div>
 
               <div>
@@ -911,6 +1043,13 @@ export function DropshipProductForm({
                   random UUID file name.
                 </p>
               </div>
+              <div className="flex flex-wrap gap-2">
+              {canEdit && initial.id && linkedSpId && (
+                <button type="button" className="ds-btn ds-btn-secondary" onClick={addFromSourcing} disabled={pending} data-testid="add-images-from-sourcing">
+                  <DsIcon name="image" size={16} />
+                  Add images from Sourcing
+                </button>
+              )}
               {canEdit && images.length < 10 && (
                 <label className="ds-btn ds-btn-secondary cursor-pointer">
                   <DsIcon name="upload" size={16} />
@@ -925,7 +1064,15 @@ export function DropshipProductForm({
                   />
                 </label>
               )}
+              </div>
             </div>
+
+            {imageMsg ? (
+              <div role={imageMsg.ok ? 'status' : 'alert'} data-testid="sourcing-images-msg"
+                className={`rounded-[10px] px-3 py-2 text-[13px] ${imageMsg.ok ? 'bg-ok-soft text-ok' : 'bg-bad-bg text-bad'}`}>
+                {imageMsg.text}
+              </div>
+            ) : null}
 
             {images.length === 0 ? (
               <p className="m-0 text-[14px] text-muted">
@@ -981,6 +1128,28 @@ export function DropshipProductForm({
                           </div>
                         )}
                       </div>
+                      {brandReview[url] || unsavedCopies.includes(url) ? (
+                        <div className="rounded-[8px] border border-warn-line bg-warn-bg p-1.5 text-[11.5px] space-y-1" data-testid="brand-review">
+                          <div className="font-semibold text-warn">Copied from Sourcing — needs brand review</div>
+                          {initial.id && brandReview[url] ? (
+                            <label className="flex items-start gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                className="mt-0.5 w-4 h-4 accent-ink"
+                                checked={false}
+                                disabled={!canEdit || pending}
+                                onChange={() => tickBrandReview(url)}
+                                data-testid="brand-review-tick"
+                              />
+                              <span>I checked this photo: no supplier watermark, logo, model number or text</span>
+                            </label>
+                          ) : (
+                            <div className="text-muted">Save the product, then review this photo.</div>
+                          )}
+                        </div>
+                      ) : brandReview[url] === false ? (
+                        <div className="text-[11.5px] text-ok" data-testid="brand-reviewed">Brand review done</div>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -993,6 +1162,11 @@ export function DropshipProductForm({
             <h2 className="m-0 text-[18px] font-bold flex items-center gap-2 text-ink">
               <DsIcon name="globe" size={18} className="text-coral-text" />
               <span>Shipping and customs data (shared item master)</span>
+              {sourceProductId ? (
+                <Link href={`/office/products/${sourceProductId}/shipping`} className="ms-auto text-[13px] font-semibold text-coral-text underline" data-testid="fix-at-source">
+                  Fix at source
+                </Link>
+              ) : null}
             </h2>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1002,7 +1176,9 @@ export function DropshipProductForm({
                 </label>
                 <input
                   id="f-hs"
-                  disabled={!canEdit}
+                  // 302: a linked product uses its Sourcing item's code (no hand-typed local override — it would be replaced by the
+                  // Sourcing code on the next load); correct it at source, or apply a suggestion below (written to the item master)
+                  disabled={!canEdit || t1Locked}
                   value={hsCode}
                   onChange={(e) => {
                     setHsCode(e.target.value);
@@ -1014,6 +1190,7 @@ export function DropshipProductForm({
                   className="ds-input w-full mono"
                   data-testid="input-hs-code"
                 />
+                {t1Locked ? <Tier1Note field={autofill?.tier1.hsCode ? { ...autofill.tier1.hsCode, message: autofill.tier1.hsCode.value && autofill.tier1.hsCode.value.replace(/\D/g, '').length < 6 ? `From Sourcing: heading ${autofill.tier1.hsCode.value} only — not declarable; use Suggest codes` : autofill.tier1.hsCode.message } : undefined} testId="t1-hs" /> : null}
               </div>
 
               <div>
@@ -1022,7 +1199,7 @@ export function DropshipProductForm({
                 </label>
                 <select
                   id="f-origin"
-                  disabled={!canEdit}
+                  disabled={!canEdit || t1Locked}
                   value={originCountry}
                   onChange={(e) => setOriginCountry(e.target.value)}
                   className="ds-input w-full"
@@ -1034,6 +1211,7 @@ export function DropshipProductForm({
                     </option>
                   ))}
                 </select>
+                {t1Locked ? <Tier1Note field={autofill?.tier1.origin} testId="t1-origin" /> : null}
               </div>
 
               <div>
@@ -1044,13 +1222,14 @@ export function DropshipProductForm({
                   id="f-weight"
                   type="number"
                   min={1}
-                  disabled={!canEdit}
+                  disabled={!canEdit || t1Locked}
                   value={weightGStr}
                   onChange={(e) => setWeightGStr(e.target.value)}
                   placeholder="e.g. 1450"
                   className="ds-input w-full mono"
                   data-testid="input-weight"
                 />
+                {t1Locked ? <Tier1Note field={autofill?.tier1.weightG} testId="t1-weight" /> : null}
               </div>
 
               <div>
@@ -1058,7 +1237,7 @@ export function DropshipProductForm({
                 <div className="grid grid-cols-3 gap-1.5">
                   <input
                     aria-label="Box length cm"
-                    disabled={!canEdit}
+                    disabled={!canEdit || t1Locked}
                     value={dimL}
                     onChange={(e) => setDimL(e.target.value)}
                     placeholder="L"
@@ -1067,7 +1246,7 @@ export function DropshipProductForm({
                   />
                   <input
                     aria-label="Box width cm"
-                    disabled={!canEdit}
+                    disabled={!canEdit || t1Locked}
                     value={dimW}
                     onChange={(e) => setDimW(e.target.value)}
                     placeholder="W"
@@ -1076,7 +1255,7 @@ export function DropshipProductForm({
                   />
                   <input
                     aria-label="Box height cm"
-                    disabled={!canEdit}
+                    disabled={!canEdit || t1Locked}
                     value={dimH}
                     onChange={(e) => setDimH(e.target.value)}
                     placeholder="H"
@@ -1084,8 +1263,33 @@ export function DropshipProductForm({
                     data-testid="input-box-h"
                   />
                 </div>
+                {t1Locked ? (
+                  <Tier1Note
+                    field={autofill ? { ...autofill.tier1.boxCm, message: autofill.tier1.boxCm.message ?? (autofill.tier1.boxCm.source === 'colour_box' ? 'From Sourcing (retail box)' : 'From Sourcing (product size — no retail box on file)') } : undefined}
+                    testId="t1-box"
+                  />
+                ) : null}
               </div>
             </div>
+
+            <HsSuggestPanel
+              canEdit={canEdit}
+              onUse={(code) => {
+                setHsCode(code);
+                setHsVerified(false);  // a newly chosen code is never "checked" — the tick below stays a person's action
+              }}
+              getInput={() => ({
+                productId: initial.id ?? null,
+                supplierProductId: linkedSpId || null,
+                title,
+                description,
+                specs: parseKeyValLines(specsText, '\n'),
+                category: category || null,
+                images,
+                routeCountries: [...new Set(routes.filter((r) => r.is_active).map((r) => r.destination_country))],
+                weightG: weightGNum || null,
+              })}
+            />
 
             <div className="rounded-[10px] bg-pearl px-3.5 py-2.5 text-[13px] space-y-1">
               <div className="flex flex-wrap justify-between gap-2">
@@ -1100,17 +1304,56 @@ export function DropshipProductForm({
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
-              <input
-                type="checkbox"
-                disabled={!canEdit || !hsCode.trim()}
-                checked={hsVerified}
-                onChange={(e) => setHsVerified(e.target.checked)}
-                className="w-4 h-4 accent-ink"
-                data-testid="input-hs-verified"
-              />
-              <span>I checked this HS code against the tariff</span>
-            </label>
+            {t1Locked && autofill ? (
+              <div className="rounded-[10px] border border-line px-3.5 py-2.5 text-[13px] space-y-1" data-testid="t1-carton">
+                <div className="font-semibold text-ink">Carton (from Sourcing, for freight)</div>
+                {[
+                  ['Carton size', autofill.tier1.cartonCm.value ? `${autofill.tier1.cartonCm.value.l} × ${autofill.tier1.cartonCm.value.w} × ${autofill.tier1.cartonCm.value.h} cm` : null, autofill.tier1.cartonCm.message],
+                  ['Units per carton', autofill.tier1.qtyPerCarton.value != null ? String(autofill.tier1.qtyPerCarton.value) : null, autofill.tier1.qtyPerCarton.message],
+                  ['Carton gross weight', autofill.tier1.grossWeightG.value != null ? `${autofill.tier1.grossWeightG.value.toLocaleString('en-US')} g` : null, autofill.tier1.grossWeightG.message],
+                  ['Factory MOQ (staff only, not the merchant minimum)', autofill.tier1.factoryMoq != null ? autofill.tier1.factoryMoq.toLocaleString('en-US') : null, null],
+                ].map(([label, value, message]) => (
+                  <div key={label as string} className="flex flex-wrap justify-between gap-2">
+                    <span className="text-muted">{label}</span>
+                    <span className={value ? 'font-medium' : 'text-warn'}>{value ?? (message || 'not set in Sourcing')}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {hsAttested ? (
+              <p className="m-0 flex items-center gap-2 min-h-[44px] text-[14px] text-ok" data-testid="hs-attested">
+                <DsIcon name="check" size={16} />
+                <span>
+                  {att!.on === 'this_product' ? 'Checked against the tariff for this product' : 'Confirmed on the item master'}
+                  {att!.by_name ? ` by ${att!.by_name}` : ''}{att!.at ? ` on ${new Date(att!.at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}
+                  {att!.state === 'inherited' && att!.source_sku ? ` (Sourcing item ${att!.source_sku})` : ''}
+                </span>
+              </p>
+            ) : (
+              <div className="grid gap-1">
+                <label className="flex items-center gap-2.5 min-h-[44px] text-[14px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!canEdit || !hsCode.trim()}
+                    checked={hsVerified}
+                    onChange={(e) => setHsVerified(e.target.checked)}
+                    className="w-4 h-4 accent-ink"
+                    data-testid="input-hs-verified"
+                  />
+                  <span>I checked this HS code against the tariff</span>
+                </label>
+                {att && hsCode.trim() ? (
+                  <p className="m-0 text-[12px] text-muted" data-testid="hs-source-note">
+                    {att.local_override
+                      ? `This product's code differs from its Sourcing item${att.source_sku ? ` (${att.source_sku})` : ''}, so it needs its own check — the Sourcing item's check never carries over to a different code.`
+                      : att.source_sku
+                        ? `Code from Sourcing item ${att.source_sku}${att.shared_item ? ' — this is the same record, so ticking here checks it for every product linked to it' : ''}. Not yet checked against the tariff${att.code_source === 'manual' ? ' (“confirmed” in Sourcing only means a person typed it)' : ''}.`
+                        : 'Not yet checked against the tariff.'}
+                  </p>
+                ) : null}
+              </div>
+            )}
 
             <fieldset className="border-0 m-0 p-0">
               <legend className="ds-label">Restricted goods &amp; packaging</legend>
@@ -1326,7 +1569,7 @@ export function DropshipProductForm({
             </div>
           </section>
 
-          {/* 6. Routes and price split (DDP vs DAP; Our cost & Margin hidden when !canSeeCosts) */}
+          {/* 6. Routes and price split (DDP / DAP is a label only; Our cost & Margin hidden when !canSeeCosts) */}
           <section className="card p-0 overflow-hidden" data-testid="routes-section">
             <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1347,7 +1590,6 @@ export function DropshipProductForm({
                         incoterm: 'DDP',
                         landed_price_cents: Math.max(1500, effectiveUnitCostCents * 2),
                         est_shipping_cents: 500,
-                        est_duties_cents: 50,
                         est_days_min: 5,
                         est_days_max: 9,
                         carrier: '',
@@ -1366,7 +1608,9 @@ export function DropshipProductForm({
 
             {routes.length === 0 ? (
               <p className="p-5 m-0 text-[14px] text-muted">
-                No routes configured. Add at least 1 active route before publishing.
+                {fulfilmentType === 'fast_ship'
+                  ? 'No routes yet. Customers can self ship (their courier collects from our warehouse); add a route with a rate card to offer Octopus shipping too.'
+                  : 'No routes yet. Add a route with a rate card so customers can order this product.'}
               </p>
             ) : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Routes and price split">
@@ -1379,7 +1623,6 @@ export function DropshipProductForm({
                       <th scope="col">Product</th>
                       <th scope="col">Processing</th>
                       <th scope="col">Shipping</th>
-                      <th scope="col">Duties and tax</th>
                       <th scope="col">Landed (¢)</th>
                       {canSeeCosts && (
                         <>
@@ -1406,35 +1649,18 @@ export function DropshipProductForm({
                           ? Math.max(0, Math.round(Number(productPriceCentsStr)))
                           : Math.max(
                               0,
-                              r.landed_price_cents - r.est_shipping_cents - r.est_duties_cents,
+                              r.landed_price_cents - r.est_shipping_cents,
                             );
-
-                      const de =
-                        r.incoterm === 'DDP'
-                          ? lookupDuty(r.destination_country, hsCode)
-                          : null;
-                      const dutyTableCents =
-                        r.incoterm === 'DAP'
-                          ? 0
-                          : de
-                            ? prodBaseCents <= de.de_minimis_cents
-                              ? de.de_minimis_applies_to === 'duty_and_tax'
-                                ? 0
-                                : Math.round((prodBaseCents * de.tax_bp) / 10000)
-                              : Math.round((prodBaseCents * (de.duty_bp + de.tax_bp)) / 10000)
-                            : null;
 
                       const effShip = shipCardCents ?? r.est_shipping_cents;
                       const effFee = processingFeeCents ?? 0;
-                      const effDuty = dutyTableCents ?? 0;
-                      const ourCost = effectiveUnitCostCents + effFee + effShip + effDuty;
+                      const ourCost = effectiveUnitCostCents + effFee + effShip;
                       const marginCents = r.landed_price_cents - ourCost;
                       const marginBp =
                         r.landed_price_cents > 0
                           ? Math.round((marginCents * 10000) / r.landed_price_cents)
                           : 0;
                       const belowMin = marginBp < effectiveMinMarginBp;
-                      const ddpDutyMissing = r.incoterm === 'DDP' && !de;
 
                       return (
                         <tr key={idx} data-testid="staff-route-row">
@@ -1524,17 +1750,6 @@ export function DropshipProductForm({
                               <span className="ds-badge ds-badge-warn">No rate set</span>
                             )}
                           </td>
-                          <td className="tabular-nums whitespace-nowrap" data-testid="route-duty-display">
-                            {r.incoterm === 'DAP' ? (
-                              <span className="text-[12.5px] text-muted">
-                                Duties paid by buyer
-                              </span>
-                            ) : dutyTableCents != null ? (
-                              <span>{usd(dutyTableCents)} · table</span>
-                            ) : (
-                              <span className="ds-badge ds-badge-warn">Duty missing</span>
-                            )}
-                          </td>
                           <td>
                             <input
                               aria-label={`Route ${idx + 1} landed price in cents`}
@@ -1569,15 +1784,10 @@ export function DropshipProductForm({
                                 className="tabular-nums whitespace-nowrap"
                                 data-testid="route-our-cost"
                               >
-                                {shipCardCents != null && !ddpDutyMissing ? usd(ourCost) : '—'}
+                                {shipCardCents != null ? usd(ourCost) : '—'}
                               </td>
                               <td className="whitespace-nowrap" data-testid="route-margin">
-                                {ddpDutyMissing ? (
-                                  <span className="ds-badge ds-badge-warn">
-                                    <DsIcon name="alert" size={12} strokeWidth={2.2} />
-                                    Can&apos;t calculate: duty missing
-                                  </span>
-                                ) : shipCardCents == null ? (
+                                {shipCardCents == null ? (
                                   <span className="ds-badge ds-badge-warn">No rate set</span>
                                 ) : (
                                   <span
@@ -1681,8 +1891,11 @@ export function DropshipProductForm({
               </div>
             )}
             <div className="px-5 py-3 border-t border-line text-[12.5px] text-muted">
-              Shipping comes from Shipping&apos;s rate card on billed weight; DDP duties come from
-              the versioned rate table (DAP routes show &ldquo;Duties paid by buyer&rdquo;).
+              Shipping comes from Shipping&apos;s rate card on billed weight. Terms (DDP / DAP) are shown to the
+              merchant as a label only.
+              <p className="m-0 mt-1" data-testid="routes-duty-note">
+                Duty and import tax are paid by our shipping partner and included in the shipping price; Octopus does not calculate or charge them separately.
+              </p>
             </div>
           </section>
 

@@ -1,108 +1,77 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { Icon } from '@octopus/ui/icon';
 import { getSiteData } from '@/lib/ods-site';
-import { Container, Faq, FinalCta } from '../_components/blocks';
-import { helpGroups } from '../_components/copy';
-import { PageHeader } from '../_components/page-header';
+import { FINAL_CTA, helpGroups, helpV2 } from '../_components/copy';
+import { GoogleCta } from '../_components/google-cta';
+import { HelpSearch } from '../_components/help-search';
+import { CtaBand, InkPageHead, Sec } from '../_components/v2';
 
 export const metadata: Metadata = {
   title: 'Help',
-  description: 'Answers about joining, orders and payments, MOQ pools, shipping, dropshipping and branding — and how to contact our team.',
+  description: 'Answers about joining, quotes and orders, MOQ pools, shipping and duties, branding and dropshipping — and how to reach our team.',
   alternates: { canonical: '/help' },
 };
 
-/** /help — FAQ groups + contact from the company profile (placeholders when a field is empty). */
+/** /help — public site v2 (design/site-v2/help.dc.html): server page; the search is a small client component. Contacts come from the company profile. */
 export default async function HelpPage() {
   const { settings, company } = await getSiteData();
-  const groups = helpGroups(settings);
+  const groups = helpGroups(settings, company?.legal_name ? `${company.legal_name}${company.brand ? `, trading as ${company.brand}` : ''}` : null);
+  const answers = groups.reduce((n, g) => n + g.items.length, 0);
   const wa = company?.whatsapp?.replace(/[^\d]/g, '');
   const contacts = [
     company?.email ? { icon: Mail, label: 'Email', value: company.email, href: `mailto:${company.email}` } : null,
     company?.phone ? { icon: Phone, label: 'Phone', value: company.phone, href: `tel:${company.phone.replace(/\s+/g, '')}` } : null,
     company?.whatsapp && wa ? { icon: MessageCircle, label: 'WhatsApp', value: company.whatsapp, href: `https://wa.me/${wa}`, external: true } : null,
-    company?.address ? { icon: MapPin, label: 'Address', value: company.address } : null,
+    company?.address ? { icon: MapPin, label: 'Office', value: company.address } : null,
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href?: string; external?: boolean }[];
+  const c = helpV2(settings, answers, contacts.length);
 
   return (
     <>
-      <PageHeader title="Help" intro="Answers to common questions, and how to reach our team." crumbs={[{ label: 'Home', href: '/' }, { label: 'Help' }]}>
-        <nav aria-label="Help topics" className="mt-6">
-          <ul className="flex flex-wrap gap-2">
-            {groups.map((g) => (
-              <li key={g.id}>
-                <a href={`#${g.id}`} className="inline-flex min-h-ods-control items-center rounded-ods-pill border border-ods-line-strong bg-ods-surface px-4 font-semibold text-ods-navy hover:border-ods-navy">
-                  {g.title}
-                </a>
+      <InkPageHead crumbs={[{ label: 'Home', href: '/' }, { label: 'Help' }]} title={c.head.title} lede={c.head.lede} />
+
+      <HelpSearch groups={groups} copy={c.search} />
+
+      <Sec id="contact" tone="white" label={c.contact.eyebrow} title={c.contact.title} lede={c.contact.lede}>
+        {contacts.length ? (
+          <ul className="grid grid-cols-1 gap-5 min-[700px]:grid-cols-2 min-[1000px]:grid-cols-4">
+            {contacts.map((ct) => (
+              <li key={ct.label} className="rounded-[14px] border border-line bg-white p-[22px]">
+                <span className="site-label flex items-center gap-1.5 text-muted">
+                  <Icon icon={ct.icon} size="xs" />
+                  {ct.label}
+                </span>
+                {ct.href ? (
+                  <a
+                    href={ct.href}
+                    target={ct.external ? '_blank' : undefined}
+                    rel={ct.external ? 'noopener noreferrer' : undefined}
+                    className="mt-2 inline-flex min-h-11 items-center font-bold break-words text-coral-text underline underline-offset-4 hover:decoration-2"
+                  >
+                    {ct.value}
+                    {ct.external ? <span className="sr-only"> (opens in a new tab)</span> : null}
+                  </a>
+                ) : (
+                  <p className="mt-2 text-[14px] whitespace-pre-line text-muted">{ct.value}</p>
+                )}
               </li>
             ))}
-            <li>
-              <a href="#contact" className="inline-flex min-h-ods-control items-center rounded-ods-pill border border-ods-line-strong bg-ods-surface px-4 font-semibold text-ods-navy hover:border-ods-navy">
-                Contact us
-              </a>
-            </li>
           </ul>
-        </nav>
-      </PageHeader>
-
-      <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 bg-ods-canvas py-12">
-        <Container>
-          <h2 id="faq-title" className="text-ods-h1 font-bold text-ods-navy">
-            Questions
-          </h2>
-          <div className="mt-6 grid gap-8">
-            {groups.map((g) => (
-              <section key={g.id} id={g.id} aria-labelledby={`${g.id}-title`} className="scroll-mt-20">
-                <h3 id={`${g.id}-title`} className="mb-3 text-ods-h2 font-bold text-ods-navy">
-                  {g.title}
-                </h3>
-                <Faq items={g.items} />
-              </section>
-            ))}
-          </div>
-        </Container>
-      </section>
-
-      <section id="contact" aria-labelledby="contact-title" className="scroll-mt-20 bg-ods-surface py-12">
-        <Container>
-          <h2 id="contact-title" className="text-ods-h1 font-bold text-ods-navy">
-            Contact us
-          </h2>
-          <p className="mt-2 max-w-[680px] text-ods-body text-ods-slate">
-            Our team replies{settings.replyTime ? ` ${settings.replyTime}` : ' to every message'}. Signed-in customers can also open a ticket in My account › Support.
+        ) : (
+          <p className="text-muted">
+            Contact details are being updated. Use <Link href="/contact" className="font-bold text-coral-text underline underline-offset-4">the contact form</Link>.
           </p>
-          {contacts.length ? (
-            <ul className="mt-6 grid gap-4 ods-tablet:grid-cols-2 ods-desktop:grid-cols-4">
-              {contacts.map((c) => (
-                <li key={c.label} className="rounded-ods-card border border-ods-line bg-ods-surface p-ods-pad-card shadow-ods-card">
-                  <p className="flex items-center gap-2 text-ods-label font-bold text-ods-slate">
-                    <Icon icon={c.icon} size="sm" />
-                    {c.label}
-                  </p>
-                  {c.href ? (
-                    <a
-                      href={c.href}
-                      {...(c.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                      className="mt-1 inline-flex min-h-ods-control items-center font-semibold break-all text-ods-blue underline underline-offset-4"
-                    >
-                      {c.value}
-                      {c.external ? <span className="sr-only"> (opens in a new tab)</span> : null}
-                    </a>
-                  ) : (
-                    <p className="mt-1 text-ods-table whitespace-pre-line text-ods-text">{c.value}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-6 rounded-ods-card border border-dashed border-ods-line-strong bg-ods-canvas p-ods-pad-card text-ods-body text-ods-slate">
-              Our contact details are being added. Sign in and open a ticket in My account › Support in the meantime.
-            </p>
-          )}
-          {company?.legal_name ? <p className="mt-6 text-ods-small text-ods-slate">{company.legal_name}</p> : null}
-        </Container>
-      </section>
-      <FinalCta />
+        )}
+      </Sec>
+
+      <CtaBand title={FINAL_CTA.title} body={FINAL_CTA.body}>
+        <GoogleCta look="site-btn site-btn--on-ink">{FINAL_CTA.primary}</GoogleCta>
+        <Link href={FINAL_CTA.secondary.href} className="site-btn site-btn--ghost-ink">
+          {FINAL_CTA.secondary.label}
+        </Link>
+      </CtaBand>
     </>
   );
 }

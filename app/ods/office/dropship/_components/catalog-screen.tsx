@@ -10,6 +10,8 @@ import { StatusPill } from '@octopus/ui/components/status-pill';
 import type { DropshipOrgOption, ReviewProductPayload } from '@/app/office/dropship/catalog-review-drawer';
 import { money } from '@/lib/format';
 import { hsSourceLabel, productStatusTone } from '../_lib/dropship-core';
+import { BulkSourcingImages } from './bulk-sourcing-images';
+import { BulkArchive } from './bulk-archive';
 import { CatalogReviewPanel } from './review-panel';
 import { DsScrollRegion, InlineNotice, ODS_INPUT_CLS, SalesPageHead } from './ds-ods-ui';
 
@@ -205,9 +207,10 @@ export function CatalogScreen({
         bodyClassName="p-0"
         actions={
           canEdit && rows.length > 0 ? (
-            <Button type="submit" form="ds-bulk-archive-form" variant="secondary" size="sm" data-testid="bulk-archive-btn">
-              Archive selected
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!fixture ? <BulkSourcingImages formId="ds-bulk-archive-form" /> : null}
+              {!fixture ? <BulkArchive formId="ds-bulk-archive-form" /> : null}
+            </div>
           ) : undefined
         }
       >

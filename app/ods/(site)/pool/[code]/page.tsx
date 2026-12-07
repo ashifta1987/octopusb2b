@@ -23,6 +23,7 @@ import { pct, poolSettings, priceAt, type PoolSettings } from '@/components/stor
 import { isPoolCardEnabled } from '@/lib/pool-card';
 import { Container } from '../../_components/blocks';
 import { OdsCopyLinkButton, OdsJoinPoolForm, OdsWithdrawButton } from './_components/join-pool-form';
+import { OG_DEFAULT } from '@/lib/og';
 
 type Params = Promise<{ code: string }>;
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title: { absolute: title },
     description,
     alternates: { canonical: `/pool/${p.code}` },
-    openGraph: { title, description, type: 'website', url: `/pool/${p.code}`, images: p.product.image_url ? [p.product.image_url] : undefined },
+    openGraph: { title, description, type: 'website', url: `/pool/${p.code}`, images: p.product.image_url ? [p.product.image_url] : [OG_DEFAULT] },
     robots: p.status === 'open' ? undefined : { index: false },
   };
 }

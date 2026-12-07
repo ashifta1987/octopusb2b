@@ -2,9 +2,9 @@ import { Suspense } from 'react';
 import { requireDropshipStaff } from '@/lib/dropship-staff';
 import { dropshipSettings } from '@/lib/dropship';
 import { createClient } from '@/lib/supabase/server';
+import { NEW_PRODUCT_CATEGORY } from '@/lib/dropship-category';
 import {
   DropshipProductForm,
-  type DutyEntryHint,
   type InitialProductData,
   type RateCardHint,
 } from '../product-form';
@@ -23,7 +23,7 @@ export default function Page() {
 async function NewDropshipProduct() {
   const staff = await requireDropshipStaff(true);
   const sb = await createClient();
-  const [cfg, spsRes, catsRes, rateCardsRes, feeVerRes, dutyVerRes, orgsRes] = await Promise.all([
+  const [cfg, spsRes, catsRes, rateCardsRes, feeVerRes, orgsRes] = await Promise.all([
     dropshipSettings(),
     sb.rpc('list_sourcing_supplier_products', { p_limit: 500 }),
     sb.from('categories').select('name').order('name'),
@@ -40,24 +40,11 @@ async function NewDropshipProduct() {
       .limit(1)
       .maybeSingle(),
     sb
-      .from('duty_rate_versions')
-      .select('id')
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle(),
-    sb
       .from('company_services')
       .select('org_id')
       .eq('service', 'dropship')
       .eq('status', 'on'),
   ]);
-
-  const dutyEntriesRes = dutyVerRes.data?.id
-    ? await sb
-        .from('duty_rate_entries')
-        .select('country, hs_prefix, duty_bp, tax_bp, de_minimis_cents, de_minimis_applies_to')
-        .eq('version_id', dutyVerRes.data.id)
-    : { data: [] };
 
   const enabledOrgIds = (orgsRes.data ?? []).map((r) => String(r.org_id));
   const orgNamesRes = enabledOrgIds.length
@@ -73,7 +60,6 @@ async function NewDropshipProduct() {
     unit_cost_cents: Number(sp.unit_cost_cents ?? 0),
   }));
   const categories = (catsRes.data ?? []).map((c) => String(c.name));
-  const firstSp = supplierProducts.find((s) => s.unit_cost_cents > 0) ?? supplierProducts[0];
 
   const rateCards: RateCardHint[] = (rateCardsRes.data ?? []).map((rc) => ({
     country: String(rc.country).trim(),
@@ -89,15 +75,6 @@ async function NewDropshipProduct() {
     allows_powder: Boolean(rc.allows_powder),
   }));
 
-  const dutyEntries: DutyEntryHint[] = (dutyEntriesRes.data ?? []).map((de) => ({
-    country: String(de.country).trim(),
-    hs_prefix: de.hs_prefix ? String(de.hs_prefix) : null,
-    duty_bp: Number(de.duty_bp ?? 0),
-    tax_bp: Number(de.tax_bp ?? 0),
-    de_minimis_cents: Number(de.de_minimis_cents ?? 0),
-    de_minimis_applies_to: String(de.de_minimis_applies_to ?? 'duty'),
-  }));
-
   const processingFeeCents = feeVerRes.data
     ? Number(feeVerRes.data.pick_pack_first_cents) + Number(feeVerRes.data.packaging_cents)
     : null;
@@ -107,7 +84,8 @@ async function NewDropshipProduct() {
     model_no: null,
     title: '',
     description: '',
-    category: categories[0] ?? 'Lighting',
+    // never a default: blank until a Sourcing item is linked (then resolved by category_id)
+    category: NEW_PRODUCT_CATEGORY,
     images: [],
     flagged_images: [],
     specsText: '',
@@ -119,7 +97,9 @@ async function NewDropshipProduct() {
     product_price_cents: null,
     source_type: 'partner_supplier',
     fulfilment_type: 'extended_catalog',
-    default_supplier_product_id: firstSp?.supplier_product_id ?? '',
+    self_collect_enabled: false,
+    // never pre-linked: an arbitrary Sourcing item would fill the form with someone else's data
+    default_supplier_product_id: '',
     visible_to_org_id: '',
     origin_country: '', // Nullable — never defaults to 'CN'
     hs_code: '',
@@ -142,7 +122,6 @@ async function NewDropshipProduct() {
         incoterm: 'DDP',
         landed_price_cents: 1890,
         est_shipping_cents: 520,
-        est_duties_cents: 35,
         est_days_min: 3,
         est_days_max: 5,
         carrier: '',
@@ -161,7 +140,6 @@ async function NewDropshipProduct() {
       supportedCountries={cfg.supportedCountries}
       dropshipOrgs={dropshipOrgs}
       rateCards={rateCards}
-      dutyEntries={dutyEntries}
       processingFeeCents={processingFeeCents}
       canEdit={staff.canEdit}
       canSeeCosts={staff.canSeeCosts}

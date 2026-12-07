@@ -83,13 +83,12 @@ function RequestDetail({
                 <th scope="col">Product</th>
                 <th scope="col" className="text-end">Processing</th>
                 <th scope="col">Shipping</th>
-                <th scope="col">Duties</th>
                 <th scope="col" className="text-end">Landed</th>
               </tr>
             </thead>
             <tbody>
               {countries.length === 0 ? (
-                <tr><td colSpan={6} className="text-ods-slate">The merchant didn&apos;t choose countries.</td></tr>
+                <tr><td colSpan={5} className="text-ods-slate">The merchant didn&apos;t choose countries.</td></tr>
               ) : (
                 countries.map((c) => (
                   <tr key={c}>
@@ -97,7 +96,6 @@ function RequestDetail({
                     <td className="text-ods-slate">After the product is set up</td>
                     <td className="num font-mono">{processingCents != null ? money(processingCents, 'USD') : 'Not set'}</td>
                     <td className="text-ods-slate">Needs weight and box size</td>
-                    <td className="text-ods-slate">Not known yet</td>
                     <td className="num font-mono font-semibold text-ods-navy">
                       {r.quoted_country === c && r.quoted_landed_cents != null ? money(r.quoted_landed_cents, 'USD') : '—'}
                     </td>

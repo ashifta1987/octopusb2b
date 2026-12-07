@@ -7,8 +7,8 @@
 //  · Correction 5: Support (canSeeCosts = false) gets FORBIDDEN on cost/supplier/Sourcing-model RPCs and 0 rows on dropship_import_jobs,
 //    suppliers, product_costs, and products.
 //  · Correction 7: Publish gate (get_dropship_publish_checklist, publish_dropship_product, trg_guard_dropship_publish_gate) blocks
-//    missing title/description/image, unverified supplier, needs_data, unverified HS, missing shipping rate card, restricted flags,
-//    and missing DDP duty entry — while DAP routes pass without a duty entry and return "Duties paid by buyer".
+//    missing title/description/image, unverified supplier, needs_data, unverified HS, missing shipping rate card, restricted flags;
+//    DDP / DAP is a label (308: no duty table) and a DAP quote says "Duties paid by buyer".
 import { config } from 'dotenv';
 import pg from 'pg';
 import { assertStagingDatabase } from '../../scripts/lib-staging-guard.mjs';
@@ -132,7 +132,7 @@ try {
     returning id, code
   `, [orgA, srcProdVer.id, merchA]);
 
-  // Ensure active fee_versions + AE & CA shipping_rate_cards (AE has duty entry; CA intentionally has NO duty entry!)
+  // Ensure active fee_versions + AE & CA shipping_rate_cards
   // EA-1 (221): staff can no longer publish rate cards directly (two-person import flow); fixtures publish as the service owner
   await owner();
   await db.query(`select publish_shipping_rate_card('yunexpress', 'express', 'BKPHR', 'CA', 590, 95, 4, 7, 30000, 5000, 100, false, false, false, false, 'YunExpress Canada Direct')`);
@@ -141,15 +141,7 @@ try {
   const fvProp = (await one(`select propose_fee_version(100, 40, 20, 120, 300, 'Step 2 test schedule') id`)).id;
   await as(fin1, 'aal2');
   await db.query(`select activate_fee_version($1, 'Step 2 approve')`, [fvProp]);
-  await as(adminUser, 'aal2');
-  const dvId = (await one(`
-    select create_duty_rate_version('Step 2 AE only tariff (CA missing)', $1::jsonb) id
-  `, [JSON.stringify([{ country: 'AE', hs_prefix: null, duty_bp: 500, tax_bp: 500, de_minimis_cents: 27000, de_minimis_applies_to: 'duty' }])])).id;
-  // Step 6b (222): duty versions publish only with every entry confirmed (rates + source) and a second person;
-  // fixtures confirm their entries and publish as the database owner (scripts are exempt from the two-person rule only)
-  await owner();
-  await db.query(`update duty_rate_entries set status = 'confirmed', source = coalesce(source, 'Test fixture'), verified_at = now() where version_id = $1`, [dvId]);
-  await db.query(`select activate_duty_rate_version($1)`, [dvId]);
+  // 308: no duty table any more (duty and import tax are in the shipping partner's price)
   await owner();
 
   // ── 2. Correction 4, 1, 7: Import from Sourcing reuses item_id, scrubs supplier name, blocks unverified supplier, sets visible_to_org_id & sourced_from_rfq_id ──
@@ -217,28 +209,28 @@ try {
   ok(
     chkBeforeHs.ready === false
       && chkBeforeHs.blockers.some((b) => /HS code not checked/i.test(b))
-      && chkBeforeHs.blockers.some((b) => /active shipping route/i.test(b)),
-    'Correction 7: checklist blocks when HS code is unverified and active routes = 0',
+      && !JSON.stringify([chkBeforeHs.blockers, chkBeforeHs.warnings, chkBeforeHs.checks]).match(/route|rate card|duty/i),
+    'Correction 7 (307): checklist blocks when HS code is unverified; routes are not a product check at all',
   );
 
-  // Verify HS code, add AE DDP route + CA DDP route (CA has NO duty_rate_entries!) -> blocked ONLY by CA DDP duty!
+  // Verify HS code, add AE DDP route + CA DDP route (308: landed = product + processing + shipping, no duty part)
   await db.query(`select verify_item_hs_code($1, '6912.00', 'Checked tariff')`, [srcProdVer.item_id]);
   await db.query(`
-    insert into dropship_routes(product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active)
-    values ($1, 'AE', 'express', 'DDP', 2400, 600, 120, 3, 5, true),
-           ($1, 'CA', 'express', 'DDP', 2500, 700, 0, 4, 7, true)
+    insert into dropship_routes(product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active)
+    values ($1, 'AE', 'express', 'DDP', 2280, 600, 3, 5, true),
+           ($1, 'CA', 'express', 'DDP', 2500, 700, 4, 7, true)
   `, [importedProd.id]);
 
-  const ddpBlockErr = (await tryq(`select publish_dropship_product($1)`, [importedProd.id])).err;
+  const chkDdp = (await one(`select get_dropship_publish_checklist($1) c`, [importedProd.id])).c;
   ok(
-    /PUBLISH_BLOCKED.*CA route \(express\): duty not set/i.test(ddpBlockErr ?? ''),
-    'Correction 7: missing duty_rate_entries row blocks publish for DDP route (CA)',
+    !JSON.stringify([chkDdp.warnings, chkDdp.blockers]).match(/dut(y|ies)/i),
+    'Correction 7 (305/308): DDP routes put no duty item on the checklist — duty is in the shipping partner\'s price, never Octopus money',
   );
 
-  // Switch CA route from DDP -> DAP: missing duty entry does NOT block DAP!
+  // Switch CA route from DDP -> DAP (a label): still publishes
   await db.query(`update dropship_routes set incoterm = 'DAP' where product_id = $1 and destination_country = 'CA'`, [importedProd.id]);
   const pubOk = (await one(`select publish_dropship_product($1) r`, [importedProd.id])).r;
-  ok(pubOk.ok === true && pubOk.status === 'active', 'Correction 7: DAP route without duty_rate_entries passes publish_dropship_product');
+  ok(pubOk.ok === true && pubOk.status === 'active', 'Correction 7: a DAP route passes publish_dropship_product');
   await owner();
 
   // ── 4. Correction 1 & 2: visible_to_org_id Isolation + dropship_price_tiers (USD only) + DAP "Duties paid by buyer" ──
@@ -276,13 +268,13 @@ try {
   );
   ok(
     qDapQty1.ok === true
-      && qDapQty1.duties_cents === 0
+      && !('duties_cents' in qDapQty1)
       && qDapQty1.duties_label === 'Duties paid by buyer'
       && detA.price_tiers.length === 3
       && qDapQty1.product_cents === 1200
       && qDapQty6.product_cents === 6300
       && qDapQty20.product_cents === 18000,
-    'Correction 2 & 7: DAP quote shows "Duties paid by buyer" (0c) and dropship_price_tiers apply (1->1200c, 6->6300c, 20->18000c)',
+    'Correction 2 & 7: DAP quote shows "Duties paid by buyer" (a label, no duty amount) and dropship_price_tiers apply (1->1200c, 6->6300c, 20->18000c)',
   );
 
   // ── 5. Correction 4: Supplier / Staff changing shared item_master marks published dropship product "Needs review" ──
@@ -320,7 +312,7 @@ try {
   const supLinksErr = (await tryq(`select * from dropship_sourcing_links()`)).err;
   const supListErr = (await tryq(`select * from list_sourcing_supplier_products(10)`)).err;
   const supCandErr = (await tryq(`select * from list_sourcing_candidates_for_dropship(10)`)).err;
-  const supRateEstErr = (await tryq(`select dropship_rate_estimate(500, 600, 'AE', 'express')`)).err;
+  const supRateEstErr = (await tryq(`select dropship_rate_estimate(500, 'AE', 'express')`)).err;
   const supImpJobs = await all(`select id from dropship_import_jobs`);
   const supSuppliers = await all(`select id from suppliers`);
   const supCosts = await all(`select product_id from product_costs`);

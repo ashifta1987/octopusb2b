@@ -59,7 +59,8 @@ const BADGE: Record<NonNullable<ProductCardBadge['tone']>, string> = {
   neutral: 'bg-ods-canvas text-ods-slate',
 };
 
-const IMG_H = 'h-[calc(var(--ods-control-h)*3)]';
+// 1:1 slot: catalogue photos are 1000×1000 squares, so the whole product shows (the old 132px-tall slot cropped ~48% off with object-cover)
+const IMG_H = 'aspect-square h-auto';
 
 function Frame({
   service,
@@ -90,10 +91,10 @@ function Frame({
           src={image.src}
           alt={image.alt}
           width={image.width ?? 400}
-          height={image.height ?? 300}
+          height={image.height ?? 400}
           unoptimized={image.unoptimized}
           sizes="(min-width: 1200px) 300px, (min-width: 768px) 50vw, 80vw"
-          className={cx(IMG_H, 'w-full rounded-ods-control bg-ods-canvas object-cover')}
+          className={cx(IMG_H, 'w-full rounded-ods-control bg-ods-canvas object-contain')}
         />
       ) : (
         <div aria-hidden="true" className={cx(IMG_H, 'grid w-full place-items-center rounded-ods-control bg-ods-canvas text-ods-slate')}>

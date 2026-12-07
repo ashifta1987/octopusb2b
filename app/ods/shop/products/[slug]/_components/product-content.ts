@@ -51,7 +51,7 @@ export const INCOTERM_CARDS: readonly IncotermCardData[] = [
   {
     code: 'DDP',
     name: 'Delivered Duty Paid',
-    summary: 'Door-to-door landed delivery to your warehouse, office, or FBA fulfilment centre with import customs clearance and duties handled in advance.',
+    summary: 'Door-to-door delivery to your warehouse, office, or FBA fulfilment centre. Duty and import tax are paid by our shipping partner and included in the shipping price.',
     factoryLine: 'All-in door delivery quote on request',
     covered: [
       { label: 'Manufacturing & export carton packing', included: true },
@@ -66,7 +66,7 @@ export const INCOTERM_EXPLAINERS: Record<IncotermCode, string> = {
   EXW: 'EXW China: quote covers goods packed at the factory; you or Octopus arrange export haulage and freight.',
   FOB: 'FOB China (Incoterms 2020 default): factory covers production, inland China transport and export clearance to port.',
   CIF: 'CIF Destination Port: includes factory production, export clearance, freight and cargo insurance to your destination port.',
-  DDP: 'DDP Door-to-Door: delivered to your destination warehouse with customs clearance and import duties quoted upfront.',
+  DDP: 'DDP Door-to-Door: delivered to your destination warehouse; duty and import tax are paid by our shipping partner and included in the shipping price.',
 };
 
 /** Generate visible FAQs dynamically from real product properties + CMS overrides so FAQPage JSON-LD matches 1:1. */
@@ -130,7 +130,7 @@ export function buildProductQuestions(opts: {
     },
     {
       q: 'How are HS codes, Incoterms, and import duties handled?',
-      a: `You choose EXW, FOB (default), CIF, or DDP right inside your RFQ. ${hsLine}`,
+      a: `You choose EXW, FOB (default), CIF, or DDP right inside your RFQ. On DDP, duty and import tax are paid by our shipping partner and included in the shipping price. ${hsLine}`,
     },
   ];
 

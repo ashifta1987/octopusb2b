@@ -349,7 +349,7 @@ export const orderMoves = (raw: string, opts?: { incoterm?: string | null; balan
 export const reasonRequired = (to: string) => to === 'cancelled' || to === 'disputed';
 export const isDestructiveMove = reasonRequired;
 export const moveLabel = (to: string) => (reasonRequired(to) ? (to === 'cancelled' ? 'Cancel order' : 'Open dispute') : `Move to ${stepLabel(to)}`);
-export const SHIPMENT_HREF = (orderId: string) => `/office/warehouse/b2b-shipments?order=${orderId}`;
+export const SHIPMENT_HREF = (orderId: string) => `/office/shipping/b2b-shipments?order=${orderId}`;
 
 export type OrderPerms = { canEdit: boolean; canPay: boolean; canSeeSuppliers: boolean; canSeeCarrier: boolean; canDownloadLabels: boolean; canSeeTickets: boolean };
 /** Today's checks on the order page, unchanged (orders:edit moves, finance:approve records payments, supplier = admin / suppliers:view / finance:view …). */

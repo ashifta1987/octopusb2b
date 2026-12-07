@@ -1,7 +1,7 @@
 /**
  * Octopus Dropship · Step 8 — pure labels for the Orders page (shared by the server page, the client table and the unit
  * tests). Wording follows screens/Orders.html and states/States-Orders.html. Money is integer US cents; an unknown cost
- * (duties not known yet) is shown as unknown, never as US$0.00.
+ * is shown as unknown, never as US$0.00.
  */
 import type { OrderRow } from './dropship-orders';
 
@@ -47,7 +47,7 @@ const HOLD_LABEL: Record<string, string> = {
   high_risk: 'On hold: high risk',
   address: 'On hold: address',
   stock_shortage: 'On hold: stock',
-  duty_unknown: 'On hold: duties not known',
+  delivery_choice: 'Confirm self ship',
 };
 
 export function statusLabel(r: OrderRow): { label: string; tone: Tone } {
@@ -93,6 +93,8 @@ export function rowAction(r: OrderRow): RowAction {
   if (r.cancelled_at || r.expired_at || r.kind === 'sample') return r.track_token ? 'track' : 'none';
   if (r.hold_code === 'address') return 'fix_address';
   if (r.hold_code === 'high_risk') return 'review';
+  // 304: arrived as Self ship because Octopus shipping can't be priced — paying (or choosing Self ship) confirms it
+  if (r.hold_code === 'delivery_choice' && isOpenUnpaid(r) && r.total_cents != null) return 'pay';
   if (isToPay(r) && r.total_cents != null) return 'pay';
   if (r.track_token && (r.merchant_status === 'shipped' || r.merchant_status === 'delivered')) return 'track';
   return 'none';

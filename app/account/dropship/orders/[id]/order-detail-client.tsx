@@ -8,11 +8,13 @@ import {
 } from '@/components/dropship-ui';
 import { createClient } from '@/lib/supabase/client';
 import type { CaseRow, OrderDetail } from '@/lib/dropship-problems';
+import type { Collection, CollectionPoint } from '@/lib/dropship-orders';
 import {
   CASE_KIND_LABEL, RETURN_REASONS, addressLines, caseStatusLabel, caseSteps, claimPhotoPath, fmtDay, fmtStamp, orderProgress, ticketStatusLabel, usd,
 } from '@/lib/dropship-problems-shared';
-import { cancelOrderAction } from '../../ds8-actions';
+import { bookCollectionAction, cancelOrderAction } from '../../ds8-actions';
 import { disputeReweighAction, openClaimAction, openReturnAction, updateAddressFromDetailAction } from '../../ds10-actions';
+import { DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 
 /**
  * Release 4 · Step 10 — Order detail (screens/OrderDetail.html, mobile/M_OrderDetail.html, states/States-Orders.html):
@@ -30,13 +32,16 @@ const STATUS: Record<string, { label: string; tone: DsBadgeTone }> = {
 };
 const PAY_LABEL: Record<string, string> = { wallet: 'Wallet', protection: 'Payment protection', pay_later: 'Invoice' };
 
-export function OrderDetailClient({ detail: d, orgId, countryNames }: { detail: OrderDetail; orgId: string; countryNames: Record<string, string> }) {
+export function OrderDetailClient({ detail: d, orgId, countryNames, collection = null, point = null }: {
+  detail: OrderDetail; orgId: string; countryNames: Record<string, string>; collection?: Collection | null; point?: CollectionPoint | null;
+}) {
+  const collecting = d.order.incoterm === 'FCA';
   const router = useRouter();
   const name = d.order.external_order_name ?? d.order.order_number;
   const st = STATUS[d.order.merchant_status] ?? { label: d.order.merchant_status, tone: 'neutral' as DsBadgeTone };
   const country = countryNames[d.order.destination_country] ?? d.order.destination_country;
   const [notice, setNotice] = useState<Notice>(null);
-  const firstEnabled: Req = d.actions.cancel ? 'cancel' : d.actions.claim ? 'claim' : d.actions.return ? 'return' : 'address';
+  const firstEnabled: Req = d.actions.cancel ? 'cancel' : d.actions.claim && d.order.incoterm !== 'FCA' ? 'claim' : d.actions.return ? 'return' : 'address';
   const [req, setReq] = useState<Req>(firstEnabled);
   const progress = orderProgress({
     created_at: d.order.created_at, charged_at: d.payment.charged_at, payment_option: d.payment.option, address_ok: d.stage.address_ok,
@@ -47,7 +52,7 @@ export function OrderDetailClient({ detail: d, orgId, countryNames }: { detail: 
   const reasons: Record<Req, string | null> = {
     cancel: d.actions.cancel ? null : d.actions.cancel_reason,
     address: d.actions.address ? null : 'This order is cancelled.',
-    claim: d.actions.claim ? null : d.actions.claim_reason,
+    claim: collecting ? 'Your carrier took this order over at the Octopus warehouse; loss or damage in transit is claimed from your carrier.' : d.actions.claim ? null : d.actions.claim_reason,
     return: d.actions.return ? null : d.actions.return_reason,
   };
   const enabled = (r: Req) => reasons[r] === null;
@@ -72,7 +77,7 @@ export function OrderDetailClient({ detail: d, orgId, countryNames }: { detail: 
             <p className="mt-1 mb-0 text-[13px] text-muted">Free reship of <Link className="text-coral-text underline" href={`/account/dropship/orders/${d.order.reship_of.id}`}>{d.order.reship_of.external_order_name ?? d.order.reship_of.order_number}</Link></p>
           )}
         </div>
-        {d.tracking_token && <DsLinkButton href={`/t/${d.tracking_token}`} variant="secondary" icon="truck">Tracking page</DsLinkButton>}
+        {d.tracking_token && !collecting && <DsLinkButton href={`/t/${d.tracking_token}`} variant="secondary" icon="truck">Tracking page</DsLinkButton>}
       </header>
 
       {notice && <DsNotice tone={notice.tone} title={notice.title} testId="detail-notice">{notice.text}</DsNotice>}
@@ -90,7 +95,7 @@ export function OrderDetailClient({ detail: d, orgId, countryNames }: { detail: 
                     <strong className="text-ink">{i.title}</strong> ×{i.qty}
                     <div className="text-[13px] text-muted">{[i.variant, i.model_no].filter(Boolean).join(' · ')}</div>
                   </div>
-                  <DsBadge tone="ok">Shipped by Octopus</DsBadge>
+                  <DsBadge tone="ok">{collecting ? 'Collected by your carrier' : 'Shipped by Octopus'}</DsBadge>
                 </li>
               ))}
               {d.other_items > 0 && (
@@ -161,11 +166,22 @@ export function OrderDetailClient({ detail: d, orgId, countryNames }: { detail: 
             <div className="ds-row"><span className="ds-mut">{`Product ×${d.order.units}`}</span><span>{usd(d.cost.product_cents)}</span></div>
             <div className="ds-row"><span className="ds-mut">{`Processing, ${d.order.units} item${d.order.units === 1 ? '' : 's'}`}</span><span data-testid="cost-processing">{usd(d.cost.processing_cents)}</span></div>
             <div className="ds-row"><span className="ds-mut">Packaging</span><span>Included</span></div>
-            <div className="ds-row"><span className="ds-mut">{`Shipping to ${country}, one parcel`}</span><span>{usd(d.cost.shipping_cents)}</span></div>
-            <div className="ds-row"><span className="ds-mut">{`Duties and tax (${d.order.incoterm})`}</span><span>{d.order.incoterm === 'DAP' ? 'Paid by the buyer' : usd(d.cost.duties_cents)}</span></div>
+            {collecting ? (
+              <>
+                <div className="ds-row" data-testid="cost-shipping-fca"><span className="ds-mut">Shipping · Self ship</span><span>US$0.00 · your courier&rsquo;s own collection (FCA Octopus warehouse)</span></div>
+                <div className="ds-row"><span className="ds-mut">Duties and tax</span><span>The buyer&rsquo;s, at destination</span></div>
+              </>
+            ) : (
+              <>
+                <div className="ds-row"><span className="ds-mut">{`Shipping to ${country}, one parcel`}</span><span>{usd(d.cost.shipping_cents)}</span></div>
+                <div className="ds-row" data-testid="cost-duty-label"><span className="ds-mut">{`Duty and import tax (${d.order.incoterm})`}</span><span>{d.order.incoterm === 'DAP' ? 'Paid by the buyer' : DUTY_INCLUDED_SHORT}</span></div>
+              </>
+            )}
             <div className="ds-row font-bold border-t border-divider pt-2.5"><span>Total</span><span data-testid="cost-total">{usd(d.cost.total_cents)}</span></div>
             {d.cost.refunded_cents > 0 && <div className="ds-row text-ok"><span>Refunded</span><span data-testid="cost-refunded">{`−${usd(d.cost.refunded_cents)}`}</span></div>}
           </DsCard>
+
+          {collecting && <CollectionCard orderId={d.order.id} collection={collection} point={point} onDone={done} />}
 
           <DsCard title="Payment" testId="detail-payment">
             <div className="ds-row"><span className="ds-mut">Method</span><span>{d.payment.option ? <DsBadge tone="neutral">{PAY_LABEL[d.payment.option]}</DsBadge> : d.order.reship_of ? 'No charge (reship)' : 'Not paid yet'}</span></div>
@@ -381,7 +397,7 @@ function ReturnForm({ d, onDone }: { d: OrderDetail; onDone: (n: Notice) => void
       </fieldset>
       <p className="m-0 mt-2 text-[13px] text-muted" data-testid="return-rules">
         {to === 'warehouse'
-          ? 'Refund rules: after the warehouse checks it, you get the product price of units that can be sold again, minus the return handling fee. Processing, shipping and duties are not refunded. Faulty or wrong items: the product price of every returned unit. The buyer pays the return postage.'
+          ? 'Refund rules: after the warehouse checks it, you get the product price of units that can be sold again, minus the return handling fee. Processing and shipping are not refunded. Faulty or wrong items: the product price of every returned unit. The buyer pays the return postage.'
           : ra ? `Your return address: ${[ra.name, ra.line1, ra.city, ra.country].filter(Boolean).join(', ')}. Octopus refunds nothing for returns you receive yourself.` : 'Your return address is not approved yet (Settings).'}
       </p>
       <DsSelect label="Why the buyer returns it" containerClassName="mt-3" value={reason} onChange={(e) => setReason(e.target.value)}>
@@ -438,5 +454,65 @@ function ReweighCard({ d, onDone }: { d: OrderDetail; onDone: (n: Notice) => voi
         </form>
       )}
     </section>
+  );
+}
+
+/**
+ * Self-collect: where and when the merchant's carrier collects. The only address ever shown is the Octopus warehouse.
+ * Booking opens once the order is packed; after hand-over: "Collected by buyer's carrier · <ref>" instead of tracking.
+ */
+function CollectionCard({ orderId, collection: c, point, onDone }: {
+  orderId: string; collection: Collection | null; point: CollectionPoint | null; onDone: (n: Notice) => void;
+}) {
+  const [form, setForm] = useState({ date: c?.collection_date ?? '', carrier: c?.carrier_name ?? '', ref: c?.carrier_ref ?? '' });
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const status = !c ? null : c.status;
+  const label: Record<string, string> = {
+    awaiting_payment: 'Being prepared', ready: 'Packed — ready for collection', booked: 'Collection booked', collected: 'Collected', cancelled: 'Cancelled',
+  };
+  const early = status === 'awaiting_payment';
+  function book(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    start(async () => {
+      const r = await bookCollectionAction(orderId, form);
+      if (!r.ok) { setError(r.message); return; }
+      onDone({ tone: 'ok', title: early ? 'Courier details saved' : 'Collection booked',
+        text: early ? 'The collection is booked as soon as the order is packed. Liability passes to your carrier at hand-over.' : 'Liability passes to your carrier at hand-over.' });
+    });
+  }
+  return (
+    <DsCard title="Collection" testId="detail-collection">
+      {status && <div className="ds-row"><span className="ds-mut">Status</span><span data-testid="collection-status">{label[status] ?? status}</span></div>}
+      {status === 'collected' ? (
+        <p className="m-0 mt-2 text-[14px] text-ink" data-testid="collection-done">
+          {`Collected by buyer\u2019s carrier · ${c!.carrier_name ?? ''}${c!.carrier_ref ? ` · ${c!.carrier_ref}` : ''}`}
+        </p>
+      ) : null}
+      <div className="mt-2 text-[14px] leading-[1.6] text-ink" data-testid="collection-point">
+        <strong className="block">{point?.name ?? 'Octopus warehouse'}</strong>
+        {point?.address_set ? (
+          <>
+            <span className="block">{[point.address, point.city, point.province, point.country].filter(Boolean).join(', ')}</span>
+            {point.hours && <span className="block text-muted">{`Hours: ${point.hours}`}</span>}
+            {point.phone && <span className="block text-muted">{`Phone: ${point.phone}`}</span>}
+          </>
+        ) : (
+          <span className="block text-muted" data-testid="collection-address-not-set">The collection address is not set yet. Octopus adds it before your collection date.</span>
+        )}
+      </div>
+      {(status === 'awaiting_payment' || status === 'ready' || status === 'booked') && (
+        <form onSubmit={book} className="mt-3 grid gap-2" data-testid="collection-book">
+          <DsInput label="Collection date" type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} required />
+          <DsInput label="Your carrier" value={form.carrier} onChange={(e) => setForm((f) => ({ ...f, carrier: e.target.value }))} required maxLength={80} />
+          <DsInput label="Carrier reference (optional)" value={form.ref} onChange={(e) => setForm((f) => ({ ...f, ref: e.target.value }))} maxLength={80} />
+          {error && <p role="alert" className="m-0 text-[13px] text-bad" data-testid="collection-error">{error}</p>}
+          <DsButton type="submit" icon="check" loading={pending} disabled={pending} testId="collection-book-save">{status === 'booked' || (early && c?.booked_at) ? 'Change courier details' : early ? 'Save courier details' : 'Book collection'}</DsButton>
+        </form>
+      )}
+      {early && <p className="m-0 mt-2 text-[13px] text-muted" data-testid="collection-early-note">Self ship: give your courier&rsquo;s name, reference and date now or later. We pick and pack once the order is paid; the collection is booked when it is packed.</p>}
+      <p className="m-0 mt-3 text-[12px] text-muted">Liability passes to your carrier at hand-over. Import duties and taxes at destination are the buyer&rsquo;s. Returns go through Octopus support; no return label is issued.</p>
+    </DsCard>
   );
 }

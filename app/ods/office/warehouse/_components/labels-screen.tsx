@@ -76,7 +76,7 @@ function ParcelLabels({ labels, urls, filter, setFilter, whName }: {
           <EmptyState
             title="No parcel labels yet"
             description="Make labels for packed orders under Dispatch and freight."
-            action={<Button href="/office/warehouse/dispatch">Open Dispatch and freight</Button>}
+            action={<Button href="/office/shipping/dispatch">Open Dispatch and freight</Button>}
             headingLevel={3}
           />
         </div>

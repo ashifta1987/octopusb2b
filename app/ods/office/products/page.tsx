@@ -99,7 +99,7 @@ async function loadDetail(sb: Awaited<ReturnType<typeof createClient>>, id: stri
   if (!pr) return null;
   const p = pr as Record<string, unknown>;
   const [{ data: im }, { data: blocker }, cx] = await Promise.all([
-    sb.from('item_master').select('weight_g, box_l_cm, box_w_cm, box_h_cm, origin_country, has_battery, has_liquid, has_magnet, has_powder, is_fragile').eq('sourcing_product_id', id).maybeSingle(),
+    sb.from('item_master').select('weight_g, box_l_cm, box_w_cm, box_h_cm, origin_country, has_battery, has_liquid, has_magnet, has_powder, is_fragile, hs_code, hs_verified, hs_verified_code, hs_verified_at, hs_verified_by').eq('sourcing_product_id', id).maybeSingle(),
     sb.rpc('product_publish_blocker', { p_product: id }),
     getCurrencyContext(),
   ]);
@@ -120,6 +120,10 @@ async function loadDetail(sb: Awaited<ReturnType<typeof createClient>>, id: stri
     hs_code_status: (p.hs_code_status as string | null) ?? null,
     hs_code_source: (p.hs_code_source as string | null) ?? null,
     hs_code_note: (p.hs_code_note as string | null) ?? null,
+    // 302: the tariff check (a person attested this exact code) — "confirmed" above only means it was typed by staff
+    hs_tariff: im?.hs_verified && im.hs_verified_code === im.hs_code
+      ? `checked against the tariff${im.hs_verified_at ? ` on ${new Date(im.hs_verified_at as string).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}`
+      : null,
     unit: String(p.unit ?? 'pcs'),
     moq: p.moq == null ? null : Number(p.moq),
     lead_time_days: p.lead_time_days == null ? null : Number(p.lead_time_days),

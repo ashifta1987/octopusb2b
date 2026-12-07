@@ -92,9 +92,14 @@ export async function purgeTestOrgs(orgIds: string[], userIds: string[]) {
     const orders = await ids(`select id from orders where org_id = any($1)`, [orgIds]);
     const svcs = await ids(`select id from service_requests where org_id = any($1)`, [orgIds]);
     const journals = await ids(`select distinct journal_id id from ledger_entries where org_id = any($1)`, [orgIds]);
+    // 305: the cost-centre split journals of these organisations' orders carry no org (system accounts) — include them; and
+    // the per-order cost snapshot (ds_order_costs) must go before the orders
+    const storeOrders = await ids(`select id from store_orders where org_id = any($1)`, [orgIds]);
+    journals.push(...(await ids(`select id from journals where idempotency_key like 'cc:%' and ref_id = any($1)`, [storeOrders])));
     const files = (await db.query(`select storage_path from request_files where rfq_id = any($1) or service_request_id = any($2)`, [rfqs, svcs])).rows.map((r) => r.storage_path as string);
     const all = [...rfqs, ...quotes, ...orders, ...svcs, ...orgIds];
     await db.query('begin');
+    await db.query(`delete from ds_order_costs where store_order_id = any($1)`, [storeOrders]).catch(() => {});
     await db.query(`update finance_approvals set executed_journal_id = null where executed_journal_id = any($1)`, [journals]).catch(() => {});
     // payment-protection holds point at their hold journal (DS8)
     await db.query(`update escrow_holds set hold_journal_id = null where hold_journal_id = any($1)`, [journals]).catch(() => {});

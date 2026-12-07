@@ -447,10 +447,10 @@ export async function runDs12Checks(db, ctx) {
   await owner();
   const mkOrder = async (o) => {
     const so = (await one(`insert into store_orders (org_id, channel, external_order_id, external_order_name, buyer_name, shipping_address, destination_country, buyer_currency,
-        fx_rate_to_usd, shipping_method, incoterm, product_cents, processing_cents, shipping_cents, duties_cents, total_cents, payment_state, staff_stage, created_at, delivered_at, cancelled_at)
-      values ($1, 'csv', $2, $3, 'Omar Saleh', '{"city":"Dubai","country":"AE"}'::jsonb, 'AE', $4, $5, 'standard', $6, $7, 120, $8, $9, $10, $11, $12, now() - interval '3 days', $13, $14)
+        fx_rate_to_usd, shipping_method, incoterm, product_cents, processing_cents, shipping_cents, total_cents, payment_state, staff_stage, created_at, delivered_at, cancelled_at)
+      values ($1, 'csv', $2, $3, 'Omar Saleh', '{"city":"Dubai","country":"AE"}'::jsonb, 'AE', $4, $5, 'standard', $6, $7, 120, $8, $9, $10, $11, now() - interval '3 days', $12, $13)
       returning id, total_cents`,
-      [R.org, `R-${stamp}-${o.n}`, `#${o.n}`, o.cur, o.fx, o.inc, o.prod, o.ship, o.duty, o.total, o.paid ? 'paid' : 'unpaid', o.paid ? 'packing' : 'unpaid', o.delivered, o.cancelled])).id;
+      [R.org, `R-${stamp}-${o.n}`, `#${o.n}`, o.cur, o.fx, o.inc, o.prod, o.ship, o.total, o.paid ? 'paid' : 'unpaid', o.paid ? 'packing' : 'unpaid', o.delivered, o.cancelled])).id;
     await db.query(`insert into store_order_items (store_order_id, product_id, variant_id, item_id, model_no, title_snapshot, fulfilment_type, qty, unit_product_cents, line_product_cents, buyer_unit_price_cents, declared_usd_cents)
       values ($1, $2, $3, $4, $5, 'Test product', 'fast_ship', $6, $7, $8, $9, 0)`,
       [so, o.p.product_id, o.p.variant_id, o.p.item_id, o.p.model_no, o.qty, o.prod / o.qty, o.prod, o.buyer]);
@@ -460,23 +460,23 @@ export async function runDs12Checks(db, ctx) {
     return so;
   };
   const in6days = new Date(Date.now() + 3 * 86400000).toISOString();
-  await mkOrder({ n: 1001, cur: 'USD', fx: null, inc: 'DDP', prod: 1000, ship: 500, duty: 200, total: 1820, paid: true, qty: 2, buyer: 3999, p: P[0], delivered: in6days });
-  await mkOrder({ n: 1002, cur: 'AED', fx: 0.2723, inc: 'DAP', prod: 800, ship: 400, duty: null, total: 1320, paid: true, qty: 1, buyer: 10000, p: P[1], refunded: 1320, cancelled: new Date().toISOString() });
-  await mkOrder({ n: 1003, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, duty: 100, total: 1020, paid: true, qty: 1, buyer: null, p: P[1] });
-  await mkOrder({ n: 1004, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, duty: 100, total: 1020, paid: false, qty: 1, buyer: 2500, p: P[2] });
+  await mkOrder({ n: 1001, cur: 'USD', fx: null, inc: 'DDP', prod: 1000, ship: 500, total: 1620, paid: true, qty: 2, buyer: 3999, p: P[0], delivered: in6days });
+  await mkOrder({ n: 1002, cur: 'AED', fx: 0.2723, inc: 'DAP', prod: 800, ship: 400, total: 1320, paid: true, qty: 1, buyer: 10000, p: P[1], refunded: 1320, cancelled: new Date().toISOString() });
+  await mkOrder({ n: 1003, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, total: 920, paid: true, qty: 1, buyer: null, p: P[1] });
+  await mkOrder({ n: 1004, cur: 'USD', fx: null, inc: 'DDP', prod: 500, ship: 300, total: 920, paid: false, qty: 1, buyer: 2500, p: P[2] });
   await as(R.uid);
   const rep = await rpc(`select ds_reports_page(now() - interval '30 days', now() + interval '1 hour', null) r`);
   const c = rep.current;
   ok(Number(c.orders) === 3 && Number(c.sales_cents) === 7998 && Number(c.orders_without_price) === 1, `reports: 3 charged orders, sales US$79.98 (2 × 39.99), 1 order without a store price kept unknown (${c.orders}/${c.sales_cents}/${c.orders_without_price})`);
-  ok(Number(c.costs_cents) === 2840 && Number(c.product_cents) === 1500 && Number(c.processing_cents) === 240 && Number(c.shipping_cents) === 800 && Number(c.duties_cents) === 300,
-    `reports: costs = charged − refunds, split into product / processing / shipping / duties (DAP duties not counted) (${c.costs_cents})`);
-  ok(Number(c.profit_cents) === 7998 - 1820, `reports: profit before ads only where the sale is known (${c.profit_cents})`);
+  ok(Number(c.costs_cents) === 2540 && Number(c.product_cents) === 1500 && Number(c.processing_cents) === 240 && Number(c.shipping_cents) === 800 && !('duties_cents' in c),
+    `reports: costs = charged − refunds, split into product / processing / shipping (308: no duty part) (${c.costs_cents})`);
+  ok(Number(c.profit_cents) === 7998 - 1620, `reports: profit before ads only where the sale is known (${c.profit_cents})`);
   ok(Number(c.refunded_orders) === 1 && Number(c.refund_rate_bp) === 3333, `reports: refund rate 33.3% (${c.refund_rate_bp} bp)`);
   ok(Number(c.avg_delivery_days) === 6 && Number(c.delivered_orders) === 1, `reports: delivery 6.0 days (${c.avg_delivery_days})`);
-  ok(rep.weeks.length === 12 && rep.weeks.reduce((s, w) => s + Number(w.profit_cents), 0) === 7998 - 1820, 'reports: 12-week profit adds up');
+  ok(rep.weeks.length === 12 && rep.weeks.reduce((s, w) => s + Number(w.profit_cents), 0) === 7998 - 1620, 'reports: 12-week profit adds up');
   const tp = rep.top_products.find((t) => t.product_id === P[0].product_id);
-  ok(tp && Number(tp.units) === 2 && Number(tp.sales_cents) === 7998 && Number(tp.costs_cents) === 1820 && !JSON.stringify(rep).match(/supplier|unit_cost/i),
-    'reports: top products (units, sales, costs incl. processing / shipping / duties share) without supplier data');
+  ok(tp && Number(tp.units) === 2 && Number(tp.sales_cents) === 7998 && Number(tp.costs_cents) === 1620 && !JSON.stringify(rep).match(/supplier|unit_cost/i),
+    'reports: top products (units, sales, costs incl. processing / shipping share) without supplier data');
   const csvRows = await rpc(`select ds_reports_csv(now() - interval '30 days', now() + interval '1 hour', null) r`);
   ok(csvRows.length === 3 && csvRows.some((r) => r.buyer_currency === 'AED' && Number(r.fx_rate_to_usd) === 0.2723 && r.full_refund === true), 'reports CSV: one row per charged order with the locked FX');
   const prevQ = await rpc(`select ds_reports_page(now() - interval '30 days', now() + interval '1 hour', 'SA') r`);

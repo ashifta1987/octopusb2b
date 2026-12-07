@@ -4,6 +4,7 @@ import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { getSession } from '@/lib/auth';
 import { toCents } from '@/lib/format';
 import { shopError, shopCan, type ShopRole } from '@/lib/shop/shared';
+import { poolError } from '@/lib/core/private-pools';
 
 /**
  * CH-1 + Product Page v2 Shop actions. Every rule is enforced again in Postgres (shop_guard: signed-in customer,
@@ -254,6 +255,38 @@ export async function submitDropshipProductRequest(
     resolveManagerName(s?.org?.id),
   ]);
   return { ok: true, id: id as string, code: (row?.code as string | undefined) ?? null, managerName };
+}
+
+const PrivatePoolReq = z.object({
+  productId: uuid,
+  quantity: z.number().int('Quantity: enter a whole number.').min(1, 'Quantity: enter 1 or more.').max(1_000_000, 'Quantity: enter at most 1,000,000.'),
+  branding: z.boolean(),
+  market: z.string().trim().regex(/^[A-Z]{2}$/, 'Target market: choose the country you will sell in.'),
+  notes: z.string().trim().max(2000, 'Note: keep it under 2,000 characters.').optional(),
+});
+/**
+ * 298 · "Request private dropshipping": a merchant approved for dropshipping asks for their own stock of this product
+ * (pp_request, user's session: the database checks the company is approved and returns the PP- code).
+ */
+export async function submitPrivatePoolRequest(
+  input: z.input<typeof PrivatePoolReq>,
+): Promise<{ ok: true; id: string; code: string } | Fail> {
+  const p = PrivatePoolReq.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? 'Please check the form.', field: String(p.error.issues[0]?.path[0] ?? '') };
+  if (!(await signedIn())) return { ok: false, error: 'Please sign in again.' };
+  if (!(await memberCanAct())) return { ok: false, error: shopError({ message: 'ROLE_NOT_ALLOWED' }) };
+  const v = p.data;
+  const sb = await createClient();
+  const { data, error } = await sb.rpc('pp_request', {
+    p_sourcing_product: v.productId,
+    p_qty: v.quantity,
+    p_branding: v.branding,
+    p_market: v.market,
+    p_note: v.notes || null,
+  });
+  if (error) return { ok: false, error: poolError(error.message) };
+  const d = data as { id: string; code: string };
+  return { ok: true, id: d.id, code: d.code };
 }
 
 /** Recently viewed: called from the product page after it is shown (never during render or prefetch). */

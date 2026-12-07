@@ -116,9 +116,9 @@ try {
   ok(varRow.model_no === `${prodModelNo}-01` && !!varRow.item_id, `variant auto-assigned ${varRow.model_no} and item_id`);
 
   await db.query(`
-    insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, carrier, is_active)
-    values ($1, 'AE', 'express', 1950, 520, 95, 3, 5, 'SECRET-CARRIER-YUN', true),
-           ($1, 'GB', 'standard', 2150, 610, 140, 6, 9, 'SECRET-CARRIER-DHL', false)
+    insert into dropship_routes(product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, carrier, is_active)
+    values ($1, 'AE', 'express', 1855, 520, 3, 5, 'SECRET-CARRIER-YUN', true),
+           ($1, 'GB', 'standard', 2010, 610, 6, 9, 'SECRET-CARRIER-DHL', false)
   `, [prod]);
 
   // ── 2. Eligibility gate: DROPSHIP_NOT_ENABLED for non-DS org, supplier account, staff account; permission denied for anon ──
@@ -151,7 +151,7 @@ try {
   await as(merchantA);
   const det = (await one(`select get_dropship_product($1, 'AE') d`, [prod])).d;
   const blob = JSON.stringify(rowsAE[0]) + JSON.stringify(det);
-  const badKeys = /supplier|unit_cost|cost_cents|source_type|carrier|margin|est_shipping|est_duties|stock_qty|octopus_sku|legacy_sku|sourcing_product_id|supplier_product_id|item_id/i;
+  const badKeys = /supplier|unit_cost|cost_cents|source_type|carrier|margin|est_shipping|stock_qty|octopus_sku|legacy_sku|sourcing_product_id|supplier_product_id|item_id/i;
   ok(!badKeys.test(blob), 'no supplier, carrier, cost, margin, source_type, stock_qty, octopus_sku, legacy_sku, sourcing_product_id, supplier_product_id or item_id key in catalogue/detail');
   ok(!blob.includes('LEGACY-SECRET-204-A') && !blob.includes('LEGACY-VAR-204-BLK') && !blob.includes('SECRET-CARRIER-YUN') && !blob.includes(verSp.code) && !blob.toLowerCase().includes(verSp.legal_name.toLowerCase()),
     'no legacy_sku, supplier code/name/SKU or carrier name value in response');

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'B2B shipments · ODS screens (stagin
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
-/** Staging-only fixture (T9 batch 4): /office/warehouse/b2b-shipments. `?state=shipments|drawer|exceptions|ready|create|create-view-only|support|loading|empty|error`. */
+/** Staging-only fixture (T9 batch 4): /office/shipping/b2b-shipments. `?state=shipments|drawer|exceptions|ready|create|create-view-only|support|loading|empty|error`. */
 export default function OfficeB2bShipmentsFixturePage({ searchParams }: { searchParams: SP }) {
   if (!isStaging()) notFound();
   return (

@@ -6,11 +6,11 @@ import { useMemo, useState, useTransition } from 'react';
 import {
   DsBadge, DsButton, DsCard, DsChip, DsDialog, DsEmptyState, DsIcon, DsInput, DsLinkButton, DsNotice, DsPageHeader,
 } from '@/components/dropship-ui';
-import type { OrderRow, OrdersPageData } from '@/lib/dropship-orders';
+import type { CollectOptions, OrderRow, OrdersPageData } from '@/lib/dropship-orders';
 import {
   bulkPlan, channelLabel, chipCounts, inChip, itemsSummary, otherItemsText, paymentLabel, rowAction, statusLabel, usd, type Chip,
 } from '@/lib/dropship-orders-shared';
-import { cancelOrderAction, chargeOrdersAction, updateAddressAction, type ChargeResult } from '../ds8-actions';
+import { cancelOrderAction, chargeOrdersAction, setFulfilmentAction, updateAddressAction, type ChargeResult } from '../ds8-actions';
 
 /**
  * Release 3 · Step 8 — Orders screen (screens/Orders.html, mobile/M_Orders.html, states/States-Orders.html):
@@ -34,8 +34,9 @@ const CHIPS: { key: Chip; label: (n: number) => string; count: boolean }[] = [
 
 const orderName = (r: OrderRow) => r.external_order_name ?? r.order_number;
 
-export function OrdersClient({ data, countryNames, kycVerified = true, paused }: {
+export function OrdersClient({ data, collect = { point: null, orders: [] }, countryNames, kycVerified = true, paused }: {
   data: OrdersPageData;
+  collect?: CollectOptions;
   countryNames: Record<string, string>;
   kycVerified?: boolean;
   paused: { status: 'paused' | 'off'; reason: string | null } | null;
@@ -83,6 +84,20 @@ export function OrdersClient({ data, countryNames, kycVerified = true, paused }:
       else report(r.data.results, r.data.charged);
       setSelected([]);
       setReview(null);
+      router.refresh();
+    });
+  }
+
+  function setDelivery(r: OrderRow, mode: 'octopus_ships' | 'buyer_collects') {
+    setNotice(null);
+    start(async () => {
+      const res = await setFulfilmentAction(r.id, mode);
+      if (!res.ok) setNotice({ tone: 'bad', title: 'Delivery not changed', text: res.message, testId: 'orders-notice' });
+      else setNotice({ tone: 'ok', testId: 'orders-notice',
+        title: mode === 'buyer_collects' ? `${orderName(r)}: Self ship` : `${orderName(r)}: Octopus shipping`,
+        text: mode === 'buyer_collects'
+          ? `Your courier collects from the Octopus warehouse. You pay product and processing only: ${usd(res.data.total_cents ?? null)}. Liability passes to your courier at hand-over.`
+          : `Octopus ships it to your buyer: ${usd(res.data.total_cents ?? null)}.` });
       router.refresh();
     });
   }
@@ -244,6 +259,7 @@ export function OrdersClient({ data, countryNames, kycVerified = true, paused }:
                             <DsButton variant="secondary" disabled={!canStart || pending} disabledReason={!canStart ? (paused ? 'Paused' : 'Verify company first') : undefined}
                               onClick={() => charge([r.id])} testId={`pay-${r.order_number}`}>{`Pay ${usd(r.total_cents)}`}</DsButton>
                           )}
+                          {act === 'pay' && <DeliveryChoice row={r} opt={collect.orders.find((o) => o.store_order_id === r.id)} disabled={pending} onChange={(m) => setDelivery(r, m)} />}
                           {act === 'review' && <DsButton variant="secondary" onClick={() => setReview(r)} testId={`review-${r.order_number}`}>Review</DsButton>}
                           {act === 'fix_address' && <DsButton variant="secondary" onClick={() => setFix(r)} testId={`fix-${r.order_number}`}>Fix address</DsButton>}
                           {act === 'track' && r.track_token && <DsLinkButton href={`/t/${r.track_token}`} variant="link" icon="truck">Track</DsLinkButton>}
@@ -269,7 +285,7 @@ export function OrdersClient({ data, countryNames, kycVerified = true, paused }:
           <p className="mt-1.5 mb-3 text-[14px] text-ink">Your store rated this order high risk. We have not charged your wallet or shipped it. Check it in your store, then choose.</p>
           <div className="flex flex-wrap gap-2.5">
             <DsButton icon="check" loading={pending} disabled={!canStart || pending || review.total_cents == null}
-              disabledReason={!canStart ? pausedReason : review.total_cents == null ? 'Duties for this country are not known yet.' : undefined}
+              disabledReason={!canStart ? pausedReason : review.total_cents == null ? 'The order total is not known yet.' : undefined}
               onClick={() => charge([review.id])} testId="review-charge">{`Charge ${usd(review.total_cents)} and ship`}</DsButton>
             <DsButton variant="danger" icon="x" disabled={pending} onClick={() => setConfirmCancel(review)} testId="review-cancel">Cancel order</DsButton>
             <DsButton variant="link" onClick={() => setReview(null)}>Close</DsButton>
@@ -287,6 +303,55 @@ export function OrdersClient({ data, countryNames, kycVerified = true, paused }:
 
       {fix && <FixAddress row={fix} countryName={countryNames[fix.destination_country] ?? fix.destination_country} onClose={() => setFix(null)}
         onDone={(n) => { setNotice(n); setFix(null); router.refresh(); }} />}
+    </div>
+  );
+}
+
+/**
+ * Delivery per unpaid order (304): Self ship (the customer's courier collects from the Octopus warehouse, FCA) or Octopus shipping.
+ * Self ship appears only when every line is stocked in our warehouse; a mixed order names the items that keep it with Octopus —
+ * by product, never by supplier. Octopus shipping appears only when it can be priced; otherwise the reason is shown.
+ */
+function DeliveryChoice({ row, opt, disabled, onChange }: {
+  row: OrderRow; opt: CollectOptions['orders'][number] | undefined; disabled: boolean; onChange: (m: 'octopus_ships' | 'buyer_collects') => void;
+}) {
+  if (!opt) return null;
+  const collecting = opt.fulfilment_mode === 'buyer_collects';
+  const octopusOff = opt.octopus?.available === false;
+  const titles = Array.from(new Set(row.items.map((i) => i.title)));
+  const mixed = !opt.eligible && opt.blockers.length > 0 && opt.blockers.length < titles.length;
+  if (!opt.eligible && !collecting) {
+    return mixed ? (
+      <p className="m-0 mt-1.5 max-w-[260px] text-[12px] text-muted" data-testid={`delivery-mixed-${row.order_number}`}>
+        {`${opt.blockers.join(', ')} ${opt.blockers.length === 1 ? 'isn\u2019t' : 'aren\u2019t'} stocked in our warehouse, so this order can only be shipped by Octopus.`}
+      </p>
+    ) : null;
+  }
+  return (
+    <div className="mt-1.5 max-w-[260px]">
+      <label className="flex items-center gap-2 text-[12px] text-ink">
+        <span className="text-muted">Delivery</span>
+        <select className="ds-input !min-h-[36px] !w-auto !py-1 text-[13px]" value={opt.fulfilment_mode} disabled={disabled}
+          onChange={(e) => onChange(e.target.value as 'octopus_ships' | 'buyer_collects')} aria-label={`Delivery for ${row.external_order_name ?? row.order_number}`}
+          data-testid={`delivery-${row.order_number}`}>
+          <option value="octopus_ships" disabled={octopusOff}>{octopusOff ? 'Octopus shipping (not available)' : 'Octopus shipping'}</option>
+          <option value="buyer_collects">Self ship (your courier collects)</option>
+        </select>
+      </label>
+      {collecting && (
+        <p className="m-0 mt-1 text-[12px] text-muted" data-testid={`delivery-note-${row.order_number}`}>
+          Shipping US$0.00 — your courier&rsquo;s own collection from the Octopus warehouse (FCA). You pay product + processing; liability passes to your courier at hand-over.
+        </p>
+      )}
+      {collecting && octopusOff && (
+        <p className="m-0 mt-1 text-[12px] text-muted" data-testid={`delivery-octopus-off-${row.order_number}`}>
+          {`Octopus shipping isn\u2019t available: ${opt.octopus?.reason ?? 'it can\u2019t be priced'}.`}
+        </p>
+      )}
+      {row.hold_code === 'delivery_choice' && (
+        <button type="button" className="mt-1 text-[12px] font-semibold text-coral-text underline" disabled={disabled}
+          onClick={() => onChange('buyer_collects')} data-testid={`delivery-confirm-${row.order_number}`}>Confirm Self ship</button>
+      )}
     </div>
   );
 }

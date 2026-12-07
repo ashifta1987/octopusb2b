@@ -4,7 +4,7 @@ import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { importDropshipAction, retryAllocationAction } from '@/app/office/warehouse/order-actions';
 import { fmtWh } from '@/lib/warehouse-inbound';
-import { ORDER_STATUS, SOURCE_TEXT, type OrdersBoard } from '@/lib/warehouse-orders';
+import { ORDER_STATUS, SOURCE_TEXT, selfShipText, type OrdersBoard } from '@/lib/warehouse-orders';
 import { DgBadge, OrderLink, OrderStatusBadge } from './wh-header-ods';
 import { MsgLine, WhPanel, WhScrollRegion, WhStatus, WhTileGrid, useRun } from './wh-ods';
 
@@ -123,6 +123,7 @@ export function OrdersScreen({ board }: { board: OrdersBoard }) {
                         <DgBadge kinds={o.dg_kinds} />
                         {o.override_locked ? <WhStatus tone="danger">Override locked</WhStatus> : null}
                         {o.store_order_cancelled ? <WhStatus tone="danger">Dropship order cancelled</WhStatus> : null}
+                        {selfShipText(o) ? <WhStatus tone="info" testId={`wh-self-ship-${o.code}`}>{selfShipText(o)}</WhStatus> : null}
                         {o.status === 'new' ? (
                           <Button
                             variant="link"

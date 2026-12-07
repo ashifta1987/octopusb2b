@@ -101,8 +101,8 @@ test.beforeAll(async () => {
      order by v.model_no limit 1`))[0];
   if (!v) throw new Error('no extended-catalogue product with an AE quote on staging');
   variant = v;
-  // the same line intake sends (buyer paid US$39.99): with DDP, duties are on the buyer's paid price (customs value policy),
-  // so the locked order total is NOT the catalogue quote without a buyer price
+  // the same line intake sends (buyer paid US$39.99); since migration 308 there is no duty term, so the buyer price only
+  // feeds the customs declaration — quote it the same way intake does
   const baseTotal = Number((await sql<{ t: string }>(`select get_dropship_order_quote(jsonb_build_array(jsonb_build_object('variant_id', $1::uuid, 'qty', 1, 'buyer_unit_price_cents', 3999)), 'AE', 'standard', 'DDP', 'USD', null, 'order') ->> 'total_cents' t`, [v.id]))[0].t);
   total = Number((await sql<{ t: string }>(`select total_cents t from compute_uae_vat(current_legal_entity_id(now()), $1, $2)`, [m1.orgId, baseTotal]))[0].t);
   // wallet covers exactly one order; then: one paid (+1 item not from Octopus), one high risk, one address problem, one waiting

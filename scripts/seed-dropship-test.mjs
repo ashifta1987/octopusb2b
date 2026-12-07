@@ -2,7 +2,7 @@
 // Seed staging Dropshipping catalogue v2 TEST products ("TEST – …", is_test = true) with routes to AE & GB,
 // variants (DS-XXXXXX / DS-XXXXXX-NN model numbers), verified Sourcing supplier_products links (reusing Sourcing
 // item_id on single-unit partner_supplier items), structured item_master physical data & HS codes, 3PL shipping_rate_cards,
-// active fee_versions, AE/GB/SA duty_rate_entries, dropship_price_tiers, and 3PL warehouse_stock movements on staging.
+// active fee_versions, dropship_price_tiers, and 3PL warehouse_stock movements on staging.
 // STAGING ONLY: calls assertStagingOrThrow and refuses to run against live. Idempotent.
 // Run: node scripts/seed-dropship-test.mjs
 import { config } from 'dotenv';
@@ -69,23 +69,7 @@ try {
     }
   }
 
-  // 3. Ensure active duty_rate_versions with AE & GB defaults (leave US unseeded so i1b.test.mjs unknown-US check holds)
-  const aeDuty = (await db.query(`select lookup_duty_rate('AE', null) as d`)).rows[0]?.d;
-  const gbDuty = (await db.query(`select lookup_duty_rate('GB', null) as d`)).rows[0]?.d;
-  if (!aeDuty || !gbDuty) {
-    const dvId = (await db.query(
-      `select create_duty_rate_version('Staging AE & GB tariff schedule', $1::jsonb) as id`,
-      [
-        JSON.stringify([
-          { country: 'AE', hs_prefix: null, duty_bp: 500, tax_bp: 500, de_minimis_cents: 27000, de_minimis_applies_to: 'duty' },
-          { country: 'GB', hs_prefix: null, duty_bp: 400, tax_bp: 2000, de_minimis_cents: 17000, de_minimis_applies_to: 'duty' },
-        ]),
-      ],
-    )).rows[0].id;
-    // Step 6b (222): entries must be confirmed (rates + source) before a version can be published
-    await db.query(`update duty_rate_entries set status = 'confirmed', source = coalesce(source, 'Staging seed'), verified_at = now() where version_id = $1`, [dvId]);
-    await db.query(`select activate_duty_rate_version($1)`, [dvId]);
-  }
+  // 3. (308) no duty table any more: duty and import tax are paid by the shipping partner and included in the shipping price
 
   // 4. Pick verified active Sourcing supplier_products on staging & ensure non-zero staging cost
   const verifiedSps = (await db.query(`
@@ -153,10 +137,10 @@ try {
         { ref: 'OCT-DS-TEST-001-SLV', options: { Colour: 'Brushed Silver' }, adj: 100, targetOnHand: 140 },
       ],
       routes: [
-        { country: 'AE', method: 'express', incoterm: 'DDP', landed: 2190, ship: 680, duty: 40, min: 3, max: 5, carrier: 'YunExpress Priority', active: true },
-        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 1890, ship: 510, duty: 40, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
-        { country: 'GB', method: 'express', incoterm: 'DDP', landed: 2490, ship: 860, duty: 65, min: 4, max: 6, carrier: '4PX Direct UK', active: true },
-        { country: 'GB', method: 'economy', incoterm: 'DDP', landed: 1990, ship: 520, duty: 65, min: 11, max: 16, carrier: '4PX Economy', active: true },
+        { country: 'AE', method: 'express', incoterm: 'DDP', landed: 2150, ship: 680, min: 3, max: 5, carrier: 'YunExpress Priority', active: true },
+        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 1850, ship: 510, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
+        { country: 'GB', method: 'express', incoterm: 'DDP', landed: 2425, ship: 860, min: 4, max: 6, carrier: '4PX Direct UK', active: true },
+        { country: 'GB', method: 'economy', incoterm: 'DDP', landed: 1925, ship: 520, min: 11, max: 16, carrier: '4PX Economy', active: true },
       ],
     },
     {
@@ -185,9 +169,9 @@ try {
         { ref: 'OCT-DS-TEST-002-SND', options: { Colour: 'Desert Sand', Size: '600ml' }, adj: 0, targetOnHand: 8 },
       ],
       routes: [
-        { country: 'AE', method: 'express', incoterm: 'DDP', landed: 1650, ship: 540, duty: 26, min: 3, max: 5, carrier: 'YunExpress Priority', active: true },
-        { country: 'AE', method: 'economy', incoterm: 'DDP', landed: 1390, ship: 360, duty: 26, min: 9, max: 14, carrier: 'YunExpress Economy', active: true },
-        { country: 'GB', method: 'standard', incoterm: 'DDP', landed: 1790, ship: 610, duty: 42, min: 7, max: 10, carrier: '4PX Standard UK', active: true },
+        { country: 'AE', method: 'express', incoterm: 'DDP', landed: 1624, ship: 540, min: 3, max: 5, carrier: 'YunExpress Priority', active: true },
+        { country: 'AE', method: 'economy', incoterm: 'DDP', landed: 1364, ship: 360, min: 9, max: 14, carrier: 'YunExpress Economy', active: true },
+        { country: 'GB', method: 'standard', incoterm: 'DDP', landed: 1748, ship: 610, min: 7, max: 10, carrier: '4PX Standard UK', active: true },
       ],
     },
     {
@@ -215,8 +199,8 @@ try {
         { ref: 'OCT-DS-TEST-003-GRY', options: { Colour: 'Space Grey' }, adj: 0, targetOnHand: 0 },
       ],
       routes: [
-        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 2250, ship: 640, duty: 48, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
-        { country: 'GB', method: 'standard', incoterm: 'DDP', landed: 2490, ship: 780, duty: 76, min: 7, max: 11, carrier: '4PX Standard UK', active: true },
+        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 2202, ship: 640, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
+        { country: 'GB', method: 'standard', incoterm: 'DDP', landed: 2414, ship: 780, min: 7, max: 11, carrier: '4PX Standard UK', active: true },
       ],
     },
     {
@@ -244,8 +228,8 @@ try {
         { ref: 'OCT-DS-TEST-004-2M', options: { Length: '2m', Colour: 'Charcoal' }, adj: 0, targetOnHand: 8 },
       ],
       routes: [
-        { country: 'AE', method: 'express', incoterm: 'DDP', landed: 990, ship: 390, duty: 12, min: 3, max: 5, carrier: 'YunExpress Priority', active: true },
-        { country: 'GB', method: 'express', incoterm: 'DDP', landed: 1150, ship: 480, duty: 20, min: 4, max: 6, carrier: '4PX Direct UK', active: true },
+        { country: 'AE', method: 'express', incoterm: 'DDP', landed: 978, ship: 390, min: 3, max: 5, carrier: 'YunExpress Priority', active: true },
+        { country: 'GB', method: 'express', incoterm: 'DDP', landed: 1130, ship: 480, min: 4, max: 6, carrier: '4PX Direct UK', active: true },
       ],
     },
     {
@@ -274,8 +258,8 @@ try {
         { ref: 'OCT-DS-TEST-005-BLK', options: { Colour: 'Graphite Black' }, adj: 0, targetOnHand: 0 },
       ],
       routes: [
-        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 1750, ship: 530, duty: 31, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
-        { country: 'GB', method: 'economy', incoterm: 'DDP', landed: 1850, ship: 590, duty: 49, min: 11, max: 16, carrier: '4PX Economy', active: true },
+        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 1719, ship: 530, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
+        { country: 'GB', method: 'economy', incoterm: 'DDP', landed: 1801, ship: 590, min: 11, max: 16, carrier: '4PX Economy', active: true },
       ],
     },
     {
@@ -307,8 +291,8 @@ try {
         { ref: 'OCT-DS-TEST-006-CRM', options: { Colour: 'Cream' }, adj: 0, targetOnHand: 120 },
       ],
       routes: [
-        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 1660, ship: 490, duty: 70, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
-        { country: 'SA', method: 'standard', incoterm: 'DDP', landed: 1810, ship: 610, duty: 0, min: 7, max: 10, carrier: 'YunExpress Standard KSA', active: false },
+        { country: 'AE', method: 'standard', incoterm: 'DDP', landed: 1590, ship: 490, min: 6, max: 9, carrier: 'YunExpress Standard', active: true },
+        { country: 'SA', method: 'standard', incoterm: 'DDP', landed: 1810, ship: 610, min: 7, max: 10, carrier: 'YunExpress Standard KSA', active: false },
       ],
     },
   ];
@@ -481,18 +465,17 @@ try {
 
     for (const r of item.routes) {
       await db.query(`
-        insert into dropship_routes (product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, carrier, is_active)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        insert into dropship_routes (product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, carrier, is_active)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         on conflict (product_id, destination_country, shipping_method) do update set
           incoterm = excluded.incoterm,
           landed_price_cents = excluded.landed_price_cents,
           est_shipping_cents = excluded.est_shipping_cents,
-          est_duties_cents = excluded.est_duties_cents,
           est_days_min = excluded.est_days_min,
           est_days_max = excluded.est_days_max,
           carrier = excluded.carrier,
           is_active = excluded.is_active
-      `, [prodId, r.country, r.method, r.incoterm, r.landed, r.ship, r.duty, r.min, r.max, r.carrier, r.active]);
+      `, [prodId, r.country, r.method, r.incoterm, r.landed, r.ship, r.min, r.max, r.carrier, r.active]);
     }
   }
 
@@ -514,7 +497,7 @@ try {
   }
 
   await db.query('commit');
-  console.log(`✔ seeded 6 TEST dropship products (5 active + 1 draft, verified supplier links, reused Sourcing item_id, 3PL stock, rate cards, fees & AE/GB duties) on staging`);
+  console.log(`✔ seeded 6 TEST dropship products (5 active + 1 draft, verified supplier links, reused Sourcing item_id, 3PL stock, rate cards & fees) on staging`);
 } catch (e) {
   await db.query('rollback').catch(() => {});
   throw e;

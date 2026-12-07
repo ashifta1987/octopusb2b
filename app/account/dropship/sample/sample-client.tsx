@@ -25,6 +25,7 @@ import {
   submitDropshipSampleOrderAction,
 } from '../actions';
 import { money } from '@/lib/format';
+import { DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 
 // Batch 3 (F-16): same US$ format as the rest of the platform (money() → \"US$ 18.00\")
 const usdShort = (c: number) => money(c, 'USD');
@@ -144,14 +145,8 @@ export function SampleOrderClient({
 
   // Determine exact blocking states (Correction 4)
   const routeMissing = Boolean(quote && !quote.ok);
-  const ddpDutyUnknown = Boolean(
-    quote?.ok &&
-      (quote.incoterm ?? 'DDP') === 'DDP' &&
-      (quote.duties_status === 'not_known_yet' ||
-        quote.duties_cents == null ||
-        quote.total_cents == null),
-  );
-  const totalCents = !ddpDutyUnknown && quote?.ok ? (quote.total_cents ?? null) : null;
+  // migration 308: total = product + processing + shipping; no duty term, so nothing blocks on duty
+  const totalCents = quote?.ok ? (quote.total_cents ?? null) : null;
   const walletShort = totalCents != null && walletCashCents < totalCents;
   const shortfallCents = totalCents != null ? Math.max(0, totalCents - walletCashCents) : 0;
 
@@ -159,7 +154,6 @@ export function SampleOrderClient({
   const canPay = Boolean(
     kycVerified &&
       quote?.ok &&
-      !ddpDutyUnknown &&
       totalCents != null &&
       !walletShort &&
       !missingAddress &&
@@ -170,9 +164,6 @@ export function SampleOrderClient({
   const disabledReason = (() => {
     if (!kycVerified) {
       return 'Complete company verification (KYC) first to place sample orders.';
-    }
-    if (ddpDutyUnknown) {
-      return "Duties for this country aren't set yet, choose another country or method";
     }
     if (routeMissing) {
       return quote?.message ?? 'No active shipping route for this country and method.';
@@ -580,15 +571,9 @@ export function SampleOrderClient({
                   </span>
                 </div>
                 <div className="ds-row">
-                  <span className="ds-mut">Duties and tax</span>
-                  <span className="mono" data-testid="sample-duties-cents">
-                    {!quote?.ok
-                      ? '—'
-                      : quote.incoterm === 'DAP'
-                        ? 'Paid by buyer'
-                        : ddpDutyUnknown || quote.duties_cents == null
-                          ? 'Not set'
-                          : usdShort(quote.duties_cents)}
+                  <span className="ds-mut">Duty and import tax</span>
+                  <span data-testid="sample-duties-cents">
+                    {!quote?.ok ? '—' : quote.incoterm === 'DAP' ? 'Paid by buyer' : DUTY_INCLUDED_SHORT}
                   </span>
                 </div>
                 <div className="ds-row font-bold border-t border-divider pt-2.5 mt-1 text-ink">
@@ -597,19 +582,6 @@ export function SampleOrderClient({
                     {totalCents != null ? usdShort(totalCents) : '—'}
                   </span>
                 </div>
-
-                {/* Correction 4: Refuse DDP when duty is unknown */}
-                {ddpDutyUnknown && (
-                  <div className="mt-3">
-                    <DsNotice
-                      tone="warn"
-                      title="Duties not set yet"
-                      testId="sample-duties-missing-notice"
-                    >
-                      Duties for this country aren&apos;t set yet, choose another country or method
-                    </DsNotice>
-                  </div>
-                )}
 
                 {routeMissing && (
                   <div className="mt-3">
@@ -620,7 +592,7 @@ export function SampleOrderClient({
                 )}
 
                 {/* Correction 4: Pure wallet cash balance ONLY (never credit / Pay later) */}
-                {!ddpDutyUnknown && !routeMissing && walletShort && totalCents != null && (
+                {!routeMissing && walletShort && totalCents != null && (
                   <div className="mt-3">
                     <DsNotice
                       tone="warn"

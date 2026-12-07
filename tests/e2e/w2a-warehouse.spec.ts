@@ -155,31 +155,36 @@ test('W2a dock: double booking refused, no ASN no check-in', async ({ page }) =>
   await axeBoth(page, 'dock');
 });
 
-test('W2a receiving: recount by another person, blocked lot, serials', async ({ page, browser }) => {
+test('W2a receiving: blind count, recount by another person, blocked lot, serials', async ({ page, browser }) => {
   await staffLogin(page, admin!, `/office/warehouse/receive/${asnCode}`);
   await page.goto(`/office/warehouse/receive/${asnCode}`);
   await expect(page.getByTestId('wh-asn-status')).toContainText('Arrived');
   const line = page.getByTestId(`wh-line-${SKU}`);
-  await expect(line.getByTestId('wh-line-expected')).toHaveText('12');
-  await line.getByLabel('Good units', { exact: true }).fill('11');
-  await line.getByLabel('Damaged units').fill('0');
-  await line.getByTestId('wh-count-submit-1').click();
-  await expect(line.getByTestId('wh-count-msg')).toContainText('A different person must recount');
-  await expect(line).toContainText('Recount needed');
-  await expect(line.getByTestId('wh-count-submit-2')).toBeDisabled();
-  await expect(line).toContainText('You did the first count; a different person must recount');
-  await axeBoth(page, 'receive');
+  // stock flow (290): the expected quantity is not shown while counting — not even to an admin
+  await expect(line.getByTestId('wh-line-expected')).toHaveCount(0);
+  await page.getByTestId('wh-receive-count-in').click();
+  await expect(page).toHaveURL(new RegExp(`/office/warehouse/inbound/${asnCode}/count$`));
+  const bl = page.getByTestId(`wh-blind-line-${SKU}`);
+  await expect(bl).not.toContainText('12');
+  await bl.getByTestId('wh-blind-units').fill('11');
+  await bl.getByTestId('wh-blind-submit-1').click();
+  await expect(bl.getByTestId('wh-blind-msg')).toContainText('A different person must recount');
+  await expect(bl).toContainText('Recount needed');
+  await expect(bl.getByTestId('wh-blind-submit-2')).toBeDisabled();
+  await expect(bl).toContainText('You did the first count; a different person must recount');
+  await axeBoth(page, 'blind count');
 
   const ctx = await browser.newContext();
   const p2 = await ctx.newPage();
   try {
-    await staffLogin(p2, receiver!, `/office/warehouse/receive/${asnCode}`);
-    await p2.goto(`/office/warehouse/receive/${asnCode}`);
-    const l2 = p2.getByTestId(`wh-line-${SKU}`);
-    await l2.getByLabel('Good units (recount)').fill('11');
-    await l2.getByTestId('wh-count-submit-2').click();
-    await expect(l2.getByTestId('wh-count-msg')).toContainText('blocked until a supervisor approves');
-    await expect(l2).toContainText('Blocked');
+    await staffLogin(p2, receiver!, `/office/warehouse/inbound/${asnCode}/count`);
+    await p2.goto(`/office/warehouse/inbound/${asnCode}/count`);
+    const l2 = p2.getByTestId(`wh-blind-line-${SKU}`);
+    await expect(l2).not.toContainText('11 good');  // the first count's figure is never shown to the recounter
+    await l2.getByTestId('wh-blind-units').fill('11');
+    await l2.getByTestId('wh-blind-submit-2').click();
+    await expect(l2.getByTestId('wh-blind-msg')).toContainText('blocked until a supervisor approves');
+    await expect(l2).toContainText('Waiting for a supervisor');
 
     await p2.goto('/office/warehouse/counts');
     const blocked = p2.getByTestId('wh-blocked-list').locator('li', { hasText: SKU });
@@ -198,12 +203,14 @@ test('W2a receiving: recount by another person, blocked lot, serials', async ({ 
     await ctx.close();
   }
 
+  // the admin did the first count, so (since 289) the admin can't approve this lot either
   await page.goto('/office/warehouse/counts');
   const lot = page.getByTestId('wh-blocked-list').locator('li', { hasText: SKU });
+  await expect(lot).toContainText('12');  // both counts are in: the approver now sees the expected quantity
   const approve = lot.getByTestId('wh-approve-lot');
+  await expect(lot.getByLabel('Reason')).toBeDisabled();
   await expect(approve).toBeDisabled();
-  await lot.getByLabel('Reason').fill('Checked the cartons');
-  await expect(approve).toBeEnabled();
+  await expect(lot).toContainText('You counted this lot; another supervisor approves it');
   await axeBoth(page, 'counts');
 
   const ctx2 = await browser.newContext();

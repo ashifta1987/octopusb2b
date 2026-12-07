@@ -17,6 +17,7 @@ import {
   days,
   type ShipType,
 } from '@/lib/dropship';
+import { DUTY_INCLUDED_NOTE, DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 import {
   DsBadge,
   DsCard,
@@ -214,7 +215,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
 
   const onlyForYouCount = rows[0]?.only_for_you_count ?? allForCats[0]?.only_for_you_count ?? 0;
 
-  // Determine country duties mode from active routes (defaults to DDP)
+  // Country DDP / DAP label from active routes (defaults to DDP) — a label only, no duty is calculated (migration 308)
   const sampleRouteForCountry = rows[0]?.routes?.[0] ?? allForCats[0]?.routes?.[0] ?? null;
   const countryIncoterm = sampleRouteForCountry?.incoterm ?? 'DDP';
 
@@ -235,7 +236,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
     })
     .filter((x) => x.route !== null);
 
-  // Default sort in Catalog.html: highest margin after duties (with 'only_for_you' pinned first unless explicit sort)
+  // Default sort in Catalog.html: highest margin (with 'only_for_you' pinned first unless explicit sort)
   const sort = sp.sort ?? 'margin';
   mapped.sort((a, b) => {
     if (!a.route || !b.route) return 0;
@@ -279,7 +280,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
     <div className="flex flex-col gap-5" data-testid="dropship-catalogue-v2">
       <DsPageHeader
         title={isListOnly ? 'Import list' : 'Find products'}
-        subtitle="Prices include shipping and duties to the country you pick. Margins are after duties."
+        subtitle="Prices include shipping to the country you pick. On DDP routes duty and import tax are included in the shipping price."
         icon="search"
         actions={
           <>
@@ -370,10 +371,10 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
           </div>
 
           <div className="flex-[1_1_220px] min-w-0">
-            <span className="ds-label">Duties</span>
+            <span className="ds-label">Duty and import tax</span>
             <p className="m-0 min-h-[44px] flex items-center flex-wrap gap-1 text-[14px] text-ink">
               <span>
-                {countryIncoterm === 'DAP' ? 'Paid by buyer (DAP)' : 'Included (DDP)'}
+                {countryIncoterm === 'DAP' ? 'Paid by buyer (DAP)' : `${DUTY_INCLUDED_SHORT} (DDP)`}
                 {countryName ? ` for ${country}` : ''}
               </span>
               <span aria-hidden="true">·</span>
@@ -490,7 +491,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
           Only for you ({onlyForYouCount})
         </Link>
         <span className="ds-mut text-[13px] ml-auto">
-          Showing {mapped.length} of {totalCount} · sorted by highest margin after duties
+          Showing {mapped.length} of {totalCount} · sorted by highest margin
         </span>
       </div>
 
@@ -544,12 +545,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
             const productCents = route.product_cents ?? 0;
             const processingCents = route.processing_cents ?? 0;
             const shippingCents = route.shipping_cents ?? 0;
-            const dutiesText =
-              route.incoterm === 'DAP'
-                ? 'Paid by buyer'
-                : !route.duties_known || route.duties_cents == null
-                  ? 'Not set'
-                  : usdShort(route.duties_cents);
+            const dutiesText = route.incoterm === 'DAP' ? 'Paid by buyer' : DUTY_INCLUDED_SHORT;
 
             return (
               <article
@@ -621,7 +617,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
                     </p>
                   )}
 
-                  {/* 4-Part Landed Cost Breakdown (Product, Processing, Shipping, Duties, Landed) */}
+                  {/* Landed Cost Breakdown (Product, Processing, Shipping, Landed; DDP / DAP label — no duty amount, migration 308) */}
                   <div className="border-t border-divider pt-1.5 text-[13.5px]">
                     <div className="ds-row">
                       <span className="ds-mut">Product</span>
@@ -637,9 +633,9 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
                     </div>
                     <div className="ds-row">
                       <span className="ds-mut">
-                        {route.incoterm === 'DAP' ? 'Duties (DAP)' : 'Duties and tax (est.)'}
+                        {route.incoterm === 'DAP' ? 'Duty and import tax (DAP)' : 'Duty and import tax (DDP)'}
                       </span>
-                      <span className="mono">{dutiesText}</span>
+                      <span>{dutiesText}</span>
                     </div>
                     <div className="ds-row font-bold text-ink">
                       <span>Landed cost</span>
@@ -656,7 +652,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
 
                   {pr != null && (
                     <div className="ds-row text-[13.5px]">
-                      <span className="ds-mut">Margin after duties</span>
+                      <span className="ds-mut">Margin</span>
                       <DsBadge tone={lowMargin ? 'warn' : 'ok'}>{pr.pct}%</DsBadge>
                     </div>
                   )}
@@ -713,7 +709,7 @@ async function Catalogue({ searchParams }: { searchParams: Promise<SP> }) {
       )}
 
       <p className="ds-mut m-0 text-[12px]">
-        Duties come from the Octopus tariff rate table; they are estimates and follow each country&apos;s import rules.
+        {DUTY_INCLUDED_NOTE}
       </p>
     </div>
   );

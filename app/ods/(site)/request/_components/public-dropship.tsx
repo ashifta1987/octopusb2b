@@ -26,7 +26,7 @@ export async function OdsPublicDropshipPage() {
   const signup = '/signup?next=%2Faccount%2Fdropship';
   const login = '/login?next=%2Faccount%2Fdropship';
   const faqs: [string, string][] = [
-    ...(feeText ? [['What does it cost?', `Plan fees: free while they’re off. Each order: product + processing (${feeText}) + shipping + duties.`] as [string, string]] : []),
+    ...(feeText ? [['What does it cost?', `Plan fees: free while they’re off. Each order: product + processing (${feeText}) + shipping (on DDP routes duty and import tax are included in the shipping price).`] as [string, string]] : []),
     ...(countryText ? [['Which countries?', `${countryText} at launch.`] as [string, string]] : []),
     ['When can I connect Shopify?', 'In the next release. You can browse and request products now.'],
     ['Who can join?', 'Any company can open Dropshipping and browse with landed costs straight away. Company verification (KYC) is only required before placing real orders or paying.'],
@@ -43,7 +43,7 @@ export async function OdsPublicDropshipPage() {
               Sell Octopus products in your store. We pack and ship every order under your brand.
             </h1>
             <p className="mt-4 text-ods-body text-ods-slate">
-              See the full landed cost to each country before you list a product: product, processing, shipping and duties. Pay from one wallet. Your buyers only ever see your brand.
+              See the full landed cost to each country before you list a product: product, processing and shipping. Pay from one wallet. Your buyers only ever see your brand.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href={signup} className={buttonClass('primary')} data-testid="public-dropship-signup">
@@ -62,7 +62,7 @@ export async function OdsPublicDropshipPage() {
         <Steps
           steps={[
             { title: 'Open Dropshipping', body: 'Start straight away from your Octopus account — no approval wait.' },
-            { title: 'Browse with landed costs', body: 'Check product, processing, shipping and duties per country.' },
+            { title: 'Browse with landed costs', body: 'Check product, processing and shipping per country.' },
             { title: 'Import & configure', body: 'Build your import list, set pricing rules and connect your store.' },
             { title: 'Verify for real orders', body: 'Complete quick verification (KYC) before placing real orders or paying.' },
           ]}
@@ -72,7 +72,7 @@ export async function OdsPublicDropshipPage() {
       <Section id="benefits" tone="surface" title="What you get">
         <div className="grid gap-4 ods-tablet:grid-cols-2">
           {[
-            ['Landed cost per country', 'Product, processing, shipping and duties in one number, before you list.'],
+            ['Landed cost per country', 'Product, processing and shipping in one number, before you list.'],
             ['Your brand on every parcel', 'Your brand and return address on labels and the tracking page. No supplier names, ever.'],
             ['One wallet', 'Add funds by bank transfer and pay for products from one balance.'],
             ['Request any product', 'Ask our sourcing team for products we don’t stock yet. Free.'],

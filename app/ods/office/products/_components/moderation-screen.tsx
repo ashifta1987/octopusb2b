@@ -29,7 +29,7 @@ export type DropshipSummaryInfo = {
 };
 export type ProductDetail = {
   id: string; external_id: string | null; title: string; description: string | null; status: string; moderation_hold: boolean; moderation_hold_reason: string | null;
-  hs_code: string | null; hs_code_status: string | null; hs_code_source: string | null; hs_code_note: string | null; unit: string; moq: number | null; lead_time_days: number | null;
+  hs_code: string | null; hs_code_status: string | null; hs_code_source: string | null; hs_code_note: string | null; hs_tariff?: string | null; unit: string; moq: number | null; lead_time_days: number | null;
   incoterm: string | null; origin: string | null; weight_box: string; shippingFlags: string; flags: string; seo_title: string | null; seo_description: string | null; image_url: string | null; updated_at: string;
   supplier: { code: string; legal_name: string; country: string; verified: boolean } | null; category: string | null;
   tiers: { min_qty: number; unit_price_cents: number; currency: string }[]; lowestPlatform: { minor: number; currency: string } | null;
@@ -339,8 +339,9 @@ function ProductDrawer({ p, onClose, actions, onDone }: { p: ProductDetail; onCl
           <KV k="Lead time">{p.lead_time_days ? `${p.lead_time_days} days` : '—'}</KV>
           <KV k="Incoterm">{p.incoterm ?? '—'}</KV>
           <KV k="Origin">{p.origin ?? '—'}</KV>
-          <KV k="HS code"><span className="font-mono">{p.hs_code ?? '—'}</span>{p.hs_code_status ? ` · ${p.hs_code_status}` : ''}{p.hs_code_source ? ` · ${p.hs_code_source}` : ''}{p.hs_code_note ? ` · ${p.hs_code_note}` : ''}</KV>
+          <KV k="HS code"><span className="font-mono">{p.hs_code ?? '—'}</span>{p.hs_code_status === 'confirmed' && (p.hs_code_source === 'manual' || p.hs_code_source === 'sheet') ? ' · entered by staff' : p.hs_code_status ? ` · ${p.hs_code_status}` : ''}{p.hs_code_source && p.hs_code_source !== 'manual' && p.hs_code_source !== 'sheet' ? ` · ${p.hs_code_source}` : ''}{p.hs_tariff ? ` · ${p.hs_tariff}` : ' · not checked against the tariff'}{p.hs_code_note ? ` · ${p.hs_code_note}` : ''}</KV>
           <KV k="Weight & box">{p.weight_box}</KV>
+          <KV k="Correct figures"><Link href={`/office/products/${p.id}/shipping`} className="font-semibold underline" data-testid="edit-item-shipping">Edit shipping &amp; customs data</Link></KV>
           <KV k="Shipping flags">{p.shippingFlags}</KV>
           <KV k="Flags">{p.flags || '—'}</KV>
         </dl>

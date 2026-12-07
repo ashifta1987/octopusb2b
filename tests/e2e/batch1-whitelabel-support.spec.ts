@@ -192,7 +192,7 @@ test('PDF route gates supplier details on supplier/cost permission (sourcing sta
   await ctxCust.close();
 });
 
-// W7 (owner, 26 Nov 2026): the legacy /office/shipping screen is gone — the URL redirects to Warehouse OS › B2B shipments,
+// W7 (owner, 26 Nov 2026): the legacy /office/shipping screen is gone — the URL redirects to Shipping › B2B shipments,
 // where Support reads tracking without carrier names (audit F-05); the order detail hides the carrier from Support too.
 test('support gets read-only tracking on B2B shipments (/office/shipping redirects) and /office/orders/[id] without carrier/rates/labels/supplier; shipping & finance see rates via RPC', async ({
   browser,
@@ -205,7 +205,7 @@ test('support gets read-only tracking on B2B shipments (/office/shipping redirec
   await staffLogin(pageSup, supportStaff!, '/office/support');
   const resShip = await pageSup.goto('/office/shipping');
   expect(resShip?.status()).toBe(200);
-  await expect(pageSup).toHaveURL(/\/office\/warehouse\/b2b-shipments$/);
+  await expect(pageSup).toHaveURL(/\/office\/shipping\/b2b-shipments$/);
   await expect(pageSup.locator('h1')).toContainText('B2B shipments');
   const row = pageSup.getByTestId('b2b-shipments').locator('tr', { hasText: targetTracking! });
   await expect(row).toBeVisible();
@@ -228,7 +228,7 @@ test('support gets read-only tracking on B2B shipments (/office/shipping redirec
   // ?order= survives the redirect; Support still only sees the list
   const resShipOrder = await pageSup.goto(`/office/shipping?order=${targetOrderId}`);
   expect(resShipOrder?.status()).toBe(200);
-  await expect(pageSup).toHaveURL(new RegExp(`/office/warehouse/b2b-shipments\\?order=${targetOrderId}$`));
+  await expect(pageSup).toHaveURL(new RegExp(`/office/shipping/b2b-shipments\\?order=${targetOrderId}$`));
   await expect(pageSup.locator('main').getByText(targetTracking!)).toBeVisible();
 
   // Direct label endpoint remains 403
@@ -249,8 +249,8 @@ test('support gets read-only tracking on B2B shipments (/office/shipping redirec
   // 2. sourcingStaff (operations in SRC: orders:edit) -> sees rate via get_shipment_rates(), carrier, Label, and Ready to ship
   const ctxSrc = await browser.newContext();
   const pageSrc = await ctxSrc.newPage();
-  await staffLogin(pageSrc, sourcingStaff!, '/office/warehouse/b2b-shipments');
-  await pageSrc.goto('/office/warehouse/b2b-shipments');
+  await staffLogin(pageSrc, sourcingStaff!, '/office/shipping/b2b-shipments');
+  await pageSrc.goto('/office/shipping/b2b-shipments');
   const rowSrc = pageSrc.getByTestId('b2b-shipments').locator('tr', { hasText: targetTracking! });
   await expect(rowSrc).toBeVisible();
   await expect(rowSrc.getByText('48.00')).toBeVisible();
@@ -265,8 +265,8 @@ test('support gets read-only tracking on B2B shipments (/office/shipping redirec
   // 3. financeStaff (finance: finance:view) -> sees rate via get_shipment_rates() & carrier, without Simulate event or Label
   const ctxFin = await browser.newContext();
   const pageFin = await ctxFin.newPage();
-  await staffLogin(pageFin, financeStaff!, '/office/warehouse/b2b-shipments');
-  await pageFin.goto('/office/warehouse/b2b-shipments');
+  await staffLogin(pageFin, financeStaff!, '/office/shipping/b2b-shipments');
+  await pageFin.goto('/office/shipping/b2b-shipments');
   const rowFin = pageFin.getByTestId('b2b-shipments').locator('tr', { hasText: targetTracking! });
   await expect(rowFin).toBeVisible();
   await expect(rowFin.getByText('48.00')).toBeVisible();

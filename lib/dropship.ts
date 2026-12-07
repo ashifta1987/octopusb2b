@@ -21,7 +21,12 @@ import { featureForPath, getDropshipFeatures } from '@/lib/dropship-features';
 export type ShipType = 'express' | 'standard' | 'economy';
 export type StockStatus = 'in_stock' | 'low' | 'out' | 'extended';
 export type FulfilmentType = 'fast_ship' | 'extended_catalog';
-export type DutiesStatus = 'estimate' | 'paid_by_buyer' | 'not_known_yet';
+/**
+ * A LABEL only (migration 308: no duty is calculated or charged): 'carrier' = DDP, duty and import tax are paid by our
+ * shipping partner and included in the shipping price; 'paid_by_buyer' = DAP; 'not_applicable' = self ship / collection.
+ */
+export type DutiesStatus = 'carrier' | 'paid_by_buyer' | 'not_applicable';
+export { DUTY_INCLUDED_NOTE, DUTY_INCLUDED_SHORT } from '@/lib/dropship-duty-label';
 
 export type CatalogueRoute = {
   destination_country: string;
@@ -30,10 +35,8 @@ export type CatalogueRoute = {
   product_cents: number | null;
   processing_cents: number | null;
   shipping_cents: number | null;
-  duties_cents: number | null;
   duties_status: DutiesStatus;
   duties_label: string | null;
-  duties_known: boolean;
   landed_price_cents: number;
   billed_weight_g: number | null;
   est_days_min: number;
@@ -147,7 +150,6 @@ export type DropshipSampleOrderRow = {
   product_cents: number;
   processing_cents: number;
   shipping_cents: number;
-  duties_cents: number | null;
   total_cents: number;
   merchant_status: string;
   tracking_no: string | null;
@@ -172,7 +174,6 @@ export type DropshipOrderQuoteResult = {
   processing_cents?: number;
   shipping_cents?: number;
   declared_value_usd_cents?: number;
-  duties_cents?: number | null;
   duties_status?: DutiesStatus;
   duties_label?: string | null;
   total_known_cents?: number;
@@ -215,8 +216,28 @@ export async function dropshipSettings() {
     ? supRaw.map((x) => String(x).toUpperCase().trim()).filter((x) => /^[A-Z]{2}$/.test(x))
     : ['AE', 'SA', 'GB', 'US', 'DE', 'FR', 'NL', 'AU', 'CA', 'SG', 'KW', 'QA', 'BH', 'OM'];
 
+  // Step 5: how many units to put at the Octopus location for each stock LABEL.
+  // Merchants only ever see a label; these are the numbers behind it. Deliberately
+  // unset by default — the push runner parks a job for an hour rather than guessing
+  // a quantity and overselling the warehouse.
+  const sq = settings['dropship.stock_quantities'];
+  const stockQuantities = (() => {
+    if (!sq || typeof sq !== 'object' || Array.isArray(sq)) return null;
+    const r = sq as Record<string, unknown>;
+    const n = (k: string) => {
+      const v = Math.round(Number(r[k]));
+      return Number.isInteger(v) && v >= 0 ? v : null;
+    };
+    const inStock = n('in_stock');
+    const low = n('low');
+    const extended = n('extended');
+    if (inStock === null || low === null || extended === null) return null;
+    return { in_stock: inStock, low, extended };
+  })();
+
   return {
     markup: Number.isFinite(markup) && markup > 1 ? markup : 1.8,
+    stockQuantities,
     handlingDays: Number.isFinite(handling) && handling > 0 ? handling : null,
     returns:
       typeof settings['dropship.returns'] === 'string' && (settings['dropship.returns'] as string).trim()
@@ -349,14 +370,13 @@ export function pickRoute(routes: CatalogueRoute[], want?: ShipType | null): Cat
 }
 
 function mapRoute(rt: Record<string, unknown>): CatalogueRoute {
-  const dutiesStatus = (rt.duties_status as DutiesStatus) ?? 'estimate';
   const incoterm = String(rt.incoterm ?? 'DDP').toUpperCase() === 'DAP' ? 'DAP' : 'DDP';
-  const dutiesKnown = incoterm === 'DAP' || (dutiesStatus !== 'not_known_yet' && rt.duties_cents != null);
+  const dutiesStatus = (rt.duties_status as DutiesStatus) ?? (incoterm === 'DAP' ? 'paid_by_buyer' : 'carrier');
   const prod = rt.product_cents != null ? Number(rt.product_cents) : null;
   const proc = rt.processing_cents != null ? Number(rt.processing_cents) : null;
   const ship = rt.shipping_cents != null ? Number(rt.shipping_cents) : null;
-  const dut = rt.duties_cents != null ? Number(rt.duties_cents) : null;
-  const fallbackSum = (prod ?? 0) + (proc ?? 0) + (ship ?? 0) + (dut ?? 0);
+  // landed = product + processing + shipping (migration 308: no duty term)
+  const fallbackSum = (prod ?? 0) + (proc ?? 0) + (ship ?? 0);
   const landed = rt.landed_price_cents != null ? Number(rt.landed_price_cents) : fallbackSum;
   return {
     destination_country: String(rt.destination_country),
@@ -365,10 +385,8 @@ function mapRoute(rt: Record<string, unknown>): CatalogueRoute {
     product_cents: prod,
     processing_cents: proc,
     shipping_cents: ship,
-    duties_cents: dut,
     duties_status: dutiesStatus,
     duties_label: rt.duties_label ? String(rt.duties_label) : null,
-    duties_known: dutiesKnown,
     landed_price_cents: landed,
     billed_weight_g: rt.billed_weight_g != null ? Number(rt.billed_weight_g) : null,
     est_days_min: Number(rt.est_days_min ?? 5),
@@ -548,7 +566,6 @@ export async function getDropshipOrderQuote(params: {
     processing_cents: q.processing_cents != null ? Number(q.processing_cents) : undefined,
     shipping_cents: q.shipping_cents != null ? Number(q.shipping_cents) : undefined,
     declared_value_usd_cents: q.declared_value_usd_cents != null ? Number(q.declared_value_usd_cents) : undefined,
-    duties_cents: q.duties_cents != null ? Number(q.duties_cents) : null,
     duties_status: (q.duties_status as DutiesStatus) ?? undefined,
     duties_label: q.duties_label ? String(q.duties_label) : null,
     total_known_cents: q.total_known_cents != null ? Number(q.total_known_cents) : undefined,
@@ -602,7 +619,6 @@ export async function listMyDropshipSampleOrders(productId?: string | null): Pro
     product_cents: Number(r.product_cents ?? 0),
     processing_cents: Number(r.processing_cents ?? 0),
     shipping_cents: Number(r.shipping_cents ?? 0),
-    duties_cents: r.duties_cents != null ? Number(r.duties_cents) : null,
     total_cents: Number(r.total_cents ?? 0),
     merchant_status: String(r.merchant_status ?? 'processing'),
     tracking_no: r.tracking_no ? String(r.tracking_no) : null,

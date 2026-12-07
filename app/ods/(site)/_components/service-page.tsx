@@ -1,4 +1,6 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Icon } from '@octopus/ui/icon';
@@ -8,16 +10,35 @@ import { Container, ExampleTag, Facts, Faq, FinalCta, Section, Steps } from './b
 import { GoogleCta } from './google-cta';
 import { SITE_SERVICES, type SiteService } from './services';
 
+/** Full-bleed photo above the service hero (2480 × 900 sources in public/images/marketing). One entry per service once its file is supplied. */
+const SERVICE_HERO_PHOTOS: Partial<Record<SiteService['slug'], { src: string; alt: string }>> = {
+  dropship: { src: '/images/marketing/hero-dropship.webp', alt: 'Octopus B2B fulfilment team scanning a dropship parcel' },
+};
+
 /**
  * One service page (Part 4.2): hero in the service colour (name, one line, Continue with Google) → How it works →
  * What you pay (settings text only) → Example cards (labelled Example, no prices) → FAQ → final CTA.
  * Used by /services/[name] and /turnkey (owner decision D4).
  */
-export function ServicePage({ service: s, settings }: { service: SiteService; settings: SiteSettings }) {
+export function ServicePage({ service: s, settings, afterHero }: { service: SiteService; settings: SiteSettings; afterHero?: ReactNode }) {
   const f = settings.facts[s.slug];
   const others = SITE_SERVICES.filter((o) => o.slug !== s.slug);
+  const heroPhoto = SERVICE_HERO_PHOTOS[s.slug];
   return (
     <div data-testid="service-page" data-service={s.slug}>
+      {heroPhoto ? (
+        <Image
+          src={heroPhoto.src}
+          alt={heroPhoto.alt}
+          width={2480}
+          height={900}
+          preload
+          quality={85}
+          sizes="100vw"
+          className="block aspect-[2480/900] h-auto w-full object-cover"
+          data-testid="service-hero-photo"
+        />
+      ) : null}
       <section aria-labelledby="service-title" className={cx('text-white', s.cls.bg)}>
         <Container className="py-12 ods-tablet:py-18">
           <Breadcrumbs
@@ -43,11 +64,13 @@ export function ServicePage({ service: s, settings }: { service: SiteService; se
         </Container>
       </section>
 
+      {afterHero}
+
       <Section id="how" title="How it works" intro={`${s.name} in ${s.steps.length} steps.`}>
         <Steps steps={s.steps} />
       </Section>
 
-      <Section id="what-you-pay" tone="surface" title="What you pay" intro="No hidden costs: the full price, shipping and duties are shown before you pay.">
+      <Section id="what-you-pay" tone="surface" title="What you pay" intro="No hidden costs: the full price and shipping are shown before you pay. Duty and import tax are paid by our shipping partner and included in the shipping price.">
         <div className="grid gap-6 ods-desktop:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className={cx('rounded-ods-card border border-ods-line border-t-4 bg-ods-surface p-ods-pad-card shadow-ods-card', s.cls.border)}>
             <Facts
@@ -63,7 +86,7 @@ export function ServicePage({ service: s, settings }: { service: SiteService; se
           <ul className="grid content-start gap-3">
             {[
               'Prices by quantity are shown in the shop after you sign in.',
-              'Shipping and duties to your country are shown before you order.',
+              'Shipping to your country is shown before you order. Duty and import tax are paid by our shipping partner and included in the shipping price.',
               settings.feeText,
               'Pay from your wallet. Every charge shows in My account › Wallet.',
             ].map((t) => (

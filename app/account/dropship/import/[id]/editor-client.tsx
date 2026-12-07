@@ -205,7 +205,7 @@ export function EditorClient({ st, crumb, marketName }: { st: ListingState; crum
 
           <DsTableCard title="Variants" icon="layers" testId="editor-variants" minWidth={900}
             headers={['Push', 'Option', 'Model no.', 'Store SKU', 'Your cost', 'Your price', 'Compare-at', 'Margin', 'Stock']}
-            footer={`Your cost is landed to ${marketName ?? 'your main market'} (${st.duty_mode === 'DAP' ? 'buyer pays duties' : 'duties included'}). Stock is a label: In stock, Low stock, Out of stock or Extended.`}>
+            footer={`Your cost is landed to ${marketName ?? 'your main market'} (${st.duty_mode === 'DAP' ? 'buyer pays duties' : 'duty included in the shipping price'}). Stock is a label: In stock, Low stock, Out of stock or Extended.`}>
             {rows.map((r, i) => {
               const out = r.v.stock_status === 'out';
               const name = optionText(r.v.options);

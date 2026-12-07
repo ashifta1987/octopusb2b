@@ -314,7 +314,7 @@ export function WhOpsFixture({ screen, role, empty = false }: {
   empty?: boolean;
 }) {
   const base = '/dev/ui/screens/office-warehouse-ops';
-  const pathname = WH_OPS_SCREENS.find(([s]) => s === screen)?.[2] ?? '/office/warehouse/dispatch';
+  const pathname = WH_OPS_SCREENS.find(([s]) => s === screen)?.[2] ?? '/office/shipping/dispatch';
   const canEdit = role !== 'viewer';
 
   const [exceptionsBoard, setExceptionsBoard] = useState<ExceptionsBoard>(

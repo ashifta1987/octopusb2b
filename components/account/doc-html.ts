@@ -504,6 +504,8 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
       terms.push(`${esc(incoterm)} document gate: shipment is issued under an ORDER Bill of Lading (consignee "To order"); BL release, telex release, and surrender remain blocked until the balance has cleared.`);
     }
   }
+  // Dropship self-collect (FCA Octopus warehouse): the document carries its own terms (set by the database on issue)
+  if (Array.isArray(d.terms_notes)) for (const n of d.terms_notes as unknown[]) if (typeof n === 'string' && n.trim()) terms.push(esc(n));
   if (displayVatLabel) {
     terms.push(
       vatCents > 0

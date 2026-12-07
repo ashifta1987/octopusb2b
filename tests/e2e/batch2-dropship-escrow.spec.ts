@@ -101,8 +101,8 @@ test.beforeAll(async () => {
 
     await db.query(`update item_master set hs_code = '851679', hs_code_source = 'manual' where id = $1`, [itemId]);
     await db.query(
-      `insert into dropship_routes (product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active)
-       values ($1, 'AE', 'express', 2400, 600, 120, 4, 7, true)`,
+      `insert into dropship_routes (product_id, destination_country, shipping_method, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active)
+       values ($1, 'AE', 'express', 2400, 600, 4, 7, true)`,
       [prodId],
     );
 
@@ -205,6 +205,7 @@ test.afterAll(async () => {
         await db.query(`delete from domain_event_consumptions where event_id in (select id from domain_events where aggregate_id = any($1::uuid[]))`, [soIds]);
         await db.query(`delete from domain_events where aggregate_id = any($1::uuid[])`, [soIds]);
         await db.query(`delete from store_order_items where store_order_id = any($1::uuid[])`, [soIds]);
+        await db.query(`delete from ds_order_costs where store_order_id = any($1::uuid[])`, [soIds]);   // 305 cost snapshot
       }
 
       await db.query(`delete from payment_checkouts where org_id = $1`, [org]);
@@ -269,7 +270,7 @@ test('1. Dropship store_order · Pay now via Mock aggregator UI sets paid + sour
       await db.query(`select payment_state, escrow_hold_id, staff_stage, merchant_status from store_orders where id = $1`, [soPayNowId])
     ).rows[0];
     const ho = (await db.query(`select handoff_type, status from dropship_handoffs where store_order_id = $1`, [soPayNowId])).rows[0];
-    const jRows = (await db.query(`select id, stream from journals where ref_type = 'store_order' and ref_id = $1`, [soPayNowId])).rows;
+    const jRows = (await db.query(`select id, stream from journals where ref_type = 'store_order' and ref_id = $1 and coalesce(idempotency_key, '') not like 'cc:%'`, [soPayNowId])).rows;
 
     expect(chk.status).toBe('paid');
     expect(chk.order_id).toBeNull();

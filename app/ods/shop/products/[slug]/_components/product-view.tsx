@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -34,6 +34,7 @@ import type {
   RequestPathKind,
   ShopActor,
   SubmitDropshipFn,
+  SubmitPrivatePoolFn,
   SubmitRfqFn,
   SubmitSampleFn,
 } from '../../_lib/types';
@@ -42,10 +43,12 @@ import { ShopCard } from '../../../_components/shop-card';
 import { cartTabHref, isCartNotReady, type CartAddFn, type QuoteAddFn } from '../../../cart/_lib/cart-ui';
 import { INCOTERM_CARDS, buildBuyerGuideSections, type IncotermCode } from './product-content';
 import { DRAFT_KEY, PATH_META, type StoredDraft } from './request-path-drawers';
+import { PRIVATE_META } from './private-dropship-drawer';
 import { SimilarProducts } from './similar-products';
 import './product-page-v2.css';
 
 const RequestPathDrawers = dynamic(() => import('./request-path-drawers').then((m) => m.RequestPathDrawers));
+const PrivateDropshipDrawer = dynamic(() => import('./private-dropship-drawer').then((m) => m.PrivateDropshipDrawer));
 
 export type ProductPageViewProps = {
   product: ProductPageVM;
@@ -53,6 +56,8 @@ export type ProductPageViewProps = {
   submitRfq?: SubmitRfqFn;
   submitSample?: SubmitSampleFn;
   submitDropship?: SubmitDropshipFn;
+  /** 298: only passed on the signed-in Shop page; the option shows only when actor.privateDropship is true */
+  submitPrivatePool?: SubmitPrivatePoolFn;
   addToCart?: AddToCartFn;
   quoteAdd?: QuoteAddFn;
   cartAdd?: CartAddFn;
@@ -86,6 +91,7 @@ export function ProductPageView({
   submitRfq,
   submitSample,
   submitDropship,
+  submitPrivatePool,
   addToCart,
   quoteAdd,
   loadSimilar,
@@ -99,6 +105,9 @@ export function ProductPageView({
   const [qty, setQty] = useState(String(initialQuantity ?? p.moq));
   const [openPath, setOpenPath] = useState<RequestPathKind | null>(openPathInitial ?? (openQuote ? 'rfq' : null));
   const [restoredDraft, setRestoredDraft] = useState<StoredDraft | null>(null);
+  const [privateOpen, setPrivateOpen] = useState(false);
+  // approved dropship merchants only: for everyone else the option is absent (not disabled)
+  const showPrivate = Boolean(actor.signedIn && actor.privateDropship && (submitPrivatePool || demo));
   const [videoOpen, setVideoOpen] = useState(false);
   const [mobileAccordion, setMobileAccordion] = useState<string>('details');
   const [openFaqs, setOpenFaqs] = useState<Record<number, boolean>>({ 0: true, 1: true });
@@ -346,7 +355,7 @@ export function ProductPageView({
 
   const shippingPanel = (
     <div className="min-h-[320px] rounded-[16px] border border-[#DCE4EF] bg-white p-5 md:p-6">
-      <h3 className="m-0 text-[18px] font-semibold text-[#1A174A]">Export packing, Incoterms & customs duties</h3>
+      <h3 className="m-0 text-[18px] font-semibold text-[#1A174A]">Export packing, Incoterms & customs</h3>
       <dl className="m-0 mt-3 divide-y divide-[#DCE4EF] text-[14px]">
         {[
           ['Ships from', p.shipsFrom],
@@ -759,7 +768,7 @@ export function ProductPageView({
                 <h2 id="request-paths-h" className="m-0 text-[18px] font-semibold text-[#1A174A]">
                   Choose how you want to order
                 </h2>
-                <span className="pp-micro text-[#5A6475]">5 paths</span>
+                <span className="pp-micro text-[#5A6475]">{showPrivate ? 6 : 5} paths</span>
               </div>
 
               <div className="flex flex-col gap-2.5">
@@ -767,40 +776,64 @@ export function ProductPageView({
                   const m = PATH_META[kind];
                   const isRfq = kind === 'rfq';
                   return (
-                    <button
-                      key={kind}
-                      type="button"
-                      onClick={() => setOpenPath(kind)}
-                      data-testid={isRfq ? 'request-quote' : `path-card-${kind}`}
-                      style={{
-                        borderColor: isRfq ? m.ink : m.border,
-                        backgroundColor: isRfq ? m.tint : '#FFFFFF',
-                        borderLeftWidth: '5px',
-                        borderLeftColor: m.ink,
-                      }}
-                      className="group flex min-h-[60px] w-full items-center gap-3 rounded-[16px] border px-3.5 py-2.5 text-left transition-shadow hover:shadow-sm"
-                    >
-                      <span
-                        aria-hidden="true"
-                        style={{ backgroundColor: m.ink }}
-                        className="grid size-10 shrink-0 place-items-center rounded-[10px] text-white"
+                    <Fragment key={kind}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenPath(kind)}
+                        data-testid={isRfq ? 'request-quote' : `path-card-${kind}`}
+                        style={{
+                          borderColor: isRfq ? m.ink : m.border,
+                          backgroundColor: isRfq ? m.tint : '#FFFFFF',
+                          borderLeftWidth: '5px',
+                          borderLeftColor: m.ink,
+                        }}
+                        className="group flex min-h-[60px] w-full items-center gap-3 rounded-[16px] border px-3.5 py-2.5 text-left transition-shadow hover:shadow-sm"
                       >
-                        <Icon icon={m.icon} size="sm" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="pp-heading text-[15px] font-semibold text-[#1A174A]">{m.title}</span>
-                          <span
-                            style={{ color: m.ink, backgroundColor: isRfq ? '#FFFFFF' : m.tint }}
-                            className="rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
-                          >
-                            {PATH_HINTS[kind]}
-                          </span>
+                        <span
+                          aria-hidden="true"
+                          style={{ backgroundColor: m.ink }}
+                          className="grid size-10 shrink-0 place-items-center rounded-[10px] text-white"
+                        >
+                          <Icon icon={m.icon} size="sm" />
                         </span>
-                        <span className="mt-0.5 block text-[12px] text-[#5A6475]">{m.promise}</span>
-                      </span>
-                      <Icon icon={ChevronRight} size="sm" className="shrink-0 text-[#5A6475] transition-transform group-hover:translate-x-0.5" />
-                    </button>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="pp-heading text-[15px] font-semibold text-[#1A174A]">{m.title}</span>
+                            <span
+                              style={{ color: m.ink, backgroundColor: isRfq ? '#FFFFFF' : m.tint }}
+                              className="rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
+                            >
+                              {PATH_HINTS[kind]}
+                            </span>
+                          </span>
+                          <span className="mt-0.5 block text-[12px] text-[#5A6475]">{m.promise}</span>
+                        </span>
+                        <Icon icon={ChevronRight} size="sm" className="shrink-0 text-[#5A6475] transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                      {isRfq && showPrivate ? (
+                        <button
+                          type="button"
+                          onClick={() => setPrivateOpen(true)}
+                          data-testid="request-private-dropship"
+                          style={{ borderColor: PRIVATE_META.border, backgroundColor: '#FFFFFF', borderLeftWidth: '5px', borderLeftColor: PRIVATE_META.ink }}
+                          className="group flex min-h-[60px] w-full items-center gap-3 rounded-[16px] border px-3.5 py-2.5 text-left transition-shadow hover:shadow-sm"
+                        >
+                          <span aria-hidden="true" style={{ backgroundColor: PRIVATE_META.ink }} className="grid size-10 shrink-0 place-items-center rounded-[10px] text-white">
+                            <Icon icon={PRIVATE_META.icon} size="sm" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="pp-heading text-[15px] font-semibold text-[#1A174A]">{PRIVATE_META.title}</span>
+                              <span style={{ color: PRIVATE_META.ink, backgroundColor: PRIVATE_META.tint }} className="rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold">
+                                {PRIVATE_META.hint}
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block text-[12px] text-[#5A6475]">{PRIVATE_META.promise}</span>
+                          </span>
+                          <Icon icon={ChevronRight} size="sm" className="shrink-0 text-[#5A6475] transition-transform group-hover:translate-x-0.5" />
+                        </button>
+                      ) : null}
+                    </Fragment>
                   );
                 })}
               </div>
@@ -1218,6 +1251,18 @@ export function ProductPageView({
             </div>
           </div>
         </div>
+      ) : null}
+
+      {showPrivate && privateOpen ? (
+        <PrivateDropshipDrawer
+          open
+          onClose={() => setPrivateOpen(false)}
+          product={p}
+          defaultQty={quantity}
+          defaultMarket={actor.country}
+          submit={submitPrivatePool}
+          demo={demo}
+        />
       ) : null}
 
       {/* Unified 5-path interactive request drawers (dynamically loaded on open) */}

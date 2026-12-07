@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { QuoteReadinessNotice } from '@/components/backoffice/quote-readiness-notice';
 import { notFound } from 'next/navigation';
 import { requireDropshipStaff } from '@/lib/dropship-staff';
 import { dropshipSettings } from '@/lib/dropship';
@@ -6,7 +7,6 @@ import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { withHiddenColumns } from '@/components/backoffice/hidden-columns';
 import {
   DropshipProductForm,
-  type DutyEntryHint,
   type InitialProductData,
   type ProductHistoryItem,
   type RateCardHint,
@@ -79,7 +79,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     wsRes,
     rateCardsRes,
     feeVerRes,
-    dutyVerRes,
     orgsRes,
     chkRes,
   ] = await Promise.all([
@@ -87,7 +86,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     sb
       .from('dropship_products')
       .select(
-        'id, model_no, title, description, category, images, flagged_images, specs, weight_g, dimensions_cm, min_order_qty, product_price_cents, source_type, fulfilment_type, visible_to_org_id, origin_country, status, needs_review, needs_review_reason, import_job_id, created_at',
+        'id, model_no, title, description, category, images, flagged_images, specs, weight_g, dimensions_cm, min_order_qty, product_price_cents, source_type, fulfilment_type, self_collect_enabled, offers_delivery, visible_to_org_id, origin_country, status, needs_review, needs_review_reason, import_job_id, created_at',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -99,7 +98,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     sb
       .from('dropship_routes')
       .select(
-        'id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_duties_cents, est_days_min, est_days_max, is_active',
+        'id, destination_country, shipping_method, incoterm, landed_price_cents, est_shipping_cents, est_days_min, est_days_max, is_active',
       )
       .eq('product_id', id)
       .order('destination_country', { ascending: true })
@@ -132,12 +131,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       .limit(1)
       .maybeSingle(),
     sb
-      .from('duty_rate_versions')
-      .select('id')
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle(),
-    sb
       .from('company_services')
       .select('org_id')
       .eq('service', 'dropship')
@@ -156,7 +149,7 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     : (routesRes.data ?? []).map((r) => ({ ...r, carrier: null as string | null }));
   const itemIds = [...new Set(varRows.map((v) => String(v.item_id)).filter(Boolean))];
 
-  const [itemsRes, dutyEntriesRes, importJobRes] = await Promise.all([
+  const [itemsRes, importJobRes] = await Promise.all([
     itemIds.length
       ? sb
           .from('item_master')
@@ -164,12 +157,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
             'id, hs_code, hs_verified, origin_country, weight_g, box_l_cm, box_w_cm, box_h_cm, has_battery, has_liquid, has_magnet, has_powder, is_fragile',
           )
           .in('id', itemIds)
-      : Promise.resolve({ data: [] }),
-    dutyVerRes.data?.id
-      ? sb
-          .from('duty_rate_entries')
-          .select('country, hs_prefix, duty_bp, tax_bp, de_minimis_cents, de_minimis_applies_to')
-          .eq('version_id', dutyVerRes.data.id)
       : Promise.resolve({ data: [] }),
     staff.canSeeCosts && p.import_job_id
       ? sb
@@ -191,6 +178,8 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
 
   // Fetch audit_log history via admin client, stripping any internal details for !canSeeCosts
   const admin = createAdminClient();
+  // Sourcing images copied onto this product and their brand-review state (migration 292)
+  const { data: imageCopies } = await admin.from('dropship_image_copies').select('public_url, needs_brand_review').eq('product_id', id).is('removed_at', null);
   const { data: auditRows } = await admin
     .from('audit_log')
     .select('id, action, actor_id, details, created_at')
@@ -280,15 +269,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     allows_powder: Boolean(rc.allows_powder),
   }));
 
-  const dutyEntries: DutyEntryHint[] = (dutyEntriesRes.data ?? []).map((de) => ({
-    country: String(de.country).trim(),
-    hs_prefix: de.hs_prefix ? String(de.hs_prefix) : null,
-    duty_bp: Number(de.duty_bp ?? 0),
-    tax_bp: Number(de.tax_bp ?? 0),
-    de_minimis_cents: Number(de.de_minimis_cents ?? 0),
-    de_minimis_applies_to: String(de.de_minimis_applies_to ?? 'duty'),
-  }));
-
   const processingFeeCents = feeVerRes.data
     ? Number(feeVerRes.data.pick_pack_first_cents) + Number(feeVerRes.data.packaging_cents)
     : null;
@@ -334,6 +314,8 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     fulfilment_type:
       (p.fulfilment_type as 'fast_ship' | 'extended_catalog') ??
       (p.source_type === 'own_warehouse' ? 'fast_ship' : 'extended_catalog'),
+    self_collect_enabled: Boolean(p.self_collect_enabled),
+    offers_delivery: p.offers_delivery !== false,
     default_supplier_product_id: defaultSpId,
     visible_to_org_id: p.visible_to_org_id ? String(p.visible_to_org_id) : '',
     origin_country: primaryIm?.origin_country
@@ -343,6 +325,11 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
         : '',
     hs_code: primaryIm?.hs_code ? String(primaryIm.hs_code) : '',
     hs_verified: Boolean(primaryIm?.hs_verified),
+    // Support (!canSeeCosts) never receives the Sourcing SKU (white-label): it is stripped before it reaches the page data
+    hs_attestation: await (async () => {
+      const a = ((await sb.rpc('ds_hs_attestation_for_product', { p_product: id })).data ?? null) as InitialProductData['hs_attestation'];
+      return a && !staff.canSeeCosts ? { ...a, source_sku: null } : a;
+    })(),
     has_battery: Boolean(primaryIm?.has_battery),
     has_liquid: Boolean(primaryIm?.has_liquid),
     has_magnet: Boolean(primaryIm?.has_magnet),
@@ -381,7 +368,6 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       incoterm: (r.incoterm === 'DAP' ? 'DAP' : 'DDP') as 'DDP' | 'DAP',
       landed_price_cents: Number(r.landed_price_cents ?? 0),
       est_shipping_cents: staff.canSeeCosts ? Number(r.est_shipping_cents ?? 0) : 0,
-      est_duties_cents: staff.canSeeCosts ? Number(r.est_duties_cents ?? 0) : 0,
       est_days_min: Number(r.est_days_min ?? 3),
       est_days_max: Number(r.est_days_max ?? 7),
       carrier: staff.canSeeCosts && r.carrier ? String(r.carrier) : '',
@@ -393,9 +379,12 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     })),
     checklist: (chkRes.data as PublishChecklistResult | null) ?? undefined,
     history,
+    image_reviews: (imageCopies ?? []).map((c) => ({ url: String(c.public_url), needs_brand_review: Boolean(c.needs_brand_review) })),
   };
 
   return (
+    <>
+    <QuoteReadinessNotice productStatus={initial.status} />
     <DropshipProductForm
       initial={initial}
       supplierProducts={supplierProducts}
@@ -403,12 +392,12 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       supportedCountries={cfg.supportedCountries}
       dropshipOrgs={dropshipOrgs}
       rateCards={rateCards}
-      dutyEntries={dutyEntries}
       processingFeeCents={processingFeeCents}
       canEdit={staff.canEdit}
       canSeeCosts={staff.canSeeCosts}
       minMarginBp={cfg.minMarginBp}
       categoryMinMarginBp={cfg.categoryMinMarginBp}
     />
+    </>
   );
 }

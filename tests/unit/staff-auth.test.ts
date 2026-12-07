@@ -29,8 +29,8 @@ describe('workspacesFor', () => {
     expect(workspacesFor(sess(['content_editor'], ['content:edit']))).toEqual([]);
   });
   it('maps a path to its workspace (longest prefix)', () => {
-    // W7: the Shipping workspace opens Warehouse OS › B2B shipments (the legacy /office/shipping screen is gone)
-    expect(workspaceForPath('/office/warehouse/b2b-shipments')?.key).toBe('shipping');
+    // W7: the Shipping workspace opens B2B shipments (Shipping department since the department-homes move; the legacy /office/shipping screen is gone)
+    expect(workspaceForPath('/office/shipping/b2b-shipments')?.key).toBe('shipping');
     expect(workspaceForPath('/office/kyc')?.key).toBe('office');
     expect(workspaceForPath('/admin/finance')?.key).toBe('finance');
     expect(workspaceForPath('/admin/staff')?.key).toBe('admin');

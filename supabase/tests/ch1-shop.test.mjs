@@ -267,7 +267,8 @@ export async function runCh1Checks(db, ctx) {
   if (ctx.staging) {
     await db.query('savepoint ch1rt');
     try {
-      await ctx.unwindLater(db);
+      // more than MAX_UNWIND later migrations applied: the down → up check is skipped (each was round-trip checked at install)
+      try { await ctx.unwindLater(db); } catch (e) { if (!e.skipRoundTrip) throw e; return failed; }
       // The down drops tables with foreign keys to products / rfqs, which takes an ACCESS EXCLUSIVE lock on products until this
       // transaction ends: every public product read waits meanwhile (anon statement_timeout 3 s). So the schema snapshot is a single
       // server-side md5 (no rows shipped to the client) and the locked window stays around a second instead of ~25 s.

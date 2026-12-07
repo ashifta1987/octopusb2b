@@ -19,7 +19,7 @@ import {
  *  · Import list & selling countries
  *  · Landed cost calculator server quote (single parcel vs separate orders)
  *  · Free Dropship product requests (real RFQ codes, EXIF-stripped reference images, accept/decline landed quote)
- *  · Sample orders (store_orders kind = 'sample', 1–3 qty, refuses DDP with missing duty, pure wallet cash debit)
+ *  · Sample orders (store_orders kind = 'sample', 1–3 qty, pure wallet cash debit)
  */
 
 /** Parse a US$ string ("29.99", "$29.99", "29") into integer cents without floating-point arithmetic. */

@@ -26,7 +26,7 @@ export function ShipmentCreator({
   inspectionStatus,
   priceTrial,
   createShipment,
-  backHref = '/office/warehouse/b2b-shipments',
+  backHref = '/office/shipping/b2b-shipments',
 }: {
   orderId: string;
   orderCode: string;

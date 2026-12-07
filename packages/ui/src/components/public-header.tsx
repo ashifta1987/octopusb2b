@@ -30,6 +30,12 @@ export type PublicHeaderProps = {
   navLabel?: string;
   /** Test ids for the Services mega menu. */
   megaMenuTestIds?: { trigger?: string; panel?: string };
+  /**
+   * Layout variant (breakpoints and logo only; colours and type come from the scoped tokens).
+   * 'default' = today's header: nav and Continue with Google from a 1080px container, logo mark.
+   * 'site' = public site v2: Continue with Google from 760px, nav from 1060px, full logo lockup 42px (36px below 760px).
+   */
+  variant?: 'default' | 'site';
   className?: string;
 };
 
@@ -63,9 +69,16 @@ export function PublicHeader({
   sticky = true,
   navLabel = 'Main',
   megaMenuTestIds,
+  variant = 'default',
   className,
 }: PublicHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Container-query thresholds can't read CSS variables, so each variant spells out its classes (Tailwind needs literals).
+  const site = variant === 'site';
+  const navShow = site ? '@min-[1060px]:block' : '@min-[1080px]:block';
+  const wideFlex = site ? '@min-[1060px]:flex' : '@min-[1080px]:flex';
+  const wideHide = site ? '@min-[1060px]:hidden' : '@min-[1080px]:hidden';
+  const ctaShow = site ? '@min-[760px]:inline-flex' : '@min-[1080px]:inline-flex';
   // Part 4.6: the introduction site opens the Shop in its named tab (target="octopus-shop", no rel=noopener; phones: same tab)
   const google = onContinueWithGoogle ? (
     <button type="button" onClick={onContinueWithGoogle} data-cta="google" className={buttonClass('primary')}>
@@ -94,13 +107,27 @@ export function PublicHeader({
   return (
     <header className={cx(sticky ? 'sticky top-0 z-(--z-sticky)' : 'relative', '@container border-b border-ods-line bg-ods-surface text-ods-text', className)}>
       <div className="mx-auto flex min-h-[calc(var(--ods-control-h)+24px)] max-w-ods-content items-center gap-3 px-ods-pad-page">
-        <span className="contents @max-[479px]:hidden">
-          <Logo variant="mark" area="public" signedIn={!!user} />
-        </span>
-        <span className="contents @min-[480px]:hidden">
-          <Logo variant="mark" area="public" signedIn={!!user} height={24} />
-        </span>
-        <nav aria-label={navLabel} className="ms-4 hidden flex-1 @min-[1080px]:block">
+        {site ? (
+          <>
+            {/* one logo only: the full colour lockup with the tagline, 42px (36px on phones) */}
+            <span className="contents @max-[759px]:hidden">
+              <Logo variant="full" area="public" signedIn={!!user} height={42} priority />
+            </span>
+            <span className="contents @min-[760px]:hidden">
+              <Logo variant="full" area="public" signedIn={!!user} height={36} priority />
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="contents @max-[479px]:hidden">
+              <Logo variant="mark" area="public" signedIn={!!user} />
+            </span>
+            <span className="contents @min-[480px]:hidden">
+              <Logo variant="mark" area="public" signedIn={!!user} height={24} />
+            </span>
+          </>
+        )}
+        <nav aria-label={navLabel} className={cx('ms-4 hidden flex-1', navShow)}>
           <ul className="flex items-center gap-1">
             <li>
               <MegaMenu label="Services" panelLabel="Services" columns={services.columns} promo={services.promo} testIds={megaMenuTestIds} />
@@ -116,7 +143,7 @@ export function PublicHeader({
         </nav>
         <div className="ms-auto flex items-center gap-2">
           {user ? (
-            <p data-testid="signed-in-as" className="hidden items-center gap-2 text-ods-label text-ods-slate @min-[1080px]:flex">
+            <p data-testid="signed-in-as" className={cx('hidden items-center gap-2 text-ods-label text-ods-slate', wideFlex)}>
               <span>
                 Signed in as <strong className="font-semibold text-ods-navy">{user.name}</strong>
               </span>
@@ -128,16 +155,16 @@ export function PublicHeader({
               <Link href={signInHref} className={cx(buttonClass('ghost'), 'px-3')}>
                 Sign in
               </Link>
-              <span className="hidden @min-[1080px]:inline-flex">{google}</span>
+              <span className={cx('hidden', ctaShow)}>{google}</span>
             </>
           )}
-          {user ? <span className="@min-[1080px]:hidden">{shopLink(true)}</span> : null}
+          {user ? <span className={wideHide}>{shopLink(true)}</span> : null}
           <button
             type="button"
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
-            className={cx(buttonClass('secondary'), 'px-3 @min-[1080px]:hidden')}
+            className={cx(buttonClass('secondary'), 'px-3', wideHide)}
           >
             <Icon icon={Menu} />
             <span className="sr-only @min-[480px]:not-sr-only">Menu</span>

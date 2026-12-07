@@ -88,10 +88,15 @@ export function StaffShellSwitcher({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  // Warehouse OS (W0): its own staff shell and left menu
-  if (pathname === '/office/warehouse' || pathname?.startsWith('/office/warehouse/')) {
+  // Warehouse OS (W0): its own staff shell and left menu; the Shipping department (/office/shipping/*) uses the same
+  // shell with its own menu (its screens came from Warehouse OS and Dropshipping)
+  const shipping = pathname === '/office/shipping' || pathname?.startsWith('/office/shipping/');
+  if (shipping || pathname === '/office/warehouse' || pathname?.startsWith('/office/warehouse/')) {
     return (
-      <WarehouseStaffShell userName={userName} initials={initials} unreadCount={unreadCount} isStaging={isStaging} isAdmin={isAdmin} warehouseMember={isAdmin || warehouseMember}>
+      <WarehouseStaffShell
+        userName={userName} initials={initials} unreadCount={unreadCount} isStaging={isStaging} isAdmin={isAdmin} warehouseMember={isAdmin || warehouseMember}
+        department={shipping ? 'shipping' : 'warehouse'} dropshipMenu={v2ShellEnabled} canSeeRates={canSeeRates} canSeeFeesDuty={canSeeFeesDuty} canSeeDropshipItems={canSeeDropshipItems}
+      >
         {children}
       </WarehouseStaffShell>
     );

@@ -40,6 +40,7 @@ const MERCHANT_GROUPS: MerchantNavGroup[] = [
         feature: 'import_list',
       },
       { href: '/account/dropship/orders', label: 'Orders', icon: 'cart', feature: 'orders' },
+      { href: '/account/dropship/private-stock', label: 'Private stock', icon: 'package', feature: 'orders' },
     ],
   },
   {

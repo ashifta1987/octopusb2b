@@ -34,6 +34,7 @@ import {
   raiseOrderDefect,
 } from '../actions';
 import { customerCarrierLabel } from '@/lib/carrier-label';
+import { customerTrackingEvents } from '@/lib/tracking/customer-events';
 
 export const metadata = { title: 'Order' };
 
@@ -54,7 +55,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
   const [{ data: docs }, { data: events }, { data: shipments }, { data: list }, { data: pi }, { data: divRow }, { data: holdRow }, { data: resRow }, { data: providerRows }, { data: creditData }, settings, funds, content] = await Promise.all([
     sb.from('documents').select('id, doc_type, number, amount_cents, currency, status, created_at').eq('order_id', id).order('created_at'),
     sb.from('order_events').select('id, kind, title, body, created_at').eq('order_id', id).order('created_at', { ascending: false }),
-    sb.from('shipments').select('id, code, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at').eq('order_id', id).order('created_at', { ascending: false }),
+    sb.from('shipments').select('id, code, order_id, store_order_id, service_code, tracking_no, status, weight_kg, parcels, eta, last_event_at, created_at, bl_type, bl_number, bl_consignee, bl_release_state, bl_released_at').eq('order_id', id).order('created_at', { ascending: false }),
     sb.from('orders').select('id, code, title, quantity, status, updated_at').eq('org_id', o.org_id).order('updated_at', { ascending: false }).limit(12),
     sb.from('proforma_invoices').select('number').eq('order_id', id).maybeSingle(),
     o.division_id ? sb.from('divisions').select('code').eq('id', o.division_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -115,10 +116,8 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
     available_cents: 0,
     net_days: 30,
   };
-  const shipIds = (shipments ?? []).map((x) => x.id as string);
-  const { data: tracking } = shipIds.length
-    ? await sb.from('tracking_events').select('id, status, description, location, occurred_at').in('shipment_id', shipIds).order('occurred_at', { ascending: false })
-    : { data: [] as { id: string; status: string; description: string | null; location: string | null; occurred_at: string }[] };
+  // Safe wording by default; B2B freight shipments keep the carrier's scan text (documented exception, lib/tracking/customer-events)
+  const { events: tracking } = await customerTrackingEvents(sb, (shipments ?? []).map((x) => ({ id: x.id as string, order_id: x.order_id as string | null, store_order_id: x.store_order_id as string | null })), { allowB2bCarrierDetail: true });
   const factory = (await orderFactoryMap([o.id as string])).get(o.id as string);
 
   const money = {

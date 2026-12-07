@@ -9,6 +9,7 @@ import { confirmLabelAction, createLabelAction, logLabelPrintAction, voidLabelAc
 import { fmtWh } from '@/lib/warehouse-inbound';
 import { DG_LABEL } from '@/lib/warehouse-orders';
 import { CARRIER_LABEL, SCAN_RESULT_LABEL, SHIPMENT_STATUS, grams, type DispatchBoard, type DispatchOrder, type DispatchParcel } from '@/lib/warehouse-w4';
+import { COLLECTION_BADGE, COLLECTION_NO_LABEL_REASON } from '@/lib/warehouse-collections';
 import { InlineNotice } from '../../_components/sales-bits';
 import { Freight } from './freight-screen';
 import { Handover } from './handover-screen';
@@ -23,7 +24,7 @@ export const PRINT_CSS = `
   .wh-print-on { position: absolute; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; }
 }`;
 
-function ParcelRow({ o, p, url, canLabel, canVoid, pending, run }: {
+function ParcelRow({ o, p, url, canLabel, canVoid, pending, run, collection }: {
   o: DispatchOrder;
   p: DispatchParcel;
   url?: string;
@@ -31,6 +32,7 @@ function ParcelRow({ o, p, url, canLabel, canVoid, pending, run }: {
   canVoid: boolean;
   pending: boolean;
   run: ReturnType<typeof useRun>['run'];
+  collection: boolean;
 }) {
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState('');
@@ -96,6 +98,10 @@ function ParcelRow({ o, p, url, canLabel, canVoid, pending, run }: {
           ) : null}
           {l.rule_reason ? <span className="basis-full text-ods-small text-ods-slate">Why this service: {l.rule_reason}</span> : null}
         </>
+      ) : collection ? (
+        <Button size="sm" disabled disabledReason={COLLECTION_NO_LABEL_REASON} data-testid={`wh-label-make-${id}`}>
+          Make label<span className="sr-only"> for {o.code} parcel {p.seq}</span>
+        </Button>
       ) : canLabel ? (
         <Button size="sm" disabled={pending} data-testid={`wh-label-make-${id}`} onClick={() => run(() => createLabelAction(p.id))}>
           Make label<span className="sr-only"> for {o.code} parcel {p.seq}</span>
@@ -107,13 +113,14 @@ function ParcelRow({ o, p, url, canLabel, canVoid, pending, run }: {
   );
 }
 
-function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run }: {
+function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run, collection }: {
   o: DispatchOrder;
   labelUrls: Record<string, string>;
   canLabel: boolean;
   canVoid: boolean;
   pending: boolean;
   run: ReturnType<typeof useRun>['run'];
+  collection: boolean;
 }) {
   return (
     <li className="flex flex-col gap-2 rounded-ods-card border border-ods-line bg-ods-canvas p-4" data-testid={`wh-dispatch-order-${o.code}`}>
@@ -128,7 +135,11 @@ function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run }: {
         <WhStatus tone={o.status === 'labelled' ? 'success' : 'info'}>
           {o.status === 'labelled' ? 'All parcels labelled' : 'Packed'}
         </WhStatus>
+        {collection ? <WhStatus tone="warning" testId={`wh-collection-badge-${o.code}`}>{COLLECTION_BADGE}</WhStatus> : null}
       </div>
+      {collection ? (
+        <p className="m-0 text-ods-small text-ods-slate">{COLLECTION_NO_LABEL_REASON}</p>
+      ) : null}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {o.parcels.map((p) => (
           <ParcelRow
@@ -140,6 +151,7 @@ function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run }: {
             canVoid={canVoid}
             pending={pending}
             run={run}
+            collection={collection}
           />
         ))}
       </ul>
@@ -147,7 +159,7 @@ function OrderRow({ o, labelUrls, canLabel, canVoid, pending, run }: {
   );
 }
 
-function LabelQueue({ board, labelUrls }: { board: DispatchBoard; labelUrls: Record<string, string> }) {
+function LabelQueue({ board, labelUrls, collections }: { board: DispatchBoard; labelUrls: Record<string, string>; collections: string[] }) {
   const { pending, msg, run } = useRun();
 
   return (
@@ -170,6 +182,7 @@ function LabelQueue({ board, labelUrls }: { board: DispatchBoard; labelUrls: Rec
               canVoid={board.can_void.includes(o.warehouse_code)}
               pending={pending}
               run={run}
+              collection={collections.includes(o.code)}
             />
           ))}
         </ul>
@@ -258,11 +271,13 @@ function LabelCheck({ board }: { board: DispatchBoard }) {
   );
 }
 
-export function DispatchScreen({ board, labelUrls, warehouseNames, cities }: {
+export function DispatchScreen({ board, labelUrls, warehouseNames, cities, collections = [] }: {
   board: DispatchBoard;
   labelUrls: Record<string, string>;
   warehouseNames: Record<string, string>;
   cities: Record<string, string>;
+  /** 296: warehouse order codes collected by the buyer's carrier — no label for these */
+  collections?: string[];
 }) {
   return (
     <div className="grid min-w-0 gap-5">
@@ -276,7 +291,7 @@ export function DispatchScreen({ board, labelUrls, warehouseNames, cities }: {
         </div>
       ) : null}
       <div className="print:hidden flex flex-col gap-5">
-        <LabelQueue board={board} labelUrls={labelUrls} />
+        <LabelQueue board={board} labelUrls={labelUrls} collections={collections} />
         <LabelCheck board={board} />
       </div>
       <Handover board={board} warehouseNames={warehouseNames} />

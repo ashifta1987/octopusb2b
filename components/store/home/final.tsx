@@ -134,7 +134,7 @@ export async function FinalHome() {
             <H2 id="mmb-h">Your brand on proven products.</H2>
             <Lead>Your logo on products from verified suppliers. We produce, check, stock and ship it, in bulk or order by order from your store.</Lead>
             <ul className="mt-5 space-y-3">
-              {[['Verified suppliers only', 'Only products Octopus lists directly.'], ['One account manager', 'One person for artwork, proof, sample and approvals.'], ['Price confirmed before you pay', 'Price, delivery date, duties and shipping in your quote.']].map(([t, b]) => (
+              {[['Verified suppliers only', 'Only products Octopus lists directly.'], ['One account manager', 'One person for artwork, proof, sample and approvals.'], ['Price confirmed before you pay', 'Price, delivery date and shipping in your quote. Duty is included in the shipping price.']].map(([t, b]) => (
                 <li key={t} className="flex gap-3"><span className="mt-1 w-2 h-2 rounded-full bg-coral shrink-0" aria-hidden /><span><b className="text-ink">{t}</b><span className="block text-[14px] text-muted">{b}</span></span></li>
               ))}
             </ul>
@@ -231,7 +231,7 @@ async function DropPreview({ demo, photo }: { demo: boolean; photo: SiteImage })
       const admin = createAdminClient();
       const [{ data: dp }, { data: rates }, { data: mk }] = await Promise.all([
         admin.from('dropship_products').select('unit_cents, weight_g, has_battery, products!inner(title, image_url, status)').eq('enabled', true).eq('products.status', 'live').not('products.image_url', 'is', null).limit(3),
-        admin.from('dropship_rates').select('service, ship_base_cents, ship_per_100g_cents, duty_pct, fee_cents, days_min, days_max').eq('country', 'AE').eq('active', true),
+        admin.from('dropship_rates').select('service, ship_base_cents, ship_per_100g_cents, fee_cents, days_min, days_max').eq('country', 'AE').eq('active', true),
         admin.from('site_settings').select('value').eq('key', 'dropship.markup').maybeSingle(),
       ]);
       const markup = Number(mk?.value) || 2.5;
@@ -239,7 +239,8 @@ async function DropPreview({ demo, photo }: { demo: boolean; photo: SiteImage })
       rows = (dp ?? []).map((d, i) => {
         const r = (rates ?? []).find((x) => x.service === order[i % 3]) ?? (rates ?? [])[0];
         const p = d.products as unknown as { title: string; image_url: string | null };
-        const ship = r ? r.ship_base_cents + Math.ceil(d.weight_g / 100) * r.ship_per_100g_cents + Math.round((d.unit_cents * Number(r.duty_pct)) / 100) : 0;
+        // landed = product + shipping + fee (migration 308: no duty term — the carrier's DDP rate includes duty and import tax)
+        const ship = r ? r.ship_base_cents + Math.ceil(d.weight_g / 100) * r.ship_per_100g_cents : 0;
         const total = d.unit_cents + ship + (r?.fee_cents ?? 0);
         return { title: p.title.split(/,| with /)[0], image_url: p.image_url, total, sugg: Math.ceil((total * markup) / 100) * 100 - 1, service: r?.service ?? 'express', days: r ? `${r.days_min}–${r.days_max} days` : '' };
       });
@@ -372,7 +373,7 @@ function RestOfHome({ blocks, M, pools, poolsOn, turnkey, ready, countries, seco
             <ul className="mt-3 divide-y divide-white/10">
               {['Express', 'Standard', 'Economy'].map((s) => <li key={s} className="flex items-center justify-between py-2.5"><span className="font-semibold">{s}</span><span className="text-on-ink text-[14px]">Delivery days and rate in your quote</span></li>)}
             </ul>
-            <p className="mt-3 text-[13.5px] text-on-ink">Tracking to the door · duties and customs paperwork handled{countries ? ` · ${countries} countries` : ''}</p>
+            <p className="mt-3 text-[13.5px] text-on-ink">Tracking to the door · duty included in the shipping price · customs paperwork handled{countries ? ` · ${countries} countries` : ''}</p>
             <div className="mt-auto pt-5 flex flex-col sm:flex-row gap-3"><Link href="/3pl" className="btn btn-primary min-h-[52px]">Get a 3PL quote <Arrow /></Link><Link href="/3pl" className="btn btn-light min-h-[52px]">Check shipping to my country</Link></div>
           </div>
         </div>

@@ -375,13 +375,6 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
       select 'yunexpress', 'standard', 'GB-U', 'GB Std', 'GB', 400, 50, 100, 30000, 5000, 5, 9, true, true, division_id_of('3PL') where not exists (select 1 from shipping_rate_cards where country = 'GB' and method = 'standard' and active)`);
     await db.query(`insert into fee_versions (version, pick_pack_first_cents, pick_pack_extra_cents, packaging_cents, storage_per_cbm_day_cents, return_handling_cents, insurance_bp, status, effective_from, proposed_by, approved_by, division_id, weigh_tolerance_g, weigh_tolerance_pct, dispute_window_days)
       select coalesce(max(version), 0) + 1, 120, 40, 0, 0, 300, 0, 'active', now() - interval '1 day', $1, $2, division_id_of('3PL'), 50, 10, 7 from fee_versions where not exists (select 1 from fee_versions where status = 'active')`, [adminUid, finUid]);
-    const existingDrv = await one(`select id from duty_rate_versions where status = 'active' limit 1`);
-    if (!existingDrv) {
-      const drv = await one(`insert into duty_rate_versions (version, effective_from, status, submitted_by, activated_by)
-        select coalesce(max(version), 0) + 1, now() - interval '1 day', 'draft', $1, $2 from duty_rate_versions returning id`, [adminUid, finUid]);
-      await db.query(`insert into duty_rate_entries (version_id, country, hs_prefix, duty_bp, tax_bp, de_minimis_cents, source, status) values ($1, 'AE', '7323', 500, 500, 0, 'UAE customs tariff test', 'confirmed') on conflict do nothing`, [drv.id]);
-      await db.query(`update duty_rate_versions set status = 'active' where id = $1`, [drv.id]);
-    }
     dv = vNew;
   }
   await db.query(`insert into dropship_routes (product_id, destination_country, shipping_method, incoterm, landed_price_cents, est_days_min, est_days_max, is_active) select v.product_id, 'GB', 'standard', 'DAP', 2500, 6, 10, true from dropship_variants v where v.id = $1 on conflict (product_id, destination_country, shipping_method) do nothing`, [dv.id]);

@@ -125,9 +125,9 @@ test.afterAll(async () => {
 
 test('W4 carriers: sandbox account + service, rules proposed by one admin and approved by another', async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await staffLogin(page, whAdmin!, '/office/warehouse/carriers');
-  await page.goto('/office/warehouse/carriers');
-  await expect(page.getByTestId('warehouse-sidebar').getByRole('link', { name: 'Carriers and rules' })).toHaveAttribute('aria-current', 'page');
+  await staffLogin(page, whAdmin!, '/office/shipping/carriers');
+  await page.goto('/office/shipping/carriers');
+  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'Carriers and rules' })).toHaveAttribute('aria-current', 'page');
   const form = page.getByTestId('wh-account-form-FS-01');
   await form.getByLabel('Carrier').selectOption('4px');
   await form.getByLabel('Account name').fill(ACC);
@@ -167,8 +167,8 @@ test('W4 carriers: sandbox account + service, rules proposed by one admin and ap
   const p2 = await ctx.newPage();
   try {
     await p2.setViewportSize({ width: 1280, height: 1000 });
-    await staffLogin(p2, admin!, '/office/warehouse/carriers');
-    await p2.goto('/office/warehouse/carriers');
+    await staffLogin(p2, admin!, '/office/shipping/carriers');
+    await p2.goto('/office/shipping/carriers');
     await p2.getByTestId('wh-rules-approve-FS-01').click();
     await expect(p2.getByTestId('wh-rules-decide-msg-FS-01')).toContainText('approved');
     await p2.reload();
@@ -185,9 +185,9 @@ test('W4 carriers: sandbox account + service, rules proposed by one admin and ap
 test('W4 label with the sandbox adapter, label check refuses a wrong label then confirms the right one', async ({ page }) => {
   test.skip(!orderCode, 'no order');
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await staffLogin(page, packer!, '/office/warehouse/dispatch');
-  await page.goto('/office/warehouse/dispatch');
-  await expect(page.getByTestId('warehouse-sidebar').getByRole('link', { name: 'Dispatch and freight' })).toHaveAttribute('aria-current', 'page');
+  await staffLogin(page, packer!, '/office/shipping/dispatch');
+  await page.goto('/office/shipping/dispatch');
+  await expect(page.getByTestId('shipping-sidebar').getByRole('link', { name: 'Dispatch and freight' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId(`wh-dispatch-order-${orderCode}`)).toBeVisible();
   await page.getByTestId(`wh-label-make-${orderCode}-1`).click();
   await expect(page.getByTestId('wh-label-msg')).toContainText(`SANDBOX label SBXPX`);
@@ -219,8 +219,8 @@ test('W4 label with the sandbox adapter, label check refuses a wrong label then 
 test('W4 hand-over batch with manifest ships the order', async ({ page }) => {
   test.skip(!tracking, 'no label');
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await staffLogin(page, packer!, '/office/warehouse/dispatch');
-  await page.goto('/office/warehouse/dispatch');
+  await staffLogin(page, packer!, '/office/shipping/dispatch');
+  await page.goto('/office/shipping/dispatch');
   // the option shows " · {warehouse}" when the person works in more than one warehouse
   const accSel = page.getByTestId('wh-handover').getByLabel('Carrier account');
   const accVal = await accSel.locator('option', { hasText: `4PX · ${ACC} (sandbox)` }).first().getAttribute('value');

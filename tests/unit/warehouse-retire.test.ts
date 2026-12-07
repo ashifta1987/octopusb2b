@@ -70,7 +70,7 @@ describe('W7 B2B shipments: who sees what', () => {
 describe('W7 menus', () => {
   const items = OFFICE_NAV.flatMap((s) => s.items.map((i) => `${i.href}|${i.label}|${i.area}`));
 
-  it('back office: Shipping is now B2B shipments in Warehouse OS with the same permission; no legacy /office/shipping link', () => {
+  it('back office: Shipping is now B2B shipments (Shipping department) with the same permission; no legacy /office/shipping link', () => {
     expect(items).toContain(`${B2B_SHIPMENTS_PATH}|B2B shipments|orders`);
     expect(items.some((i) => i.startsWith('/office/shipping|'))).toBe(false);
   });

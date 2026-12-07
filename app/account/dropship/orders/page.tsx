@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { DsLinkButton, DsNotice, DsSkeleton } from '@/components/dropship-ui';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { rpcMessage } from '@/lib/dropship-ds6';
-import { getOrdersPage, type OrdersPageData } from '@/lib/dropship-orders';
+import { getCollectOptions, getOrdersPage, type CollectOptions, type OrdersPageData } from '@/lib/dropship-orders';
 import { COUNTRY_NAMES } from '@/lib/format';
 import { OrdersClient } from './orders-client';
 
@@ -33,9 +33,15 @@ async function Orders() {
     );
   }
   const ds = ctx.services.dropship;
+  // delivery choice for unpaid store orders: "Buyer collects" is offered only where every line may be collected
+  let collect: CollectOptions = { point: null, orders: [] };
+  try {
+    collect = await getCollectOptions(data.rows.filter((r) => r.payment_state === 'unpaid' && r.kind !== 'sample' && !r.cancelled_at).map((r) => r.id));
+  } catch { /* the choice is simply not offered */ }
   return (
     <OrdersClient
       data={data}
+      collect={collect}
       countryNames={COUNTRY_NAMES}
       kycVerified={s.org?.kyc_status === 'verified'}
       paused={data.dropship_status !== 'on' ? { status: data.dropship_status as 'paused' | 'off', reason: (ds?.status_reason as string | null | undefined) ?? null } : null}

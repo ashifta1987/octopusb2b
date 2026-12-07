@@ -20,8 +20,8 @@ export type StaffDropshipNavItem = {
  * - "Product editor" is removed from the staff menu; the editor opens from a product row (/office/dropship/[id] or /office/dropship/new).
  * - "Pack station" (W7) opens the Warehouse OS packing station; "Fulfilment queue" opens Warehouse OS orders (Dropship).
  * - Dropship division staff and company-wide admins see the Dropship items; "Finance: SaaS billing" shows only to company-wide Finance and admins.
- * EA-1 (design v2 staff menu): adds "Shipping rates" and moves "Product requests" up. 3PL & Shipping staff also see Duty,
- * Shipping rates and Fees; Support never sees Shipping rates. "Product editor" stays out of the menu (U1 rule above).
+ * EA-1 (design v2 staff menu): adds "Shipping rates" and moves "Product requests" up. 3PL & Shipping staff also see
+ * Shipping rates and Fees (the Duty page was removed in migration 308); Support never sees Shipping rates. "Product editor" stays out of the menu (U1 rule above).
  * Warehouse OS W7 (D10): "Fulfilment queue" and "Pack station" open Warehouse OS (Dropship orders / packing station) for staff
  * who work in a warehouse, and are hidden for everyone else (the old URLs say where the work moved).
  * Release 4 · Step 10: "Order problems" (claims, returns, re-weighs — the Exceptions of staff/StaffQueue.html for Dropship).
@@ -30,8 +30,6 @@ const STAFF_ITEMS: StaffDropshipNavItem[] = [
   { href: '/office/dropship', label: 'Products', icon: 'package', matchPrefix: '/office/dropship', role: 'dropship' },
   { href: '/office/dropship/import', label: 'Import products', icon: 'upload', matchPrefix: '/office/dropship/import', role: 'dropship_edit' },
   { href: '/office/dropship/requests', label: 'Product requests', icon: 'file', matchPrefix: '/office/dropship/requests', role: 'dropship' },
-  { href: '/office/dropship/compliance', label: 'Duty, tax and customs', icon: 'globe', matchPrefix: '/office/dropship/compliance', role: 'fees_duty' },
-  { href: '/office/dropship/rates', label: 'Shipping rates', icon: 'truck', matchPrefix: '/office/dropship/rates', role: 'rates' },
   { href: '/office/warehouse/orders?source=dropship', label: 'Fulfilment queue', icon: 'list', matchPrefix: '/office/warehouse/orders', role: 'warehouse' },
   { href: '/office/warehouse/pack', label: 'Pack station', icon: 'scale', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
   { href: '/office/dropship/problems', label: 'Order problems', icon: 'flag', matchPrefix: '/office/dropship/problems', role: 'dropship' },
@@ -39,7 +37,6 @@ const STAFF_ITEMS: StaffDropshipNavItem[] = [
   { href: '/office/dropship/suppliers', label: 'Suppliers', icon: 'layers', matchPrefix: '/office/dropship/suppliers', role: 'dropship' },
   { href: '/office/dropship/merchants', label: 'Merchants', icon: 'users', matchPrefix: '/office/dropship/merchants', role: 'dropship' },
   { href: '/office/dropship/partners', label: 'Sales partners', icon: 'send', matchPrefix: '/office/dropship/partners', role: 'dropship' },
-  { href: '/office/dropship/fees', label: 'Fees and plans', icon: 'percent', matchPrefix: '/office/dropship/fees', role: 'fees_duty' },
   { href: '/office/dropship/invoicing', label: 'Invoicing', icon: 'file', matchPrefix: '/office/dropship/invoicing', role: 'dropship' },
   { href: '/office/dropship/docs', label: 'Docs', icon: 'shield', matchPrefix: '/office/dropship/docs', role: 'dropship' },
   { href: '/office/dropship/health', label: 'System health', icon: 'activity', matchPrefix: '/office/dropship/health', role: 'dropship' },
@@ -48,15 +45,12 @@ const STAFF_ITEMS: StaffDropshipNavItem[] = [
 
 const NON_CATALOG_PREFIXES = [
   '/office/dropship/import',
-  '/office/dropship/compliance',
-  '/office/dropship/rates',
   // W7: still listed so the retired /office/dropship/queue|pack URLs never highlight "Products"
   '/office/dropship/queue',
   '/office/dropship/pack',
   '/office/dropship/problems',
   '/office/dropship/merchants',
   '/office/dropship/requests',
-  '/office/dropship/fees',
   '/office/dropship/health',
   '/office/dropship/approvals',
   '/office/dropship/suppliers',

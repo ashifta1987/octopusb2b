@@ -6,6 +6,7 @@ import { withCurrency } from '@/lib/format';
 import { revealTimeout } from '@/lib/password-reveal';
 import { PasswordRevealProvider } from '@/components/password/password-input';
 import { BRAND } from '@/lib/brand';
+import { OG_DEFAULT } from '@/lib/og';
 import './globals.css';
 
 // ADDON-46 fonts (brand guidelines p.7–8): Degular Display (headings) / Degular (text) / Futura (labels). Until the licences arrive:
@@ -23,12 +24,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = withCurrency(block(blocks, 'site.description', 'Source from verified factories in China, put your brand on proven products, dropship to your customers and store stock near your buyers. Paid from your US dollar wallet.'), ctx.currency).slice(0, 200);
   const title = [brand, company?.tagline].filter(Boolean).join(' · ');
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
+    // og:image / twitter:image resolve against the live site so link previews always get an absolute https URL
+    metadataBase: new URL('https://www.hostoctopus.com'),
     title: { default: title, template: `%s · ${brand}` },
     description,
-    // Link previews (WhatsApp, LinkedIn): pages without their own Open Graph tags inherit these.
-    openGraph: { type: 'website', siteName: brand || undefined, title, description, images: [{ url: '/home/sourcing.png', alt: brand }] },
-    twitter: { card: 'summary_large_image', title, description, images: ['/home/sourcing.png'] },
+    // Link previews (WhatsApp, LinkedIn): pages without their own Open Graph image inherit og-home.jpg (lib/og.ts).
+    openGraph: { type: 'website', siteName: brand || undefined, title, description, images: [OG_DEFAULT] },
+    twitter: { card: 'summary_large_image', title, description, images: [OG_DEFAULT] },
     // brand kit: favicon / apple-touch / manifest icons from public/brand
     icons: { icon: [{ url: '/brand/favicon-32.png', sizes: '32x32', type: 'image/png' }], apple: [{ url: '/brand/apple-touch-icon-180.png', sizes: '180x180' }] },
     manifest: '/manifest.webmanifest',

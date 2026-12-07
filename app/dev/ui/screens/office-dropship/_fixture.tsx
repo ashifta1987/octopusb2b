@@ -3,7 +3,6 @@
 import { OfficeFrame } from '@/app/ods/office/_components/office-frame';
 import { ApprovalsScreen } from '@/app/ods/office/dropship/_components/approvals-screen';
 import { CatalogScreen } from '@/app/ods/office/dropship/_components/catalog-screen';
-import { ComplianceScreen } from '@/app/ods/office/dropship/_components/compliance-screen';
 import { DocsScreen } from '@/app/ods/office/dropship/_components/docs-screen';
 import { MovedToWarehouseOds } from '@/app/ods/office/dropship/_components/ds-ods-ui';
 import { FeesScreen } from '@/app/ods/office/dropship/_components/fees-screen';
@@ -24,14 +23,10 @@ import {
   DS_USER,
   SAMPLE_APPROVALS_PAGE,
   SAMPLE_APPROVAL_DETAIL,
-  SAMPLE_COMPLETENESS,
-  SAMPLE_CUSTOMS_POLICIES,
   SAMPLE_DOCS,
   SAMPLE_DS_ORGS,
   SAMPLE_DS_REQUESTS,
   SAMPLE_DS_SUPPLIERS,
-  SAMPLE_DUTY_ENTRIES,
-  SAMPLE_DUTY_VERSIONS,
   SAMPLE_FEE_VERSIONS,
   SAMPLE_INVOICES,
   SAMPLE_MARKUP,
@@ -144,22 +139,6 @@ export function DropshipStaffFixture({ screen, role, empty = false }: {
           canEdit={canEdit}
           canSeeSourcing={!isSupport}
           processingCents={150}
-          fixture
-        />
-      ) : null}
-
-      {screen === 'compliance' ? (
-        <ComplianceScreen
-          versions={empty ? [] : SAMPLE_DUTY_VERSIONS}
-          entries={empty ? [] : SAMPLE_DUTY_ENTRIES}
-          policies={empty ? [] : SAMPLE_CUSTOMS_POLICIES}
-          completeness={empty ? { published: 0, hs_verified: 0, weight_and_box: 0 } : SAMPLE_COMPLETENESS}
-          access={{
-            userId: 'sample-staff',
-            canEdit: perms.isAdmin,
-            canPublish: perms.isAdmin,
-            readOnly: isSupport,
-          }}
           fixture
         />
       ) : null}

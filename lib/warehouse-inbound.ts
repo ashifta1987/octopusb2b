@@ -28,7 +28,7 @@ export const LINE_STATUS: Record<string, [string, Tone]> = {
 export const SOURCE_LABEL: Record<string, string> = { client: 'Client stock', sourcing: 'Octopus B2B stock', make_my_brand: 'Make My Brand stock' };
 
 export type ItemLabel = { sku: string | null; name: string | null; barcode: string | null; owner: 'client' | 'octopus' } | null;
-export type CountPass = { pass: 1 | 2; good: number; damaged: number; by: string | null; by_name: string | null; note?: string | null; at?: string };
+export type CountPass = { pass: 1 | 2; good: number | null; damaged: number | null; by: string | null; by_name: string | null; note?: string | null; at?: string };
 
 export type AsnRow = {
   id: string; code: string; org_id: string | null; org_name: string | null; warehouse_code: string; source: string;
@@ -38,14 +38,16 @@ export type AsnRow = {
 };
 
 export type AsnDetail = {
-  asn: AsnRow & { created_by_name: string | null };
+  asn: AsnRow & { created_by_name: string | null; supplier_ref?: string | null };
   me: string;
   can_receive: boolean;
   can_approve: boolean;
   slot: { id: string; dock: string; starts_at: string; ends_at: string; status: string } | null;
   lines: {
-    id: string; item_id: string; expected: number; good: number | null; damaged: number | null; status: string; item: ItemLabel;
-    counts: CountPass[]; lot: { id: string; code: string; qty: number; status: string } | null;
+    /** expected and the count figures: only for a supervisor, once counting is finished (blind counting, migration 290) */
+    id: string; item_id: string; expected: number | null; figures_visible?: boolean; good: number | null; damaged: number | null; status: string;
+    item: ItemLabel; cartons?: number | null;
+    counts: CountPass[]; lot: { id: string; code: string; qty: number | null; status: string } | null;
   }[];
 };
 

@@ -1,9 +1,9 @@
 'use client';
 
 import { StatusPill } from '@octopus/ui/components/status-pill';
-import { B2bShipments } from '@/app/ods/office/warehouse/b2b-shipments/_components/b2b-shipments';
-import { CreateShipment } from '@/app/ods/office/warehouse/b2b-shipments/_components/create-shipment';
-import { applyShippingAccess, b2bShippingAccess, b2bView } from '@/app/ods/office/warehouse/b2b-shipments/_lib/shipping-core';
+import { B2bShipments } from '@/app/ods/office/shipping/b2b-shipments/_components/b2b-shipments';
+import { CreateShipment } from '@/app/ods/office/shipping/b2b-shipments/_components/create-shipment';
+import { applyShippingAccess, b2bShippingAccess, b2bView } from '@/app/ods/office/shipping/b2b-shipments/_lib/shipping-core';
 import { SalesPageHead } from '@/app/ods/office/_components/sales-bits';
 import { FixtureStates, OfficeScreenFrame } from '../_office-screen-frame';
 import { B2B_FIXTURE_STATES, SAMPLE_READY, SAMPLE_SHIPMENTS, type B2bFixtureState } from './sample-data';
@@ -20,7 +20,7 @@ export function B2bFixture({ state }: { state: B2bFixtureState }) {
   const ddpBlocked = state === 'create-ddp-blocked';
   const actions = a.canSeeCarrier && a.canSeeReadyToShip ? <StatusPill tone="neutral">YunExpress · Sandbox mode</StatusPill> : null;
   return (
-    <OfficeScreenFrame pathname="/office/warehouse/b2b-shipments" role="admin">
+    <OfficeScreenFrame pathname="/office/shipping/b2b-shipments" role="admin">
       <FixtureStates label="Fixture states (sample data)" links={B2B_FIXTURE_STATES.map(([s, text]) => ({ href: `${BASE}?state=${s}`, text, current: s === state }))} />
       <div className="grid min-w-0 gap-3">
         {create ? (

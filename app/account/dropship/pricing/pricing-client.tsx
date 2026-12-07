@@ -105,7 +105,7 @@ export function PricingClient({ data, countryNames }: { data: PricingData; count
         headers={['Landed cost from', 'To', 'Multiplier', 'Fixed amount', '']}
         footer={
           <span className="flex flex-wrap items-center gap-2">
-            <span>Landed cost = product + processing + shipping + duties (if DDP), to your main market:</span>
+            <span>Landed cost = product + processing + shipping, to your main market:</span>
             <select aria-label="Main market" className="ds-input !w-auto !min-h-[36px]" value={market} onChange={(e) => setMarket(e.target.value)} data-testid="main-market">
               {data.markets.length === 0 && <option value="">No selling countries yet</option>}
               {data.markets.map((c) => <option key={c} value={c}>{countryNames[c] ?? c}</option>)}
@@ -173,7 +173,7 @@ export function PricingClient({ data, countryNames }: { data: PricingData; count
             <div className="ds-row"><span className="ds-mut">Rounded</span><span data-testid="preview-price">{storeMoney(preview.price_minor, currency)}</span></div>
             <div className="ds-row"><span className="ds-mut">Compare-at</span><span>{preview.compare_at_minor != null ? storeMoney(preview.compare_at_minor, currency) : 'Not set'}</span></div>
             <div className="ds-row"><span className="ds-mut">Margin</span><span>{preview.below_min ? <DsBadge tone="warn">{`${pct(preview.profit_bp)} · below your minimum`}</DsBadge> : pct(preview.profit_bp)}</span></div>
-            <p className="mt-2 mb-0 text-[12px] text-muted">{`${data.sample.title}, ${optionText(data.sample.options)}, to ${countryNames[data.sample.landed.country] ?? data.sample.landed.country} (${data.sample.landed.incoterm === 'DAP' ? 'buyer pays duties' : 'duties included'}).`}</p>
+            <p className="mt-2 mb-0 text-[12px] text-muted">{`${data.sample.title}, ${optionText(data.sample.options)}, to ${countryNames[data.sample.landed.country] ?? data.sample.landed.country} (${data.sample.landed.incoterm === 'DAP' ? 'buyer pays duties' : 'duty included in the shipping price'}).`}</p>
           </div>
         )}
       </DsCard>

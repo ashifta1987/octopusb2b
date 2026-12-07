@@ -54,7 +54,7 @@ export const SAMPLE_SAVED: (BuyLine | QuoteLine)[] = [
   quote({ id: 's2', title: 'Yoga mat 6 mm', qty: 300, moq: 300, savedForLater: true }),
 ];
 
-export function sampleCart(o: { buy?: BuyLine[]; quote?: QuoteLine[]; saved?: (BuyLine | QuoteLine)[]; notices?: CartNotice[]; canAct?: boolean; verified?: boolean; duty?: number | null } = {}): CartView {
+export function sampleCart(o: { buy?: BuyLine[]; quote?: QuoteLine[]; saved?: (BuyLine | QuoteLine)[]; notices?: CartNotice[]; canAct?: boolean; verified?: boolean } = {}): CartView {
   const b = o.buy ?? SAMPLE_BUY;
   const q = o.quote ?? SAMPLE_QUOTE;
   const sv = o.saved ?? SAMPLE_SAVED;
@@ -78,7 +78,6 @@ export function sampleCart(o: { buy?: BuyLine[]; quote?: QuoteLine[]; saved?: (B
       quoteCount: q.length,
       savedCount: sv.length,
       headerCount: b.length + q.length + sv.length, // all lines, as summarise() in cart-logic
-      dutyEstimate: o.duty === undefined ? { minor: 9000 } : o.duty == null ? null : { minor: o.duty },
     },
     notices: o.notices ?? [],
   };
@@ -102,4 +101,4 @@ export function belowMoq(): CartView {
   return sampleCart({ quote: [SAMPLE_QUOTE[0], quote({ id: 'q2b', title: 'Bamboo storage box', qty: 300, moq: 500, poolHref: '/shop/pools/POOL-0051' }), SAMPLE_QUOTE[2]] });
 }
 
-export const EMPTY_CART = sampleCart({ buy: [], quote: [], saved: [], duty: null });
+export const EMPTY_CART = sampleCart({ buy: [], quote: [], saved: [] });
