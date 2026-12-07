@@ -16,7 +16,7 @@ export async function StaffLayoutShell({ next, children }: { next: string; child
   const scope = await getDivisionScope(session);
   // staff notification inbox count (bug 2, 8 Nov 2026): same source and rule as the customer bell — unread = read_at empty
   const unreadQ = sb.rpc('my_notifications', undefined, { count: 'exact', head: true }).is('read_at', null);
-  const [moderation, q, unread, dropshipV2Ui, myDivs, warehouseMember] = await Promise.all([
+  const [moderation, q, unread, dropshipV2Ui, myDivs, warehouseMember, canSeePricing] = await Promise.all([
     moderationPendingCount(), getWorkQueue(session, scope).catch(() => null),
     (scope.all ? unreadQ : unreadQ.eq('division_id', scope.division.id)).then((r) => r.count ?? 0, () => 0),
     isDropshipV2UiEnabled(),
@@ -24,6 +24,7 @@ export async function StaffLayoutShell({ next, children }: { next: string; child
     // Warehouse OS W7: does this person work in a warehouse (admin, warehouse:view or a warehouse role)? Decides the Warehouse
     // OS menu (others only see B2B shipments there) and the Dropship Fulfilment queue / Pack station items.
     sb.rpc('wh_my_warehouses').then((r) => !r.error && Array.isArray(r.data) && r.data.length > 0, () => false),
+    sb.rpc('pricing_can', { p_action: 'view' }).then((r) => !r.error && Boolean(r.data), () => false),
   ]);
   const dsDivId = scope.options.find((d) => d.code === 'DS')?.id ?? null;
   const canEditDropship =
@@ -48,5 +49,5 @@ export async function StaffLayoutShell({ next, children }: { next: string; child
     approvals: q?.myApprovals ?? 0,
     transfers: q?.items.filter((i) => i.key.startsWith('tt-')).length ?? 0,
   };
-  return <StaffShell area={next.replace(/\W+/g, '') || 'staff'} session={session} nav={OFFICE_NAV} counts={counts} moderation={moderation} unread={unread} scope={scope} dropshipV2Ui={dropshipV2Ui} canEditDropship={canEditDropship} canSeeRates={canSeeRates} in3pl={in3pl} warehouseMember={warehouseMember}>{children}</StaffShell>;
+  return <StaffShell area={next.replace(/\W+/g, '') || 'staff'} session={session} nav={OFFICE_NAV} counts={counts} moderation={moderation} unread={unread} scope={scope} dropshipV2Ui={dropshipV2Ui} canEditDropship={canEditDropship} canSeeRates={canSeeRates} in3pl={in3pl} warehouseMember={warehouseMember} canSeePricing={canSeePricing}>{children}</StaffShell>;
 }

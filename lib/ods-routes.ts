@@ -207,6 +207,7 @@ const OFFICE_ROUTE_HANDLERS: RegExp[] = [
   /^\/office\/warehouse\/reports\/csv$/,
   /^\/admin\/turnkey\/reports\/export$/,
   /^\/admin\/finance\/export$/,
+  /^\/admin\/pricing\/versions\/export$/,
   /^\/admin\/import\/template$/,
   /^\/admin\/geography\/export$/,
 ];

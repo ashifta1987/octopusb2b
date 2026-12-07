@@ -30,6 +30,8 @@ export type OfficePerms = {
   warehouseMember: boolean;
   /** dropship_v2_ui switch (today the Dropship staff menu only exists with it on). */
   dropshipV2Ui: boolean;
+  /** Pricing v2: authoritative DB check via pricing_can('view'); independent of dropshipV2Ui. */
+  canSeePricing?: boolean;
 };
 
 export type CountKey = 'queue' | 'approvals' | 'transfers' | 'moderation' | 'unread';
@@ -74,6 +76,8 @@ const adminOnly: NavRule = (p) => p.isAdmin;
 const anyStaff: NavRule = () => true;
 /** StaffShell: `seesCustomers = can(customers:view) || account manager`. */
 const seesCustomers: NavRule = (p) => can(p, 'customers') || isManager(p);
+/** Pricing v2: mirrors pricing_can('view') (never gated by dropshipV2Ui). */
+const seesPricing: NavRule = (p) => p.canSeePricing ?? (p.isAdmin || (!p.roles.includes('distributor') && (can(p, 'pricing') || can(p, 'services') || can(p, 'finance'))));
 
 /**
  * Shipping department (/office/shipping/*): it gathers screens that used to be reached from three menus — B2B shipments
@@ -187,6 +191,7 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'payment-settings', label: 'Payment settings', href: '/admin/settings/payment', icon: 'settings', allow: area('finance', 'edit'), keywords: ['bank details'] },
       { id: 'dropship-settings', label: 'Dropship features', href: '/admin/settings/dropship', icon: 'settings', allow: area('staff', 'edit') },
       { id: 'currency', label: 'Currency', href: '/admin/currency', icon: 'coins', allow: area('finance') },
+      { id: 'pricing', label: 'Pricing & Calculators', href: '/admin/pricing', icon: 'coins', allow: seesPricing, match: ['/admin/pricing'], keywords: ['pricing', 'calculators', 'readiness', 'launch', 'versions'] },
       { id: 'geography', label: 'Geography', href: '/admin/geography', icon: 'map', allow: area('customers') },
       { id: 'service-charges', label: 'Services and charges', href: '/admin/services', icon: 'settings', allow: area('services') },
       { id: 'company', label: 'Company', href: '/admin/company', icon: 'building', allow: adminOnly },

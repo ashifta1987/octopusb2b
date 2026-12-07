@@ -44,7 +44,7 @@ export const getOfficeFrameData = cache(async (next: string): Promise<OfficeFram
   const sb = await createClient();
   const scope = await getDivisionScope(session);
   const unreadQ = sb.rpc('my_notifications', undefined, { count: 'exact', head: true }).is('read_at', null);
-  const [moderation, q, unread, dropshipV2Ui, myDivs, warehouseMember, ws, staffUnread] = await Promise.all([
+  const [moderation, q, unread, dropshipV2Ui, myDivs, warehouseMember, ws, staffUnread, canSeePricing] = await Promise.all([
     moderationPendingCount(),
     getWorkQueue(session, scope).catch(() => null),
     (scope.all ? unreadQ : unreadQ.eq('division_id', scope.division.id)).then((r) => r.count ?? 0, () => 0),
@@ -54,6 +54,7 @@ export const getOfficeFrameData = cache(async (next: string): Promise<OfficeFram
     // T8-DATA (never throw; 'local-only' / unavailable before migrations 254–256 are applied)
     loadWorkspace().catch(() => null),
     staffUnreadCount().then((r) => (r.ok ? r.data : null), () => null),
+    sb.rpc('pricing_can', { p_action: 'view' }).then((r) => !r.error && Boolean(r.data), () => false),
   ]);
   const fromDb = ws?.source === 'db';
   const dsDivId = scope.options.find((d) => d.code === 'DS')?.id ?? null;
@@ -76,6 +77,7 @@ export const getOfficeFrameData = cache(async (next: string): Promise<OfficeFram
     canSeeSaas: session.isAdmin || can(session, 'finance', 'view'),
     warehouseMember,
     dropshipV2Ui,
+    canSeePricing,
   };
   const name = session.profile?.full_name || session.email || 'Staff';
   return {
