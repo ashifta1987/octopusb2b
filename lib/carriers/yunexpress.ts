@@ -381,6 +381,11 @@ export class YunExpressAdapter implements CarrierAdapter {
     }
   }
 
+  /** CarrierAdapter.listServices: the account's products, for importing services on the carriers screen. */
+  async listServices(country?: string): Promise<{ code: string; name: string }[]> {
+    return this.listProducts(country);
+  }
+
   /** The YunExpress shipping product codes this account may use (for setting up services). */
   async listProducts(country?: string): Promise<{ code: string; name: string }[]> {
     const rows = await this.call<{ product_code: string; product_name: string }[]>('GET', '/v1/basic-data/products/getlist', country ? { query: { country_code: country } } : {});

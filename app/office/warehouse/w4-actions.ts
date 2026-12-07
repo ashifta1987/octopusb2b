@@ -70,6 +70,74 @@ export async function saveCarrierServiceAction(f: {
   return done(f.id ? 'Service saved.' : 'Service added. Use it in a rule or as the fallback.', [CARRIERS_PATH]);
 }
 
+export type CarrierProduct = { code: string; name: string; added: boolean };
+
+/**
+ * Import services · step 1: ask the account's carrier for its shipping products (where the adapter offers a list). Codes the
+ * account already has are marked `added`. One integration_logs row per carrier call.
+ */
+export async function listCarrierProductsAction(accountId: string): Promise<W4Result> {
+  await requireWarehouseStaff(CARRIERS_PATH);
+  if (!uuid(accountId)) return { ok: false, error: 'Choose the account.' };
+  const sb = await createClient();
+  const { data: a, error } = await sb.from('wh_carrier_accounts').select('id, carrier, mode, credential_env').eq('id', accountId).maybeSingle();
+  if (error || !a) return { ok: false, error: 'Not found. Reload the page and try again.' };
+  const started = Date.now();
+  let products: { code: string; name: string }[];
+  try {
+    const adapter = getCarrierAdapter({ carrier: a.carrier as Carrier, mode: a.mode as 'sandbox' | 'live', credentialEnv: a.credential_env });
+    if (!adapter.listServices) return { ok: false, error: 'This carrier does not offer a list of its services here. Add them by hand.' };
+    products = await adapter.listServices();
+    await logIntegration({ code: a.carrier, direction: 'out', endpoint: 'services.list', status: 200, durationMs: Date.now() - started, summary: `carrier services listed: ${products.length}` });
+  } catch (e) {
+    const message = e instanceof CarrierError ? e.message : 'The carrier could not be asked. Try again.';
+    await logIntegration({ code: a.carrier, direction: 'out', endpoint: 'services.list', status: 502, durationMs: Date.now() - started, summary: `carrier services list failed: ${message}` });
+    return { ok: false, error: message };
+  }
+  const { data: existing } = await sb.from('wh_carrier_services').select('code').eq('account_id', accountId);
+  const have = new Set((existing ?? []).map((r) => String(r.code).toUpperCase()));
+  const list: CarrierProduct[] = products
+    .filter((p) => p.code && p.code.length <= 40)
+    .map((p) => ({ code: p.code, name: (p.name || p.code).slice(0, 80), added: have.has(p.code.toUpperCase()) }))
+    .sort((x, y) => Number(x.added) - Number(y.added) || x.name.localeCompare(y.name));
+  return { ok: true, message: `${list.length} services found.`, data: list };
+}
+
+/**
+ * Import services · step 2: add the chosen products as services, through wh_save_carrier_service (never a table write). The
+ * carrier only knows the code and name; level, maximum weight and batteries/liquids/magnets are our operational limits, set
+ * here and editable afterwards.
+ */
+export async function importCarrierServicesAction(f: {
+  accountId: string;
+  items: { code: string; name: string }[];
+  level: string; maxWeightG: string; battery: boolean; liquid: boolean; magnet: boolean;
+}): Promise<W4Result> {
+  await requireWarehouseStaff(CARRIERS_PATH);
+  if (!uuid(f.accountId)) return { ok: false, error: 'Choose the account.' };
+  if (f.items.length === 0) return { ok: false, error: 'Tick at least one service.' };
+  if (f.items.length > 100) return { ok: false, error: 'Up to 100 services at a time.' };
+  if (!(LEVELS as readonly string[]).includes(f.level)) return { ok: false, error: 'Choose economy, standard or express.' };
+  const max = optInt(f.maxWeightG);
+  if (max !== null && !whole(max, 1, 1_000_000)) return { ok: false, error: 'Maximum weight is 1 to 1,000,000 g, or leave it empty.' };
+  const sb = await createClient();
+  let added = 0;
+  const failed: string[] = [];
+  for (const it of f.items) {
+    const code = it.code.trim();
+    const name = (it.name.trim() || code).slice(0, 80);
+    if (!code || code.length > 40) { failed.push(it.code); continue; }
+    const { error } = await sb.rpc('wh_save_carrier_service', {
+      p_account: f.accountId, p_id: null, p_code: code, p_name: name, p_level: f.level as Level, p_max_weight_g: max,
+      p_accepts_battery: f.battery, p_accepts_liquid: f.liquid, p_active: true, p_accepts_magnet: f.magnet,
+    });
+    if (error) failed.push(`${code} (${cleanDbError(error.message)})`);
+    else added++;
+  }
+  if (added === 0) return { ok: false, error: `Nothing imported: ${failed.slice(0, 3).join('; ')}` };
+  return done(`${added} service${added === 1 ? '' : 's'} imported. Check each one's limits below.${failed.length ? ` Not imported: ${failed.slice(0, 3).join('; ')}.` : ''}`, [CARRIERS_PATH]);
+}
+
 /**
  * CONN S4 · "Test connection": the account's adapter checks the server credentials (sandbox: staging only; 4PX: a harmless
  * tracking query); the result is kept on the account and logged for System health (c4_carrier_check_record checks the role).

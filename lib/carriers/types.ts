@@ -69,6 +69,8 @@ export interface CarrierAdapter {
    * test waybills, nothing is billable, and its prices are test prices that must never reach a customer.
    */
   readonly testEndpoint?: boolean;
+  /** The carrier's shipping products available to this account (for importing services), where the carrier offers a list. */
+  listServices?(country?: string): Promise<{ code: string; name: string }[]>;
 }
 
 /** Carrier-neutral freight quote request. Weights in grams, sizes in centimetres. */
