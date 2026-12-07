@@ -65,7 +65,6 @@ test.describe(`PV2-UI2 Wallet UI (${ODS ? 'ODS' : 'Classic'}) @writes`, () => {
   const createdRfqIds: string[] = [];
   const createdFailedChargeIds: string[] = [];
   const createdBillableEventIds: string[] = [];
-  const createdAdjustmentIds: string[] = [];
   const createdReconRunIds: string[] = [];
   const createdHoldIds: string[] = [];
   const createdDupIds: string[] = [];
@@ -390,13 +389,17 @@ test.describe(`PV2-UI2 Wallet UI (${ODS ? 'ODS' : 'Classic'}) @writes`, () => {
     // Mobile 390 + no horizontal scroll + axe
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(250);
+    if (ODS) {
+      await expect(page.getByTestId('transaction-row-mobile').first()).toBeVisible();
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, 'customer wallet @390 horizontal overflow').toBeLessThanOrEqual(0);
     await checkAxe(page, `customer wallet (${ODS ? 'ODS' : 'Classic'}) @390`);
 
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     // Classic ChooseHowToPay wallet button fix check (when classic mode)
     if (!ODS && createdOrderIds[0]) {
-      await page.setViewportSize({ width: 1440, height: 900 });
       await openAndWait(page, `/account/orders/${createdOrderIds[0]}`);
       await expect(page.getByTestId('pay-now-wallet-btn')).toBeEnabled();
     }

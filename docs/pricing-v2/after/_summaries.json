@@ -1,0 +1,477 @@
+[
+  {
+    "after_counts": {
+      "coverage": {
+        "conflicting": 1,
+        "duplicate": 2,
+        "missing": 1,
+        "partial": 15,
+        "present_but_unverified": 2,
+        "quote_only": 1
+      },
+      "wallet": {
+        "MISSING": 2,
+        "NOT_APPLICABLE": 1,
+        "PARTIAL": 6
+      }
+    },
+    "before_counts": {
+      "coverage": {
+        "conflicting": 1,
+        "duplicate": 2,
+        "missing": 8,
+        "partial": 8,
+        "present_but_unverified": 2,
+        "quote_only": 1
+      },
+      "wallet": {
+        "MISSING": 2,
+        "NOT_APPLICABLE": 1,
+        "PARTIAL": 6
+      }
+    },
+    "coverage_rows": 22,
+    "key": "B1-sourcing",
+    "still_missing": [
+      "Invoice_lines & online/pay-later checkout on RFQs, service requests, and Dropship samples (01a, 01f, 04a, 04c, 05a, 06a, 07a)",
+      "Purchasing commission (02) & quote margin floor (03b) runtime wiring in send_quote, QuoteForm, orders, GL & credit-note reversal",
+      "Runtime core_submit_rfq / core_request_service wiring for priority_tier (01d), rfq_complexity/line_count (01e), per_manday_minor/location_tier (05a/06a), certificate_scope (07a), and orders.sample_credit_minor (04a)",
+      "Customer cancel_rfq UI, job_expire_quotes / reject_quote / respond_dropship_request_quote('decline') reversal hooks, and Shop RfqDrawer/SampleDrawer/quote-list/dropship consent modals",
+      "Media service (08) public.services row, REQUEST_TYPES UI, and billing/reversal flow",
+      "Standalone Visit China (09b) nullable tk_trips.project_id, tk_request_trip / /request/visit-china booking & billing",
+      "RFQ credit pack purchase/grant UI/RPC (01b), trial onboarding/duplicate-review UI (01c), and quotes.sample_price_cents Order sample flow (04b)",
+      "Legacy hardcoded fallbacks in recompute_sell_prices/import/review (broken Admin > Wallets link), core_submit_rfq expiry, tk_trip_estimate/tripPrice, classic TkPayFeeButton randomUUID, and /request/qc Factory audit/During production dropdown"
+    ],
+    "unverified": [
+      "05b-order-qc-report: supabase/tests/order-inspection-payment-gates.test.mjs not executed in PV2 logs (only Vitest unit tests passed)",
+      "07b-certificate-registry-verification: certificates count=0 on staging & live; no automated test covers certificates or job_certificate_expiry",
+      "03a-catalog-resale-markup DB roundtrip: supabase/tests/import-roundtrip.test.mjs not executed in PV2 logs",
+      "05c/06b Turnkey PSI & audit DB test: supabase/tests/turnkey-t5.test.mjs not executed in PV2 logs (E2E turnkey-t5 passed under M329)",
+      "09a Visit China DB tests: supabase/tests/turnkey-t6.test.mjs & turnkey-t7.test.mjs passed functional checks before multi-migration unwind error (PV2-Schema-native-suites.log)",
+      "09b-visit-china-standalone: Calc E standalone=true check has zero assertions in pv2-engine.test.mjs",
+      "PV2-UI2 ODS Wallet E2E (tests/e2e/pv2-wallet-ui.spec.ts): PV2-UI2-e2e-ods.log truncated at [1/2] (incomplete; Classic E2E passed 2/2); uncommitted ODS wallet diffs present in working tree"
+    ],
+    "wallet_rows": 9
+  },
+  {
+    "after_counts": {
+      "coverage": {
+        "blocked": 1,
+        "conflicting": 3,
+        "existing_verified": 1,
+        "partial": 10
+      },
+      "wallet": {
+        "DISABLED": 1,
+        "MISSING": 4,
+        "NOT_APPLICABLE": 1,
+        "PARTIAL": 3,
+        "VERIFIED_IN_TEST": 2
+      }
+    },
+    "before_counts": {
+      "coverage": {
+        "blocked": 1,
+        "conflicting": 3,
+        "existing_verified": 1,
+        "missing": 6,
+        "partial": 3,
+        "present_but_unverified": 1
+      },
+      "wallet": {
+        "DISABLED": 1,
+        "MISSING": 4,
+        "NOT_APPLICABLE": 1,
+        "PARTIAL": 2,
+        "PRESENT_UNTESTED": 3
+      }
+    },
+    "coverage_rows": 15,
+    "key": "B2-brand",
+    "still_missing": [
+      "MMB quote/milestone/proof workflow RPCs & UI (brand_quotes, brand_quote_lines, brand_milestones, brand_proofs have 0 callers; ProofReply still files support tickets)",
+      "brand_projects quote/deposit gate before 'production' (set_brand_project_status & pp_on_brand_production) and brand_project_paid() ref_type mismatch ('brand_project' vs 'document')",
+      "Mounted staff UI/action for pp_record_title (10d) and issue_service_proforma('brand',...) (10b/10c)",
+      "Wiring quotes.oem_setup_minor & branding_minor (10e) in send_quote, QuoteForm, orders, invoice_lines & rev:brand split",
+      "Wiring standard vs protective vs branded packaging and insert/sticker handling into get_dropship_order_quote, ds_packing_get/save, packing-client.tsx, fees-client.tsx & pack-client.tsx (12b, 13a, 13b)",
+      "Wiring dropship_packing_settings.packing_slip & gift_message into packing slip routes & pack-client.tsx (12c), plus OCT-DS- commercial invoice on create_dropship_sample_order",
+      "Wiring wh_material_rate_versions into wh_material_use/wh_invoice_compute, posting 3PL material revenue to rev:warehouse:packaging (13d) & wiring wh_kitting_orders into pack-station/wh_invoice_compute (13e)",
+      "Admin UI for brand.methods, removing EXAMPLE_QUOTE literals (content.ts:74-85) & stale duty copy (brand-request.tsx:342), and completing ODS wallet UI E2E (PV2-UI2)"
+    ],
+    "unverified": [
+      "w3b-warehouse.test.mjs and w6-warehouse.test.mjs failed on staging (EXIT=1, out of shared memory in pre-test unwind; 0 wh_materials rows on staging)",
+      "Legacy DB suites not re-run in PV2 logs: brand-request.test.mjs, brand-project-fields.test.mjs, brand-admin.test.mjs, stock-pools-brand-moq.test.mjs, proforma-invoicing.test.mjs, w3a-warehouse.test.mjs",
+      "PV2-UI2 ODS wallet E2E (PV2-UI2-e2e-ods.log) did not finish (stopped during test 1/2; no PV2-UI2.md note; uncommitted wallet-controls-ods.tsx/wallet-view.tsx/pv2-wallet-ui.spec.ts in workspace)",
+      "ODS E2E pre-existing Classic-vs-ODS failures in TRI: brand-admin.spec.ts:76, payments-three-options.spec.ts:206, proforma-pay.spec.ts:69, ds8-dropship.spec.ts:257"
+    ],
+    "wallet_rows": 11
+  },
+  {
+    "after_counts": {
+      "missing": 1,
+      "partial": 12,
+      "present_but_unverified": 1
+    },
+    "before_counts": {
+      "missing": 1,
+      "partial": 8,
+      "present_but_unverified": 5
+    },
+    "coverage_rows": 14,
+    "key": "B3-pools",
+    "still_missing": [
+      "14b: joinPool/MyPledgeCard online checkout UI dead end (PLB-003) & missing pool_pledge mock returnUrl",
+      "14c/15b: settle_pool unwired to pool_rate_versions, tier-matched supplier costs, pool currency PO, address_id, freight, max_unit_price/rollover_next, or ap:suppliers/COGS; authenticated still has EXECUTE",
+      "14a/14e: join_pool/open_pool unwired to pool_rate_versions/pay_event; pool_refund_deposit still skips paid_at IS NULL (PLB-015) & staging open pool has drift_cnt=1/paid_null_at_cnt=1",
+      "14d: default_pledge/force_settle_pool lack PO shortfall hold (PLB-010), supplier shortfall booking, VAT reversal, and customer notifications (PLB-011)",
+      "14g: ODS /shop/checkout remains CheckoutPlaceholder ('NO money moves') & drops variant/maxUnitPrice/rolloverNext",
+      "15a: recompute_sell_prices & import/review pages retain hardcoded fallbacks & misdirect to /admin/wallet; products.pool_minimum_pledge lacks UI",
+      "14-PP1/2/3/4/5: private pool RPCs (pp_quote, pp_storage_accrue, pp_allocate_moq, pp_record_title) unwired to commercial_rule_versions/dropship_fee_versions, lack invoice card UI, lack missing box-dim guard & ds_self_ship_quote private check",
+      "Live & ODS readiness: live DB untouched at M309 (wallet_enabled=false, providers disabled, 0 active fee_versions), POOL/DS switches OFF on staging, PV2-UI2 ODS E2E incomplete"
+    ],
+    "unverified": [
+      "14-PP3 (present but unverified): stock-pools.test.mjs and stock-pools-flow.test.mjs not re-run after migrations 322-337; ds_self_ship_quote confirmed via pg_proc to lack pool_kind='private' handling",
+      "Legacy pool & stock-pool DB suites (pools.test.mjs, pool-variant-address.test.mjs, sec0a-plb-pools-payments.test.mjs, stock-pools.test.mjs, stock-pools-flow.test.mjs, stock-pools-brand-moq.test.mjs) not re-run in pricing-v2/evidence after migrations 322-337",
+      "PV2-UI2 ODS wallet E2E incomplete (PV2-UI2-e2e-ods.log stopped at test 1/2); live DB untouched at M309 (read-only metadata check only)"
+    ],
+    "wallet_rows": 5
+  },
+  {
+    "after_counts": {
+      "coverage": {
+        "\"conflicting\"": 1,
+        "\"duplicate\"": 1,
+        "\"existing verified\"": 3,
+        "\"missing\"": 0,
+        "\"partial\"": 21,
+        "\"present but unverified\"": 0,
+        "\"quote only\"": 1
+      },
+      "wallet": {
+        "\"MISSING\"": 2,
+        "\"NOT APPLICABLE\"": 2,
+        "\"PARTIAL\"": 7
+      }
+    },
+    "before_counts": {
+      "coverage": {
+        "\"conflicting\"": 1,
+        "\"duplicate\"": 1,
+        "\"missing\"": 3,
+        "\"partial\"": 18,
+        "\"present but unverified\"": 3,
+        "\"quote only\"": 1
+      },
+      "wallet": {
+        "\"MISSING\"": 2,
+        "\"NOT APPLICABLE\"": 2,
+        "\"PARTIAL\"": 7
+      }
+    },
+    "coverage_rows": 27,
+    "key": "B4-turnkey",
+    "still_missing": [
+      "Operational tk_* RPCs (tk_propose_fee, tk_decide_drawing, tk_propose_inspection_fee, tk_send_client_quote, tk_request_trip/tk_trip_estimate) not wired to tk_service_versions / commercial_rule_versions; legacy hardcoded <FREE_ALLOWANCE>, <PCT>%, <MULTIPLIER>, trip caps, USD lock, client tripPrice(), and ignored tk_am_waiver_threshold_cents remain",
+      "18.1 Process QC: tk_create_inspection (234_t5:478) and TK_INSPECTION_KINDS (lib/turnkey/format.ts:203) still reject/omit process_qc; no tk_services row or operational QC workflow",
+      "21.5 Multi-milestone billing & 21.6 Person-day/expense rebilling: zero operational RPCs, proforma/invoice generation, or Turnkey project UI wired to tk_quote_milestones or tk_project_expenses",
+      "06/19 Factory audit overlap: tk_services.factory_audit and services.factory_audit remain active conflicting catalogs; charge_event_keys('06/19') not wired into tk_propose_inspection_fee or core_request_service; core_request_service leaves wallet_enabled=false requests un-invoiced",
+      "Cancellation & refunds: tk_set_project_status('cancelled') does not void unpaid Turnkey proformas; no paid Turnkey refund/credit-note UI (issue_payment_refund); tk_cancel_trip rejects paid trips",
+      "PV2-UI2 & Turnkey wallet UX gaps: PV2-UI2-e2e-ods.log unfinished; /account/turnkey/[code] lacks CustomerEmergencyStopBanner; DEBITS_PAUSED unmapped in payTurnkeyFeeAction & payProformaFromWallet; classic TkPayFeeButton uses per-render randomUUID(); ODS TurnkeyDetailView dues list omits trip fees",
+      "09.6 Passport retention purge: tk_purge_trip_passports_by_setting() not scheduled in pg_cron and does not delete storage.objects files",
+      "TK launch switch & governed rate tables remain OFF/empty (0 rows) and payment_option_settings leaves unexposed options enabled in DB; live DB remains at migration 309"
+    ],
+    "unverified": [
+      "supabase/tests/turnkey-t2.test.mjs, turnkey-t4.test.mjs, turnkey-t5.test.mjs not executed; turnkey-t3.test.mjs (invoice_lines_service_check), turnkey-t6.test.mjs (deadlock), and turnkey-t7.test.mjs (out of shared memory) failed in multi-migration unwind loops",
+      "Turnkey wallet payment E2E (payTurnkeyFeeAction / TkPayFeeButton / PayFeeButton) unverified end-to-end (turnkey-t3..t6 E2E specs use bank_transfer only; pv2-wallet-ui.spec.ts does not test /account/turnkey/[code] or /account/invoices; PV2-UI2-e2e-ods.log incomplete)",
+      "Calculator E (pricing_calc_turnkey) visit_china, person_days, expenses, process_qc, factory_audit, pre_shipment_inspection, consultation branches and pricing_check_quote_loss_flag('tk_quote') lack dedicated DB test assertions in pv2-engine.test.mjs / pv2-profitability.test.mjs",
+      "ODS Turnkey E2E specs (turnkey-catalogue, turnkey-t2..t6 under E2E_ODS_PREVIEW=on) fail on unported classic-vs-ODS locators/tabs (TRI-ods-o3b.log)",
+      "Live DB (mig 309) untouched and unverified for runtime behaviour (read-only metadata check only: wallet_enabled=false, 11 tk_services, 2 enquiry projects)"
+    ],
+    "wallet_rows": 11
+  },
+  {
+    "after_counts": {
+      "coverage": {
+        "blocked": 1,
+        "conflicting": 1,
+        "partial": 15
+      },
+      "wallet": {
+        "MISSING": 7,
+        "PARTIAL": 8
+      }
+    },
+    "before_counts": {
+      "coverage": {
+        "blocked": 1,
+        "conflicting": 1,
+        "missing": 8,
+        "partial": 7
+      },
+      "wallet": {
+        "MISSING": 7,
+        "PARTIAL": 8
+      }
+    },
+    "coverage_rows": 17,
+    "key": "B5-warehouse",
+    "still_missing": [
+      "24a blocked: wh_invoice_compute emits not_measured & zero RPC/UI records volume_cbm",
+      "24b conflicting: pp_storage_accrue ignores private_pools.fee_version_id/dropship_fee_versions & coerces NULL box dims to zero; fees/actions.ts keeps zero fallback",
+      "22b, 29-33, 35, 36 unbilled: wh_invoice_compute, wh_invoice_issue & wh_invoice_lines_kind_check omit pallet receiving, counts, labels, inbound pickup, ageing, special storage, kitting, disposals & bin storage",
+      "Operational capture missing for wh_asns.counted_*, wh_lots.original_lot_id/original_received_at, wh_returns.rate_version_id, wh_counts, wh_label_prints, wh_inbound_pickups, wh_kitting_orders & wh_stock_disposals",
+      "wh_invoice_issue & wh_invoice_compute:5948,5963 hardcode USD & lump 3PL revenue into rev:warehouse (rev:warehouse:storage/returns/handling=0; pickpack/packaging DS-only)",
+      "No 3PL invoice void/credit UI or wh_invoices reversal RPC (wh_invoice_guard blocks mutations; wh_pack_void_material ignores invoiced_at)",
+      "Legacy UI gaps: /office/warehouse/rates omits 328 fields & requires pick_pack_extra_cents; /3pl FAQ & standard plan copy conflict with min_monthly; /account/warehouse lacks CustomerEmergencyStopBanner & DEBITS_PAUSED copy",
+      "3PL rates unconfigured & switch OFF: 0 active non-E2E wh_service_rate_versions, 0 wh_rate_versions, pricing_department_switches['3PL'] all false; live at mig 309"
+    ],
+    "unverified": [
+      "wh_invoice_compute PV2 active wh_service_rate_versions branch has no DB test in pv2-engine.test.mjs (only empty-typed-table legacy parity tested)",
+      "w6-warehouse.test.mjs & w3b-warehouse.test.mjs failed on staging (APPROVALS_APPEND_ONLY, LINE_OWNER_MISMATCH, unwind memory error); end-to-end 3PL wh_invoices -> pay_service_proforma('wallet') is unverified",
+      "PV2-UI2 ODS wallet E2E failed (PV2-UI2-e2e-ods.log:415 hidden transaction-row) & neither Classic nor ODS pv2-wallet-ui.spec.ts tests /account/warehouse?tab=invoices",
+      "stock-pools-flow.test.mjs (pp_storage_accrue) & proforma-invoicing.test.mjs were not run in PV2 evidence logs",
+      "wh_service_rate_versions Calc H outputs for receiving_pallet, pick_first, pick_extra, storage_class & kitting_orders; trg_guard_wh_counts_overlap; trg_guard_wh_material_overlap; and Leakage Detectors 9b-9f lack dedicated assertions",
+      "TRI pre-existing warehouse E2E failures remain: w2a-warehouse.spec.ts:158 & w4-warehouse.spec.ts:251 (Classic), w5-warehouse.spec.ts:125 (ODS)",
+      "Live DB (mig 309) checked read-only for counts/metadata only per Rule 1; zero PV2 migrations deployed to live"
+    ],
+    "wallet_rows": 15
+  },
+  {
+    "after_counts": {
+      "coverage": {
+        "'existing verified'": 3,
+        "'present but unverified'": 0,
+        "blocked": 1,
+        "conflicting": 3,
+        "missing": 1,
+        "partial": 14
+      },
+      "wallet": {
+        "'NOT APPLICABLE'": 2,
+        "'PRESENT UNTESTED'": 0,
+        "'VERIFIED IN TEST'": 1,
+        "DISABLED": 1,
+        "MISSING": 2,
+        "PARTIAL": 4
+      }
+    },
+    "before_counts": {
+      "coverage": {
+        "'existing verified'": 2,
+        "'present but unverified'": 1,
+        "blocked": 2,
+        "conflicting": 3,
+        "missing": 7,
+        "partial": 7
+      },
+      "wallet": {
+        "'NOT APPLICABLE'": 2,
+        "'PRESENT UNTESTED'": 3,
+        "'VERIFIED IN TEST'": 0,
+        "DISABLED": 1,
+        "MISSING": 2,
+        "PARTIAL": 2
+      }
+    },
+    "coverage_rows": 22,
+    "key": "B6-logistics",
+    "still_missing": [
+      "37.10 / 37-3pl: 3PL wh_shipments & wh_freight_pallets lack cost/charge columns and wh_invoice_compute / Calc H omit 3PL postage & pallets",
+      "37.12: Rule 1 carrier adapter isolation into lib/integrations/<slug>/ (plus wh_carrier_accounts=0 & request-path-drawers.tsx carrier names) remains blocked",
+      "0 active PV2 shipping/surcharge/insurance rates on staging & live (live at M309 with 0 rate cards & wallet_enabled=false; staging SHIP/DS/3PL switches OFF)",
+      "37.1 / 37.4 / 38.1: Legacy divergence in test_rate_card_quote, dropship_rate_estimate, quote_carrier_rates, product-form.tsx, office/dropship/page.tsx, and create-shipment.tsx + zero markup fallbacks",
+      "37.7 / 37.8 / 37.9 / 39.2: B2B create_b2b_shipment, Turnkey tk_shipments, standalone /account/shipping, and billable doc_* lack order/invoice/exp:shipping:carrier wiring",
+      "38.2 / 38.3 / 38.4 / 41.1 / 41.2: Remote postcodes, peak notices/surcharges, DG/oversize/signature, and insurance (PackingClient & fee_versions lock) not wired to operational orders/invoices/claims",
+      "38.5 / 37: cc_split_revenue_entry omits carrier cost delta on re-weighs; ds_order_charge_core & ds10_reweigh_decide ignore wallet_mandates; DsWalletPanel lacks card checkout UI"
+    ],
+    "unverified": [
+      "37.2 B2B/Turnkey/3PL freight markup: commercial_rule_versions & wh_service_rate_versions markup branches not asserted in pv2-engine.test.mjs",
+      "37.10 3PL parcel postage & freight pallets: freight_postage_markup_bp / freight_pallet_base_minor untested",
+      "38.2 Remote-area surcharge: Calc I shipping_remote_postcodes lookup not asserted in pv2-engine.test.mjs",
+      "38.3 Peak surcharge: Calc I shipping_peak_surcharges calculation not asserted in pv2-engine.test.mjs",
+      "38.4 Signature / DG / oversize surcharges: Calc I/G surcharge arithmetic not asserted in pv2-engine.test.mjs",
+      "41.1 / 41.2 Insurance: Calc I insurance_rate_versions premium calculation not asserted in pv2-engine.test.mjs",
+      "supabase/tests/self-ship.test.mjs and supabase/tests/duty-removed.test.mjs not executed in PV2 evidence logs",
+      "PV2-UI2-e2e-ods.log incomplete ([1/2] started only; ODS wallet E2E did not finish)"
+    ],
+    "wallet_rows": 10
+  },
+  {
+    "after_counts": {
+      "coverage": {
+        "conflicting": 2,
+        "duplicate": 2,
+        "missing": 0,
+        "partial": 18,
+        "quote_only": 1
+      },
+      "wallet": {
+        "DISABLED": 3,
+        "NOT_APPLICABLE": 2,
+        "PARTIAL": 7
+      }
+    },
+    "before_counts": {
+      "coverage": {
+        "conflicting": 2,
+        "duplicate": 2,
+        "missing": 2,
+        "partial": 16,
+        "quote_only": 1
+      },
+      "wallet": {
+        "DISABLED": 3,
+        "NOT_APPLICABLE": 2,
+        "PARTIAL": 7
+      }
+    },
+    "coverage_rows": 23,
+    "key": "B7-dropship",
+    "still_missing": [
+      "Operational unification of duplicate dropship_plans & saas_plans onto M329 subscription_plan_versions + c.platform='shopify' filter fix + subscribe_saas_plan division fix + /pay/mock/ replacement + rev:saas GL account (47.1/47.2)",
+      "create_dropship_store_order (308:643-653) tiered pricing & pool_kind='private' zeroing on store_order_items for octopus_ships (42.3/46.2/51.1)",
+      "Real store_order billing & packing integration for branded_packaging, protective packaging, inserts/stickers/signature, shipping insurance (insurance_rate_versions) & protection fee (43.2/43.3/44.1/44.2)",
+      "Aggregator online checkout UI for dropship_order (DsWalletPanel still says 'available soon') & PayProformaButton card checkout + adapter.refund() for original_method (44.3/45.1/51.1)",
+      "pp_storage_accrue fee_version_id lock fix, MOQ/Brand storage_free_days & upfront rev:* proforma refund reversal in issue_payment_refund (45.1/51.1)",
+      "Legacy UI conflicts & hidden/hardcoded gaps: dropship-nav.ts:40 '/account/dropship/stores' placeholder, fees-client.tsx/fees-screen.tsx 'Protective' mislabel & hidden return_handling_cents, product-form.tsx/landed-cost/page.tsx/lib/dropship.ts fallbacks, onboarding Step 4 (42.2/43.2/43.4/46.1/46.4/48.1/49.1)",
+      "Active PV2 rate configuration & department switches OFF by design on staging (dropship_fee_versions=0, subscription_plan_versions=0, insurance_rate_versions=0, fee_versions tolerances NULL -> TOLERANCE_NOT_SET) + live DB untouched at M309 (0 active fee_versions, 0 shipping_rate_cards, wallet_enabled=false)",
+      "50.1 commercial_invoice/VAT + rev:dropship_request_fees GL account + duplicate 'dropship' service cleanup + auto-sync of subscription_plan_versions.rfq_allowance_count into org_service_allowances (47.3/50.1)"
+    ],
+    "unverified": [
+      "PV2-UI2.md WIP doc absent (though pv2-wallet-ui.spec.ts Classic 2/2 & ODS 2/2 passed in PV2-UI2-e2e-classic.log & PV2-UI2-e2e-ods.log); ODS order ChooseHowToPay not asserted in pv2-wallet-ui.spec.ts",
+      "Calc G private_stock SQL branch, Calc I insurance_rate_versions SQL branch, ds_collect_only_quote, and dropship_price_tiers in pv2-engine.test.mjs (tested in schema/unit/E2E or unexercised in SQL engine tests)",
+      "Legacy DB suites (ds8-dropship, ds10-dropship, ds-open-access, sec0a-*) passed post-M335/M332 and were not re-run post-M337 (PV2-Fix2 re-ran differential parity + all 10 pv2-* suites + 4 PV2 E2E specs + Vitest 147/1487)",
+      "Pre-existing Class A E2E failures on dropship-step3.spec.ts:426 (sample rate limit), dropship-step2.spec.ts:244 (t1Locked), c0-connectors.spec.ts:104 (DNS timeout), and ODS batch2-dropship-escrow.spec.ts:290 (TRI.md)",
+      "Live DB remains at M309 (no PV2 migrations or runtime flows executed on live; counts/metadata verified via rq.cjs live only)"
+    ],
+    "wallet_rows": 12
+  },
+  {
+    "after_counts": {
+      "\"conflicting\"": 4,
+      "\"duplicate\"": 1,
+      "\"existing verified\"": 2,
+      "\"missing\"": 3,
+      "\"partial\"": 15
+    },
+    "before_counts": {
+      "\"conflicting\"": 6,
+      "\"duplicate\"": 1,
+      "\"existing verified\"": 2,
+      "\"missing\"": 6,
+      "\"partial\"": 10
+    },
+    "coverage_rows": 25,
+    "key": "B8-finance",
+    "still_missing": [
+      "Missing GL accounts (exp:processor_fees, exp:bank_fees, exp:fx_variance, rev:fx, rev:saas, rev:late_fees, exp:partner_commission, ap:partners) and journal postings in webhook/bank-transfer/SaaS/partner accrual (CTRL-LEDGER.1, 53.1, 54.1, 54.3, 54.6, 56.4, 57.1).",
+      "Wallet withdrawals unimplemented (no request_withdrawal RPC, no wallet/cash debit in decide_finance_approval, Withdraw UI disabled) and no online card top-up initiation UI or webhook RCT-W- receipt (55.5, 55.2).",
+      "Missing period_end batch invoicing cron for advertising/pay_later & warehouse/pay_later, plus misleading monthly-invoice UI copy in AdsCampaignManager (52.3, 56.2).",
+      "Live advertiser creation route (/account/ads redirects away), ad_campaigns.pause_reason wiring in job_reset_ad_budgets/record_ad_click, and ad click refund RPC (52.1, 52.2).",
+      "Late-fee execution in run_credit_and_saas_overdue_check and partner payouts/clawback execution (56.4, 57.1, 57.2).",
+      "Real provider adapter.refund()/getPayment() calls, surcharge invoice_lines/VAT/refund handling, and removal of hardcoded /pay/mock/ redirect (54.1, 54.2, 53.1, CTRL-REFUND-CAP.1).",
+      "Consolidation of 4 conflicting site_settings approval thresholds, legacy duplicate tables (saas_plans/dropship_plans, fx_rates/dropship_fx_rates, wallet_holds/place_hold), hardcoded FX/ads/transfer literals, and multi-currency checkout_pay_later/receivables conversion (CTRL-APPROVAL.1, 53.1, 54.4, 54.5, 55.4, 56.2, 56.3).",
+      "Live DB parity: Live remains at migration 309 without Phase 0A 310-321 or Pricing v2 322-337 (wallet_enabled=false, providers disabled, pre-314 overdraft limit & uncapped refunds active on Live)."
+    ],
+    "unverified": [
+      "PV2-UI2 Classic E2E post-ODS-fix re-run: tests/e2e/pv2-wallet-ui.spec.ts Classic passed 2/2 prior to the 3-file mobile-testid edit (ODS passed 2/2 after the edit in PV2-UI2-e2e-ods.log), while the post-edit Classic re-run in PV2-UI2-e2e-classic.log was still at [2/2] at audit snapshot.",
+      "54.2 payment_provider_settings fee_mode='surcharge' webhook, invoice_lines, and refund reversal paths (all 3 providers set to 'absorb' on staging & live).",
+      "54.4 / 54.6 Calc J runtime fx_conversion & fx_spread_minor calculation against active fx_rate_entries & commercial_rule_versions.fx_spread_bp (schema & leak checks verified; Calc J runtime test in pv2-engine.test.mjs covered ad_budget & provider_cost only).",
+      "55.3 / 56.4 commercial_rule_versions wallet_topup_fee_*, wallet_withdrawal_*, late_fee_*, and charge_bound_rules('withdrawal') runtime execution (columns exist and default NULL/false by design; no billing caller or runtime test exercises them).",
+      "57.1 Calc J staff-only partner_payout runtime arithmetic against active partner_rule_versions (customer/support FORBIDDEN & schema CRUD verified; staff runtime calculation not separately asserted in pv2-engine.test.mjs).",
+      "Stripe & Airwallex live/sandbox provider fees, settlements, and adapter.refund()/getPayment() calls (disabled on staging & live; external provider calls forbidden by audit rule).",
+      "Live DB runtime execution of Phase 0A & Pricing v2 migrations (Live DB untouched at migration 309; staging at 337 with all 10 department switches OFF and leftover ODS E2E synthetic rows in wallet_mandates/failed_charges/wallet_holds)."
+    ],
+    "wallet_rows": 6
+  },
+  {
+    "after_counts": {
+      "coverage": {
+        "\"conflicting\"": 1,
+        "\"existing verified\"": 6,
+        "\"missing\"": 1,
+        "\"partial\"": 11,
+        "\"present but unverified\"": 1
+      },
+      "wallet": {
+        "\"MISSING\"": 1,
+        "\"PARTIAL\"": 18,
+        "\"PRESENT UNTESTED\"": 3,
+        "\"VERIFIED IN TEST\"": 12
+      }
+    },
+    "before_counts": {
+      "coverage": {
+        "\"conflicting\"": 1,
+        "\"existing verified\"": 5,
+        "\"missing\"": 1,
+        "\"partial\"": 11,
+        "\"present but unverified\"": 2
+      },
+      "wallet": {
+        "\"MISSING\"": 1,
+        "\"PARTIAL\"": 19,
+        "\"PRESENT UNTESTED\"": 6,
+        "\"VERIFIED IN TEST\"": 8
+      }
+    },
+    "coverage_rows": 20,
+    "key": "B9-wallet",
+    "still_missing": [
+      "55.14 Wallet withdrawal cash-out workflow (request RPC, payout RPC, Dr wallet/Cr cash journal, receipt doc, Finance & customer UI)",
+      "55.10/55.11/55.12/55.19 Legacy autopay callers (ds_order_charge_core, ds_billing_charge, record_ad_click, ds10_reweigh_decide) bypass wallet_mandate_ok()",
+      "55.5/55.8/55.10 pay_event(), wallet_charge(), capture_hold(), and create_dropship_sample_order() emit zero invoice/receipt documents; record_payment lacks wallet p_idempotency_key",
+      "55.1/55.3/55.10 Hardcoded 'USD' in submit_bank_transfer(), my_wallet_summary(), ds_wallet_get() and hardcoded literals in actions.ts:11, create_escrow_hold_internal, decide_finance_approval",
+      "55.4 create_payment_checkout lacks target_type='wallet_topup' branch and customer online top-up UI",
+      "55.2 Retired credit zero-clear forms remain inside collapsed details on /admin/wallet and /ods/admin/wallet; 5 wallet_credit_limits rows remain on staging",
+      "55.8/55.17 Staging open discrepancies (hold_subledger_matches_table=false, negative_wallet_accounts=1, open_pay_recon_alerts=2, open_wallet_recon=8) and missing pool_pledges vs escrow:pools recon check",
+      "55.5 Shop RfqDrawer, /shop/quote-list, /account/dropship/requests & ODS SampleDrawer lack explicit fee/wallet confirmation modals"
+    ],
+    "unverified": [
+      "55.15 apply_currency_switch() wallet conversion (currency.test.mjs not run in Pricing v2 evidence logs; switch_handles_hold_prot=false on staging)",
+      "ID 09 Turnkey / Visit China service proforma via wallet (payTurnkeyFeeAction not exercised in Turnkey DB suites; turnkey-t3/t6/t7 use bank_transfer & hit unwind OOM)",
+      "ID 22 3PL warehouse service proforma & protection via wallet (w6-warehouse.test.mjs hit pre-test 90+-migration unwind OOM)",
+      "docs/pricing-v2/wip/PV2-UI2.md worker note absent (though PV2-UI2-vitest.log, PV2-UI2-build.log, PV2-UI2-e2e-classic.log & PV2-UI2-e2e-ods.log all passed)"
+    ],
+    "wallet_rows": 34
+  },
+  {
+    "after_counts": {
+      "\"existing verified\"": 4,
+      "\"present but unverified\"": 1,
+      "conflicting": 7,
+      "duplicate": 1,
+      "missing": 0,
+      "partial": 21
+    },
+    "before_counts": {
+      "\"existing verified\"": 4,
+      "\"present but unverified\"": 1,
+      "conflicting": 7,
+      "duplicate": 1,
+      "missing": 2,
+      "partial": 19
+    },
+    "coverage_rows": 34,
+    "key": "B10-architecture",
+    "still_missing": [
+      "Live DB still at migration 309 (pre-314 wallet_credit_limits & no PV2 schema/engine deployed)",
+      "All 27 governed PV2 tables at 0 active rows and all 10 pricing_department_switches OFF (by design)",
+      "8 legacy direct-write handlers still lack maker-checker (service_prices, ad_placements, payment_*_settings, wh_materials, set_fx_rate, ds_partner_rule_save, site_settings)",
+      "Legacy divergent calculators & client previews remain active (dropship_rate_estimate, test_rate_card_quote M221:1844, /office/warehouse/rates client calc, dropship_rates final.tsx:234, product-form.tsx, ads-form.tsx, tripPrice)",
+      "wh_invoice_compute() still emits not_measured for CBM storage (M337:5929)",
+      "dropship_v2_ui still gates Fees and plans & Shipping rates (lib/dropship-staff.ts, section-nav.ts); saas_finance_can() lacks staff_aal_ok()",
+      "internal_charge_rule_versions unwired from cc_report()/GL; customer_limits/manager_limits ignored by send_quote; subscribe_saas_plan/ds_billing_charge still read legacy plan tables",
+      "Commercial late_fee_*, tk_interest_threshold_minor & ds_handling_days columns dormant/unwired at runtime; ds14 partner GL/payout/clawback missing"
+    ],
+    "unverified": [
+      "Live DB runtime execution (untouched at migration 309 per rq.cjs live check)",
+      "Populated active PV2 commercial rate execution (all 27 governed tables at 0 active rows & 10 switches OFF; verified via rolled-back DB tests & transient E2E fixtures only)",
+      "PV2-UI2 ODS wallet E2E (tests/e2e/pv2-wallet-ui.spec.ts incomplete/in-progress at [1/2] in PV2-UI2-e2e-ods.log during audit)",
+      "Post-M337 ODS E2E runs for pv2-pricing-admin, pv2-pricing-reports, pv2-calculators, pv2-calculators-gl (passed pre-337; PV2-Fix2 re-ran Classic only)",
+      "payment_option_settings matrix UI edit & non-USD min/max bounds (no dedicated UI/action test)",
+      "Legacy multi-migration unwind DB suites post-337 (w3b/w5/w6/turnkey-t3/t6/t7, request-past-dates, shop-cart, division-report, customer-columns, payments-three-options)"
+    ],
+    "wallet_rows": 1
+  }
+]

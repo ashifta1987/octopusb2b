@@ -415,7 +415,7 @@ function TxList({ w }: { w: WalletVM }) {
       </div>
       <ul role="list" aria-label="Wallet transactions" className="m-0 list-none p-0 ods-tablet:hidden">
         {rows.map((r) => (
-          <li key={r.id} className="flex items-start justify-between gap-3 border-t border-ods-line px-4 py-3" data-testid="transaction-row">
+          <li key={r.id} className="flex items-start justify-between gap-3 border-t border-ods-line px-4 py-3" data-testid="transaction-row-mobile">
             <div className="min-w-0">
               <p className="m-0 font-semibold text-ods-navy">{r.memo}</p>
               <p className="m-0 text-ods-small text-ods-slate">

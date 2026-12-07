@@ -253,7 +253,7 @@ export function OdsWalletStatementPanel({
               <li
                 key={r.entry_id}
                 className="flex flex-col gap-2 border-t border-ods-line py-3 first:border-t-0"
-                data-testid="transaction-row"
+                data-testid="transaction-row-mobile"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -275,7 +275,7 @@ export function OdsWalletStatementPanel({
                   <span>
                     Balance: <span className="font-mono font-semibold text-ods-navy">{moneyText(r.running_balance_minor, r.currency)}</span>
                   </span>
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedTx(r)} data-testid="tx-detail-btn">
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedTx(r)} data-testid="tx-detail-btn-mobile">
                     Details
                   </Button>
                 </div>
