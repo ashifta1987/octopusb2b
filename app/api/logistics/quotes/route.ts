@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { can, getSession } from '@/lib/auth';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
-import { getLogisticsQuotes, type QuoteAccount, type QuoteService, type RateCardRow } from '@/lib/logistics/quotes';
+import { getLogisticsQuotes, rateCardsVia, type QuoteAccount, type QuoteService } from '@/lib/logistics/quotes';
 
 /**
  * POST /api/logistics/quotes — freight options for a parcel: live carrier prices where the carrier offers them, rate cards
@@ -49,11 +49,7 @@ export async function POST(req: Request) {
         .select('account_id, code, name, max_weight_g, accepts_battery, accepts_liquid, accepts_magnet').in('account_id', ids).eq('active', true);
       return (data ?? []) as QuoteService[];
     },
-    rateCards: async (carrier, r) => {
-      const { data, error } = await sb.rpc('quote_carrier_rates', { p_carrier_code: carrier, p_country: r.country, p_weight_g: r.weightG, p_parcels: 1 });
-      if (error) throw new Error(error.message);
-      return (data ?? []) as RateCardRow[];
-    },
+    rateCards: rateCardsVia(sb),
     log: async (row) => {
       await admin.from('integration_logs').insert(row);
     },
