@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { Card } from '@octopus/ui/components/card';
 import { Skeleton } from '@octopus/ui/components/states';
 import { buttonClass } from '@octopus/ui/styles';
-import { billingEntityLabel, getBillingEntity, getSiteContent, type Branch } from '@/lib/content';
+import { getBillingEntity, getSiteContent, type Branch } from '@/lib/content';
 import { getPage } from '@/components/store/data';
 import { Prose } from '@/components/store/seo';
 import { siteImage } from '@/lib/site-images';
@@ -20,8 +20,9 @@ export const metadata: Metadata = {
 
 /**
  * `/contact` — ODS contact page using CMS `pages.contact`, `company_profile`, `legal_entities` and `branches`. "Our offices" is
- * three tiers, in order: parent company (company_profile), invoicing and billing entity (company_profile.billing_entity_id →
- * legal_entities), regional offices (active branches). A tier with nothing in it is not shown.
+ * three tiers, in order: parent company (company_profile), Hong Kong (company_profile.billing_entity_id → legal_entities: name
+ * and address only), regional offices (active branches). No dates, no contact names and no personal mobiles in this section:
+ * office landlines and email addresses only (owner, 8 Dec 2026). A tier with nothing in it is not shown.
  */
 export default function ContactPage() {
   return (
@@ -51,8 +52,6 @@ async function ContactContent() {
   const title = page?.title ?? 'Contact us';
   const contactImg = siteImage('contact-office');
   const wa = company?.whatsapp ? `https://wa.me/${company.whatsapp.replace(/\D/g, '')}` : null;
-  // the parent company's phone is also its WhatsApp when both are the same number
-  const phoneIsWa = !!company?.phone && !!company?.whatsapp && company.phone.replace(/\D/g, '') === company.whatsapp.replace(/\D/g, '');
   const hasOffices = !!company || !!billing || branches.length > 0;
 
   return (
@@ -116,13 +115,6 @@ async function ContactContent() {
                       {company.registration_no ? <div className="text-ods-slate">{company.registration_no}</div> : null}
                       {company.tax_id ? <div className="text-ods-slate">TRN {company.tax_id}</div> : null}
                       {company.address ? <div>{company.address}</div> : null}
-                      {company.contact_person ? <div>Contact: {company.contact_person}</div> : null}
-                      {company.phone ? (
-                        <div>
-                          <TelLink value={company.phone} />
-                          {phoneIsWa ? ' (also WhatsApp)' : ''}
-                        </div>
-                      ) : null}
                       {company.email ? (
                         <div>
                           <MailLink value={company.email} />
@@ -133,20 +125,14 @@ async function ContactContent() {
                 </Tier>
               ) : null}
 
-              {billing && (billing.status === 'active' || billing.status === 'upcoming') ? (
-                <Tier id="tier-billing" title={billingEntityLabel(billing)}>
-                  <Card className="flex-1" title={billing.legal_name} headingLevel={4} description={billing.registered_in ?? undefined}>
+              {billing ? (
+                <Tier id="tier-hk" title="Hong Kong">
+                  <Card className="flex-1" title={billing.legal_name} headingLevel={4}>
                     <address className="flex flex-col gap-1 text-ods-table not-italic text-ods-text">
-                      {billing.registration_no ? <div className="text-ods-slate">{billing.registration_no}</div> : null}
                       {billing.address ? <div>{billing.address}</div> : null}
                       {billing.address_cn ? (
                         <div className="text-ods-slate" lang="zh-CN">
                           {billing.address_cn}
-                        </div>
-                      ) : null}
-                      {company?.email ? (
-                        <div>
-                          <MailLink value={company.email} />
                         </div>
                       ) : null}
                     </address>
@@ -198,13 +184,6 @@ function OfficeCard({ b }: { b: Branch }) {
         {b.address_cn ? (
           <div className="text-ods-slate" lang="zh-CN">
             {b.address_cn}
-          </div>
-        ) : null}
-        {b.contact_person ? <div>Contact: {b.contact_person}</div> : null}
-        {b.phone ? (
-          <div>
-            {b.landline ? 'Mob: ' : null}
-            <TelLink value={b.phone} />
           </div>
         ) : null}
         {b.landline ? (
