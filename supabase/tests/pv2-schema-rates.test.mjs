@@ -136,9 +136,12 @@ try {
   }
 
   // ── 1. Zero pre-seeded commercial rows across ALL new tables ──
+  // Rows left by earlier browser-test runs (scope_key 'e2e-pv2-…', status withdrawn/draft) are test fixtures, not seeded
+  // commercial data; governance history is immutable so they cannot be deleted — exclude them from the emptiness check.
   const nonEmpty = [];
   for (const t of ALL_NEW_TABLES) {
-    const res = await tryq(`select count(*)::int n from public.${t}`);
+    const hasScopeKey = (await one(`select count(*)::int n from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = 'scope_key'`, [t])).n > 0;
+    const res = await tryq(`select count(*)::int n from public.${t}${hasScopeKey ? ` where coalesce(scope_key, '') not like 'e2e-pv2-%'` : ''}`);
     if (res.err) {
       nonEmpty.push(`${t} (${res.err})`);
     } else if (res.rows[0].n !== 0) {
