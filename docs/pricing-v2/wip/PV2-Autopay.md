@@ -74,3 +74,59 @@ Read-only inspection of `dropship_order_settings`, `dropship_settings`, and `sto
 3. **High-frequency Advertising CPC receipts:** Currently each captured `record_ad_click` triggers `pay_event` -> 1 `RCT-EV-*` receipt (`division_id = NULL`) for immediate reconciliation cleanliness. For high click volumes, confirm whether per-click receipts should remain or be consolidated into daily/monthly ad receipts.
 4. **Unused `wallet_holds` (`capture_hold` / `capture_wallet_hold`) & future `saas_subscriptions` / M329 `subscriptions` renewal cron:** Decide tax/invoice rules for `wallet_holds` captures (or retire in favour of `escrow_holds`), and ensure any future subscription renewal cron uses `pay_event(..., p_mode := 'autopay')` with `service_code = 'saas'`.
 5. **Failed-charge `ds10_reweigh_decide` staff policy:** Right now, staff cannot charge an over-tolerance re-weigh automatically unless the merchant holds an active `'dropship'` mandate covering the adjustment amount (otherwise it creates a `failed_charges` row for explicit merchant payment or staff `absorb`). Confirm whether `'dropship'` mandate covers re-weighs or if a dedicated `dropship_reweigh` service code is desired.
+
+---
+
+## 5. Files Changed
+
+- **Migrations:**
+  - `supabase/migrations/20261101000338_pv2_autopay_mandates_and_receipts.sql` (**Applied on staging**, `wallet_enabled=true` unchanged; live untouched)
+  - `supabase/migrations/down/20261101000338_pv2_autopay_mandates_and_receipts.down.sql`
+- **App / UI / Unit Tests:**
+  - `lib/core/wallet-helpers.ts`: added `needsLegacyDropshipMandateConversion()`
+  - `lib/core/wallet-customer.ts`: reads `dropship_order_settings (payment_mode, auto_pay)` and exposes `legacyDropshipAutoPay`
+  - `components/account/wallet-controls-client.tsx` & `app/ods/account/wallet/_components/wallet-controls-ods.tsx`: 1-click explicit conversion banner (`convert-legacy-dropship-mandate-btn`, calls `createMandateAction` with explicit user click only)
+  - `app/office/dropship/problems/actions.ts`: `run()` handles `{ ok: false }` JSON return payloads cleanly so `reweighDecideAction` displays `AUTOPAY_MANDATE_REQUIRED` without claiming charge success
+  - `tests/unit/pv2-wallet-ui.test.ts`: unit + source contract checks for legacy conversion & `reweighDecideAction`
+- **DB & E2E Test Suites:**
+  - New: `supabase/tests/pv2-autopay.test.mjs`
+  - Pre-323 fixture updates (authorising explicit synthetic mandates where automated happy-path execution is asserted): `supabase/tests/ds8-dropship.test.mjs`, `supabase/tests/ds10-dropship.test.mjs`, `supabase/tests/ds12-dropship.test.mjs`, `supabase/tests/ds-open-access.test.mjs`, `supabase/tests/uae-entity-vat.test.mjs`, `supabase/tests/wallet-credit.test.mjs`, `tests/e2e/ds8-dropship.spec.ts`, `tests/e2e/ds10-dropship.spec.ts`, `tests/e2e/trace/chain-13-ad-click.mjs`
+- **Notes:**
+  - During testing we discovered and fixed two additional bugs in `pay_event` / `ds_billing_charge`: `pay_event` previously updated `journals.report_line` (now a `GENERATED ALWAYS` column, which broke `'ads'` captures via `pay_event`), and `_pv2_ds_billing_charge_core` now reuses open `dropship_plan_charge` `failed_charges.event_key` / `ds-plan-mandate:` dedupe key across `'grace'` / `'paused'` retries so hourly cron runs remain 1-row idempotent.
+
+---
+
+## 6. Verification & Staging Apply Evidence
+
+Evidence logs in `/Users/ashifabdulkhadar/.gemini/antigravity/brain/c63540fe-3817-4890-b5da-ff5fb71cd375/pricing-v2/evidence/`:
+- **Fail-before baseline (`SKIP_338=1 node supabase/tests/pv2-autopay.test.mjs`):** `PV2-Autopay-before.log` (`BEFORE_EXIT=1`; `5` checks failed showing M337 defaulted `auto_pay=true`, debited without mandate, and bypassed limits).
+- **Round-trip (`node scripts/check-migration-roundtrip.mjs 338`):**
+  - Pre-apply (`PV2-Autopay-roundtrip.log`): `up -> down schema diff is EMPTY (72310 schema items verified identical)`, `RT_EXIT=0`
+  - Post-apply (`PV2-Autopay-roundtrip-post.log`): `up -> down schema diff is EMPTY (72310 schema items verified identical)`, `RT_POST_EXIT=0`
+- **Staging Apply (`node scripts/db-migrate.mjs --staging`, after `pgrep -f "run-regression.sh"` and `pgrep -f "playwright test"` confirmed empty):** `PV2-Autopay-migrate.log` (`-> 20261101000338_pv2_autopay_mandates_and_receipts.sql ... ok`, `MIGRATE_EXIT=0`).
+- **TypeScript (`npx tsc --noEmit -p .`):** `PV2-Autopay-tsc.log` (`TSC_EXIT=0`).
+- **Vitest (`npx vitest run`):** `PV2-Autopay-vitest.log` (`147` files / `1487` tests passed, including `tests/unit/pv2-wallet-ui.test.ts`).
+- **Post-Apply DB Regression (`PV2-Autopay-all-suites-after.log` — ALL `21` suites `exit=0`, `0` failed assertions):**
+  - `pv2-autopay.test.mjs`: `✔29 ✘0` (plus `PV2-Autopay-after.log`)
+  - `ds8-dropship.test.mjs`: `✔80 ✘0`
+  - `ds10-dropship.test.mjs`: `✔75 ✘0`
+  - `ds12-dropship.test.mjs`: `✔134 ✘0`
+  - `ds14-dropship.test.mjs`: `✔157 ✘0`
+  - `step3.test.mjs`: `✔27 ✘0`
+  - `step4.test.mjs`: `✔19 ✘0`
+  - `cost-centres.test.mjs`: `✔21 ✘0`
+  - `sec0a-w4-escrow-protection.test.mjs`: `✔13 ✘0`
+  - `sec0a-w4-refunds-samples.test.mjs`: `✔13 ✘0`
+  - `sec0a-w4-wallet-sample-stock.test.mjs`: `✔9 ✘0`
+  - `pv2-wallet-gateway.test.mjs`: `✔70 ✘0`
+  - `pv2-wallet-management.test.mjs`: `✔65 ✘0`
+  - `pv2-billing-protections.test.mjs`: `✔24 ✘0`
+  - `pv2-engine.test.mjs`: `✔25 ✘0`
+  - `uae-entity-vat.test.mjs`: `✔25 ✘0`
+  - `ds-open-access.test.mjs`: `✔31 ✘0`
+  - `pv2-leakage.test.mjs`: `✔19 ✘0`
+  - `sec0a-w8-no-vat-free-zone.test.mjs`: `✔14 ✘0`
+  - `wallet-credit.test.mjs`: `✔12 ✘0`
+  - `document-numbering.test.mjs`: `✔17 ✘0`
+- **Hidden-column read scan (`node scripts/check-column-reads.mjs`):** zero reads from edited files (`5` pre-existing baseline reads on `shipments.carrier_code` & `rfqs.assigned_to` only).
+- **Note on E2E specs:** `tests/e2e/ds8-dropship.spec.ts`, `tests/e2e/ds10-dropship.spec.ts`, and `tests/e2e/trace/chain-13-ad-click.mjs` were updated and type-checked (`tsc` exit `0`), not browser-executed inside this DB worker.
