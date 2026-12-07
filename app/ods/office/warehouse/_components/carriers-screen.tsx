@@ -85,7 +85,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
           credentialsOk ? (
             <WhStatus tone="success">Server credentials found</WhStatus>
           ) : (
-            <WhStatus tone="danger">{`Not connected: set ${a.credential_env}_APP_KEY and _APP_SECRET on the server`}</WhStatus>
+            <WhStatus tone="danger">{`Not connected: set ${a.credential_env}${a.carrier === 'yunexpress' ? '_APP_ID' : '_APP_KEY'} and _APP_SECRET on the server`}</WhStatus>
           )
         ) : null}
         {a.mode === 'sandbox' && !staging ? <WhStatus tone="danger">Sandbox does not work here</WhStatus> : null}
@@ -327,7 +327,7 @@ function Accounts({ st, staging, credentials }: {
             <Field
               label="Credentials setting name"
               id={`wh-acc-env-${wh}`}
-              hint="Prefix of the server settings _APP_KEY and _APP_SECRET"
+              hint="Prefix of the server settings: _APP_KEY + _APP_SECRET (4PX), _APP_ID + _APP_SECRET (YunExpress)"
             >
               <Input value={f.env} placeholder="FOURPX_FS01" maxLength={41} onChange={(e) => setF({ ...f, env: e.target.value.toUpperCase() })} />
             </Field>

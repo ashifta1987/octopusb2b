@@ -1,7 +1,8 @@
 /**
  * Warehouse OS · W4 — carrier adapter interface (lib/carriers). Business code depends only on this; YunExpress / 4PX / sandbox
  * are swappable per warehouse account. Credentials are never in the database: an account names the server environment-variable
- * PREFIX (e.g. FOURPX_FS01) and the adapter reads `${prefix}_APP_KEY` / `${prefix}_APP_SECRET` at call time.
+ * PREFIX (e.g. FOURPX_FS01) and the adapter reads `${prefix}_APP_KEY` / `${prefix}_APP_SECRET` at call time (YunExpress:
+ * `${prefix}_APP_ID` / `${prefix}_APP_SECRET`, see lib/carriers/yunexpress.ts).
  */
 export type CarrierCode = 'yunexpress' | '4px';
 export type AccountMode = 'sandbox' | 'live';

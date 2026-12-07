@@ -73,7 +73,7 @@ function Accounts({ st, staging, credentials }: { st: CarrierStation; staging: b
             <option value="live">Live</option>
           </DsSelect>
           <DsInput label="Credentials setting name" value={f.env} placeholder="FOURPX_FS01" maxLength={41} onChange={(e) => setF({ ...f, env: e.target.value.toUpperCase() })}
-            containerClassName="w-[200px]" hint="Prefix of the server settings _APP_KEY and _APP_SECRET" />
+            containerClassName="w-[200px]" hint="Prefix of the server settings: _APP_KEY + _APP_SECRET (4PX), _APP_ID + _APP_SECRET (YunExpress)" />
           <DsButton type="submit" icon="plus" disabled={pending || Boolean(why)} disabledReason={f.name ? why : undefined} testId={`wh-account-submit-${wh}`}>Add account</DsButton>
           <MsgLine msg={msg} testId={`wh-account-msg-${wh}`} />
         </form>
@@ -96,7 +96,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: { a: CarrierAc
         {!a.active && <DsBadge tone="neutral">Switched off</DsBadge>}
         {a.mode === 'live' && (credentialsOk
           ? <DsBadge tone="ok">Server credentials found</DsBadge>
-          : <DsBadge tone="bad">{`Not connected: set ${a.credential_env}_APP_KEY and _APP_SECRET on the server`}</DsBadge>)}
+          : <DsBadge tone="bad">{`Not connected: set ${a.credential_env}${a.carrier === 'yunexpress' ? '_APP_ID' : '_APP_KEY'} and _APP_SECRET on the server`}</DsBadge>)}
         {a.mode === 'sandbox' && !staging && <DsBadge tone="bad">Sandbox does not work here</DsBadge>}
         {canManage && <DsButton variant="secondary" icon="refresh" disabled={pending} onClick={() => run(() => testCarrierAccountAction(a.id))} testId={`wh-account-test-${a.id}`}>Test connection<span className="sr-only"> {a.name}</span></DsButton>}
       </div>

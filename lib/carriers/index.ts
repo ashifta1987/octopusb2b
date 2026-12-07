@@ -1,6 +1,7 @@
 import 'server-only';
 import { FourPxAdapter, fourPxCredentials } from './fourpx';
 import { SandboxCarrierAdapter } from './sandbox';
+import { YunExpressAdapter, yunExpressCredentials } from './yunexpress';
 import { CarrierError, type CarrierAccountRef, type CarrierAdapter } from './types';
 
 /**
@@ -10,16 +11,16 @@ import { CarrierError, type CarrierAccountRef, type CarrierAdapter } from './typ
 export function getCarrierAdapter(a: Pick<CarrierAccountRef, 'carrier' | 'mode' | 'credentialEnv'>): CarrierAdapter {
   if (a.mode === 'sandbox') return new SandboxCarrierAdapter(a.carrier);
   if (a.carrier === '4px') return new FourPxAdapter(a.credentialEnv);
-  // YunExpress live labels for Warehouse OS: the B2B YunExpress adapter (lib/adapters) is not reused here (different account,
-  // waybill fields); connect it in a later step.
-  throw new CarrierError('NOT_BUILT', 'YunExpress live labels are not connected in Warehouse OS yet. Use the sandbox account on staging.');
+  if (a.carrier === 'yunexpress') return new YunExpressAdapter(a.credentialEnv);
+  throw new CarrierError('NOT_BUILT', 'This carrier is not connected in Warehouse OS yet.');
 }
 
 /** Are this account's credentials present on the server? (names only — values are never read out) */
 export function credentialsPresent(a: Pick<CarrierAccountRef, 'carrier' | 'mode' | 'credentialEnv'>): boolean {
   if (a.mode === 'sandbox') return process.env.APP_ENVIRONMENT === 'staging';
   if (a.carrier === '4px') return fourPxCredentials(a.credentialEnv) !== null;
-  return Boolean(a.credentialEnv && process.env[`${a.credentialEnv}_APP_KEY`] && process.env[`${a.credentialEnv}_APP_SECRET`]);
+  if (a.carrier === 'yunexpress') return yunExpressCredentials(a.credentialEnv) !== null;
+  return false;
 }
 
 export { CarrierError } from './types';
