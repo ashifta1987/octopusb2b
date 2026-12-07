@@ -254,6 +254,10 @@ export async function saveBranch(_prev: Result | null, fd: FormData): Promise<Re
     is_hq: bool(fd, 'is_hq'), tagline: str(fd, 'tagline') || null, description: str(fd, 'description') || null, hours: str(fd, 'hours') || null,
     specialities: str(fd, 'specialities').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12),
     tone: BRANCH_TONES.includes(str(fd, 'tone') as (typeof BRANCH_TONES)[number]) ? str(fd, 'tone') : 'blue',
+    // Contact page office card (migration 341) — only when the form sends them, so an older form never blanks them
+    ...(fd.has('address_cn') ? { address_cn: str(fd, 'address_cn') || null } : {}),
+    ...(fd.has('contact_person') ? { contact_person: str(fd, 'contact_person') || null } : {}),
+    ...(fd.has('landline') ? { landline: str(fd, 'landline') || null } : {}),
   };
   if (row.name.length < 2) return fail('Branch name is required.');
   const q = id ? g.sb.from('branches').update(row).eq('id', id).select('id') : g.sb.from('branches').insert(row).select('id');
