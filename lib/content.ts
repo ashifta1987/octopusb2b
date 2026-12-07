@@ -49,8 +49,18 @@ export type Company = {
   billing_entity_id?: string | null;
 };
 export type BillingEntity = {
-  legal_name: string; registered_in: string | null; address: string | null; address_cn: string | null; status: string; active_from: string | null;
+  legal_name: string; registered_in: string | null; registration_no: string | null; address: string | null; address_cn: string | null;
+  status: string; active_from: string | null;
 };
+
+/** "Invoicing and billing entity", plus " — from <date>" while the legal entity is still upcoming (switches by itself on activation). */
+export function billingEntityLabel(e: Pick<BillingEntity, 'status' | 'active_from'>): string {
+  const base = 'Invoicing and billing entity';
+  if (e.status !== 'upcoming' || !e.active_from) return base;
+  const d = new Date(e.active_from);
+  if (Number.isNaN(d.getTime())) return base;
+  return `${base} — from ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`;
+}
 
 /** The legal entity the contact page shows as the invoicing and billing entity (null when none is set or it is missing). */
 export async function getBillingEntity(id: string | null | undefined): Promise<BillingEntity | null> {
@@ -59,7 +69,7 @@ export async function getBillingEntity(id: string | null | undefined): Promise<B
   cacheTag('site-content');
   if (!id) return null;
   const { data } = await createPublicClient().from('legal_entities')
-    .select('legal_name, registered_in, address, address_cn, status, active_from').eq('id', id).maybeSingle();
+    .select('legal_name, registered_in, registration_no, address, address_cn, status, active_from').eq('id', id).maybeSingle();
   return (data as BillingEntity | null) ?? null;
 }
 export type Branch = {
