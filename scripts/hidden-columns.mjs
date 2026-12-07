@@ -36,7 +36,7 @@ export const HIDDEN_COLUMNS = {
   order_inspection_defects: ['raised_by', 'resolved_by'],
   quotes: ['supplier_id', 'created_by', 'trace_id', 'is_seed', 'supplier_cost_minor', 'markup_bp', 'margin_bp'],
   documents: ['supplier_id', 'emailed_at', 'trace_id', 'is_seed'],
-  rfqs: ['assigned_to', 'trace_id', 'is_seed', 'idempotency_key'],
+  rfqs: ['assigned_to', 'billable_event_id', 'trace_id', 'is_seed', 'idempotency_key'],
   service_requests: ['assigned_to', 'trace_id', 'is_seed', 'idempotency_key'],
   tickets: ['assigned_to', 'trace_id', 'is_seed'],
   ticket_messages: ['trace_id'],

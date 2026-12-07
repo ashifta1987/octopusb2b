@@ -58,20 +58,19 @@
 
 ## Verification & Evidence
 Logs in `/Users/ashifabdulkhadar/.gemini/antigravity/brain/c63540fe-3817-4890-b5da-ff5fb71cd375/pricing-v2/evidence/`:
+- **Staging Applied:** `PV2-Core-migrate-staging.log` — moved `324–326` (+ `down/`) into `supabase/migrations/` (+ `down/`) after `322` (`PV2-A`) & `323` (`PV2-B`) were applied and `pgrep -f "playwright test"` was empty; `node scripts/db-migrate.mjs --staging` applied `324`, `325`, `326` cleanly.
+- **Official Round-Trip (before & after apply):** `PV2-Core-roundtrip.log` & `PV2-Core-roundtrip-applied.log` — `node scripts/check-migration-roundtrip.mjs 324 325 326` passed with EMPTY schema diff for all three (`47773`, `48785`, `49186` schema items verified identical).
 - **Before (fail-before):** `PV2-Core-before.log` (`PV2_NO_MIGRATION=1` fails as expected before 324–326)
-- **After (pass in-txn):** `PV2-Core-after.log` (`node supabase/tests/pv2-core-governance.test.mjs` — all checks passed)
-- **Draft schema round-trip (wip):** `PV2-Core-roundtrip-wip.log` (324, 325, 326 each have empty up → down schema diff)
+- **After (native against applied staging):** `PV2-Core-after-applied.log` (`node supabase/tests/pv2-core-governance.test.mjs` — all checks passed; `pricing_launch_checks('DS')` blocking count dropped from 9 to 7 once 322/323 landed; `EXIT=0`)
 - **TypeScript:** `PV2-Core-tsc.log` (`npx tsc --noEmit -p .` — exit 0)
 - **Vitest:** `PV2-Core-vitest.log` (`npx vitest run` — 140 files, 1422 tests passed)
-- **Existing DB suites (324–326 loaded in-txn):** `PV2-Core-existing-suites.log`, `PV2-Core-existing-suites-extra.log`:
-  - `fee-owner-override.test.mjs`: PASS
-  - `step6b.test.mjs`: PASS
-  - `w1-warehouse.test.mjs`: PASS
-  - `ds16-owner-decisions.test.mjs`: PASS
-  - `sec0a-w4-refunds-samples.test.mjs`: PASS
-  - `sec0a-w11-default-expression-helpers.test.mjs`: PASS (zero default/CHECK/index expressions closed to `authenticated`)
-  - `shop-cart.test.mjs`: 66/66 functional checks passed; skips 195 roundtrip check (`SKIP_ROUNDTRIP` due to >25 later migrations on staging)
-  - `w6-warehouse.test.mjs`: pre-existing staging failure (`LINE_OWNER_MISMATCH` / concurrent `journals_number_key` also reproduces without 324–326)
-  - `customer-columns.test.mjs`: 0 new tables flagged in section 3; pre-existing/PV2-A working-tree `hidden-columns.mjs` mismatches + concurrent Playwright deadlock
-- **Blocked / Pending for Final Staging Apply:**
-  - Cannot move `324–326` to `supabase/migrations/` or run `check-migration-roundtrip.mjs` / `db-migrate.mjs --staging` until (a) `322` (`PV2-A`) and `323` (`PV2-B`) are applied to staging `_migrations` (currently at `321`, both `322` and `323` are still in `docs/pricing-v2/wip/`), and (b) `pgrep -f "playwright test"` is empty (currently `86821`/`86885` `batch2-dropship-escrow.spec.ts` is running). Ready to resume immediately for staging apply + native verification.
+- **Native Existing DB Suites on Applied Staging:** `PV2-Core-native-suites.log`:
+  - `fee-owner-override.test.mjs`: PASS (`EXIT=0`)
+  - `step6b.test.mjs`: PASS (`EXIT=0`)
+  - `w1-warehouse.test.mjs`: PASS (`EXIT=0`)
+  - `ds16-owner-decisions.test.mjs`: PASS (`EXIT=0`)
+  - `sec0a-w4-refunds-samples.test.mjs`: PASS (`EXIT=0`)
+  - `sec0a-w11-default-expression-helpers.test.mjs`: PASS (`EXIT=0`)
+  - `shop-cart.test.mjs` (in-txn earlier run): 66/66 functional checks passed; skips 195 roundtrip check (`SKIP_ROUNDTRIP` due to >25 later migrations on staging)
+  - `w6-warehouse.test.mjs` (in-txn earlier run): pre-existing staging failure (`LINE_OWNER_MISMATCH` / concurrent `journals_number_key` also reproduces without 324–326)
+  - `customer-columns.test.mjs` (in-txn earlier run): 0 new tables flagged in section 3.

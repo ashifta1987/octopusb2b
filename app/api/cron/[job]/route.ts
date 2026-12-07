@@ -27,6 +27,7 @@ const SQL_JOBS: Record<string, string> = {
   cleanup: 'job_cleanup',
   'payment-reconciliation': 'run_payment_reconciliation',
   'wallet-reconciliation': 'run_daily_wallet_reconciliation',
+  'revenue-leakage-scan': 'run_revenue_leakage_scan',
   'credit-overdue': 'run_credit_and_saas_overdue_check',
   'dropship-weekly-statements': 'run_weekly_dropship_statements',
 };
