@@ -45,7 +45,7 @@ export type Company = {
   tax_id?: string | null;
   registered_in?: string | null;
   governing_law?: string | null;
-  /** Contact page · invoicing and billing entity (migration 341): company_profile.billing_entity_id → legal_entities. */
+  /** Contact page · the Hong Kong company (migration 341): company_profile.billing_entity_id → legal_entities. */
   billing_entity_id?: string | null;
 };
 export type BillingEntity = {
@@ -53,16 +53,8 @@ export type BillingEntity = {
   status: string; active_from: string | null;
 };
 
-/** "Invoicing and billing entity", plus " — from <date>" while the legal entity is still upcoming (switches by itself on activation). */
-export function billingEntityLabel(e: Pick<BillingEntity, 'status' | 'active_from'>): string {
-  const base = 'Invoicing and billing entity';
-  if (e.status !== 'upcoming' || !e.active_from) return base;
-  const d = new Date(e.active_from);
-  if (Number.isNaN(d.getTime())) return base;
-  return `${base} — from ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`;
-}
 
-/** The legal entity the contact page shows as the invoicing and billing entity (null when none is set or it is missing). */
+/** The Hong Kong company shown on /contact and /about (null when none is set or it is missing). */
 export async function getBillingEntity(id: string | null | undefined): Promise<BillingEntity | null> {
   'use cache';
   cacheLife({ revalidate: 300 });

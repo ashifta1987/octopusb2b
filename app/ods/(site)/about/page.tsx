@@ -8,7 +8,7 @@ import { Card } from '@octopus/ui/components/card';
 import { Skeleton } from '@octopus/ui/components/states';
 import { Icon } from '@octopus/ui/icon';
 import { buttonClass } from '@octopus/ui/styles';
-import { billingEntityLabel, block, getBillingEntity, getSiteContent, type Branch } from '@/lib/content';
+import { block, getBillingEntity, getSiteContent, type Branch } from '@/lib/content';
 import { getHomeLiveData } from '@/components/store/home/live-data';
 import { copy, fill, hasToken, n } from '@/components/store/home/shared';
 import { siteImage } from '@/lib/site-images';
@@ -62,9 +62,8 @@ export default function AboutPage() {
 
 async function AboutContent() {
   const [{ blocks, company, branches, settings }, live] = await Promise.all([getSiteContent(), getHomeLiveData()]);
-  // the group's invoicing and billing entity (company_profile.billing_entity_id → legal_entities), shown under Company details
-  const billing = await getBillingEntity(company?.billing_entity_id);
-  const showBilling = !!billing && (billing.status === 'active' || billing.status === 'upcoming');
+  // the Hong Kong company (company_profile.billing_entity_id → legal_entities), shown under Company details — no dates, no status
+  const hk = await getBillingEntity(company?.billing_entity_id);
   const offices = branches.filter((b) => (b.country ?? 'China') === 'China');
   const verified = (settings.logistics_stats ?? {}) as { countries?: string };
   const num = (k: string) => (typeof settings[k] === 'number' ? (settings[k] as number) : Number(settings[k] ?? NaN));
@@ -321,16 +320,16 @@ async function AboutContent() {
                       ))}
                   </dl>
 
-                  {showBilling && billing ? (
-                    <div className="mt-6 border-t border-ods-line pt-6" data-testid="about-billing-entity">
-                      <p className="text-ods-small font-bold tracking-wide text-ods-blue uppercase">{billingEntityLabel(billing)}</p>
-                      <h3 className="mt-1 text-ods-h2 font-bold text-ods-navy">{billing.legal_name}</h3>
+                  {hk ? (
+                    <div className="mt-6 border-t border-ods-line pt-6" data-testid="about-hk-company">
+                      <p className="text-ods-small font-bold tracking-wide text-ods-blue uppercase">Hong Kong</p>
+                      <h3 className="mt-1 text-ods-h2 font-bold text-ods-navy">{hk.legal_name}</h3>
                       <dl className="mt-4 flex flex-col gap-2 text-ods-table text-ods-text">
                         {(
                           [
-                            ['Registered', billing.registered_in],
-                            ['Business reg.', billing.registration_no],
-                            ['Address', billing.address],
+                            ['Registered', hk.registered_in],
+                            ['Business reg.', hk.registration_no],
+                            ['Address', hk.address],
                             [
                               'General email',
                               company.email ? (
@@ -349,9 +348,9 @@ async function AboutContent() {
                             </div>
                           ))}
                       </dl>
-                      {billing.address_cn ? (
+                      {hk.address_cn ? (
                         <p className="mt-2 text-ods-table text-ods-slate" lang="zh-CN">
-                          {billing.address_cn}
+                          {hk.address_cn}
                         </p>
                       ) : null}
                     </div>
