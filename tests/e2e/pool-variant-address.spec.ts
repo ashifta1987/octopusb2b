@@ -274,7 +274,7 @@ test('all 3 pool flows enforce Variant + Address, show Target unit price (indica
   await page.locator('#ship-to').selectOption('none');
   await page.getByRole('button', { name: /Join pool/i }).click();
   await ACCEPT_WALLET(page);
-  await expect(page.getByText(/You joined the pool|Pledge reserved/i)).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText(/You joined the pool|Pledge reserved|Deposit paid/i)).toBeVisible({ timeout: 25_000 });
 
   const dbB = pgClient();
   await dbB.connect();

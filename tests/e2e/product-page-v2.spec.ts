@@ -404,11 +404,16 @@ test.describe('Product Page v2 · Authenticated 5 request paths, Wallet hold & K
     const rfqBtn = page.getByTestId('request-quote');
     await rfqBtn.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('drawer-rfq')).toBeVisible();
+    const rfqDrawer = page.getByTestId('drawer-rfq');
+    await expect(rfqDrawer).toBeVisible();
+    // Wait for Drawer's requestAnimationFrame initial focus before moving focus to targetPrice
+    await expect(rfqDrawer.locator('input[name="quantity"]')).toBeFocused();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/drawer-rfq-1280.png` });
-    await page.getByTestId('drawer-rfq').locator('input[name="targetPrice"]').focus();
+    const targetInput = rfqDrawer.locator('input[name="targetPrice"]');
+    await targetInput.focus();
+    await expect(targetInput).toBeFocused();
     await page.keyboard.type('2.10');
-    await page.getByTestId('drawer-rfq').locator('select[name="country"]').selectOption('AE');
+    await rfqDrawer.locator('select[name="country"]').selectOption('AE');
     await page.getByTestId('rfq-submit').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('rfq-done')).toBeVisible({ timeout: 25_000 });

@@ -251,7 +251,8 @@ test.afterAll(async () => {
           )
         ).rows.map((r) => r.item_id as string);
 
-        // Delete statements & store_orders first so FKs are cleared
+        // Delete statements, cost snapshots & store_orders first so FKs are cleared
+        await db.query(`delete from ds_order_costs where store_order_id in (select id from store_orders where org_id = $1)`, [merchant.orgId]);
         await db.query(`delete from documents where org_id = $1`, [merchant.orgId]);
         await db.query(`delete from store_orders where org_id = $1`, [merchant.orgId]);
         await db.query(`delete from dropship_products where id = any($1)`, [allProdIds]);
