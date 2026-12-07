@@ -13,9 +13,15 @@ import { CARRIER_NAME, CarrierError, type CarrierCode, type QuoteOption, type Qu
  * through the adapter's onCall hook — with the carrier's own refusal code and message when it refuses.
  * Sandbox accounts are never asked: a sandbox price must never reach a customer-facing response.
  */
-/* MEASURED_TIMEOUT_PLACEHOLDER */
-export const LIVE_TIMEOUT_MS = 4_000;
-/** site_settings key that overrides LIVE_TIMEOUT_MS without a deploy (migration 340). Whole milliseconds. */
+/**
+ * Live-quote budget when the site setting is absent. MEASURED 7 Dec 2026 from the deployed region (bom1), live YunExpress FS01,
+ * GET /v1/price-trial/get, integration_logs.duration_ms: 26 priced calls 09:58–10:00 UTC — min 633, p50 1,405, p95 3,147,
+ * max 3,806 ms (US slowest, 14–15 products per answer). The same endpoint had a multi-minute slow period at 09:34–09:37 UTC
+ * the same day: eleven calls aborted at the old 4,000 ms budget. 9,000 ms ≈ 2.9 × p95 survives such a period; when the next
+ * one is longer, raise LIVE_TIMEOUT_SETTING instead of shipping a deploy.
+ */
+export const LIVE_TIMEOUT_MS = 9_000;
+/** site_settings key that overrides LIVE_TIMEOUT_MS without a deploy (migration 310). Whole milliseconds. */
 export const LIVE_TIMEOUT_SETTING = 'logistics.live_quote_timeout_ms';
 /** A setting outside these bounds is ignored (LIVE_TIMEOUT_MS is used): below, nothing could answer; above, the adapter's own
  *  25 s per-call ceiling and the staff member's patience. */
