@@ -287,7 +287,6 @@ async function AboutContent() {
                         ['Registered', company.registered_in],
                         ['Address', company.address],
                         ['Governing law', company.governing_law],
-                        ['Director', company.contact_person],
                         [
                           'General email',
                           company.email ? (
@@ -385,31 +384,7 @@ async function AboutContent() {
         </section>
       ) : null}
 
-      {/* One real portrait for now; a team grid comes when there are four or more (owner, 1 Dec 2026). */}
-      <section aria-labelledby="deal-h" className="bg-ods-canvas py-12" data-testid="about-person">
-        <Container>
-          <h2 id="deal-h" className="m-0 text-ods-h1 font-bold text-ods-navy">
-            Who you deal with
-          </h2>
-          <figure className="m-0 mt-6 flex flex-wrap items-center gap-6">
-            <Image
-              src="/images/team/team-01.webp"
-              alt="Shameer Abdul Vahab, CEO, Octopus B2B"
-              width={800}
-              height={800}
-              quality={85}
-              loading="lazy"
-              sizes="(max-width:640px) 160px, 200px"
-              className="size-40 shrink-0 rounded-full object-cover min-[641px]:size-50"
-            />
-            <figcaption className="min-w-0">
-              <span className="block text-ods-h2 font-bold text-ods-navy">Shameer Abdul Vahab</span>
-              <span className="mt-1 block text-ods-body text-ods-slate">CEO, Octopus B2B</span>
-            </figcaption>
-          </figure>
-        </Container>
-      </section>
-
+      {/* No named people on the public About page (owner, 8 Dec 2026): the "Who you deal with" portrait is removed. */}
       <FinalCta />
     </div>
   );
