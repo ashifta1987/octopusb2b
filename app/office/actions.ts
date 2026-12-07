@@ -276,9 +276,6 @@ export async function priceTrial(input: { toCountry: string; fromCountry: string
     return ok(rates);
   } catch (e) {
     const msg = (e as Error).message;
-    // The legacy adapter's price trial reads OUR shipping_rate_cards and throws 'No rate set' when none matches; it never asks the
-    // carrier. Say whose rates are missing, so it is not read as a carrier refusal.
-    if (msg === 'No rate set') return fail('No Octopus rate card for this route: our own shipping rate cards have no match. The carrier was not asked.');
     return fail(msg === 'Carrier not connected' ? 'Carrier not connected' : msg);
   }
 }

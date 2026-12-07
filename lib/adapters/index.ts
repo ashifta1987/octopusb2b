@@ -80,7 +80,7 @@ export class YunExpressAdapter implements CarrierAdapter {
   async priceTrial(i: RateRequest): Promise<RateQuote[]> {
     const quotes = await this.loadRates(i);
     if (!quotes.length) {
-      throw new Error('No rate set');
+      throw new Error('No Octopus rate card for this route: our own shipping rate cards have no match. The carrier was not asked.');
     }
     return quotes;
   }
