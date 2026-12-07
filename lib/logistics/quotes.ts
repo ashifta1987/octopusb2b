@@ -21,7 +21,7 @@ import { CARRIER_NAME, CarrierError, type CarrierCode, type QuoteOption, type Qu
  * one is longer, raise LIVE_TIMEOUT_SETTING instead of shipping a deploy.
  */
 export const LIVE_TIMEOUT_MS = 9_000;
-/** site_settings key that overrides LIVE_TIMEOUT_MS without a deploy (migration 310). Whole milliseconds. */
+/** site_settings key that overrides LIVE_TIMEOUT_MS without a deploy (migration 340). Whole milliseconds. */
 export const LIVE_TIMEOUT_SETTING = 'logistics.live_quote_timeout_ms';
 /** A setting outside these bounds is ignored (LIVE_TIMEOUT_MS is used): below, nothing could answer; above, the adapter's own
  *  25 s per-call ceiling and the staff member's patience. */
