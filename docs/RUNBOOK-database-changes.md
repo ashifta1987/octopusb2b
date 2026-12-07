@@ -94,3 +94,23 @@ The reverse order would break the finance overdue button: old code plus 277 give
     `select count(*) from shipments where store_order_id is not null` plus `wh_shipments` before choosing.
 - **App rollback with 277 applied:** the old finance action calls the overdue job as the signed-in user and gets
   permission denied. That is a broken button, not a hole; fix forward.
+
+## Product purchase cost must be recorded before the product's first paid order
+
+**Rule:** record every Octopus-stocked product's purchase cost (finance: *Record stock purchase*,
+`ds_record_stock_purchase`) **before the first order containing it is paid**. A cost recorded afterwards never corrects
+that order, so its margin is wrong for good.
+
+Why:
+- Goods cost is stamped on the order once, at payment. The revenue split (trigger `trg_cc_split_revenue_entry` →
+  `cc_split_revenue_entry`, migration 305) calls `cc_capture_costs`. That writes one `ds_order_costs` row and returns the
+  same row on every later call.
+- The cost it uses is `ds_stock_cost.avg_unit_cost_cents` (written only by `ds_record_stock_purchase`). Failing that it
+  uses `product_costs.supplier_cost_cents`. Failing both it uses **0**, with `goods_cost_basis = 'none'`, and then no
+  `cogs:dropship:goods` line posts at all.
+- Receiving stock into the warehouse does **not** record its cost. A stock purchase does **not** add stock. Do both.
+- The moving-average basis is used up per unit sold (`qty_basis`). Record new purchases before the recorded quantity
+  runs out, or later orders fall back to 0 as well.
+
+Check before a product's first order: `select * from ds_stock_cost where item_id = '<item>' and qty_basis > 0` returns a row.
+To find orders already stamped with no cost: `select * from ds_order_costs where goods_cost_basis = 'none'`.
