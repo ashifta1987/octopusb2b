@@ -11,7 +11,7 @@ export const HIDDEN_COLUMNS = {
     'hs_classify_pending', 'hs_code_note', 'archived_by_supplier_from', 'item_id', 'sku'],
   product_media: ['storage_path', 'source_file_name', 'sha256'],
   certificates: ['supplier_id', 'number', 'storage_path'],
-  pools: ['supplier_id', 'starter_user_id', 'starter_org_id', 'po_document_id', 'trace_id', 'is_seed'],
+  pools: ['supplier_id', 'starter_user_id', 'starter_org_id', 'po_document_id', 'trace_id', 'is_seed', 'pool_markup_bp', 'pool_margin_bp'],
   pool_events: ['title', 'body', 'trace_id'],   // raw texts carry buyer Customer IDs; public reads pool_public_events
   turnkey_equipment: ['supplier_id', 'supplier_hint', 'notes'],
   turnkey_projects: ['is_seed'],
@@ -32,9 +32,9 @@ export const HIDDEN_COLUMNS = {
   terms_versions: ['created_by', 'reviewed_by'],
   site_settings: ['updated_by'],
   // customer-own rows
-  orders: ['supplier_id', 'trace_id', 'is_seed'],
+  orders: ['supplier_id', 'trace_id', 'is_seed', 'supplier_cost_minor', 'markup_bp', 'margin_bp'],
   order_inspection_defects: ['raised_by', 'resolved_by'],
-  quotes: ['supplier_id', 'created_by', 'trace_id', 'is_seed'],
+  quotes: ['supplier_id', 'created_by', 'trace_id', 'is_seed', 'supplier_cost_minor', 'markup_bp', 'margin_bp'],
   documents: ['supplier_id', 'emailed_at', 'trace_id', 'is_seed'],
   rfqs: ['assigned_to', 'trace_id', 'is_seed', 'idempotency_key'],
   service_requests: ['assigned_to', 'trace_id', 'is_seed', 'idempotency_key'],
@@ -77,6 +77,9 @@ export const HIDDEN_COLUMNS = {
   credit_reservations: ['created_by', 'idempotency_key'],
   saas_plans: ['is_test'],
   saas_subscriptions: ['created_by', 'idempotency_key'],
+  subscriptions: ['created_by', 'idempotency_key'],
+  brand_quote_lines: ['cost_minor'],
+  tk_project_expenses: ['cost_minor'],
   // migration 212: dropship store_orders & store_order_items — internal stage, rate/fee version FKs (308: duty version FK dropped), item_id, trace/test flags stay internal
   store_orders: ['actual_pack_weight_g', 'created_by', 'fee_version_id', 'hold_reason', 'is_test', 'shipping_rate_card_id', 'staff_stage', 'trace_id'],
   store_order_items: ['item_id'],
