@@ -114,9 +114,24 @@ export type Collection = {
 };
 
 /** Which of these unpaid orders the buyer's carrier may collect (own-warehouse products with collection switched on). */
+/**
+ * Why Octopus shipping is unavailable, in words for the merchant. The quote function answers 'No rate set' (code NO_RATE_SET)
+ * when OUR shipping rate cards have no card for the lane; on its own that reads like a carrier refusal, so it is said plainly
+ * here. Done at display time on purpose: it works whichever version of the database function a database runs. Unknown
+ * reasons are shown as they come. (The lasting fix is for the function to return only a code, in pricing-v2's source.)
+ */
+export function octopusUnavailableReason(o: { reason?: string; code?: string } | undefined): string | undefined {
+  if (!o) return undefined;
+  if (o.code === 'NO_RATE_SET' || o.reason?.trim() === 'No rate set') {
+    return 'Octopus has no shipping rate for this destination yet (our rate card is missing, not the carrier\u2019s)';
+  }
+  return o.reason;
+}
+
 export async function getCollectOptions(ids: string[]): Promise<CollectOptions> {
   if (!ids.length) return { point: null, orders: [] };
-  return call<CollectOptions>('ds_order_collect_options', { p_ids: ids.slice(0, 200) });
+  const r = await call<CollectOptions>('ds_order_collect_options', { p_ids: ids.slice(0, 200) });
+  return { ...r, orders: (r.orders ?? []).map((o) => (o.octopus ? { ...o, octopus: { ...o.octopus, reason: octopusUnavailableReason(o.octopus) } } : o)) };
 }
 
 /** The merchant's collection for one order (RLS: own organisation; the staff-only price snapshot is not selectable). */

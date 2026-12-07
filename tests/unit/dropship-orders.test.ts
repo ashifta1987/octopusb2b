@@ -81,3 +81,16 @@ describe('Orders labels', () => {
     expect(p.totalDue).toBe(2430);
   });
 });
+
+describe('Octopus shipping unavailable: the merchant reads whose rates are missing', async () => {
+  const { octopusUnavailableReason } = await import('@/lib/dropship-orders');
+  it('NO_RATE_SET (or the bare "No rate set" prose from either database version) → ours, not the carrier\u2019s', () => {
+    const plain = 'Octopus has no shipping rate for this destination yet (our rate card is missing, not the carrier\u2019s)';
+    expect(octopusUnavailableReason({ code: 'NO_RATE_SET', reason: 'No rate set' })).toBe(plain);
+    expect(octopusUnavailableReason({ reason: 'No rate set' })).toBe(plain);
+  });
+  it('unknown reasons pass through unchanged', () => {
+    expect(octopusUnavailableReason({ code: 'OTHER', reason: 'the delivery choice is fixed' })).toBe('the delivery choice is fixed');
+    expect(octopusUnavailableReason(undefined)).toBeUndefined();
+  });
+});

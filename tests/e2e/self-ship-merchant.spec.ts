@@ -123,7 +123,7 @@ test('No rate card: arrives as Self ship, held to confirm; Octopus shipping show
   await expect(main.getByTestId(`status-${no}`)).toHaveText('Confirm self ship');
   await expect(main.getByTestId(`delivery-${no}`)).toHaveValue('buyer_collects');
   await expect(main.getByTestId(`delivery-${no}`).locator('option[value="octopus_ships"]')).toHaveAttribute('disabled', '');
-  await expect(main.getByTestId(`delivery-octopus-off-${no}`)).toContainText('Octopus shipping isn’t available: No rate set');
+  await expect(main.getByTestId(`delivery-octopus-off-${no}`)).toContainText('Octopus shipping isn’t available: Octopus has no shipping rate for this destination yet (our rate card is missing, not the carrier’s)');
   await main.getByTestId(`delivery-confirm-${no}`).click();
   await expect(main.getByTestId('orders-notice')).toContainText('Self ship');
   await expect(main.getByTestId(`status-${no}`)).toHaveText('To pay');

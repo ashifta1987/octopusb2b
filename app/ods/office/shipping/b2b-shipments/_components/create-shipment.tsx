@@ -167,7 +167,7 @@ export function CreateShipment(p: CreateShipmentProps) {
             <Panel title="3 · Choose a YunExpress service" headingLevel={2} actions={<span className="text-ods-small text-ods-slate">Price trial · {p.from.country} → {p.to.country}</span>}>
               <div className="grid gap-3">
                 {!rates ? <p className="m-0 text-ods-small text-ods-slate">Enter the parcel details and get rates.</p>
-                  : !rates.length ? <p className="m-0 text-ods-small text-ods-slate">No rate set</p>
+                  : !rates.length ? <p className="m-0 text-ods-small text-ods-slate">No Octopus rate card for this route (our own rates, not the carrier’s).</p>
                     : (
                       <RadioCards legend="Service" legendHidden columns={1} value={pick} onValueChange={setPick} data-testid="b2b-rates"
                         options={rates.map((r) => ({ value: r.service, label: `${r.carrier} · ${r.service}`, description: `${r.days} days`, price: money(r.priceCents, RATE_CURRENCY) }))} />

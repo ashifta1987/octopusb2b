@@ -40,14 +40,14 @@ describe('YunExpress adapter mapper', () => {
   it('tolerates an empty body', async () => {
     expect(await (new YunExpressAdapter() as CarrierAdapter).parseWebhook({}, new Headers())).toEqual([]);
   });
-  it('price trial reads shipping_rate_cards (throws "No rate set" when empty) and createShipment fails closed outside staging', async () => {
+  it('price trial reads shipping_rate_cards (throws "No Octopus rate card…" when empty) and createShipment fails closed outside staging', async () => {
     const prev = process.env.APP_ENVIRONMENT;
     try {
-      // Empty rate card table (e.g. on live before rate cards are published) -> "No rate set", never 0 or hardcoded
+      // Empty rate card table (e.g. on live before rate cards are published) -> "No Octopus rate card…" (ours, not the carrier's), never 0 or hardcoded
       process.env.APP_ENVIRONMENT = 'production';
       await expect(
         new YunExpressAdapter(async () => []).priceTrial({ fromCountry: 'CN', toCountry: 'NL', weightKg: 2, parcels: 1 }),
-      ).rejects.toThrow('No rate set');
+      ).rejects.toThrow('No Octopus rate card for this route');
 
       await expect(
         new YunExpressAdapter().createShipment({ orderCode: 'ORD-1', toCountry: 'NL', weightKg: 2, parcels: 1, service: 'BKPHR' }),

@@ -52,7 +52,7 @@ async function loadCarrierRateCardsFromDb(input: RateRequest): Promise<RateQuote
 }
 
 /** YunExpress adapter.
- *  · priceTrial reads versioned 3PL shipping_rate_cards (never hardcoded rates; throws "No rate set" when empty/unmatched).
+ *  · priceTrial reads versioned 3PL shipping_rate_cards (never hardcoded rates; throws "No Octopus rate card for this route…" when empty/unmatched — our rates, not the carrier's).
  *  · Waybill/label actions allow deterministic sandbox labels ONLY on staging (APP_ENVIRONMENT === 'staging');
  *    anywhere else without live YunExpress credentials, waybill calls fail closed with "Carrier not connected". */
 export class YunExpressAdapter implements CarrierAdapter {
@@ -80,7 +80,7 @@ export class YunExpressAdapter implements CarrierAdapter {
   async priceTrial(i: RateRequest): Promise<RateQuote[]> {
     const quotes = await this.loadRates(i);
     if (!quotes.length) {
-      throw new Error('No rate set');
+      throw new Error('No Octopus rate card for this route: our own shipping rate cards have no match. The carrier was not asked.');
     }
     return quotes;
   }
