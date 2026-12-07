@@ -3,7 +3,14 @@ import { adminClient, createTempCustomer, purgeTestOrgs, type TempCustomer } fro
 
 /** ADDON-36 · 36-B: request flows keep the visitor's input and show the real fee (live site data, nothing submitted). */
 let C: TempCustomer | null = null;
-test.afterAll(async () => { if (C) await purgeTestOrgs([C.orgId], [C.id]); });
+let flagSnap: { value: unknown }[] | null = null;
+test.afterAll(async () => {
+  if (flagSnap) {
+    if (!flagSnap.length) await adminClient().from('site_settings').delete().eq('key', 'dropship_v2_ui');
+    else await adminClient().from('site_settings').upsert({ key: 'dropship_v2_ui', value: flagSnap[0].value });
+  }
+  if (C) await purgeTestOrgs([C.orgId], [C.id]);
+});
 
 test('hero search goes to /search; the sourcing form shows the title, quantity and country from the link', async ({ page }) => {
   await page.goto('/');
@@ -72,6 +79,7 @@ test('fee text never shows "Free" together with a charge; each type has its own 
   const text = await page.getByTestId('fee-text').innerText();
   if (/Free/.test(row)) expect(text).not.toMatch(/charged/i); else expect(text).toMatch(/RFQ fee .* charged/);
   const { data: flag } = await adminClient().from('site_settings').select('value').eq('key', 'dropship_v2_ui');
+  flagSnap = (flag ?? []) as { value: unknown }[];
   await adminClient().from('site_settings').upsert({ key: 'dropship_v2_ui', value: false, description: 'Coming soon gate test' });
   const heads = new Set<string>();
   try {

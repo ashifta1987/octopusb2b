@@ -185,6 +185,7 @@ await test('invalid order transitions are rejected', async () => {
 
 // SPEC amended 1 Nov 2026 (migration 143): a wallet may go negative only down to its credit limit.
 await test('wallet cannot go below its credit limit', async () => {
+  await q(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   const buyer = uid('buyer');
   const { org_id } = await one('select org_id from org_members where user_id = $1', [buyer]);
   const { avail } = await one('select wallet_available($1)::bigint avail', [org_id]);

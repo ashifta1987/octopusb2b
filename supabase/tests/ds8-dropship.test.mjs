@@ -132,6 +132,7 @@ export async function runDs8Checks(db, ctx) {
   const C = await mkMerchant('credit');
   const P = await mkMerchant('paused');
   const admin = await mkUser('admin', 'admin');
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   const v1 = await one(`select v.id, v.model_no, v.item_id from dropship_variants v join dropship_products p on p.id = v.product_id
      where p.status = 'active' and p.fulfilment_type = 'fast_ship' and p.visible_to_org_id is null
      order by v.model_no limit 1`);

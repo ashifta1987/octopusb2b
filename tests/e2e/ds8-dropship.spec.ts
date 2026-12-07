@@ -287,9 +287,12 @@ test('Empty state; paused merchant; Orders switched off', async ({ page }) => {
   await sql(`update company_services set status = 'on', status_reason = null where org_id = $1 and service = 'dropship'`, [m2!.orgId]);
   // Orders off (live early access): the route goes back to the dashboard
   await adminClient().from('site_settings').upsert({ key: 'dropship_features', value: { ...ALL_ON, orders: false }, is_public: true });
-  await page.goto('/account/dropship/orders');
-  await expect(page).toHaveURL(/\/account\/dropship$/);
-  await adminClient().from('site_settings').upsert({ key: 'dropship_features', value: ALL_ON, is_public: true });
+  try {
+    await page.goto('/account/dropship/orders');
+    await expect(page).toHaveURL(/\/account\/dropship$/);
+  } finally {
+    await adminClient().from('site_settings').upsert({ key: 'dropship_features', value: ALL_ON, is_public: true });
+  }
 });
 
 test('Staff test order (staging only) → the merchant sees it', async ({ browser }) => {

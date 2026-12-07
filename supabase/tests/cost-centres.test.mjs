@@ -71,6 +71,7 @@ try {
   await db.query(`insert into company_services (org_id, service, status, started_at) values ($1, 'dropship', 'on', now()) on conflict (org_id, service) do update set status = 'on', started_at = now()`, [org]);
   for (const c of ['AE', 'US', 'GB']) await db.query(`insert into dropship_markets (org_id, country, locked_by_staff) values ($1, $2, false) on conflict do nothing`, [org, c]);
   await db.query(`insert into dropship_order_settings(org_id, payment_mode, auto_pay) values ($1, 'wallet', false) on conflict (org_id) do update set auto_pay = false`, [org]);
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   await db.query(`select post_journal('CC top-up', jsonb_build_array(jsonb_build_object('account', cash_account('USD'), 'debit', 900000::bigint, 'credit', 0),
                    jsonb_build_object('account', wallet_account($1, 'USD'), 'debit', 0, 'credit', 900000::bigint, 'org', $1)), $2, 'topup', 'organization', $1)`, [org, `cc-topup-${stamp}`]);
 

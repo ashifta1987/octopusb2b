@@ -127,6 +127,7 @@ try {
   ok((await one(`select status, reject_reason from wallet_topups where id = $1`, [tp2])).reject_reason === 'Not on the statement', 'rejected transfer keeps the reason');
 
   // holds
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   await as(custA);
   ok(/permission denied/.test(String(await tryQ(`select place_hold($1, 100, 'dropship', 'order', 'X')`, [orgA.id]))), 'customers cannot place holds directly');
   const sum = (await one(`select my_wallet_summary() v`)).v;

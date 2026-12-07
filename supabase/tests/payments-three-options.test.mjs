@@ -81,6 +81,7 @@ try {
   await as(adminUser, 'aal2');
   await db.query(`select set_org_credit_eligible($1, true, 'E2E payment test org')`, [orgA]);
   await db.query('reset role');
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
 
   const divSRC = (await one(`select id from divisions where code = 'SRC'`)).id;
   const divDS = (await one(`select id from divisions where code = 'DS'`)).id;

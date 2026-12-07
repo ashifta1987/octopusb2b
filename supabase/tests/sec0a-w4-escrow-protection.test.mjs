@@ -123,6 +123,7 @@ try {
       [org, `w4-fund-${org}-${stamp}`],
     );
   }
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   await db.query(`update payment_option_settings set enabled = true where option = 'payment_protection' and service in ('sourcing', 'dropship', 'pools')`);
   await db.query(`update site_settings set value = '30'::jsonb where key = 'deposit_pct'`);
   await db.query(`update site_settings set value = '30'::jsonb where key = 'quote_validity_days'`);

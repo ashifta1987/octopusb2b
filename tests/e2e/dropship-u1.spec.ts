@@ -32,6 +32,7 @@ let enabledBuyer: TempCustomer | null = null;
 let nonEnabledBuyer: TempCustomer | null = null;
 let adminStaff: TempStaff | null = null;
 let dsOnlyStaff: TempStaff | null = null;
+let originalFlag: { value: unknown }[] | null = null;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -43,6 +44,8 @@ test.beforeAll(async () => {
   dsOnlyStaff = await createTempStaff('operations');
 
   const sb = adminClient();
+  const { data: flagRows } = await sb.from('site_settings').select('value').eq('key', 'dropship_v2_ui');
+  originalFlag = (flagRows ?? []) as { value: unknown }[];
   // Enable dropship service for enabledBuyer
   const { error: svcErr } = await sb
     .from('company_services')
@@ -59,8 +62,12 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  test.setTimeout(240_000);
   const sb = adminClient();
-  await sb.from('site_settings').delete().eq('key', 'dropship_v2_ui');
+  if (originalFlag) {
+    if (originalFlag.length) await sb.from('site_settings').upsert({ key: 'dropship_v2_ui', value: originalFlag[0].value });
+    else await sb.from('site_settings').delete().eq('key', 'dropship_v2_ui');
+  }
   if (enabledBuyer || nonEnabledBuyer) {
     await purgeTestOrgs(
       [enabledBuyer?.orgId, nonEnabledBuyer?.orgId].filter(Boolean) as string[],
@@ -251,26 +258,31 @@ test('Merchant shell gating, /account/dropship/wallet inside shell, 1280px & 390
     .upsert({ key: 'dropship_v2_ui', value: false, description: 'U1 off check' });
   const offCtx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   const offPage = await offCtx.newPage();
-  await customerLogin(offPage, nonEnabledBuyer!, '/account');
-  await offPage.goto('/account');
-  const acctHtml = await offPage.content();
-  expect(acctHtml.includes('--font-ds-inter'), '/account must not set --font-ds-inter').toBe(false);
-  await offPage.goto('/account/dropship');
-  await expect(offPage.getByTestId('dropship-merchant-shell')).toHaveCount(0);
-  await expect(offPage.getByTestId('account-tabs')).toBeVisible();
-  await expect(offPage.getByTestId('dropship-coming-soon')).toBeVisible();
-  await offPage.goto('/account/dropship/orders');
-  await expect(offPage).toHaveURL(/\/account\/dropship$/);
+  try {
+    await customerLogin(offPage, nonEnabledBuyer!, '/account');
+    await offPage.goto('/account');
+    const acctHtml = await offPage.content();
+    expect(acctHtml.includes('--font-ds-inter'), '/account must not set --font-ds-inter').toBe(false);
+    await offPage.goto('/account/dropship');
+    await expect(offPage.getByTestId('dropship-merchant-shell')).toHaveCount(0);
+    await expect(offPage.getByTestId('account-tabs')).toBeVisible();
+    await expect(offPage.getByTestId('dropship-coming-soon')).toBeVisible();
+    await offPage.goto('/account/dropship/orders');
+    await expect(offPage).toHaveURL(/\/account\/dropship$/);
 
-  // 1b. When dropship_v2_ui is ON (open access), non-enabled customer activates straight away and opens sub-routes
-  await adminClient().from('site_settings').delete().eq('key', 'dropship_v2_ui');
-  await offPage.goto('/account/dropship');
-  await expect(offPage.getByTestId('dropship-merchant-shell')).toBeVisible();
-  await expect(offPage.getByTestId('dropship-activate')).toHaveCount(0);
-  await offPage.goto('/account/dropship/orders');
-  await expect(offPage).toHaveURL(/\/account\/dropship\/orders$/);
-  await expect(offPage.getByTestId('dropship-orders-page')).toBeVisible();
-  await offCtx.close();
+    // 1b. When dropship_v2_ui is ON (open access), non-enabled customer activates straight away and opens sub-routes
+    await adminClient().from('site_settings').delete().eq('key', 'dropship_v2_ui');
+    await offPage.goto('/account/dropship');
+    await expect(offPage.getByTestId('dropship-merchant-shell')).toBeVisible();
+    await expect(offPage.getByTestId('dropship-activate')).toHaveCount(0);
+    await offPage.goto('/account/dropship/orders');
+    await expect(offPage).toHaveURL(/\/account\/dropship\/orders$/);
+    await expect(offPage.getByTestId('dropship-orders-page')).toBeVisible();
+  } finally {
+    await offCtx.close().catch(() => {});
+    if (originalFlag?.length) await adminClient().from('site_settings').upsert({ key: 'dropship_v2_ui', value: originalFlag[0].value });
+    else await adminClient().from('site_settings').delete().eq('key', 'dropship_v2_ui');
+  }
 
   // 2. Enabled customer sees DropshipMerchantShell
   await page.setViewportSize({ width: 1280, height: 1000 });

@@ -25,7 +25,7 @@ let inspector: TempStaff | null = null;
 let client: TempCustomer | null = null;
 let code = '';
 let projectId = '';
-let depositBefore: unknown = undefined;
+let depositBefore: { value: unknown } | null = null;
 let drawingPaths: string[] = [];
 const stamp = Date.now().toString(36);
 const FACTORY = `E2E Ningbo Fitworks ${stamp}`;
@@ -72,7 +72,7 @@ test.beforeAll(async () => {
   }
   // every earlier gate through the real functions (fees paid, drawing approved, quote accepted, deposit paid)
   const a = await advanceTurnkeyToProductionQc({ projectId, staff: adminA.id, customer: client.id, stamp });
-  depositBefore = a.depositBefore; drawingPaths = a.drawingPaths;
+  depositBefore = { value: a.depositBefore }; drawingPaths = a.drawingPaths;
 });
 
 test.afterAll(async () => {
@@ -86,8 +86,10 @@ test.afterAll(async () => {
       if (drawingPaths.length) await adminClient().storage.from('turnkey-drawings').remove(drawingPaths);
     }
     if (client) await db.query(`delete from tk_client_projects where org_id = $1`, [client.orgId]); // inspections, fees, reports, photos cascade
-    if (depositBefore === undefined) await db.query(`delete from site_settings where key = 'turnkey.deposit_pct'`);
-    else await db.query(`update site_settings set value = $1 where key = 'turnkey.deposit_pct'`, [JSON.stringify(depositBefore)]);
+    if (depositBefore) {
+      if (depositBefore.value === undefined) await db.query(`delete from site_settings where key = 'turnkey.deposit_pct'`);
+      else await db.query(`update site_settings set value = $1 where key = 'turnkey.deposit_pct'`, [JSON.stringify(depositBefore.value)]);
+    }
   } finally {
     await db.end();
   }

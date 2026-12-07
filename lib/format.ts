@@ -128,6 +128,17 @@ export function mapDbError(e: { message?: string } | null | undefined): string {
     NEEDED_BY_INVALID: 'Enter a valid needed-by date.',
     NEEDED_BY_PAST: 'You cannot submit a request for a date in the past.',
     INVALID_DATE: 'Enter a valid date.',
+    // Pricing v2 Wallet Gateway & Management (migrations 322/323)
+    DEBITS_PAUSED: 'New wallet debits and holds are temporarily paused.',
+    RATE_UNSET: 'This service rate is not set yet. Please request a quote.',
+    AUTOPAY_MANDATE_REQUIRED: 'An active auto-debit mandate within your configured limits is required.',
+    TERMS_ACCEPTANCE_REQUIRED: 'Please accept the wallet auto-debit terms to continue.',
+    TERMS_VERSION_MISMATCH: 'The terms version changed. Please review and accept the current terms.',
+    PRICE_VERSION_CONSENT_REQUIRED: 'Pricing terms changed. Renew your auto-debit consent to continue.',
+    HOLD_EXPIRED: 'This wallet hold has expired.',
+    HOLD_ALREADY_CAPTURED: 'This wallet hold was already captured.',
+    HOLD_NOT_OPEN: 'This wallet hold is no longer open.',
+    DUPLICATE_BUSINESS_EVENT: 'This charge was already recorded for this item.',
   };
   // ADDON-27 publish gate: the reason after the code is already plain language
   if (code === 'IMPORT_PUBLISH_BLOCKED') return m.slice(m.indexOf(':') + 1).trim().replace(/^./, (c) => c.toUpperCase()) + '.';

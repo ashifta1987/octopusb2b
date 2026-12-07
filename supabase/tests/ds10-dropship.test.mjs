@@ -134,6 +134,7 @@ export async function runDs10Checks(db, ctx) {
   const finChecker = await mkUser('fincheck', ['finance']);
   const recv = await mkUser('recv', ['warehouse']);
   const defW = (await one(`select default_warehouse_code() c`)).c;
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   await db.query(`insert into warehouse_staff(user_id, warehouse_code, role) values ($1, $2, 'receiver')`, [recv, defW]);
   const v1 = await one(`select v.id, v.model_no, v.item_id from dropship_variants v join dropship_products p on p.id = v.product_id
      where p.status = 'active' and p.fulfilment_type = 'fast_ship' and p.visible_to_org_id is null order by v.model_no limit 1`);

@@ -19,6 +19,15 @@ let productId = '';
 let productSlug = '';
 let poolCode = '';
 let createdPoolId = '';
+type ProviderSnap = { provider: string; enabled: boolean; methods: string[] };
+let providerSnapshot: ProviderSnap[] | null = null;
+
+async function restoreProviders(db: ReturnType<typeof pgClient>) {
+  if (!providerSnapshot) return;
+  for (const row of providerSnapshot) {
+    await db.query(`update payment_provider_settings set enabled = $2, methods = $3 where provider = $1`, [row.provider, row.enabled, row.methods]);
+  }
+}
 
 test.beforeAll(async () => {
   await assertStagingOrThrow();
@@ -27,6 +36,7 @@ test.beforeAll(async () => {
   await db.connect();
   try {
     await assertStagingDatabase(db);
+    providerSnapshot = (await db.query(`select provider, enabled, methods from payment_provider_settings`)).rows as ProviderSnap[];
     await db.query(
       `select post_journal('e2e pool card wallet top-up (test)', jsonb_build_array(jsonb_build_object('account', cash_account(current_platform_currency()), 'debit', 5000000, 'credit', 0), jsonb_build_object('account', wallet_account($1::uuid, current_platform_currency()), 'debit', 0, 'credit', 5000000, 'org', $1::text)), null, 'topup', 'organization', $1::uuid)`,
       [buyer.orgId],
@@ -64,10 +74,12 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  test.setTimeout(240_000);
   const db = pgClient();
   await db.connect();
   try {
     await assertStagingDatabase(db);
+    await restoreProviders(db);
     if (buyer?.orgId) {
       const pools = createdPoolId
         ? [createdPoolId]
@@ -102,11 +114,9 @@ test('pool forms hide Card and payment radios when no card provider is enabled, 
   const db = pgClient();
   await db.connect();
   await assertStagingDatabase(db);
-  const snapshot = (await db.query(`select provider, enabled, methods from payment_provider_settings`)).rows as {
-    provider: string;
-    enabled: boolean;
-    methods: string[];
-  }[];
+  if (!providerSnapshot) {
+    providerSnapshot = (await db.query(`select provider, enabled, methods from payment_provider_settings`)).rows as ProviderSnap[];
+  }
 
   try {
     // ── Phase 1: disable all card providers -> all pool flows show Wallet ONLY and ZERO radios ──
@@ -203,9 +213,7 @@ test('pool forms hide Card and payment radios when no card provider is enabled, 
     await expect(drawerOn.locator('input[name="poolPay"]')).toHaveCount(2);
     await expect(drawerOn).toContainText(/Card/i);
   } finally {
-    for (const row of snapshot) {
-      await db.query(`update payment_provider_settings set enabled = $2, methods = $3 where provider = $1`, [row.provider, row.enabled, row.methods]);
-    }
+    await restoreProviders(db);
     await db.end();
   }
 });

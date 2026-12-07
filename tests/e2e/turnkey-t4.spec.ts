@@ -25,7 +25,7 @@ let adminA: TempStaff | null = null;
 let client: TempCustomer | null = null;
 let code = '';
 let projectId = '';
-let depositBefore: unknown = undefined; // the staging setting before this run (restored afterwards)
+let depositBefore: { value: unknown } | null = null; // the staging setting before this run (restored afterwards)
 const stamp = Date.now().toString(36);
 const SUPPLIER = `E2E Foshan Works ${stamp}`;
 const COST_TEXT = '1,200.00';
@@ -56,7 +56,7 @@ test.beforeAll(async () => {
   try {
     await assertStagingDatabase(db);
     await db.query(`update profiles set full_name = $2 where id = $1`, [adminA.id, `E2E TK4 Admin ${stamp}`]);
-    depositBefore = (await db.query(`select value from site_settings where key = 'turnkey.deposit_pct'`)).rows[0]?.value;
+    depositBefore = { value: (await db.query(`select value from site_settings where key = 'turnkey.deposit_pct'`)).rows[0]?.value };
     await db.query('begin');
     await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: client!.id, role: 'authenticated', aal: 'aal1' })]);
     await db.query('set local role authenticated');
@@ -84,8 +84,10 @@ test.afterAll(async () => {
       if (paths.length) await adminClient().storage.from('turnkey-drawings').remove(paths); // files go through the Storage API
     }
     if (client) await db.query(`delete from tk_client_projects where org_id = $1`, [client.orgId]); // versions, quotes, costs, fees cascade
-    if (depositBefore === undefined) await db.query(`delete from site_settings where key = 'turnkey.deposit_pct'`);
-    else await db.query(`update site_settings set value = $1 where key = 'turnkey.deposit_pct'`, [JSON.stringify(depositBefore)]);
+    if (depositBefore) {
+      if (depositBefore.value === undefined) await db.query(`delete from site_settings where key = 'turnkey.deposit_pct'`);
+      else await db.query(`update site_settings set value = $1 where key = 'turnkey.deposit_pct'`, [JSON.stringify(depositBefore.value)]);
+    }
   } finally {
     await db.end();
   }

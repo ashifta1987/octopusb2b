@@ -36,7 +36,7 @@ export const HIDDEN_COLUMNS = {
   order_inspection_defects: ['raised_by', 'resolved_by'],
   quotes: ['supplier_id', 'created_by', 'trace_id', 'is_seed'],
   documents: ['supplier_id', 'emailed_at', 'trace_id', 'is_seed'],
-  rfqs: ['assigned_to', 'trace_id', 'is_seed'],
+  rfqs: ['assigned_to', 'trace_id', 'is_seed', 'idempotency_key'],
   service_requests: ['assigned_to', 'trace_id', 'is_seed', 'idempotency_key'],
   tickets: ['assigned_to', 'trace_id', 'is_seed'],
   ticket_messages: ['trace_id'],
@@ -59,7 +59,7 @@ export const HIDDEN_COLUMNS = {
   journals: ['created_by', 'trace_id', 'is_seed'],
   webhook_deliveries: ['trace_id'],
   document_payments: ['idempotency_key', 'created_by'],
-  wallet_holds: ['created_by'],
+  wallet_holds: ['billable_event_id', 'created_by'],
   organizations: ['is_seed'],
   profiles: ['invited_by'],
   // migration 196: dropship seller brand / return address — the staff review note and reviewer stay internal
@@ -76,7 +76,7 @@ export const HIDDEN_COLUMNS = {
   customer_credit_terms: ['approved_by', 'note', 'proposed_at', 'proposed_by'],
   credit_reservations: ['created_by', 'idempotency_key'],
   saas_plans: ['is_test'],
-  saas_subscriptions: ['created_by'],
+  saas_subscriptions: ['created_by', 'idempotency_key'],
   // migration 212: dropship store_orders & store_order_items — internal stage, rate/fee version FKs (308: duty version FK dropped), item_id, trace/test flags stay internal
   store_orders: ['actual_pack_weight_g', 'created_by', 'fee_version_id', 'hold_reason', 'is_test', 'shipping_rate_card_id', 'staff_stage', 'trace_id'],
   store_order_items: ['item_id'],

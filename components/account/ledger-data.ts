@@ -1,6 +1,9 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { asCurrency, CURRENCIES, type Currency } from '@/lib/format';
+import { kindOf, type LedgerKind } from '@/lib/core/wallet-helpers';
+
+export { kindOf, type LedgerKind };
 
 /**
  * Customer ledger (RLS: own org only). Every account keeps its OWN running balance, opening and closing balance, per
@@ -10,7 +13,6 @@ import { asCurrency, CURRENCIES, type Currency } from '@/lib/format';
  *   hold       "Customer funds on hold" = money held for work in progress (credit − debit)
  * The page, the CSV and the printable statement all build their rows with ledgerGroups(), so they always match.
  */
-export type LedgerKind = 'receivable' | 'wallet' | 'hold' | 'other';
 export const KIND_ORDER: LedgerKind[] = ['receivable', 'wallet', 'hold', 'other'];
 export const KIND_LABEL: Record<LedgerKind, string> = { receivable: 'Orders', wallet: 'Wallet', hold: 'Customer funds on hold', other: 'Other' };
 export const CLOSING_LABEL: Record<LedgerKind, string> = { receivable: 'Orders due', wallet: 'Wallet available', hold: 'On hold', other: 'Other' };
@@ -23,13 +25,6 @@ export type LedgerRow = {
 export type KindBalances = Record<LedgerKind, number>;
 const zero = (): KindBalances => ({ receivable: 0, wallet: 0, hold: 0, other: 0 });
 type Sums = { debit: number; credit: number };
-
-export function kindOf(code: string): LedgerKind {
-  if (code.startsWith('wallet:')) return 'wallet';
-  if (code.startsWith('ar:')) return 'receivable';
-  if (code.startsWith('hold:')) return 'hold';
-  return 'other';
-}
 
 /** Balances of one currency (zeros when the org has no account in it). */
 export function balOf(map: Partial<Record<Currency, KindBalances>>, cur: Currency): KindBalances {

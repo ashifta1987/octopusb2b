@@ -28,7 +28,7 @@ let code = '';
 let projectId = '';
 let feeId = '';
 let documentId = '';
-let settingsBefore: { key: string; value: unknown }[] = [];
+let settingsBefore: { key: string; value: unknown }[] | null = null;
 const stamp = Date.now().toString(36);
 const SETTING_KEYS = ['turnkey.passport_retention_days', 'turnkey.am_waiver_threshold_cents'];
 
@@ -86,10 +86,12 @@ test.afterAll(async () => {
     // staff alerts of this test (the client's own go with its company below)
     if (projectId) await db.query(`delete from notifications where dedupe_key like $1 or dedupe_key like $2 or link = $3`, [`tk:enquiry:${projectId}:%`, `tk:fee-approval:${feeId}:%`, `/admin/turnkey/projects/${code}`]);
     if (client) await db.query(`delete from tk_client_projects where org_id = $1`, [client.orgId]);
-    for (const k of SETTING_KEYS) {
-      const b = settingsBefore.find((x) => x.key === k);
-      if (b) await db.query(`update site_settings set value = $2 where key = $1`, [k, JSON.stringify(b.value)]);
-      else await db.query(`delete from site_settings where key = $1`, [k]);
+    if (settingsBefore) {
+      for (const k of SETTING_KEYS) {
+        const b = settingsBefore.find((x) => x.key === k);
+        if (b) await db.query(`update site_settings set value = $2 where key = $1`, [k, JSON.stringify(b.value)]);
+        else await db.query(`delete from site_settings where key = $1`, [k]);
+      }
     }
     if (editor) await db.query(`delete from division_members where user_id = $1`, [editor.id]);
   } finally {

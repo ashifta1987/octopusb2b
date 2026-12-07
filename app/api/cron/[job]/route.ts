@@ -18,6 +18,7 @@ type Sb = ReturnType<typeof createAdminClient>;
 
 const SQL_JOBS: Record<string, string> = {
   'expire-quotes': 'job_expire_quotes',
+  'expire-holds': 'expire_holds',
   'ads-reset': 'job_reset_ad_budgets',
   'claim-windows': 'job_close_claim_windows',
   'order-inspection-windows': 'job_order_inspection_windows',
@@ -25,6 +26,7 @@ const SQL_JOBS: Record<string, string> = {
   certificates: 'job_certificate_expiry',
   cleanup: 'job_cleanup',
   'payment-reconciliation': 'run_payment_reconciliation',
+  'wallet-reconciliation': 'run_daily_wallet_reconciliation',
   'credit-overdue': 'run_credit_and_saas_overdue_check',
   'dropship-weekly-statements': 'run_weekly_dropship_statements',
 };

@@ -22,7 +22,7 @@ const created: TempCustomer[] = [];
 let buyer: TempCustomer;
 let staff: TempStaff | null = null;
 let products: { id: string; slug: string; title: string; moq: number }[] = [];
-let shopFlagBefore: ShopFlag;
+let shopFlagSnap: { value: ShopFlag } | null = null;
 let leak: { codes: string[]; names: string[]; models: string[]; skus: string[] } = { codes: [], names: [], models: [], skus: [] };
 
 async function axe(page: Page, label: string) {
@@ -34,8 +34,8 @@ async function axe(page: Page, label: string) {
 test.beforeAll(async () => {
   await assertStagingOrThrow();
   // these tests need the Shop ON (the staging default); an explicit OFF left by someone is switched on and put back afterwards
-  shopFlagBefore = await getShopFlag();
-  if (shopFlagBefore === false) await setShopFlag(true);
+  shopFlagSnap = { value: await getShopFlag() };
+  if (shopFlagSnap.value === false) await setShopFlag(true);
   const db = pgClient(); await db.connect();
   try {
     await assertStagingDatabase(db);
@@ -58,7 +58,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (shopFlagBefore === false) await setShopFlag(false);
+  test.setTimeout(240_000);
+  if (shopFlagSnap && shopFlagSnap.value === false) await setShopFlag(false);
   await purgeTestOrgs(created.map((c) => c.orgId), created.map((c) => c.id));
   await deleteTempStaff(staff);
 });

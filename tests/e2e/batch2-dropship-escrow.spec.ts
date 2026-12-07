@@ -4,6 +4,7 @@ import {
   createTempCustomer,
   customerLogin,
   pgClient,
+  purgeTestOrgs,
   type TempCustomer,
 } from './helpers/customer';
 import { createTempStaff, deleteTempStaff, staffLogin, type TempStaff } from './helpers/staff';
@@ -167,6 +168,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  test.setTimeout(240_000);
   const db = pgClient();
   await db.connect();
   try {
@@ -186,6 +188,7 @@ test.afterAll(async () => {
             where la.org_id = $1
                or j.idempotency_key like '%' || $1::text || '%'
                or (j.ref_type = 'store_order' and j.ref_id = any($2::uuid[]))
+               or (j.idempotency_key like 'cc:%' and j.ref_id = any($2::uuid[]))
                or (j.ref_type = 'wallet_hold' and j.ref_id in (select id from escrow_holds where org_id = $1))
                or (j.ref_type = 'payment' and j.ref_id in (select id from payment_checkouts where org_id = $1))
                or (j.ref_type = 'document' and j.ref_id in (select id from documents where org_id = $1))`,
@@ -198,6 +201,7 @@ test.afterAll(async () => {
       await db.query(`delete from payment_webhook_events where checkout_id in (select id from payment_checkouts where org_id = $1)`, [org]);
       await db.query(`delete from escrow_hold_approvals where hold_id in (select id from escrow_holds where org_id = $1)`, [org]);
       await db.query(`delete from escrow_hold_events where org_id = $1`, [org]);
+      await db.query(`delete from dropship_order_intake where org_id = $1`, [org]);
 
       if (soIds.length > 0) {
         await db.query(`update store_orders set escrow_hold_id = null, wallet_hold_id = null where id = any($1::uuid[])`, [soIds]);
@@ -216,12 +220,6 @@ test.afterAll(async () => {
         await db.query(`delete from ledger_entries where journal_id = any($1::uuid[])`, [js]);
         await db.query(`delete from journals where id = any($1::uuid[])`, [js]);
       }
-      await db.query(`delete from dropship_seller_profiles where org_id = $1`, [org]);
-      await db.query(`delete from dropship_markets where org_id = $1`, [org]);
-      await db.query(`delete from company_services where org_id = $1`, [org]);
-      await db.query(`delete from ledger_accounts where org_id = $1`, [org]);
-      await db.query(`delete from org_members where org_id = $1`, [org]);
-      await db.query(`delete from organizations where id = $1`, [org]);
     }
 
     if (prodId) {
@@ -242,7 +240,7 @@ test.afterAll(async () => {
   }
 
   if (merchant) {
-    await adminClient().auth.admin.deleteUser(merchant.id);
+    await purgeTestOrgs([merchant.orgId], [merchant.id]);
   }
   await deleteTempStaff(finStaff);
 });

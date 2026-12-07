@@ -12,18 +12,19 @@ import { assertStagingOrThrow } from '../../scripts/lib-staging-guard.mjs';
  */
 test.describe.configure({ mode: 'serial' });
 
-let before: ShopFlag;
+let beforeSnap: { value: ShopFlag } | null = null;
 let buyer: TempCustomer;
 
 test.beforeAll(async () => {
   await assertStagingOrThrow();
-  before = await getShopFlag();
+  beforeSnap = { value: await getShopFlag() };
   await setShopFlag(false);
   buyer = await createTempCustomer('shopoff');
 });
 
 test.afterAll(async () => {
-  await setShopFlag(before);
+  test.setTimeout(240_000);
+  if (beforeSnap) await setShopFlag(beforeSnap.value);
   if (buyer) await purgeTestOrgs([buyer.orgId], [buyer.id]);
 });
 

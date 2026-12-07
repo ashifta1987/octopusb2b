@@ -72,6 +72,7 @@ try {
   }
 
   const cust = await mkUser('cust');
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   const admin = await mkUser('adm', 'admin');
   const fin1 = await mkUser('fin1', 'finance');
   const fin2 = await mkUser('fin2', 'finance');

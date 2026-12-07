@@ -26,6 +26,7 @@ const SHOTS = process.env.SHOTS_DIR;
 let unverifiedBuyer: TempCustomer | null = null;
 let verifiedMerchant: TempCustomer | null = null;
 let dsStaff: TempStaff | null = null;
+let originalFlag: { value: unknown }[] | null = null;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -56,6 +57,8 @@ test.beforeAll(async () => {
   dsStaff = await createTempStaff('admin');
 
   const sb = adminClient();
+  const { data: flagRows } = await sb.from('site_settings').select('value').eq('key', 'dropship_v2_ui');
+  originalFlag = (flagRows ?? []) as { value: unknown }[];
   // Ensure dropship_v2_ui uses staging default (ON)
   await sb.from('site_settings').delete().eq('key', 'dropship_v2_ui');
 
@@ -74,6 +77,12 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  test.setTimeout(240_000);
+  if (originalFlag) {
+    const sb = adminClient();
+    if (originalFlag.length) await sb.from('site_settings').upsert({ key: 'dropship_v2_ui', value: originalFlag[0].value });
+    else await sb.from('site_settings').delete().eq('key', 'dropship_v2_ui');
+  }
   const db = pgClient();
   await db.connect();
   try {

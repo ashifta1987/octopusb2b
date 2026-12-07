@@ -24,7 +24,7 @@ let product: { id: string; slug: string; title: string } | null = null;
 let pool: { id: string; code: string } | null = null;
 let originalFeatures: { value: unknown }[] = [];
 let originalFlag: { value: unknown }[] = [];
-let originalShop: ShopFlag;
+let originalShopSnap: { value: ShopFlag } | null = null;
 
 async function sql<T = Record<string, unknown>>(q: string, p: unknown[] = []): Promise<T[]> {
   const db = pgClient();
@@ -47,7 +47,7 @@ test.beforeAll(async () => {
   ]);
   originalFlag = (flag ?? []) as { value: unknown }[];
   originalFeatures = (feats ?? []) as { value: unknown }[];
-  originalShop = await getShopFlag();
+  originalShopSnap = { value: await getShopFlag() };
   await sb.from('site_settings').upsert({ key: 'dropship_v2_ui', value: true, description: 'stock pools e2e' });
   await sb.from('site_settings').upsert({ key: 'dropship_features', value: ALL_ON, is_public: true });
   await setShopFlag(true);
@@ -71,6 +71,10 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   test.setTimeout(240_000);
   const sb = adminClient();
+  if (originalFeatures.length) await sb.from('site_settings').upsert({ key: 'dropship_features', value: originalFeatures[0].value, is_public: true });
+  if (originalFlag.length) await sb.from('site_settings').upsert({ key: 'dropship_v2_ui', value: originalFlag[0].value });
+  else await sb.from('site_settings').delete().eq('key', 'dropship_v2_ui');
+  if (originalShopSnap) await setShopFlag(originalShopSnap.value);
   const orgs = [merchant?.orgId, outsider?.orgId].filter(Boolean) as string[];
   if (orgs.length) {
     const ids = (await sql<{ id: string }>(`select id from private_pools where merchant_id = any($1)`, [orgs])).map((r) => r.id);
@@ -83,10 +87,6 @@ test.afterAll(async () => {
     await sql(`delete from stock_purchases where merchant_id = any($1)`, [orgs]);
     await sql(`delete from private_pools where merchant_id = any($1)`, [orgs]);
   }
-  if (originalFeatures.length) await sb.from('site_settings').upsert({ key: 'dropship_features', value: originalFeatures[0].value, is_public: true });
-  if (originalFlag.length) await sb.from('site_settings').upsert({ key: 'dropship_v2_ui', value: originalFlag[0].value });
-  else await sb.from('site_settings').delete().eq('key', 'dropship_v2_ui');
-  await setShopFlag(originalShop);
   await deleteTempStaff(staff);
   const users = [merchant?.id, outsider?.id].filter(Boolean) as string[];
   if (orgs.length) await purgeTestOrgs(orgs, users);

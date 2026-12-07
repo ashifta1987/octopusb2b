@@ -34,6 +34,7 @@ try {
   }
 
   const cur = (await one('select current_platform_currency() v')).v;
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   // Even if legacy wallet_credit_default or wallet_credit_limits rows exist, wallet_available() ignores them (FIN-007)
   await db.query(`update site_settings set value = '{"amount_minor":100000,"currency":"${cur}","verified_only":true}'::jsonb where key = 'wallet_credit_default'`);
   const org = (await one('select org_id from org_members where user_id=$1', [buyer])).org_id;

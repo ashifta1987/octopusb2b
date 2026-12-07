@@ -85,6 +85,7 @@ try {
   await db.query(`insert into org_members(org_id, user_id, member_role) values ($1, $2, 'owner')`, [org, cust]);
 
   const divSRC = (await one(`select division_id_of('SRC') id`)).id;
+  await db.query(`insert into site_settings(key, value, is_public) values ('wallet_enabled', 'true'::jsonb, true) on conflict (key) do update set value = 'true'::jsonb`);
   const entity = (await one(`select current_legal_entity_id(now()) id`)).id;
 
   // ── 1. SOP-005: issue_payment_refund checks paid_cents, step-up 2FA, and two-person approval above $1,000 ──
