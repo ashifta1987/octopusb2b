@@ -438,6 +438,8 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
     );
 
     // 11a-bis. Reweigh AE charge (5% VAT) + Dispute refund (reverses vat:output)
+    await as(orgAE.uid, 'aal1');
+    await db.query(`select create_mandate('dropship', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
     await owner();
     const fvWithTol = await one(`select id from fee_versions where weigh_tolerance_g is not null order by version desc limit 1`);
     const rwFvId = fvWithTol?.id
@@ -496,6 +498,9 @@ export async function runUaeEntityVatChecks(db, ctx = {}) {
       'Dropship sample order & STMT-DS statement under AE-SANFORD include UAE 5% VAT accurately');
 
     // 11d. Dropship Billing Plan Charge (ds_billing_charge)
+    await as(orgAE.uid, 'aal1');
+    await db.query(`select create_mandate('saas', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
+    await owner();
     const saasCur = await one(`select enabled from saas_billing_settings where id = 1`);
     if (!saasCur?.enabled) {
       await as(adminUid, 'aal2');

@@ -209,6 +209,8 @@ export async function runDsOpenChecks(db, ctx) {
   // Activate L (verified) and then lose KYC -> Dropship must stay 'on'!
   await as(L.uid, 'aal1');
   await rpc(`select public.activate_my_dropship() r`);
+  await db.query(`select public.create_mandate('dropship', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
+  await db.query(`select public.ds_order_settings_save('wallet', true)`);
   await owner();
   await fund(L.org, 100000, 'lost1');
   // Also create an unpaid order and a paid order while L is verified (to test later)

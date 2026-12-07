@@ -157,6 +157,9 @@ export async function runDs10Checks(db, ctx) {
   const deliver = async (id, ago = '1 day') => { await owner(); await db.query(`update store_orders set staff_stage = 'delivered', delivered_at = now() - $2::interval where id = $1`, [id, ago]); };
   const photo = async (org, soId) => { await owner(); const p = `${org}/${soId}/${(await one('select gen_random_uuid() u')).u}.jpg`; await db.query(`insert into storage.objects (bucket_id, name, owner) values ('ds-claims', $1, $2)`, [p, A.uid]); return p; };
 
+  await as(A.uid);
+  await db.query(`select create_mandate('dropship', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
+  await db.query(`select ds_order_settings_save('wallet', true)`);
   await fund(A.org, 500000, 'a1');
   const r1 = await intake(A.org, `S-${stamp}-1001`);
   const r2 = await intake(A.org, `S-${stamp}-1002`);

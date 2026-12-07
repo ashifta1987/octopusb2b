@@ -7,6 +7,7 @@ import type { BankAccount } from '@/lib/bank-accounts';
 import {
   AUTO_DEBIT_SERVICES,
   STATEMENT_ENTRY_TYPES,
+  needsLegacyDropshipMandateConversion,
   type AutoDebitServiceDescriptor,
   type RecoveryPaymentOption,
   type StatementEntryType,
@@ -175,6 +176,7 @@ export type CustomerWalletData = {
   statementSummary: WalletStatementSummaryRow[];
   billableEvents: WalletBillableEventRow[];
   mandates: WalletMandateRow[];
+  legacyDropshipAutoPay: boolean;
   services: AutoDebitServiceOption[];
   termsVersion: string | null;
   storeConnections: { id: string; store_domain: string | null; platform: string }[];
@@ -251,6 +253,7 @@ export async function loadCustomerWalletData(input: {
     whRes,
     ehRes,
     transfersRes,
+    dsOrderSettingsRes,
   ] = await Promise.all([
     sb.rpc('my_wallet_balances'),
     sb.rpc('current_platform_currency'),
@@ -284,6 +287,11 @@ export async function loadCustomerWalletData(input: {
       .eq('org_id', input.orgId)
       .order('created_at', { ascending: false })
       .limit(25),
+    sb
+      .from('dropship_order_settings')
+      .select('payment_mode, auto_pay')
+      .eq('org_id', input.orgId)
+      .maybeSingle(),
   ]);
 
   const platformCurrency = String(platformCurRes.data ?? 'USD').trim().toUpperCase() || 'USD';
@@ -534,6 +542,20 @@ export async function loadCustomerWalletData(input: {
     };
   });
 
+  const mappedMandates: WalletMandateRow[] = ((mandatesRes.data ?? []) as WalletMandateRow[]).map((m) => ({
+    ...m,
+    currency: String(m.currency).trim().toUpperCase(),
+    per_transaction_limit_minor: m.per_transaction_limit_minor == null ? null : Number(m.per_transaction_limit_minor),
+    period_limit_minor: m.period_limit_minor == null ? null : Number(m.period_limit_minor),
+  }));
+  const hasActiveDropshipMandate = mappedMandates.some(
+    (m) => m.service_code === 'dropship' && m.effective_status === 'active' && !m.needs_reconsent,
+  );
+  const legacyDropshipAutoPay = needsLegacyDropshipMandateConversion({
+    legacyAutoPay: dsOrderSettingsRes.data?.auto_pay === true,
+    hasActiveDropshipMandate,
+  });
+
   return {
     orgId: input.orgId,
     memberRole,
@@ -560,12 +582,8 @@ export async function loadCustomerWalletData(input: {
       amount_minor: e.amount_minor == null ? null : Number(e.amount_minor),
       refunded_minor: Number(e.refunded_minor ?? 0),
     })),
-    mandates: ((mandatesRes.data ?? []) as WalletMandateRow[]).map((m) => ({
-      ...m,
-      currency: String(m.currency).trim().toUpperCase(),
-      per_transaction_limit_minor: m.per_transaction_limit_minor == null ? null : Number(m.per_transaction_limit_minor),
-      period_limit_minor: m.period_limit_minor == null ? null : Number(m.period_limit_minor),
-    })),
+    mandates: mappedMandates,
+    legacyDropshipAutoPay,
     services,
     termsVersion: (termsRes.data?.version as string | null) ?? 'v1.0',
     storeConnections: (storesRes.data ?? []) as { id: string; store_domain: string | null; platform: string }[],

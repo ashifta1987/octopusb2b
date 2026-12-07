@@ -20,8 +20,18 @@ async function run(fn: string, args: Record<string, unknown>, okMessage: (d: Rec
   const sb = await createClient();
   const { data, error } = await sb.rpc(fn, args);
   if (error) return { ok: false, message: rpcMessage(error) };
+  const payload = (data ?? {}) as Record<string, unknown>;
+  if (payload.ok === false) {
+    revalidatePath('/office/dropship/problems');
+    return {
+      ok: false,
+      message: typeof payload.message === 'string' && payload.message.trim()
+        ? payload.message
+        : rpcMessage(String(payload.code ?? 'PAYMENT_FAILED')),
+    };
+  }
   revalidatePath('/office/dropship/problems');
-  return { ok: true, message: okMessage((data ?? {}) as Record<string, unknown>) };
+  return { ok: true, message: okMessage(payload) };
 }
 
 const id = (v: string) => Uuid.parse(v);

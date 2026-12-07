@@ -609,6 +609,23 @@ export function OdsWalletControlsPanels({
     });
   };
 
+  const convertLegacyDropshipAutopay = () => {
+    if (demo) return;
+    setMandateMsg(null);
+    startMandate(async () => {
+      const r = await createMandateAction({
+        serviceCode: 'dropship',
+        currency: data.platformCurrency,
+        termsVersion: data.termsVersion ?? 'v1.0',
+        acceptedTerms: true,
+      });
+      setMandateMsg(
+        r.ok ? { ok: true, text: 'Dropship auto-debit mandate authorised.' } : { ok: false, text: r.error },
+      );
+      if (r.ok) router.refresh();
+    });
+  };
+
   const saveAlert = (disable = false) => {
     if (demo) return;
     setAlertMsg(null);
@@ -818,6 +835,34 @@ export function OdsWalletControlsPanels({
             >
               {mandateMsg.text}
             </p>
+          ) : null}
+
+          {data.walletEnabled && data.legacyDropshipAutoPay ? (
+            <div
+              className="space-y-3 rounded-ods-control border border-ods-line bg-ods-warning-tint p-4 text-ods-small"
+              data-testid="legacy-dropship-autopay-migrate"
+            >
+              <div>
+                <p className="m-0 font-semibold text-ods-navy">Existing Dropship auto-pay setting requires explicit mandate consent</p>
+                <p className="m-0 mt-1 text-ods-slate">
+                  Automated Dropship wallet charges now stay awaiting payment until an explicit auto-debit mandate is authorised under terms{' '}
+                  <span className="font-mono font-semibold">{data.termsVersion ?? 'v1.0'}</span>.
+                </p>
+              </div>
+              {data.canManageControls ? (
+                <Button
+                  size="sm"
+                  loading={mandatePending}
+                  disabled={demo}
+                  onClick={convertLegacyDropshipAutopay}
+                  data-testid="convert-legacy-dropship-mandate-btn"
+                >
+                  {`Enable Dropship auto-debit mandate (terms ${data.termsVersion ?? 'v1.0'})`}
+                </Button>
+              ) : (
+                <p className="m-0 text-ods-warning">Ask an organization owner or admin to authorise the Dropship auto-debit mandate.</p>
+              )}
+            </div>
           ) : null}
 
           {!data.walletEnabled ? (

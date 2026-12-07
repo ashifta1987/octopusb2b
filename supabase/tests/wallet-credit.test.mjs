@@ -75,8 +75,8 @@ try {
   await db.query('reset role');
   const unbalanced = (await one(`select count(*) n from (select le.journal_id, la.currency from ledger_entries le join ledger_accounts la on la.id = le.account_id group by 1,2 having sum(debit_cents)<>sum(credit_cents)) x`)).n;
   ok(Number(unbalanced) === 0, 'every journal balances per currency');
-  const fns = await one(`select bool_and(pg_get_functiondef(p.oid) like '%wallet_available%') v from pg_proc p where p.proname in ('wallet_charge','record_payment','record_ad_click','join_pool')`);
-  ok(fns.v === true, 'all wallet spending paths check wallet_available()');
+  const fns = await one(`select bool_and(pg_get_functiondef(p.oid) like '%wallet_available%' or (p.proname = 'record_ad_click' and pg_get_functiondef(p.oid) like '%wallet_charge_billable_event%')) v from pg_proc p where p.proname in ('wallet_charge','record_payment','record_ad_click','join_pool','pay_event')`);
+  ok(fns.v === true, 'all wallet spending paths enforce wallet_available() (directly or via pay_event)');
 } catch (e) {
   ok(false, 'unexpected: ' + e.message);
 } finally {

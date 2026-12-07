@@ -8,6 +8,7 @@ import {
   formatWalletCsv,
   isServiceAutoDebitAvailable,
   mapWalletFundsResult,
+  needsLegacyDropshipMandateConversion,
   parseOptionalLimitMinor,
   parsePositiveAmountMinor,
   walletDebitAllowedByControls,
@@ -152,5 +153,21 @@ describe('PV2-UI2 wallet UI helpers & bug fixes', () => {
     const classicAdminWallet = read('app/admin/wallet/page.tsx');
     expect(classicAdminWallet).toContain('retired-credit-facility');
     expect(classicAdminWallet).toContain('StaffWalletPv2Client');
+
+    // Legacy dropship auto_pay never bypasses wallet_mandates; 1-click UI conversion exists in Classic & ODS
+    expect(needsLegacyDropshipMandateConversion({ legacyAutoPay: false, hasActiveDropshipMandate: false })).toBe(false);
+    expect(needsLegacyDropshipMandateConversion({ legacyAutoPay: true, hasActiveDropshipMandate: true })).toBe(false);
+    expect(needsLegacyDropshipMandateConversion({ legacyAutoPay: true, hasActiveDropshipMandate: false })).toBe(true);
+
+    const walletLoader = read('lib/core/wallet-customer.ts');
+    expect(walletLoader).toContain('dropship_order_settings');
+    expect(walletLoader).toContain('legacyDropshipAutoPay');
+
+    const classicWalletControls = read('components/account/wallet-controls-client.tsx');
+    expect(classicWalletControls).toContain('convert-legacy-dropship-mandate-btn');
+    expect(odsWalletControls).toContain('convert-legacy-dropship-mandate-btn');
+
+    const dsProblemsActions = read('app/office/dropship/problems/actions.ts');
+    expect(dsProblemsActions).toContain('payload.ok === false');
   });
 });

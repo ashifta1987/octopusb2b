@@ -206,6 +206,17 @@ export function isServiceAutoDebitAvailable(input: { walletEnabled: boolean; ser
   return Boolean(input.walletEnabled && input.serviceEnabled);
 }
 
+/**
+ * Legacy Dropship auto_pay flag cannot bypass explicit mandate consent; returns true only when
+ * an org previously opted into Dropship order auto_pay and lacks a valid active Dropship mandate.
+ */
+export function needsLegacyDropshipMandateConversion(input: {
+  legacyAutoPay: boolean;
+  hasActiveDropshipMandate: boolean;
+}): boolean {
+  return Boolean(input.legacyAutoPay && !input.hasActiveDropshipMandate);
+}
+
 /** Check whether new debits are permitted under both emergency stop and wallet_enabled switches. */
 export function walletDebitAllowedByControls(controls: { newDebitsEnabled: boolean; walletEnabled: boolean }): boolean {
   return Boolean(controls.newDebitsEnabled && controls.walletEnabled);

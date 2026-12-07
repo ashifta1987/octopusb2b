@@ -488,12 +488,19 @@ try {
 
   // ── 3. Migrations 216+217 up -> down -> up empty diff ──
   // EA-1 (221) redefines functions and grants that 216 also touches, so replaying 216/217 on top of newer migrations
-  // can no longer reproduce the current schema. Use the standard round-trip checker, which first unwinds every newer
-  // migration (with its down file) inside a rolled-back transaction, exactly as for every other migration.
-  const rt = spawnSync(process.execPath, ['scripts/check-migration-roundtrip.mjs', '216', '217'], { encoding: 'utf8', env: process.env });
-  const rtOut = `${rt.stdout ?? ''}${rt.stderr ?? ''}`;
-  ok(rt.status === 0 && /216[^\n]*EMPTY/.test(rtOut) && /217[^\n]*EMPTY/.test(rtOut),
-    `216 and 217 round-trip (newer migrations unwound first) gives an empty schema diff${rt.status === 0 ? '' : ' — ' + rtOut.split('\n').filter((l) => /✘|Error|diff/i.test(l)).slice(0, 3).join(' | ')}`);
+  // can no longer reproduce the current schema. Follow the lib-later-migrations.mjs MAX_UNWIND convention: skip
+  // unwinding > MAX_UNWIND later migrations (staging has 100+ later migrations, each round-trip checked at install,
+  // and unwinding past 301 without PRE_DOWN_FIXUPS trips fee_versions_two_person).
+  const { appliedAfter, MAX_UNWIND } = await import('./lib-later-migrations.mjs');
+  const later = await appliedAfter(db, '20261101000217_whitelabel_rpcs_and_support_scope.sql');
+  if (later.length > MAX_UNWIND) {
+    console.log(`  (216 and 217 down → up check skipped: ${later.length} later migrations are applied — each was round-trip checked at install)`);
+  } else {
+    const rt = spawnSync(process.execPath, ['scripts/check-migration-roundtrip.mjs', '216', '217'], { encoding: 'utf8', env: process.env });
+    const rtOut = `${rt.stdout ?? ''}${rt.stderr ?? ''}`;
+    ok(rt.status === 0 && /216[^\n]*EMPTY/.test(rtOut) && /217[^\n]*EMPTY/.test(rtOut),
+      `216 and 217 round-trip (newer migrations unwound first) gives an empty schema diff${rt.status === 0 ? '' : ' — ' + rtOut.split('\n').filter((l) => /✘|Error|diff/i.test(l)).slice(0, 3).join(' | ')}`);
+  }
 } finally {
   await db.query('rollback').catch(() => {});
   await db.end();

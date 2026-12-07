@@ -154,6 +154,14 @@ export async function runDs8Checks(db, ctx) {
   const walletOf = async (org) => { await owner(); return Number((await one(`select wallet_balance($1, 'USD') b`, [org])).b); };
 
   // ── 1. intake: Octopus lines only, mixed cart, dedupe, nothing to do ──
+  // Pre-authorise Dropship auto-debit mandates + auto_pay=true for happy-path autopay checks (before A switches auto_pay off in §5)
+  await as(A.uid);
+  await db.query(`select create_mandate('dropship', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
+  await db.query(`select ds_order_settings_save('wallet', true)`);
+  await as(B.uid);
+  await db.query(`select create_mandate('dropship', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
+  await db.query(`select ds_order_settings_save('wallet', true)`);
+
   await fund(A.org, 100000, 'a1');
   const ext1 = `S-${stamp}-1001`;
   const r1 = await intake(A.org, ext1, { lines: [{ model_no: v1.model_no, qty: 2, buyer_unit_price_cents: 3999 }, { model_no: 'MERCHANT-OWN-1', qty: 1, title: 'Gift card' }, { sku: 'X', qty: 2 }] });

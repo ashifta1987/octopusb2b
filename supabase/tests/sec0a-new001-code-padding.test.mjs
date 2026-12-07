@@ -121,10 +121,10 @@ try {
       && ps?.p100000 === '100000' && ps?.p1000000 === '1000000' && ps?.p100_2 === '100',
     `pad_code preserves zero-padding & avoids truncation (${padSamples.err ?? JSON.stringify(ps)})`);
 
-  // Replaced functions preserve intended ACLs (Migration 278 / W1 hardening)
+  // Replaced functions preserve intended ACLs (Migration 278 / W1 hardening; 321 restored authenticated on column-default helpers)
   const expectedAcls = [
-    ['next_store_order_number()', false, false, true],
-    ['next_dropship_import_job_code()', false, false, true],
+    ['next_store_order_number()', false, true, true],
+    ['next_dropship_import_job_code()', false, true, true],
     ['create_brand_project(jsonb)', false, true, true],
     ['confirm_bank_transfer(uuid,bigint,text,text,text,text)', false, true, true],
     ['dropship_variant_model_no_and_item_guard()', false, false, true],

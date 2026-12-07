@@ -80,6 +80,11 @@ test.beforeAll(async () => {
   await sb.from('site_settings').upsert({ key: 'dropship_v2_ui', value: true, description: 'DS10 e2e' });
   await sb.from('site_settings').upsert({ key: 'dropship_features', value: ALL_ON, is_public: true });
   await sql(`update organizations set kyc_status = 'verified' where id = $1`, [m1.orgId]);
+  await sql(`update org_members set member_role = 'owner' where org_id = $1 and user_id = $2`, [m1.orgId, m1.id]);
+  await sql(`insert into dropship_order_settings(org_id, payment_mode, auto_pay) values ($1, 'wallet', true) on conflict (org_id) do update set payment_mode = 'wallet', auto_pay = true`, [m1.orgId]);
+  await sql(`insert into wallet_mandates(org_id, currency, service_code, status, accepted_by, terms_version, mandate_version)
+    select $1, 'USD', 'dropship', 'active', $2, coalesce((select version from terms_versions where status = 'published' and kind = 'general' order by published_at desc limit 1), 'v1.0'), 1
+    where not exists (select 1 from wallet_mandates where org_id = $1 and currency = 'USD'::bpchar and service_code = 'dropship' and store_connection_id is null and status = 'active')`, [m1.orgId, m1.id]);
   await sql(`insert into company_services(org_id, service, status, started_at) values ($1, 'dropship', 'on', now()) on conflict (org_id, service) do update set status = 'on', started_at = coalesce(company_services.started_at, now())`, [m1.orgId]);
   for (const c of ['AE', 'US']) await sql(`insert into dropship_markets(org_id, country) values ($1, $2) on conflict do nothing`, [m1.orgId, c]);
   const v = (await sql<{ id: string; model_no: string }>(`select v.id, v.model_no from dropship_variants v join dropship_products p on p.id = v.product_id

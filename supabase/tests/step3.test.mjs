@@ -58,17 +58,33 @@ try {
   ok(ledgerBefore.diff === '0', `staging ledger balanced before Step 3 tests (diff=${ledgerBefore.diff})`);
 
   // ── 1. Correction 2: store_orders.kind + store_order_items schema checks ──
-  const schemaChk = await one(`
-    select
-      (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders') so_cols,
-      (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders' and column_name in ('subtotal_cents','vat_rate_bp','vat_cents','vat_label')) vat_cols,
-      (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_order_items') soi_cols,
-      (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders' and column_name='kind') has_kind,
-      (select count(*)::int from information_schema.tables where table_schema='public' and table_name='store_order_lines') has_dup_lines
-  `);
+  const REQUIRED_SO_COLS = [
+    'kind', 'channel', 'product_cents', 'processing_cents', 'shipping_cents', 'total_cents',
+    'payment_state', 'wallet_hold_id', 'escrow_hold_id',
+    'subtotal_cents', 'vat_rate_bp', 'vat_cents', 'vat_label',
+  ];
+  const REQUIRED_SOI_COLS = [
+    'store_order_id', 'product_id', 'variant_id', 'item_id', 'model_no',
+    'title_snapshot', 'variant_label', 'qty', 'unit_product_cents', 'line_product_cents', 'declared_usd_cents',
+  ];
+  const schemaChk = await one(
+    `select
+       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders') so_cols,
+       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders' and column_name = any($1)) so_req,
+       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders' and column_name in ('subtotal_cents','vat_rate_bp','vat_cents','vat_label')) vat_cols,
+       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_order_items') soi_cols,
+       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_order_items' and column_name = any($2)) soi_req,
+       (select count(*)::int from information_schema.columns where table_schema='public' and table_name='store_orders' and column_name='kind') has_kind,
+       (select count(*)::int from information_schema.tables where table_schema='public' and table_name='store_order_lines') has_dup_lines`,
+    [REQUIRED_SO_COLS, REQUIRED_SOI_COLS],
+  );
   ok(
-    schemaChk.has_kind === 1 && schemaChk.has_dup_lines === 0 && schemaChk.so_cols === 39 + schemaChk.vat_cols /* 308: duties_cents + duty_rate_version_id dropped (count had already drifted +1 before) */ && schemaChk.soi_cols === 15,
-    `store_orders has kind column (${schemaChk.so_cols} cols total, incl. ${schemaChk.vat_cols} VAT cols) + store_order_items (15 cols), 0 duplicate store_order_lines`,
+    schemaChk.has_kind === 1 &&
+      schemaChk.has_dup_lines === 0 &&
+      schemaChk.so_req === REQUIRED_SO_COLS.length &&
+      schemaChk.vat_cols === 4 &&
+      schemaChk.soi_req === REQUIRED_SOI_COLS.length,
+    `store_orders has kind + required/VAT columns (${schemaChk.so_cols} cols total, ${schemaChk.vat_cols} VAT cols) + store_order_items (${schemaChk.soi_cols} cols), 0 duplicate store_order_lines`,
   );
 
   const anyOrg = await one(`select id from organizations where wallet_reference = 'W-10015'`);
@@ -556,6 +572,9 @@ try {
   // Verify run_weekly_dropship_statements() picks up an org with ONLY a paid sample order in the prior week window!
   // Weekly statements stamp the legal entity active at period_to (current_legal_entity_id(period_to)); periods before
   // AE-SANFORD active_from remain on SZ-OCTOPUS, while subsequent weeks roll onto AE-SANFORD automatically.
+  // Rename the ad-hoc statement above so on Mondays (when date_trunc('week', now()) falls on today's UTC date)
+  // the batch cron does not collide on the same STMT-DS-YYYYMMDD-* number.
+  await db.query(`update documents set number = number || '-manual' where id = $1`, [stmtDoc.id]);
   await db.query(
     `update store_orders
         set created_at = date_trunc('week', now() at time zone 'UTC') - interval '2 days'

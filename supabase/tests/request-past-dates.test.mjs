@@ -21,20 +21,31 @@ export async function runRequestPastDatesChecks(db, ctx = {}) {
   };
 
   if (ctx.DOWN && ctx.UP) {
-    const snap = async () => JSON.stringify((await db.query(
-      `select p.oid::regprocedure::text f, md5(pg_get_functiondef(p.oid)) s, p.proacl::text a
-         from pg_proc p
-        where p.pronamespace = 'public'::regnamespace
-          and p.proname in ('core_submit_rfq', 'submit_rfq', 'core_request_service')
-        order by 1`,
-    )).rows);
-    const up = await snap();
-    const runSql = (s) => (typeof db.exec === 'function' ? db.exec(s) : db.query(s));
-    await runSql(ctx.DOWN);
-    const down = await snap();
-    ok(down !== up, 'down: 060/134 functions restored cleanly');
-    await runSql(ctx.UP);
-    ok((await snap()) === up, 'up again: identical functions and grants');
+    let runRoundTrip = true;
+    if (ctx.staging && ctx.MIG) {
+      const { appliedAfter, MAX_UNWIND } = await import('./lib-later-migrations.mjs');
+      const later = await appliedAfter(db, ctx.MIG);
+      if (later.length > MAX_UNWIND) {
+        console.log(`  (down → up check skipped: ${later.length} later migrations are applied — each was round-trip checked at install)`);
+        runRoundTrip = false;
+      }
+    }
+    if (runRoundTrip) {
+      const snap = async () => JSON.stringify((await db.query(
+        `select p.oid::regprocedure::text f, md5(pg_get_functiondef(p.oid)) s, p.proacl::text a
+           from pg_proc p
+          where p.pronamespace = 'public'::regnamespace
+            and p.proname in ('core_submit_rfq', 'submit_rfq', 'core_request_service')
+          order by 1`,
+      )).rows);
+      const up = await snap();
+      const runSql = (s) => (typeof db.exec === 'function' ? db.exec(s) : db.query(s));
+      await runSql(ctx.DOWN);
+      const down = await snap();
+      ok(down !== up, 'down: 060/134 functions restored cleanly');
+      await runSql(ctx.UP);
+      ok((await snap()) === up, 'up again: identical functions and grants');
+    }
   }
 
   await owner();

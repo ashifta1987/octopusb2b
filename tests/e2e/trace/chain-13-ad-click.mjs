@@ -9,8 +9,14 @@ const trace = newTrace(13);
 r.traces.push(trace);
 remember((s) => s.traces.push(trace));
 let campaignId = null;
+let adsMandateId = null;
 try {
   const orgId = loadState().orgA;
+  const [mRow] = await sql(`insert into wallet_mandates(org_id, currency, service_code, status, accepted_by, terms_version, mandate_version)
+    select $1, 'USD', 'ads', 'active', coalesce((select user_id from org_members where org_id = $1 and member_role = 'owner' limit 1), (select id from auth.users limit 1)), coalesce((select version from terms_versions where status = 'published' and kind = 'general' order by published_at desc limit 1), 'v1.0'), coalesce((select max(mandate_version) + 1 from wallet_mandates where org_id = $1 and currency = 'USD'::bpchar and service_code = 'ads'), 1)
+    where not exists (select 1 from wallet_mandates where org_id = $1 and currency = 'USD'::bpchar and service_code = 'ads' and store_connection_id is null and status = 'active')
+    returning id`, [orgId]);
+  adsMandateId = mRow?.id ?? null;
   const [c] = await sql(`insert into ad_campaigns(org_id, name, placement, headline, body, link, daily_budget_cents, max_cpc_cents, status)
     values ($1, 'QA-TRACE campaign', 'search_top', 'QA test — please ignore', 'E2E trace', '/products', 3, 1, 'active') returning id`, [orgId]);
   campaignId = c.id;
@@ -49,6 +55,7 @@ try {
   check(false, 'unexpected error', e.stack);
 } finally {
   if (campaignId) await sql(`update ad_campaigns set status='paused' where id=$1 and status='active'`, [campaignId]).catch(() => null);
+  if (adsMandateId) await sql(`delete from wallet_mandates where id=$1`, [adsMandateId]).catch(() => null);
   save();
   process.exit(0);
 }

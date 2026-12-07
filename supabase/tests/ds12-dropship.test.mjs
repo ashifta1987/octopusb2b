@@ -276,6 +276,11 @@ export async function runDs12Checks(db, ctx) {
   ok(/SHOPIFY_BILLING/.test(await err(`select ds_billing_choose_plan('growth')`)), 'Shopify channel: plan approval is in Shopify once connected (honest stub, nothing charged)');
 
   // ── 5. billing run (wallet channel) ──
+  // Authorise SaaS auto-debit mandates for B (paid trial-end) & D (tests WALLET_INSUFFICIENT -> grace -> paused)
+  await as(B.uid);
+  await db.query(`select create_mandate('saas', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
+  await as(D.uid);
+  await db.query(`select create_mandate('saas', 'USD', 'v1.0', true, null, null, null, null, null, null, null)`);
   await fund(B.org, 10000, 'b');
   await as(B.uid);
   const ch = await rpc(`select ds_billing_choose_plan('growth') r`);

@@ -36,8 +36,36 @@ try {
   await db.query('set local role authenticated');
   const realRev = Number((await one(`select coalesce(sum(net_cents), 0) total from admin_revenue_by_stream(null, null)`)).total);
   await db.query('rollback to savepoint rr');
+
+  // Regression fixture (migration 339): synthetic demo org with wallet_adjustments + staff_approvals + billable_events + wallet_mandates
+  const synOrg = (await one(`insert into organizations(name, country, is_seed) values ('Synthetic Wallet (demo)', 'AE', true) returning id`)).id;
+  const synReq = (await one(`insert into auth.users(id, email, aud, role, instance_id, email_confirmed_at) values (gen_random_uuid(), 'syn-fin@demo.octopusb2b.com', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', now()) returning id`)).id;
+  const synApp = (await one(`insert into auth.users(id, email, aud, role, instance_id, email_confirmed_at) values (gen_random_uuid(), 'syn-adm@demo.octopusb2b.com', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', now()) returning id`)).id;
+  const synUnused = (await one(`insert into auth.users(id, email, aud, role, instance_id, email_confirmed_at) values (gen_random_uuid(), 'syn-unused@demo.octopusb2b.com', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', now()) returning id`)).id;
+  for (const [uid, name, role] of [[synReq, 'Syn Fin', 'finance'], [synApp, 'Syn Adm', 'admin'], [synUnused, 'Syn Unused', null]]) {
+    await db.query(`insert into profiles(id, full_name, email) values ($1, $2, $3) on conflict (id) do nothing`, [uid, name, `${name.toLowerCase().replace(/\s+/g, '')}@demo.octopusb2b.com`]);
+    if (role) await db.query(`insert into user_roles(user_id, role_code) values ($1, $2)`, [uid, role]);
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: synReq, role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: nowSec }] })]);
+  await db.query('set local role authenticated');
+  const synAdj = (await one(`select public.request_wallet_adjustment($1, 200, 'USD', 'credit', 'Synthetic demo wipe regression test') r`, [synOrg])).r;
+  await db.query('reset role');
+  await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: synApp, role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: nowSec }] })]);
+  await db.query('set local role authenticated');
+  await db.query(`select public.decide_wallet_adjustment($1, true, 'Approved in test')`, [synAdj.id]);
+  await db.query('reset role');
+  await db.query(`select set_config('request.jwt.claims', '', true)`);
+  await db.query(`insert into site_settings(key, value) values ('wallet_enabled', 'true'::jsonb) on conflict (key) do update set value = 'true'::jsonb`);
+  await db.query(`select public.pay_event($1, $2, 'USD', 'rfq', 100, 'explicit', 'rfq', $2, 'Synthetic demo fee')`, [`syn-ev-${Date.now()}`, synOrg]);
+  await db.query(`insert into wallet_mandates(org_id, service_code, currency, status, terms_version, accepted_by) values ($1, 'dropship', 'USD', 'active', 'v1', $2)`, [synOrg, synReq]);
   // real (non-demo) catalogue loaded since launch, e.g. Bowijie OCT-1132 — must survive the wipe
-  const real = await one(`select (select count(*) from suppliers where not is_seed) suppliers, (select count(*) from products where not is_seed) products, (select coalesce(max(nullif(regexp_replace(code, '\\D', '', 'g'), '')::int), 1000) from suppliers where not is_seed) max_code`);
+  const real = await one(`select (select count(*) from suppliers where not is_seed) suppliers, (select count(*) from products where not is_seed) products,
+    (select coalesce(max(nullif(regexp_replace(code, '\\D', '', 'g'), '')::int), 1000) from suppliers where not is_seed) max_code,
+    (select coalesce(max((substring(code from '^ORD-(\\d+)$'))::bigint), 0) from orders where not is_seed) max_ord,
+    (select coalesce(max((substring(code from '^RFQ-(\\d+)$'))::bigint), 0) from rfqs where not is_seed) max_rfq,
+    (select coalesce(max((substring(code from '^POOL-(\\d+)$'))::bigint), 0) from pools where not is_seed) max_pool,
+    (select coalesce(max((substring(code from '^TKT-(\\d+)$'))::bigint), 0) from tickets where not is_seed) max_tkt`);
   const counts = (await one(`select wipe_demo_data($1, $2) c`, [`DELETE DEMO DATA FOR ${REF}`, adminId])).c;
   console.log('  deleted:', JSON.stringify(counts));
 
@@ -59,7 +87,21 @@ try {
   const keptFee = (await db.query(`select email from auth.users u where email like '%@demo.octopusb2b.com' and email <> 'admin@demo.octopusb2b.com'
     and (exists (select 1 from fee_versions f where f.proposed_by = u.id or f.approved_by = u.id)
       -- migration 236: people in the append-only stock ledger (reserved / picked / moved stock) are kept too
-      or exists (select 1 from warehouse_stock_movements m where m.actor_id = u.id)) order by email`)).rows.map((r) => r.email);
+      or exists (select 1 from warehouse_stock_movements m where m.actor_id = u.id)
+      -- migration 339: people in append-only staff_approvals (or non-seed wallet_adjustments/wallet_mandates) are kept too
+      or exists (select 1 from staff_approvals sa where sa.requested_by = u.id or sa.approved_by = u.id or sa.executed_by = u.id)
+      or exists (select 1 from wallet_adjustments wa join organizations o on o.id = wa.org_id where not o.is_seed and (wa.requested_by = u.id or wa.approved_by = u.id))
+      or exists (select 1 from wallet_mandates wm join organizations o on o.id = wm.org_id where not o.is_seed and wm.accepted_by = u.id)) order by email`)).rows.map((r) => r.email);
+  const synCheck = await one(`select
+    (select count(*)::int from organizations where id = $1) orgs_left,
+    (select count(*)::int from wallet_adjustments where id = $2) adj_left,
+    (select count(*)::int from billable_events where org_id = $1) ev_left,
+    (select count(*)::int from wallet_mandates where org_id = $1) man_left,
+    (select count(*)::int from auth.users where id = $3) unused_left,
+    (select count(*)::int from staff_approvals where id = $4 and org_id is null) sa_kept`,
+    [synOrg, synAdj.id, synUnused, synAdj.staff_approval_id]);
+  ok(synCheck.orgs_left === 0 && synCheck.adj_left === 0 && synCheck.ev_left === 0 && synCheck.man_left === 0 && synCheck.unused_left === 0 && synCheck.sa_kept === 1,
+    `synthetic demo org with wallet adjustment, billable event, mandate wiped; append-only staff_approval preserved with org_id=null (${JSON.stringify(synCheck)})`);
   const expectedLeft = ['admin@demo.octopusb2b.com', ...keptFee].sort().join(',');
   const actualLeft = (after.demo_left ?? '').split(',').sort().join(',');
   ok(Number(after.demo_users) === 1 + keptFee.length && actualLeft === expectedLeft,
@@ -73,7 +115,12 @@ try {
 
   const seqs = await one(`select nextval('seq_supplier_code') sup, nextval('seq_order') ord, nextval('seq_rfq') rfq, nextval('seq_pool') pool, nextval('seq_ticket') tkt`);
   const nextSup = Math.max(1001, Number(real.max_code) + 1);
-  ok(Number(seqs.sup) === nextSup && [seqs.ord, seqs.rfq, seqs.pool, seqs.tkt].every((v) => Number(v) === 1001), `next codes: supplier after the real ones, others 1001 (OCT-${seqs.sup}, ORD-${seqs.ord}, RFQ-${seqs.rfq}, POOL-${seqs.pool}, TKT-${seqs.tkt})`);
+  const nextOrd = Math.max(1001, Number(real.max_ord) + 1);
+  const nextRfq = Math.max(1001, Number(real.max_rfq) + 1);
+  const nextPool = Math.max(1001, Number(real.max_pool) + 1);
+  const nextTkt = Math.max(1001, Number(real.max_tkt) + 1);
+  ok(Number(seqs.sup) === nextSup && Number(seqs.ord) === nextOrd && Number(seqs.rfq) === nextRfq && Number(seqs.pool) === nextPool && Number(seqs.tkt) === nextTkt,
+    `next codes: after real rows or 1001 (OCT-${seqs.sup}, ORD-${seqs.ord}, RFQ-${seqs.rfq}, POOL-${seqs.pool}, TKT-${seqs.tkt})`);
 
   const audit = await one(`select count(*) n from audit_log where action = 'demo_data_wiped' and actor_id = $1`, [adminId]);
   ok(Number(audit.n) === 1, 'audit_log "demo_data_wiped" written with the operator');
