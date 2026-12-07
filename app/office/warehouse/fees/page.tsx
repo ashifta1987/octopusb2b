@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { DsPageHeader, DsSkeleton } from '@/components/dropship-ui';
 import { requireFeesRatesDutyStaff } from '@/lib/dropship-staff';
 import { createClient } from '@/lib/supabase/server';
@@ -32,7 +33,14 @@ async function Guarded() {
         title="Fees and plans"
         subtitle="Fees merchants pay, internal charges between divisions, and plan limits. Changes are versioned and need a second approver."
         icon="percent"
-        actions={access.canProposeFee ? <a href="#propose" className="ds-btn ds-btn-primary">Propose changes</a> : undefined}
+        actions={
+          <>
+            <Link href="/admin/pricing/rates/DS" className="ds-btn ds-btn-secondary" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Link>
+            {access.canProposeFee ? <a href="#propose" className="ds-btn ds-btn-primary">Propose changes</a> : undefined}
+          </>
+        }
       />
       <MarkupCard page={{ ...markup, pct: markup.pct == null ? null : Number(markup.pct) }} />
       <FeesClient

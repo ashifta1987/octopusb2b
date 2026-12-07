@@ -203,7 +203,7 @@ export async function loadOrderDetail(ref: string, opts: { created?: boolean } =
         hasProvider: !!provider,
         cancelled: raw === 'cancelled',
       }),
-      walletBalanceCents: funds.balance,
+      walletBalanceCents: funds.available,
       walletCreditCents: funds.credit,
       reference: (pi as { number?: string } | null)?.number ?? (o.code as string),
       bankLines: acct ? bankLines(acct) : [['Account name', content.company?.legal_name ?? UAE_ENTITY.legal_name]],

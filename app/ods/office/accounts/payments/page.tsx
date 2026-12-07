@@ -7,6 +7,7 @@ import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { PaymentsScreen, PAYMENTS_PATH } from './_components/payments-screen';
 import { loadPaymentById, loadPayments } from './_lib/data';
 import { PAYMENTS_SPEC, exportMonth, parseListQuery } from '../_shared/accounts-core';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Payments' };
 
@@ -19,7 +20,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const result = await loadPayments(query, nowMs);
   const onPage = result.kind === 'ok' && query.open ? result.rows.some((r) => r.id === query.open) : false;
   const openRow = query.open && !onPage ? await loadPaymentById(query.open) : null;
-  return <PaymentsScreen query={query} result={result} exportMonth={can(s, 'finance', 'export') ? exportMonth(query.f.from, nowMs) : null} openRow={openRow} />;
+  return <><StaffEmergencyStopBanner theme="ods" /><PaymentsScreen query={query} result={result} exportMonth={can(s, 'finance', 'export') ? exportMonth(query.f.from, nowMs) : null} openRow={openRow} /></>;
 }
 
 export default function OfficePaymentsPage({ searchParams }: { searchParams: SP }) {

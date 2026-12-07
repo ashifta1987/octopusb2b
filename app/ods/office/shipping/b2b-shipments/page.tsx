@@ -23,6 +23,7 @@ import { applyShippingAccess, b2bShippingAccess, b2bView, carrierStatusText, typ
 import { B2bShipments } from './_components/b2b-shipments';
 import { CreateShipment } from './_components/create-shipment';
 import { SalesPageHead } from '../../_components/sales-bits';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'B2B shipments · Warehouse' };
 
@@ -171,6 +172,17 @@ async function Content({ searchParams }: { searchParams: SP }) {
           createShipment={createShipment}
           backHref={B2B_SHIPMENTS_PATH}
         />
+        <StaffCalculatorEmbed
+          code="I"
+          title="Estimate — B2B shipping & freight quote"
+          initialInputs={{
+            division_code: 'SHIP',
+            method: 'standard',
+            freight_mode: 'parcel',
+            country: org?.country ?? 'US',
+            currency: sel.currency ?? 'USD',
+          }}
+        />
       </>
     );
   }
@@ -186,6 +198,17 @@ async function Content({ searchParams }: { searchParams: SP }) {
         actions={actions}
       />
       <B2bShipments access={a} view={b2bView(sp.view, a)} shipments={shipments} ready={readyVm} whMember={whMember} base={B2B_SHIPMENTS_PATH} error={!!shipErr} releaseBl={releaseShipmentBl} />
+      <StaffCalculatorEmbed
+        code="I"
+        title="Estimate — B2B shipping & freight quote"
+        initialInputs={{
+          division_code: 'SHIP',
+          method: 'standard',
+          freight_mode: 'parcel',
+          country: 'US',
+          currency: 'USD',
+        }}
+      />
     </>
   );
 }

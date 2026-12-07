@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Card, PageHeader, Notice, EmptyState } from '@/components/ui';
@@ -25,7 +26,15 @@ export default async function TurnkeySettingsPage() {
   const edit = !!v?.can_edit && s.isAdmin;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Turnkey settings" subtitle="Prices and rules the Turnkey team works with. Only admins change them; every change is recorded." />
+      <PageHeader
+        title="Turnkey settings"
+        subtitle="Prices and rules the Turnkey team works with. Only admins change them; every change is recorded."
+        actions={
+          <Link href="/admin/pricing/rates/TK" className="btn btn-ghost btn-sm" data-testid="typed-rate-versions-link">
+            Typed rate versions
+          </Link>
+        }
+      />
       <TurnkeyStaffNav current="settings" isAdmin={s.isAdmin} />
       {error || !v ? <Notice tone="red">The settings could not be loaded. Try again in a moment.</Notice> : (
         <>

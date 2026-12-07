@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/auth';
 import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/components/ui';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 import {
   ReceivablesClient,
   type ReceivableInvoiceRow,
@@ -84,6 +85,7 @@ async function ReceivablesPageContent() {
         title="Receivables, ageing & settlement reconciliation"
         subtitle="Track unpaid Pay-later tax invoices by ageing bucket (Current, 1–30, 31–60, 61–90, 90+ days), trigger automated due/overdue reminders, and reconcile provider settlements against the ledger."
       />
+      <StaffEmergencyStopBanner theme="classic" />
       <ReceivablesClient
         invoices={invoices}
         alerts={((alerts ?? []) as unknown) as ReconciliationAlertRow[]}

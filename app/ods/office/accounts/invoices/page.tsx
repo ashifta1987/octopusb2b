@@ -8,6 +8,7 @@ import { approvalReadiness } from '@/lib/office/approvals';
 import { InvoicesScreen, INVOICES_PATH } from './_components/invoices-screen';
 import { loadInvoiceById, loadInvoiceList } from './_lib/invoice-data';
 import { DEFAULT_QUERY, parseInvoiceQuery } from './_lib/invoice-core';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Invoices' };
 
@@ -21,7 +22,9 @@ async function InvoicesContent({ searchParams }: { searchParams: SP }) {
   const onPage = list.ok && query.open ? list.data.rows.some((r) => r.id === query.open) : false;
   const openRow = query.open && !onPage ? await loadInvoiceById(query.open, nowMs) : null;
   return (
-    <InvoicesScreen
+    <>
+      <StaffEmergencyStopBanner theme="ods" />
+      <InvoicesScreen
       query={query}
       result={list.ok ? { kind: 'ok', data: list.data } : { kind: 'error', error: list.error, kpis: list.kpis }}
       // same permissions as today: record payment = finance:approve (record_payment / pay_service_proforma), export = finance:export
@@ -30,6 +33,7 @@ async function InvoicesContent({ searchParams }: { searchParams: SP }) {
       approvalLimitMinor={readiness.ok ? readiness.data.limitMinor : null}
       openRow={openRow}
     />
+    </>
   );
 }
 

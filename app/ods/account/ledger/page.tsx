@@ -18,6 +18,7 @@ import { approveQuote } from '@/app/account/rfqs/actions';
 import { requireAccount } from '../_lib/loaders';
 import { PageHead, PageWrap } from '../_services/ui';
 import { OdsLedgerTable } from './_components/ledger-table';
+import { CustomerEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Ledger and statements' };
 
@@ -119,6 +120,7 @@ async function LedgerContent({ searchParams }: { searchParams: Promise<{ from?: 
           </>
         }
       />
+      <CustomerEmergencyStopBanner theme="ods" />
 
       <Card>
         <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter ledger">

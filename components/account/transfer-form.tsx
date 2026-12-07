@@ -2,17 +2,21 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { CURRENCY_PREFIX, asCurrency } from '@/lib/format';
 import { submitDropshipTransfer, submitTransfer } from '@/app/account/wallet/actions';
 
 const SLIP = /\.(pdf|jpe?g|png)$/i;
 
 /** ADDON-41 — "I have sent a transfer": amount, optional bank reference and the slip (private storage, own company folder). */
-export function TransferForm({ orgId, reference, service = 'general', kycBlocked = false }: {
+export function TransferForm({ orgId, reference, currency = 'USD', service = 'general', kycBlocked = false }: {
   orgId: string;
   reference: string;
+  currency?: string;
   service?: 'general' | 'dropship';
   kycBlocked?: boolean;
 }) {
+  const cur = asCurrency(currency);
+  const prefix = CURRENCY_PREFIX[cur];
   const router = useRouter();
   const [amount, setAmount] = useState('');
   const [bankRef, setBankRef] = useState('');
@@ -25,7 +29,7 @@ export function TransferForm({ orgId, reference, service = 'general', kycBlocked
     setMsg(null);
     if (kycBlocked) { setMsg({ ok: false, text: 'Complete company verification (KYC) first to top up your wallet for Dropshipping.' }); return; }
     const cents = Math.round(Number(amount.replace(/,/g, '')) * 100);
-    if (!Number.isFinite(cents) || cents < 100) { setMsg({ ok: false, text: 'Enter the amount you sent in US dollars.' }); return; }
+    if (!Number.isFinite(cents) || cents < 100) { setMsg({ ok: false, text: `Enter the amount you sent in ${cur}.` }); return; }
     if (!file) { setMsg({ ok: false, text: 'Attach the transfer slip (PDF, JPG or PNG).' }); return; }
     if (!SLIP.test(file.name) || file.size > 10 * 1024 * 1024) { setMsg({ ok: false, text: 'The slip must be a PDF, JPG or PNG up to 10 MB.' }); return; }
     setBusy('Uploading slip…');
@@ -45,7 +49,7 @@ export function TransferForm({ orgId, reference, service = 'general', kycBlocked
   return (
     <form onSubmit={send} className="grid gap-4 sm:grid-cols-2" data-testid="transfer-form">
       <div>
-        <label htmlFor="tf-amount" className="label">Amount sent (US$)</label>
+        <label htmlFor="tf-amount" className="label">Amount sent ({prefix})</label>
         <input id="tf-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={kycBlocked || !!busy} className="input min-h-11" placeholder="e.g. 2500.00" />
       </div>
       <div>

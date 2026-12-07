@@ -120,7 +120,7 @@ export async function purgeTestOrgs(orgIds: string[], userIds: string[]) {
     // every table with an org_id / order_id / rfq_id link, repeated until nothing is left (FK order resolves itself)
     const tables = (await db.query(`select table_name t, column_name c from information_schema.columns where table_schema = 'public'
       and column_name in ('org_id', 'order_id', 'rfq_id', 'quote_id', 'service_request_id') and table_name in (select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE')
-      and table_name not in ('organizations', 'ledger_entries', 'audit_log')`)).rows as { t: string; c: string }[];
+      and table_name not in ('organizations', 'ledger_entries', 'audit_log', 'pricing_calculations', 'revenue_leakage_findings')`)).rows as { t: string; c: string }[];
     const ref: Record<string, string[]> = { org_id: orgIds, order_id: orders, rfq_id: rfqs, quote_id: quotes, service_request_id: svcs };
     for (let pass = 0; pass < 6; pass++) {
       let left = 0;

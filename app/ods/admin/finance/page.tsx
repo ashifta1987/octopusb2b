@@ -9,6 +9,7 @@ import { loadAgeing, loadMoneyWeeks, settle } from '@/app/ods/office/_lib/dashbo
 import { FinanceOverview } from '@/app/ods/office/_components/accounts-a-finance';
 import { AgeingPanel, MoneyChart, PanelError, PanelSkeleton } from '@/app/ods/office/_components/dashboard';
 import { ErrorPage } from '@/app/ods/office/_components/accounts-a-shared';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 /**
  * ODS T9 · /admin/finance — Finance overview. Guard as today: requireStaff('finance', 'view', '/admin/finance'); the
@@ -37,13 +38,16 @@ async function Content({ searchParams }: { searchParams: SP }) {
   if (!r.ok) return <ErrorPage title="Finance & revenue" />;
   const nowMs = getNowMs();
   return (
-    <FinanceOverview
+    <>
+      <StaffEmergencyStopBanner theme="ods" />
+      <FinanceOverview
       data={r.data}
       perms={perms(s)}
       actions={{ decide: decideApproval, confirmTopup, recordPayment, requestApproval }}
       chart={<Suspense fallback={<PanelSkeleton title="Money in and out · last 8 weeks" testId="money-chart" lines={6} />}><Chart nowMs={nowMs} /></Suspense>}
       ageing={<Suspense fallback={<PanelSkeleton title="Receivables ageing" testId="ageing" />}><Ageing nowMs={nowMs} /></Suspense>}
     />
+    </>
   );
 }
 

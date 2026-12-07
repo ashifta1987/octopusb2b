@@ -7,6 +7,7 @@ import { JsonLd } from '@/components/store/seo';
 import { Container } from '../../_components/blocks';
 import { getPublicProductActor, loadProductPage, loadProductRow } from '../../../shop/products/_lib/data';
 import { ProductPageView } from '../../../shop/products/[slug]/_components/product-view';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 import { OG_DEFAULT } from '@/lib/og';
 import {
   buildBreadcrumbJsonLd,
@@ -112,6 +113,16 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
         initialQuantity={Number.isInteger(q) && q > 0 ? q : undefined}
         openQuote={sp.quote === '1'}
         openPathInitial={openPathInitial}
+        estimatePanel={
+          <Suspense fallback={null}>
+            <CalculatorEmbedLoader
+              code="C"
+              title="Estimate"
+              loginHref={`/login?next=${encodeURIComponent(`/p/${product.slug}`)}`}
+              initialInputs={{ product_id: product.id, qty: product.moq, currency: product.currencyCode }}
+            />
+          </Suspense>
+        }
       />
     </>
   );

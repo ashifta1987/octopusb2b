@@ -191,7 +191,7 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'payment-settings', label: 'Payment settings', href: '/admin/settings/payment', icon: 'settings', allow: area('finance', 'edit'), keywords: ['bank details'] },
       { id: 'dropship-settings', label: 'Dropship features', href: '/admin/settings/dropship', icon: 'settings', allow: area('staff', 'edit') },
       { id: 'currency', label: 'Currency', href: '/admin/currency', icon: 'coins', allow: area('finance') },
-      { id: 'pricing', label: 'Pricing & Calculators', href: '/admin/pricing', icon: 'coins', allow: seesPricing, match: ['/admin/pricing'], keywords: ['pricing', 'calculators', 'readiness', 'launch', 'versions'] },
+      { id: 'pricing', label: 'Pricing & Calculators', href: '/admin/pricing', icon: 'coins', allow: seesPricing, match: ['/admin/pricing'], keywords: ['pricing', 'calculators', 'readiness', 'launch', 'versions', 'leakage', 'profitability', 'opex', 'department rates'] },
       { id: 'geography', label: 'Geography', href: '/admin/geography', icon: 'map', allow: area('customers') },
       { id: 'service-charges', label: 'Services and charges', href: '/admin/services', icon: 'settings', allow: area('services') },
       { id: 'company', label: 'Company', href: '/admin/company', icon: 'building', allow: adminOnly },

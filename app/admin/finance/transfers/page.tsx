@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { withHiddenColumns } from '@/components/backoffice/hidden-columns';
 import { Card, PageHeader, Table, EmptyState, StatusBadge } from '@/components/ui';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 import { ActionForm, ReasonButton } from '@/components/backoffice/action-form';
 import { money, fmtDate } from '@/lib/format';
 import { confirmTransfer, rejectTransfer } from '../../one-app-actions';
@@ -32,6 +33,7 @@ async function TransfersPageContent() {
   return (
     <>
       <PageHeader title="Bank transfers" subtitle="Check each transfer on the bank statement. Enter the amount that actually arrived and the bank reference, then confirm; or reject it with a reason the customer sees." />
+      <StaffEmergencyStopBanner theme="classic" />
       <Card title="To confirm">
         {(pending.data ?? []).length === 0 ? <div className="p-6"><EmptyState title="Nothing to confirm" body="Transfers customers report appear here." /></div> : (
           <ul className="divide-y divide-line">

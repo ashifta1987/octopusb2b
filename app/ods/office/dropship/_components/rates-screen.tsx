@@ -636,12 +636,17 @@ export function RatesScreen({ cards, imports, access, fixture = false }: { cards
         subtitle="Carrier rate cards by country and service. A published card is never edited: publish a new version."
         meta={!access.canEditRates ? <StatusPill tone="neutral">Read only</StatusPill> : undefined}
         actions={
-          access.canEditRates ? (
-            <>
-              <Button variant="secondary" size="sm" href="#import">Import price list</Button>
-              <Button size="sm" href="#new-card">New rate card</Button>
-            </>
-          ) : undefined
+          <>
+            <Button variant="secondary" size="sm" href="/admin/pricing/rates/SHIP" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Button>
+            {access.canEditRates ? (
+              <>
+                <Button variant="secondary" size="sm" href="#import">Import price list</Button>
+                <Button size="sm" href="#new-card">New rate card</Button>
+              </>
+            ) : null}
+          </>
         }
       />
 

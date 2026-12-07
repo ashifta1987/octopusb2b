@@ -8,6 +8,7 @@ import { RequestTabs } from '@/components/store/request-tabs';
 import { BrandRequestWizard, type BrandProduct } from '@/components/store/brand-request';
 import { MMB_STEPS, brandMethods, replyHours } from '@/components/store/make-my-brand/content';
 import { Icon, Notice } from '@/components/ds';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = {
   title: 'Make My Brand · Request Center',
@@ -71,6 +72,14 @@ async function BrandRequest({ searchParams }: { searchParams: SP }) {
             initialMethod={brandMethods(settings).some((m) => m.key === sp.method) ? sp.method! : null}
             initialDsModel={dsModel} initialDsTitle={dsTitle} orgId={session?.org?.id ?? null}
             mode={mode} loginHref={loginHref} countries={countries} />
+          <Suspense fallback={null}>
+            <CalculatorEmbedLoader
+              code="D"
+              title="Estimate"
+              loginHref={loginHref}
+              initialInputs={chosenOk && wanted ? { product_id: wanted } : undefined}
+            />
+          </Suspense>
         </div>
         <aside className="space-y-4 min-w-0">
           <section className="card p-5" aria-labelledby="am-h">

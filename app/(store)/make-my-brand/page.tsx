@@ -1,6 +1,8 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { getSiteContent, block } from '@/lib/content';
 import { ServicePage } from '@/components/site/service-page';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 import { ON_REQUEST } from '@/components/site/ui';
 import { PAYMENT_LINE } from '@/components/ds';
 import { BRAND_START_HREF, brandMethods, fmtInt } from '@/components/store/make-my-brand/content';
@@ -33,7 +35,13 @@ export default async function MakeMyBrandPage() {
   // branding methods with their minimum quantity and extra time from site_settings brand.methods (unknown = on request)
   const methods = brandMethods(settings);
   return (
-    <ServicePage testId="mmb-page" d={{
+    <ServicePage testId="mmb-page" afterFacts={
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 mt-6">
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader code="D" title="Estimate" loginHref={`/login?next=${encodeURIComponent(BRAND_START_HREF)}`} />
+        </Suspense>
+      </div>
+    } d={{
       key: 'brand', brand: 'brand',
       crumb: 'Make My Brand',
       title: 'Your brand on proven products.',

@@ -94,7 +94,14 @@ export default async function TurnkeyAdminPage({ searchParams }: { searchParams:
       )}
 
       {tab === 'services' && (
-        <Card title="Services and starting fees">
+        <Card
+          title="Services and starting fees"
+          action={
+            <Link href="/admin/pricing/rates/TK" className="btn btn-ghost btn-sm" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Link>
+          }
+        >
             <p className="text-[13.5px] text-muted -mt-1 mb-3">Shown as “From $X”. Staff set the exact fee per client on the project page; a fee above 2× the starting fee needs an admin’s approval (not the person who set it).</p>
           <Table head={['Service', 'Starting fee', 'Rule']}>
             {((services ?? []) as TkService[]).map((x) => (

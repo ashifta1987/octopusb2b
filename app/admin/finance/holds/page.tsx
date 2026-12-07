@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/components/ui';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 import { HoldsClient, type StaffHoldApprovalRow, type StaffHoldRow } from './holds-client';
 
 export const metadata = { title: 'Held payments (Payment protection)' };
@@ -60,6 +61,7 @@ async function HoldsPageContent() {
         title="Held payments (Payment protection)"
         subtitle="Customer funds held under Payment protection until milestone completion. Releasing funds issues the OCT- tax invoice once and recognizes revenue. Releases or refunds above US$ 1,000 require two-person Finance approval."
       />
+      <StaffEmergencyStopBanner theme="classic" />
       <HoldsClient
         holds={rows}
         approvals={((approvals ?? []) as unknown) as StaffHoldApprovalRow[]}

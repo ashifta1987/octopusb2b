@@ -10,6 +10,7 @@ import { subscribePoolAlerts } from '@/app/(store)/pools/actions';
 import { loadJoinState, loadPool, resolvePoolCode } from '../_lib/loaders';
 import { PoolPageView } from '../_components/pool-page-view';
 import { cartAdd } from '../../cart/actions';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = { title: 'MOQ pool', robots: { index: false, follow: false } };
 
@@ -42,5 +43,22 @@ async function Content({ params }: { params: Params }) {
     loadJoinState(pool, { orgId: viewer.org.id, role: viewer.role }, now),
     isPoolCardEnabled(),
   ]);
-  return <PoolPageView pool={pool} now={now} join={join} email={viewer.session.email ?? null} notifyAction={subscribePoolAlerts} cartAdd={cartAdd} cardEnabled={cardEnabled} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <PoolPageView pool={pool} now={now} join={join} email={viewer.session.email ?? null} notifyAction={subscribePoolAlerts} cartAdd={cartAdd} cardEnabled={cardEnabled} />
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader
+          code="F"
+          title="Estimate"
+          initialInputs={{
+            pool_id: pool.id,
+            pledge_qty: pool.minPledge,
+            target_qty: pool.targetQty,
+            funded_qty: pool.filledQty,
+            currency: pool.currency,
+          }}
+        />
+      </Suspense>
+    </div>
+  );
 }

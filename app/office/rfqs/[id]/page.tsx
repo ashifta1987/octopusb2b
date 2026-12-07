@@ -12,6 +12,7 @@ import { fmtDate, money, COUNTRY_NAMES } from '@/lib/format';
 import { formatDate } from '@octopus/ui/format';
 import { getCurrencyContext } from '@/lib/currency';
 import { MessageForm } from '@/components/account/sourcing-forms';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'RFQ' };
 
@@ -104,6 +105,28 @@ async function OfficeRfqContent({ params }: { params: Promise<{ id: string }> })
             <p className="text-xs text-muted mt-3">Buyers see only &lsquo;Verified factory · China (region)&rsquo;. Quote validity comes from the quote_validity_days setting.</p>
           </div>
         </Card>
+      </div>
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <StaffCalculatorEmbed
+          code="C"
+          title="Estimate — Sourcing margin & commission"
+          initialInputs={{
+            product_id: prod?.id ?? '',
+            qty: r.quantity,
+            country: r.destination_country ?? '',
+            currency: r.currency ?? cx.currency,
+          }}
+        />
+        <StaffCalculatorEmbed
+          code="B"
+          title="Estimate — RFQ fee rule"
+          initialInputs={{
+            request_kind: 'rfq',
+            qty: r.quantity,
+            country: r.destination_country ?? '',
+            currency: r.currency ?? cx.currency,
+          }}
+        />
       </div>
     </>
   );

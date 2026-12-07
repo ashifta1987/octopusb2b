@@ -6,6 +6,7 @@ import { Send } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
+import { CURRENCY_PREFIX, asCurrency } from '@/lib/format';
 
 const SLIP = /\.(pdf|jpe?g|png)$/i;
 
@@ -18,14 +19,18 @@ const SLIP = /\.(pdf|jpe?g|png)$/i;
 export function TransferSlipForm({
   orgId,
   reference,
+  currency = 'USD',
   submitTransfer,
   demo,
 }: {
   orgId: string;
   reference: string;
+  currency?: string;
   submitTransfer: (input: { amountCents: number; slipPath: string; bankRef?: string }) => Promise<{ ok: true; data?: undefined } | { ok: false; error: string }>;
   demo?: boolean;
 }) {
+  const cur = asCurrency(currency);
+  const prefix = CURRENCY_PREFIX[cur];
   const router = useRouter();
   const [amount, setAmount] = useState('');
   const [bankRef, setBankRef] = useState('');
@@ -39,7 +44,7 @@ export function TransferSlipForm({
     if (demo) return;
     const cents = Math.round(Number(amount.replace(/,/g, '')) * 100);
     if (!Number.isFinite(cents) || cents < 100) {
-      setMsg({ ok: false, text: 'Enter the amount you sent in US dollars.' });
+      setMsg({ ok: false, text: `Enter the amount you sent in ${cur}.` });
       return;
     }
     if (!file) {
@@ -75,7 +80,7 @@ export function TransferSlipForm({
 
   return (
     <form onSubmit={send} className="grid gap-4 ods-tablet:grid-cols-2" data-testid="transfer-form">
-      <Field label="Amount sent (US$)" required>
+      <Field label={`Amount sent (${prefix})`} required>
         {(c) => <Input {...c} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}
       </Field>
       <Field label="Bank reference" optional hint="From your bank's confirmation.">

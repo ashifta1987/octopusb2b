@@ -139,6 +139,15 @@ export function mapDbError(e: { message?: string } | null | undefined): string {
     HOLD_ALREADY_CAPTURED: 'This wallet hold was already captured.',
     HOLD_NOT_OPEN: 'This wallet hold is no longer open.',
     DUPLICATE_BUSINESS_EVENT: 'This charge was already recorded for this item.',
+    EVENT_KEY_CONFLICT: 'This payment reference conflicts with an existing charge.',
+    INVALID_LIMIT: 'Limits must be zero or positive amounts.',
+    INVALID_PERIOD: 'Period must be daily, weekly, or monthly.',
+    PERIOD_REQUIRED: 'Choose a period (daily, weekly, or monthly) when setting a period limit.',
+    INVALID_EXPIRY: 'Expiry date must be in the future.',
+    STORE_CONNECTION_NOT_FOUND: 'Selected store connection was not found for your company.',
+    TERMS_NOT_PUBLISHED: 'That terms version is no longer published.',
+    TERMS_VERSION_REQUIRED: 'A published terms version is required.',
+    POOL_ALREADY_FILLED: 'This pool has already filled and can no longer be withdrawn.',
   };
   // ADDON-27 publish gate: the reason after the code is already plain language
   if (code === 'IMPORT_PUBLISH_BLOCKED') return m.slice(m.indexOf(':') + 1).trim().replace(/^./, (c) => c.toUpperCase()) + '.';

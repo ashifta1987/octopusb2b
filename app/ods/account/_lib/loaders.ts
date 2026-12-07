@@ -176,6 +176,7 @@ export async function loadWallet(): Promise<WalletView> {
     held: centsToAmount(w.on_hold_cents),
     invoicesDue: invoicesDue === null ? null : centsToAmount(invoicesDue),
     pendingTransfers: centsToAmount(w.pending_transfers_cents),
+    currency: w.currency,
   };
 }
 

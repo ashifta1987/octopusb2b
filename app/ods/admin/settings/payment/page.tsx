@@ -1,5 +1,6 @@
 // ODS T9
 import { Suspense } from 'react';
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { can, requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -46,6 +47,11 @@ async function Content() {
   const defaultEntity = (entities ?? []).find((e) => e.is_default && e.status === 'active');
   return (
     <SettingsShell crumb="Admin › Payment settings" title={TITLE} sub={SUB} testId="settings-payment-page" notice={access.canEdit ? undefined : 'View only: editing needs the Finance · edit permission.'}>
+      <div className="flex justify-end">
+        <Link href="/admin/pricing/rates/WALLET?table=processor_cost_versions" className="text-ods-small font-semibold text-ods-info underline" data-testid="typed-rate-versions-link">
+          Typed rate versions
+        </Link>
+      </div>
       <div className="ods-legacy-section flex min-w-0 flex-col gap-ods-gap">
         <BankAccounts isAdmin={access.canEdit} legalName={(defaultEntity?.legal_name as string) ?? (c?.legal_name as string) ?? UAE_ENTITY.legal_name} />
         <PaymentMatrixAndProvidersClient

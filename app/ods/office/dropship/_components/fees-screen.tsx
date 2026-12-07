@@ -229,7 +229,14 @@ export function FeesScreen({
         title="Fees and plans"
         subtitle="Fees merchants pay, internal charges between divisions, and plan limits. Changes are versioned and need a second approver."
         meta={access.readOnly ? <StatusPill tone="neutral">Read only</StatusPill> : undefined}
-        actions={access.canProposeFee ? <Button size="sm" href="#propose">Propose changes</Button> : undefined}
+        actions={
+          <>
+            <Button variant="secondary" size="sm" href="/admin/pricing/rates/DS" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Button>
+            {access.canProposeFee ? <Button size="sm" href="#propose">Propose changes</Button> : undefined}
+          </>
+        }
       />
 
       <KpiStrip

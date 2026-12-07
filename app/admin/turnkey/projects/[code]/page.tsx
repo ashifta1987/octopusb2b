@@ -24,6 +24,7 @@ import { TkFeeDecision } from '@/components/turnkey/fee-decision';
 import { ProjectControls } from './project-controls';
 import { ManagerPanel } from './manager-panel';
 import { FeeProposeForm, FeeWithdrawButton } from './fee-propose';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Turnkey client project' };
 
@@ -623,6 +624,9 @@ export default async function TurnkeyClientProjectStaffPage({ params }: { params
             </div>
           </Card>
         </div>
+      </div>
+      <div className="mt-6">
+        <StaffCalculatorEmbed code="E" title="Estimate — Turnkey & China visit" initialInputs={{ mode: 'both' }} />
       </div>
     </div>
   );

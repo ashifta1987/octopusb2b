@@ -7,6 +7,7 @@ import { BRAND_ARTWORK_ROUTE, BRAND_METHOD, BRAND_PACK } from '@/lib/brand-proje
 import { COUNTRY_NAMES } from '@/lib/format';
 import { BRAND_TABS, pickTab } from '../_services/logic';
 import { BrandView, type BrandProject, type BrandState } from './_components/brand-view';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = { title: 'Make My Brand' };
 
@@ -25,6 +26,9 @@ export default function BrandPage({ searchParams }: { searchParams: Promise<{ ta
     <PageWrap>
       <Suspense fallback={<BrandView state={{ kind: 'loading' }} tab="proofs" tabParam={null} />}>
       <Brand searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader code="D" title="Estimate" />
       </Suspense>
     </PageWrap>
   );

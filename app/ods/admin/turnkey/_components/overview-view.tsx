@@ -175,7 +175,12 @@ function Services({ services, depositPct, isAdmin }: { services: TkService[] | n
       <Panel title="Quote deposit" testId="tk-deposit-card" description="The share of an accepted quote the client pays as a deposit before production. It is fixed on each quote when it is sent. Not part of the 2× fee rule.">
         {isAdmin ? <DepositSetting current={depositPct} /> : <p className="m-0 text-ods-body">{depositPct ? `${depositPct}%` : 'Not set yet. An admin sets it.'}</p>}
       </Panel>
-      <Panel title="Services and starting fees" description="Shown as “From $X”. Staff set the exact fee per client on the project page; a fee above 2× the starting fee needs an admin’s approval (not the person who set it)." error={services === null ? <LoadError what="the services" /> : undefined}>
+      <Panel
+        title="Services and starting fees"
+        actions={<A href="/admin/pricing/rates/TK" testId="typed-rate-versions-link">Typed rate versions</A>}
+        description="Shown as “From $X”. Staff set the exact fee per client on the project page; a fee above 2× the starting fee needs an admin’s approval (not the person who set it)."
+        error={services === null ? <LoadError what="the services" /> : undefined}
+      >
         {services ? (
           <SimpleTable caption="Services and starting fees" head={['Service', 'Starting fee', 'Rule']} rows={services.map((x) => ({ key: x.code, cells: [<b key="n" className="text-ods-navy">{x.name}</b>, servicePrice({ ...x, from_cents: Number(x.from_cents) }), x.rule_text ?? '—'] }))} />
         ) : null}

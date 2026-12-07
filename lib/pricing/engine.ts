@@ -20,7 +20,7 @@ export interface PricingRpcClient {
   rpc(
     fn: string,
     args?: Record<string, unknown>,
-  ): Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
+  ): PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 }
 
 const STRIP_PRIVILEGE_KEYS = ['audience', 'is_staff', 'include_costs'] as const;

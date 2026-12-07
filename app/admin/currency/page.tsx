@@ -8,6 +8,7 @@ import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/componen
 import { asCurrency, fmtDate, humanize, money, CURRENCY_PREFIX } from '@/lib/format';
 import { setFxRate, approveSwitch, cancelSwitch } from './actions';
 import { StepUpNote } from '@/components/admin/step-up';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Currency' };
 
@@ -176,6 +177,17 @@ export default async function CurrencyPage() {
         </Table>
         <p className="px-6 py-3 text-xs text-muted">Every request, approval, cancellation and switch is written to the audit log.</p>
       </Card>
+      <div className="mt-6">
+        <StaffCalculatorEmbed
+          code="J"
+          title="Estimate — FX conversion & shared finance simulator"
+          initialInputs={{
+            mode: 'fx_conversion',
+            currency: current,
+            to_currency: current === 'USD' ? 'CNY' : 'USD',
+          }}
+        />
+      </div>
     </>
   );
 }

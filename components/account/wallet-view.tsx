@@ -1,25 +1,27 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { requireCustomer } from '@/lib/auth';
-import { createClient } from '@/lib/supabase/server';
-import { getCompanyBankAccount } from '@/components/account/bank-data';
 import { bankLines } from '@/lib/bank-accounts';
 import { PageHeader, Card, Table, StatusBadge, EmptyState, Notice } from '@/components/ui';
 import { fmtDate, money } from '@/lib/format';
-import { getSettings } from '@/components/account/data';
-import { getOrgLedger } from '@/components/account/ledger-data';
+import { loadCustomerWalletData } from '@/lib/core/wallet-customer';
+import { buildStatementFilterQuery } from '@/lib/core/wallet-helpers';
 import { TransferForm } from '@/components/account/transfer-form';
 import { transferReasonLabel } from '@/lib/core/transfer-reason';
+import { EmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
+import { CustomerWalletControlsClient } from '@/components/account/wallet-controls-client';
 
-const SVC: Record<string, string> = { sourcing: 'Sourcing', dropship: 'Dropshipping', warehouse: '3PL warehouse', brand: 'Make My Brand' };
 const TRANSFER_STATUS: Record<string, [string, 'amber' | 'green' | 'red' | 'gray']> = {
-  pending: ['Being checked', 'amber'], initiated: ['Being checked', 'amber'], credited: ['Credited', 'green'], failed: ['Not confirmed', 'red'],
+  pending: ['Being checked', 'amber'],
+  initiated: ['Being checked', 'amber'],
+  credited: ['Credited', 'green'],
+  failed: ['Not confirmed', 'red'],
 };
 
 /**
- * ADDON-41 — US dollar wallet: bank details + wallet reference, transfer slip upload, holds, transfers and ledger. No card payments.
- * Shared by /account/wallet and the Dropship shell (/account/dropship/wallet, Step U1 rule 2: the SAME wallet). Dropship
- * Step 8 passes `slot` (Held for protected orders + How new orders are paid) which renders right under the balance.
+ * Shared customer Wallet view (/account/wallet & /account/dropship/wallet).
+ * Multi-currency balances from my_wallet_balances, statement via my_wallet_statement(+summary),
+ * explicit opt-in auto-debit mandates, low-balance alerts, failed-charge recovery, and separate wallet/protection holds.
  */
 export async function WalletView({
   next = '/account/wallet',
@@ -27,67 +29,164 @@ export async function WalletView({
   slot,
   dropship = false,
   kycVerified = true,
+  searchParams,
 }: {
   next?: string;
   subtitle?: string;
   slot?: ReactNode;
   dropship?: boolean;
   kycVerified?: boolean;
+  searchParams?: { currency?: string; from?: string; to?: string; type?: string };
 }) {
   const s = await requireCustomer(next);
   const org = s.org!;
   const kycBlocked = Boolean(dropship && !kycVerified);
-  const sb = await createClient();
-  const [settings, bank, summary, { data: transfers }, { data: holds }, ledger] = await Promise.all([
-    getSettings(),
-    getCompanyBankAccount('USD'),
-    sb.rpc('my_wallet_summary'),
-    sb.from('wallet_topups').select('id, amount_cents, amount_received_cents, received_reason, received_reason_text, currency, method, reference, bank_ref, status, reject_reason, created_at, confirmed_at').eq('org_id', org.id).order('created_at', { ascending: false }).limit(25),
-    sb.from('wallet_holds').select('id, amount_cents, service, ref_type, ref_id, status, captured_cents, created_at, closed_at').eq('org_id', org.id).order('created_at', { ascending: false }).limit(25),
-    getOrgLedger(org.id, { account: 'wallet', currency: 'USD' }),
-  ]);
-  const w = summary.data as { reference: string; available_cents: number; on_hold_cents: number; pending_transfers_cents: number } | null;
-  const tx = [...ledger.rows].reverse().slice(0, 25);
+  const data = await loadCustomerWalletData({
+    orgId: org.id,
+    userId: s.userId,
+    currency: searchParams?.currency,
+    from: searchParams?.from,
+    to: searchParams?.to,
+    type: searchParams?.type,
+  });
+
+  const activeBal =
+    data.balances.find((b) => b.currency === data.activeCurrency) ?? data.balances[0];
+  const cur = activeBal.currency;
+  const csvQs = buildStatementFilterQuery({
+    currency: data.filters.currency,
+    from: data.filters.from,
+    to: data.filters.to,
+    type: data.filters.type,
+  });
 
   return (
     <div className="max-w-[1160px]">
-      <PageHeader title="Wallet" subtitle={subtitle ?? 'One US dollar wallet for every service. Top up by bank transfer; money for work in progress is held, then charged or released.'} />
-      {!settings.wallet_enabled && <div className="mb-6"><Notice tone="amber">The wallet is switched off at the moment. Top-ups are paused.</Notice></div>}
+      <PageHeader
+        title="Wallet"
+        subtitle={
+          subtitle ??
+          `Your ${cur} wallet for Octopus services. Balances show available funds, separate wallet and protection holds, and statement history.`
+        }
+      />
 
-      <section className="rounded-[16px] bg-ink text-white p-6 sm:p-8 mb-6" aria-label="Wallet balance" data-testid="wallet-balance">
+      {!data.newDebitsEnabled && <EmergencyStopBanner theme="classic" />}
+
+      {!data.walletEnabled && (
+        <div className="mb-6" data-testid="wallet-disabled-notice">
+          <Notice tone="amber">
+            <strong>Wallet top-ups &amp; auto-debit · Available at launch.</strong> New wallet funding and auto-debits are currently paused. Your statement history, holds, failed charges, and{' '}
+            <Link href="/account/invoices" className="underline font-semibold">invoices &amp; refunds</Link> remain available.
+          </Notice>
+        </div>
+      )}
+
+      <section
+        className="rounded-[16px] bg-ink text-white p-6 sm:p-8 mb-6"
+        aria-label="Wallet balance"
+        data-testid="wallet-balance"
+      >
+        {data.balances.length > 1 && (
+          <div className="flex flex-wrap gap-2 mb-4" role="navigation" aria-label="Wallet currencies">
+            {data.balances.map((b) => (
+              <Link
+                key={b.currency}
+                href={`${next}?currency=${b.currency}`}
+                className={`rounded-full px-3 py-1 text-xs font-semibold border ${
+                  b.currency === cur
+                    ? 'bg-white text-ink border-white'
+                    : 'border-white/30 text-white hover:bg-white/10'
+                }`}
+              >
+                {b.currency} · {money(b.available_minor, b.currency)}
+              </Link>
+            ))}
+          </div>
+        )}
+
         <div className="flex flex-wrap justify-between gap-6">
           <div>
-            <div className="text-sm text-white/70">Available</div>
-            <div className="font-display text-[44px] font-bold leading-tight mono">{money(Number(w?.available_cents ?? 0), 'USD')}</div>
-            <div className="text-xs text-white/70">US dollars · wallet reference <span className="mono font-semibold text-white">{w?.reference}</span></div>
+            <div className="text-sm text-white/70">Available ({cur})</div>
+            <div className="font-display text-[44px] font-bold leading-tight mono" data-testid="wallet-available-amount">
+              {money(activeBal.available_minor, cur)}
+            </div>
+            <div className="text-xs text-white/70">
+              {cur} · wallet reference{' '}
+              <span className="mono font-semibold text-white">{data.walletReference || '—'}</span>
+            </div>
           </div>
-          <dl className="flex flex-wrap gap-x-10 gap-y-4">
-            <div><dt className="text-xs text-white/70">On hold</dt><dd className="text-xl font-bold mono">{money(Number(w?.on_hold_cents ?? 0), 'USD')}</dd><dd className="text-xs text-white/60">for work in progress</dd></div>
-            <div><dt className="text-xs text-white/70">Transfers being checked</dt><dd className="text-xl font-bold mono">{money(Number(w?.pending_transfers_cents ?? 0), 'USD')}</dd><dd className="text-xs text-white/60">credited after finance confirms</dd></div>
+          <dl className="grid grid-cols-2 sm:flex sm:flex-wrap gap-x-8 gap-y-4">
+            <div>
+              <dt className="text-xs text-white/70">Reserved (total)</dt>
+              <dd className="text-xl font-bold mono" data-testid="wallet-reserved-amount">{money(activeBal.reserved_minor, cur)}</dd>
+              <dd className="text-xs text-white/70">
+                Wallet holds: <span className="mono" data-testid="wallet-holds-amount">{money(activeBal.wallet_holds_minor, cur)}</span>
+              </dd>
+              <dd className="text-xs text-white/70">
+                Protection holds: <span className="mono" data-testid="escrow-holds-amount">{money(activeBal.escrow_holds_minor, cur)}</span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-white/70">Total balance</dt>
+              <dd className="text-xl font-bold mono" data-testid="wallet-total-amount">{money(activeBal.total_minor, cur)}</dd>
+              <dd className="text-xs text-white/60">available + reserved</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-white/70">Transfers being checked</dt>
+              <dd className="text-xl font-bold mono">{money(activeBal.pending_transfers_minor, cur)}</dd>
+              <dd className="text-xs text-white/60">credited after finance confirms</dd>
+            </div>
           </dl>
         </div>
         <div className="mt-6 flex flex-wrap gap-3">
-          <a href="#add-funds" className="btn btn-light min-h-11">Add funds</a>
-          <a href="/account/ledger/statement?account=wallet" className="btn border border-white/40 text-white hover:bg-white/10 min-h-11">Download statement</a>
+          {data.walletEnabled && (
+            <a href="#add-funds" className="btn btn-light min-h-11">
+              Add funds
+            </a>
+          )}
+          <a
+            href={`/account/wallet/statement${csvQs ? `?${csvQs}` : ''}`}
+            data-testid="hero-statement-download"
+            className="btn border border-white/40 text-white hover:bg-white/10 min-h-11"
+          >
+            Download CSV statement
+          </a>
+          <a href="#auto-debit" className="btn border border-white/40 text-white hover:bg-white/10 min-h-11">
+            Auto-debit controls
+          </a>
+          <Link href="/account/invoices" className="btn border border-white/40 text-white hover:bg-white/10 min-h-11">
+            Invoices &amp; refunds
+          </Link>
         </div>
       </section>
 
       {slot}
 
       <div className="grid gap-6 lg:grid-cols-2 items-start">
-        <Card title="Bank details" className="scroll-mt-24" >
+        <Card title="Bank details" className="scroll-mt-24">
           <div id="bank" className="px-6 pb-6 scroll-mt-24" data-testid="bank-details">
-            {bank ? (
+            {data.bank ? (
               <>
                 <dl className="grid grid-cols-[140px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[15px]">
-                  {bankLines(bank).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-medium mono min-w-0 [overflow-wrap:anywhere]">{v}</dd></div>)}
-                  <dt className="text-muted">Your reference</dt><dd className="font-bold mono text-ink">{w?.reference}</dd>
+                  {bankLines(data.bank).map(([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt className="text-muted">{k}</dt>
+                      <dd className="font-medium mono min-w-0 [overflow-wrap:anywhere]">{v}</dd>
+                    </div>
+                  ))}
+                  <dt className="text-muted">Your reference</dt>
+                  <dd className="font-bold mono text-ink">{data.walletReference}</dd>
                 </dl>
-                {bank.notes && <p className="text-[13px] text-muted mt-3">{bank.notes}</p>}
-                <p className="text-[13px] text-muted mt-3">Send US dollars only and quote your reference. No card payments.</p>
+                {data.bank.notes && <p className="text-[13px] text-muted mt-3">{data.bank.notes}</p>}
+                <p className="text-[13px] text-muted mt-3">
+                  Send {cur} transfers and quote your reference. No card payments.
+                </p>
               </>
             ) : (
-              <Notice tone="amber">Bank details are not published yet. Ask your account manager in <Link href="/account/support" className="underline">Messages</Link>.</Notice>
+              <Notice tone="amber">
+                Bank details for {cur} are not published yet. Ask your account manager in{' '}
+                <Link href="/account/support" className="underline">Messages</Link>.
+              </Notice>
             )}
           </div>
         </Card>
@@ -101,60 +200,59 @@ export async function WalletView({
                 </Notice>
               </div>
             )}
-            {settings.wallet_enabled && bank ? <TransferForm orgId={org.id} reference={w?.reference ?? ''} service={dropship ? 'dropship' : 'general'} kycBlocked={kycBlocked} /> : <p className="text-[14px] text-muted">Top-ups are not available right now.</p>}
+            {data.walletEnabled && data.bank ? (
+              <TransferForm
+                orgId={org.id}
+                reference={data.walletReference}
+                currency={cur}
+                service={dropship ? 'dropship' : 'general'}
+                kycBlocked={kycBlocked}
+              />
+            ) : (
+              <p className="text-[14px] text-muted" data-testid="topup-unavailable-note">
+                {data.walletEnabled ? 'Top-ups are not available for this currency right now.' : 'Available at launch — top-ups are paused while the wallet feature is off.'}
+              </p>
+            )}
           </div>
         </Card>
       </div>
 
+      <CustomerWalletControlsClient data={data} basePath={next} />
+
       <Card title="Transfers" className="mt-6">
-        <Table head={['Sent', 'Amount claimed', 'Amount received', 'Bank reference', 'Status']} empty={<EmptyState title="No transfers yet" body="Send a US dollar transfer and upload the slip above." />}>
-          {(transfers ?? []).map((t) => {
-            const [label, tone] = TRANSFER_STATUS[t.status as string] ?? [t.status as string, 'gray'];
+        <Table
+          head={['Sent', 'Amount claimed', 'Amount received', 'Bank reference', 'Status']}
+          empty={<EmptyState title="No transfers yet" body={`Send a ${cur} transfer and upload the slip above.`} />}
+        >
+          {data.transfers.map((t) => {
+            const [label, tone] = TRANSFER_STATUS[t.status] ?? [t.status, 'gray'];
+            const tCur = t.currency || cur;
             return (
               <tr key={t.id}>
-                <td className="td text-sm">{fmtDate(t.created_at as string, true)}</td>
-                <td className="td mono whitespace-nowrap">{money(Number(t.amount_cents), 'USD')}</td>
+                <td className="td text-sm">{fmtDate(t.created_at, true)}</td>
+                <td className="td mono whitespace-nowrap">{money(t.amount_cents, tCur)}</td>
                 <td className="td">
-                  <span className="mono whitespace-nowrap">{t.amount_received_cents != null ? money(Number(t.amount_received_cents), 'USD') : '—'}</span>
-                  {t.amount_received_cents != null && Number(t.amount_received_cents) !== Number(t.amount_cents) && (
+                  <span className="mono whitespace-nowrap">
+                    {t.amount_received_cents != null ? money(t.amount_received_cents, tCur) : '—'}
+                  </span>
+                  {t.amount_received_cents != null && t.amount_received_cents !== t.amount_cents && (
                     <div className="text-xs text-warn mt-0.5" data-testid="transfer-difference">
-                      {money(Math.abs(Number(t.amount_cents) - Number(t.amount_received_cents)), 'USD')} {Number(t.amount_received_cents) < Number(t.amount_cents) ? 'less' : 'more'} than claimed{transferReasonLabel(t.received_reason as string | null, t.received_reason_text as string | null) ? `: ${transferReasonLabel(t.received_reason as string | null, t.received_reason_text as string | null)}` : ''}
+                      {money(Math.abs(t.amount_cents - t.amount_received_cents), tCur)}{' '}
+                      {t.amount_received_cents < t.amount_cents ? 'less' : 'more'} than claimed
+                      {transferReasonLabel(t.received_reason, t.received_reason_text)
+                        ? `: ${transferReasonLabel(t.received_reason, t.received_reason_text)}`
+                        : ''}
                     </div>
                   )}
                 </td>
-                <td className="td mono text-xs">{(t.bank_ref as string) ?? '—'}</td>
-                <td className="td"><StatusBadge status={t.status as string} tone={tone} label={label} />{t.reject_reason && <div className="text-xs text-bad mt-1">{t.reject_reason as string}</div>}</td>
+                <td className="td mono text-xs">{t.bank_ref ?? '—'}</td>
+                <td className="td">
+                  <StatusBadge status={t.status} tone={tone} label={label} />
+                  {t.reject_reason && <div className="text-xs text-bad mt-1">{t.reject_reason}</div>}
+                </td>
               </tr>
             );
           })}
-        </Table>
-      </Card>
-
-      <Card title="Holds" className="mt-6">
-        <Table head={['Placed', 'Service', 'For', 'Amount', 'Status']} empty={<EmptyState title="No holds" body="When a service starts work for you, the amount is held here first." />}>
-          {(holds ?? []).map((h) => (
-            <tr key={h.id}>
-              <td className="td text-sm">{fmtDate(h.created_at as string, true)}</td>
-              <td className="td">{SVC[h.service as string] ?? h.service}</td>
-              <td className="td mono text-sm">{h.ref_id as string}</td>
-              <td className="td mono">{money(Number(h.amount_cents), 'USD')}</td>
-              <td className="td"><StatusBadge status={h.status as string} label={h.status === 'open' ? 'On hold' : h.status === 'captured' ? `Charged ${money(Number(h.captured_cents), 'USD')}` : h.status === 'expired' ? 'Released (expired)' : 'Released'} /></td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
-
-      <Card title="Transactions" className="mt-6" action={<Link href="/account/ledger?account=wallet" className="inline-flex items-center min-h-11 text-sm font-semibold text-coral-text">Full ledger →</Link>}>
-        <Table head={['Date', 'Description', 'Reference', 'Amount', 'Balance after']} empty={<EmptyState title="No wallet transactions yet" body="Credited transfers, charges and refunds appear here." />}>
-          {tx.map((r) => (
-            <tr key={r.id}>
-              <td className="td text-sm">{fmtDate(r.at)}</td>
-              <td className="td font-semibold">{r.memo}</td>
-              <td className="td mono text-xs">{r.journal}</td>
-              <td className={`td mono font-semibold ${r.credit ? 'text-ok' : ''}`}>{r.credit ? `+${money(r.credit, r.currency)}` : `−${money(r.debit, r.currency)}`}</td>
-              <td className="td mono text-sm">{money(r.balance, r.currency)}</td>
-            </tr>
-          ))}
         </Table>
       </Card>
     </div>

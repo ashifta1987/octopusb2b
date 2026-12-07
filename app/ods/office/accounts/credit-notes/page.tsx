@@ -6,6 +6,7 @@ import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { CreditNotesScreen, CREDIT_NOTES_PATH } from './_components/credit-notes-screen';
 import { loadCreditById, loadCreditNotes } from './_lib/data';
 import { CREDIT_SPEC, parseListQuery } from '../_shared/accounts-core';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Credit notes' };
 
@@ -17,7 +18,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const result = await loadCreditNotes(query, getNowMs());
   const onPage = result.kind === 'ok' && query.open ? result.rows.some((r) => r.id === query.open) : false;
   const openRow = query.open && !onPage ? await loadCreditById(query.open) : null;
-  return <CreditNotesScreen query={query} result={result} openRow={openRow} />;
+  return <><StaffEmergencyStopBanner theme="ods" /><CreditNotesScreen query={query} result={result} openRow={openRow} /></>;
 }
 
 export default function OfficeCreditNotesPage({ searchParams }: { searchParams: SP }) {

@@ -7,6 +7,7 @@ import { BRAND_ARTWORK_ROUTE } from '@/lib/brand-projects';
 import { formatDate } from '@octopus/ui/format';
 import { PageSkeleton } from '@/components/shell/skeletons';
 import { Pill, Icon, NewBadge } from '@/components/ds';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata = { title: 'Make My Brand' };
 
@@ -99,6 +100,11 @@ async function BrandProjects({ searchParams }: { searchParams: Promise<{ project
           })}
         </ul>
       )}
+      <div className="mt-6">
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader code="D" title="Estimate" />
+        </Suspense>
+      </div>
     </div>
   );
 }

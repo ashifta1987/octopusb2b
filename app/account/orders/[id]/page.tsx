@@ -36,6 +36,7 @@ import {
 } from '../actions';
 import { customerCarrierLabel } from '@/lib/carrier-label';
 import { customerTrackingEvents } from '@/lib/tracking/customer-events';
+import { CustomerEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Order' };
 
@@ -144,7 +145,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
   });
   const cur = o.currency as string;
   const balanceDue = money.total_cents - money.paid_cents;
-  const balance = funds.balance;
+  const balance = funds.available;
   const depositLeft = Math.max(0, money.deposit_cents - money.paid_cents);
   const ship = shipments?.[0];
   const lastTrack = tracking?.[0];
@@ -252,6 +253,7 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
           {/* Payment (3 Options: Pay now, Payment protection, Pay later) */}
           {o.status !== 'cancelled' && (due || depositLeft > 0 || existingHold || resRow) && (
             <Card className="p-6">
+              <CustomerEmergencyStopBanner theme="classic" />
               <h2 className="text-lg font-semibold mb-3">{due ? `Pay the ${due.purpose}` : 'Payment & protection status'}</h2>
               <p className="text-xs text-muted mb-3" data-testid="payment-non-conformity-notice">{NON_CONFORMITY_NOTICE}</p>
               <ChooseHowToPay
@@ -280,12 +282,12 @@ async function OrderDetailContent({ params, searchParams }: { params: Promise<{ 
                       }
                     : null
                 }
+                onPayNowWalletAction={payFromWallet.bind(null, id)}
               />
               {due && payState.amountToPay > 0 && settings.wallet_enabled && !payState.blockingHold && !resRow && (
                 <div className="mt-4 border-t border-line pt-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs text-muted">
                     Quick wallet checkout: {cur} balance <Money cents={balance} currency={cur} className="text-ink" />
-                    {funds.credit > 0 && <> · credit limit <Money cents={funds.credit} currency={cur} className="text-ink" /></>}
                   </div>
                   <PayWalletButton orderId={id} amountCents={payState.amountToPay} balanceCents={balance} creditCents={funds.credit} currency={cur} purpose={due.purpose} action={payFromWallet} />
                 </div>

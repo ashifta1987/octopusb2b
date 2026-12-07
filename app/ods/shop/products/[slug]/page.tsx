@@ -11,6 +11,7 @@ import {
 } from '@/app/shop/actions';
 import { getShopActor, loadProductPage, loadProductRow } from '../_lib/data';
 import { ProductPageView } from './_components/product-view';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 import { ProductPageError, ProductPageSkeleton } from './_components/product-states';
 import { loadSimilarProducts } from './actions';
 import { cartAdd, quoteAdd } from '../../cart/actions';
@@ -70,6 +71,15 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
       initialQuantity={Number.isInteger(q) && q > 0 ? q : undefined}
       openQuote={sp.quote === '1'}
       openPathInitial={openPathInitial}
+      estimatePanel={
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader
+            code="C"
+            title="Estimate"
+            initialInputs={{ product_id: product.id, qty: product.moq, currency: product.currencyCode }}
+          />
+        </Suspense>
+      }
     />
   );
 }

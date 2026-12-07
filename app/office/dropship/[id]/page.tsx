@@ -12,6 +12,8 @@ import {
   type RateCardHint,
 } from '../product-form';
 import type { PublishChecklistResult, SourcingSupplierProductOption } from '../actions';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
+import { StaffOrderProfitabilityEmbed } from '@/components/pricing/staff-order-profitability-embed';
 
 export const metadata = { title: 'Edit Dropshipping product · Back office' };
 
@@ -398,6 +400,76 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
       minMarginBp={cfg.minMarginBp}
       categoryMinMarginBp={cfg.categoryMinMarginBp}
     />
+    <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <StaffCalculatorEmbed
+        code="G"
+        title="Estimate — Dropship landed & staff margin"
+        initialInputs={{
+          quote_mode: 'order',
+          product_id: initial.id,
+          variant_id: initial.variants[0]?.id ?? '',
+          origin_country: initial.origin_country || 'CN',
+          country: initial.routes[0]?.destination_country ?? 'US',
+          method: initial.routes[0]?.shipping_method ?? 'standard',
+          incoterm: initial.routes[0]?.incoterm ?? 'DDP',
+          qty: Math.max(1, initial.min_order_qty),
+          weight: initial.weight_g ?? 500,
+          weight_unit: 'g',
+          ...(initial.dim_l && initial.dim_w && initial.dim_h
+            ? {
+                length: Number(initial.dim_l),
+                width: Number(initial.dim_w),
+                height: Number(initial.dim_h),
+                dim_unit: 'cm',
+              }
+            : {}),
+          ...(initial.product_price_cents != null ? { unit_sell_minor: initial.product_price_cents } : {}),
+          currency: 'USD',
+        }}
+      />
+      <StaffCalculatorEmbed
+        code="I"
+        title="Estimate — Shipping & freight route check"
+        initialInputs={{
+          division_code: 'DS',
+          country: initial.routes[0]?.destination_country ?? 'US',
+          method: initial.routes[0]?.shipping_method ?? 'standard',
+          freight_mode: 'parcel',
+          parcels: [
+            {
+              weight: initial.weight_g ?? 500,
+              weight_unit: 'g',
+              ...(initial.dim_l && initial.dim_w && initial.dim_h
+                ? {
+                    length: Number(initial.dim_l),
+                    width: Number(initial.dim_w),
+                    height: Number(initial.dim_h),
+                    dim_unit: 'cm',
+                  }
+                : { length: 20, width: 15, height: 10, dim_unit: 'cm' }),
+              has_battery: initial.has_battery,
+              has_liquid: initial.has_liquid,
+              has_magnet: initial.has_magnet,
+              has_powder: initial.has_powder,
+              oversize: false,
+              signature_required: false,
+            },
+          ],
+          currency: 'USD',
+        }}
+      />
+    </div>
+    <div className="mt-4">
+      <StaffOrderProfitabilityEmbed
+        initialInputs={{
+          mode: 'estimated',
+          ...(initial.product_price_cents != null ? { revenue_minor: initial.product_price_cents } : {}),
+          goods_cost_basis: 'supplier_cost',
+          has_shipping: true,
+          currency: 'USD',
+        }}
+      />
+    </div>
     </>
   );
 }

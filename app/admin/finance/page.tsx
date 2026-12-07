@@ -12,6 +12,7 @@ import { CurrencyTotals, sumByCurrency, perCurrencyText, rateLabel } from '@/com
 import { monthLabel } from '@/components/admin/server';
 import { confirmTopup, recordPayment, decideApproval, requestApproval } from './actions';
 import { StepUpNote } from '@/components/admin/step-up';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Finance & revenue' };
 
@@ -125,6 +126,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
         }
       />
       <StepUpNote className="-mt-3 mb-4" />
+      <StaffEmergencyStopBanner theme="classic" />
 
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 mb-6">
         <Stat label="Gross revenue" value={<CurrencyTotals totals={grossBy} ctx={ctx} />} hint={monthLabel(from)} />

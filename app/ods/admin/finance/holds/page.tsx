@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { financeActOnHoldAction, decideHoldApprovalAction } from '@/app/admin/finance/holds/actions';
 import { holdThreshold } from '../_accounts-b/core';
 import { HoldsScreen, type HoldApproval, type HoldRow } from './_components/holds-screen';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Held payments (Payment protection)' };
 
@@ -51,7 +52,9 @@ async function HoldsContent() {
         created_at: h.created_at as string,
       }));
   return (
-    <HoldsScreen
+    <>
+      <StaffEmergencyStopBanner theme="ods" />
+      <HoldsScreen
       state="ok"
       rows={rows}
       approvals={((approvals.data ?? []) as unknown as HoldApproval[]).map((a) => ({ ...a, amount_cents: Number(a.amount_cents) }))}
@@ -59,6 +62,7 @@ async function HoldsContent() {
       thresholdCents={holdThreshold(thresholdRow.data?.value)}
       actions={ACTIONS}
     />
+    </>
   );
 }
 

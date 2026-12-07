@@ -17,6 +17,13 @@ import { formatDate } from '@octopus/ui/format';
 import type { PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import { PLATFORM_SETTINGS, WALLET_TABS, creditSource, fmtMinor, human, topupPill, totalsText, type WalletPerms } from '../../finance/_accounts-b/core';
 import { KV, Note, NoPermission, OutcomeNote, PageHead, PillView, RunMsg, useRun } from '../../finance/_accounts-b/kit';
+import type { StaffPv2WalletData } from '@/lib/core/wallet-staff';
+import {
+  OdsEmergencyStopPanel,
+  OdsWalletAdjustmentsPanel,
+  OdsWalletReconciliationPanel,
+  OdsWalletRecoveryPanel,
+} from './wallet-pv2-ods';
 
 export type WalletRow = { org_id: string; org_name: string; country: string | null; kyc_status: string; balance_cents: number; last_activity: string | null; currency: string };
 export type CreditRow = { org_id: string; org_name: string; country: string | null; kyc_status: string; currency: string; balance_minor: number; credit_limit_minor: number; available_minor: number; override_minor: number | null; override_currency: string | null; note: string | null };
@@ -47,14 +54,23 @@ export type WalletData = {
   platformCurrency: string;
   currencies: string[];
 };
-export type WalletScreenProps = { state: 'ok' | 'loading' | 'forbidden'; data: WalletData | null; perms: WalletPerms; approvalLimitMinor: number | null; actions: WalletActions; initialTab?: (typeof WALLET_TABS)[number][0]; initialCredit?: boolean; initialTopup?: { id: string; outcome?: PaymentOutcome } | null; fixture?: boolean };
+export type WalletScreenProps = {
+  state: 'ok' | 'loading' | 'forbidden';
+  data: WalletData | null;
+  perms: WalletPerms;
+  approvalLimitMinor: number | null;
+  actions: WalletActions;
+  initialTab?: (typeof WALLET_TABS)[number][0];
+  initialCredit?: boolean;
+  initialTopup?: { id: string; outcome?: PaymentOutcome } | null;
+  fixture?: boolean;
+  pv2?: StaffPv2WalletData | null;
+};
 
 /**
- * ODS T9 · Admin › Wallets & payments. KPIs, the wallet switch (admin), customer wallets, the credit facility (admin
- * edits in a drawer), top-ups (Confirm match = today's confirmTopup behind the T8 two-person gate, wallet:approve), the
- * service price list and platform settings (admin) — today's actions unchanged.
+ * ODS T9 · Admin › Wallets & payments + PV2 emergency stop, adjustments, reconciliation & recovery queues.
  */
-export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, initialTab, initialCredit, initialTopup, fixture }: WalletScreenProps) {
+export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, initialTab, initialCredit, initialTopup, fixture, pv2 }: WalletScreenProps) {
   const router = useRouter();
   const done = () => !fixture && router.refresh();
   const [tab, setTab] = useState<string>(initialTab ?? 'wallets');
@@ -100,21 +116,57 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
   if (state === 'forbidden') return <NoPermission crumb="Wallets" title="Wallets & payments" what="wallets (Wallet view)" />;
   const pending = (d?.topups ?? []).filter((t) => t.status === 'pending');
   const topupRow = (d?.topups ?? []).find((t) => t.id === topup) ?? null;
+  const debitsPaused = pv2?.controls && !pv2.controls.newDebitsEnabled;
+  const pv2Tabs: readonly [string, string][] = pv2?.canSeeFinanceControls
+    ? [
+        ['adjustments', 'Adjustments'],
+        ['reconciliation', 'Reconciliation'],
+        ['recovery', 'Failed & duplicates'],
+      ]
+    : [];
+  const allTabs = [
+    ...WALLET_TABS,
+    ...pv2Tabs,
+  ] as const;
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="wallet-page">
-      <PageHead crumb="Wallets" title="Wallets & payments" subtitle="Turn the wallet on or off, see customer balances and credit, confirm top-ups and review the service price list. Money actions may ask for your 2-step code again." />
+      <PageHead
+        crumb="Wallets"
+        title="Wallets & payments"
+        subtitle="Turn the wallet on or off, manage emergency stop, review adjustments, reconciliation, failed charges, and top-ups. Money actions may ask for your 2-step code again."
+        actions={
+          <Button variant="secondary" size="sm" href="/admin/pricing/rates/WALLET" data-testid="typed-rate-versions-link">
+            Typed rate versions
+          </Button>
+        }
+      />
+
+      {debitsPaused ? (
+        <div
+          role="alert"
+          data-testid="emergency-stop-banner"
+          className="rounded-ods-card border border-ods-danger bg-ods-danger-tint px-4 py-3 text-ods-body font-semibold text-ods-danger"
+        >
+          New debits paused — refunds and history unaffected
+          {pv2?.controls?.emergencyStopReason ? (
+            <span className="ms-2 font-normal">({pv2.controls.emergencyStopReason})</span>
+          ) : null}
+        </div>
+      ) : null}
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-ods-card border border-ods-line bg-ods-surface px-4 py-3" data-testid="wallet-switch">
         <div className="min-w-0">
           <h2 className="m-0 text-ods-h3 font-bold text-ods-navy">Wallet system <StatusPill tone={d?.walletOn ? 'success' : 'neutral'}>{d?.walletOn ? 'On' : 'Off'}</StatusPill></h2>
-          <p className="m-0 text-ods-small text-ods-slate">{d?.walletOn ? 'Customers can top up, pay for services from their wallet, get refunds to it and withdraw.' : 'Wallet is OFF — services are paid by card / invoice and the customer Wallet page shows a notice.'}</p>
+          <p className="m-0 text-ods-small text-ods-slate">{d?.walletOn ? 'Customers can top up, pay for services from their wallet, get refunds to it and withdraw.' : 'Wallet is OFF — services are paid by card / invoice and the customer Wallet page shows Available at launch.'}</p>
         </div>
         <Button variant="secondary" onClick={() => setSwitchAsk(true)} disabled={!perms.isAdmin || !d} disabledReason={!perms.isAdmin ? 'Only an Admin can switch the wallet on or off.' : undefined}>
           {d?.walletOn ? 'Switch wallet off' : 'Switch wallet on'}
         </Button>
       </section>
       <RunMsg msg={sw.msg} />
+
+      {pv2 ? <OdsEmergencyStopPanel data={pv2} isAdmin={perms.isAdmin} fixture={fixture} /> : null}
 
       <KpiStrip
         data-testid="wallet-kpis"
@@ -135,10 +187,20 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
           label="Wallet sections"
           value={tab}
           onChange={setTab}
-          items={WALLET_TABS.map(([t, label]) => ({
+          items={allTabs.map(([t, label]) => ({
             id: t,
             label,
-            count: t === 'wallets' ? d?.wallets?.length : t === 'topups' ? pending.length || undefined : undefined,
+            count:
+              t === 'wallets'
+                ? d?.wallets?.length
+                : t === 'topups'
+                  ? pending.length || undefined
+                  : t === 'adjustments'
+                    ? pv2?.adjustments.filter((a) => a.status === 'requested').length || undefined
+                    : t === 'recovery'
+                      ? (pv2?.failedCharges.filter((fc) => fc.status === 'open').length ?? 0) +
+                          (pv2?.duplicates.filter((dup) => dup.status === 'open').length ?? 0) || undefined
+                      : undefined,
             panel:
               t === 'wallets' ? (
                 <div className="flex flex-col gap-2">
@@ -150,16 +212,32 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
                     </div>
                   ) : null}
                 </div>
+              ) : t === 'adjustments' && pv2 ? (
+                <OdsWalletAdjustmentsPanel data={pv2} fixture={fixture} />
+              ) : t === 'reconciliation' && pv2 ? (
+                <OdsWalletReconciliationPanel data={pv2} fixture={fixture} />
+              ) : t === 'recovery' && pv2 ? (
+                <OdsWalletRecoveryPanel data={pv2} fixture={fixture} />
               ) : t === 'credit' ? (
                 <div className="flex flex-col gap-3" data-testid="wallet-credit">
-                  <Note tone="info">Wallet overdraft credit is retired. Wallets spend real funds only; Net credit terms live under <a href="/admin/finance/credit" className="font-semibold underline">Finance › Credit terms</a> with two-person approval.</Note>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="m-0 text-ods-small text-ods-slate">
-                      Default limit: <b className="text-ods-text">{fmtMinor(0, d?.platformCurrency)}</b> (retired) · negative wallet balances shown below: <b className="text-ods-text">{fmtMinor(d?.creditUsedMinor ?? 0, d?.platformCurrency)}</b>
-                    </p>
-                    <Button variant="secondary" iconStart={Pencil} onClick={() => setCreditOpen(true)} disabled={!perms.isAdmin} disabledReason={!perms.isAdmin ? 'Admin only.' : undefined} data-testid="edit-credit">Clear legacy limits</Button>
-                  </div>
-                  <OctopusDataGrid<CreditRow> label="Wallet credit" data-testid="wallet-credit-grid" rows={d?.credit ?? []} columns={creditCols} getRowId={(r) => r.org_id} error={d?.credit === null ? 'We couldn’t load the credit facility. Try again.' : undefined} emptyTitle="No customers yet" headingLevel={2} searchPlaceholder="Search customer" pagination />
+                  <Note tone="warning">
+                    <strong>Retired (Migration 314):</strong> Wallet overdraft credit is retired and credit limits are zero. Wallets spend available cash only; Net credit terms live under{' '}
+                    <a href="/admin/finance/credit" className="font-semibold underline">Finance › Credit terms</a> with two-person approval.
+                  </Note>
+                  <details className="rounded-ods-control border border-ods-line bg-ods-canvas p-3" data-testid="retired-credit-facility">
+                    <summary className="cursor-pointer text-ods-small font-semibold text-ods-navy">
+                      Legacy credit records &amp; zero-clear tools (retired · negative balances: {fmtMinor(d?.creditUsedMinor ?? 0, d?.platformCurrency)})
+                    </summary>
+                    <div className="mt-3 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="m-0 text-ods-small text-ods-slate">
+                          Default limit: <b className="text-ods-text">{fmtMinor(0, d?.platformCurrency)}</b> (retired)
+                        </p>
+                        <Button variant="secondary" iconStart={Pencil} onClick={() => setCreditOpen(true)} disabled={!perms.isAdmin} disabledReason={!perms.isAdmin ? 'Admin only.' : undefined} data-testid="edit-credit">Clear legacy limits</Button>
+                      </div>
+                      <OctopusDataGrid<CreditRow> label="Wallet credit" data-testid="wallet-credit-grid" rows={d?.credit ?? []} columns={creditCols} getRowId={(r) => r.org_id} error={d?.credit === null ? 'We couldn’t load the credit facility. Try again.' : undefined} emptyTitle="No customers yet" headingLevel={2} searchPlaceholder="Search customer" pagination />
+                    </div>
+                  </details>
                 </div>
               ) : t === 'topups' ? (
                 <OctopusDataGrid<TopupRow> label="Latest wallet top-ups" data-testid="topups-grid" rows={d?.topups ?? []} columns={topupCols} getRowId={(r) => r.id} error={d?.topups === null ? 'We couldn’t load the top-ups. Try again.' : undefined} emptyTitle="No top-ups yet" headingLevel={2} searchPlaceholder="Search customer or reference" pagination />

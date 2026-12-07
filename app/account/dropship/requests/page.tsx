@@ -10,6 +10,7 @@ import {
   requireDropshipV2Merchant,
 } from '@/lib/dropship';
 import { DropshipRequestsClient } from './requests-client';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata = { title: 'Request a product · Octopus Dropship' };
 
@@ -73,6 +74,17 @@ async function RequestsPage() {
         replyHours={replyHours}
         countryNames={COUNTRY_NAMES}
       />
+
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader
+          code="B"
+          title="Estimate"
+          initialInputs={{
+            request_kind: 'dropship_request',
+            country: defaultCountries[0] ?? 'AE',
+          }}
+        />
+      </Suspense>
     </div>
   );
 }

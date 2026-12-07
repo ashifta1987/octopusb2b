@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation';
 import { getSiteContent } from '@/lib/content';
 import { getTkServices } from '@/lib/turnkey/catalogue';
 import { TK_SERVICE_PHOTOS, servicePrice, type TkService } from '@/lib/turnkey/format';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = {
   title: { absolute: 'Turnkey services and starting fees | Octopus B2B' },
@@ -73,6 +74,9 @@ async function Services() {
           <p className="m-0 text-[15px] text-ink">Ready to start? The first step is a consultation.</p>
           <Link href="/account/turnkey/new" className="inline-flex min-h-11 items-center px-5 rounded-[10px] bg-coral text-white font-semibold no-underline">Book a consultation</Link>
         </div>
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader code="E" title="Estimate" loginHref="/login?next=%2Fturnkey%2Fservices" initialInputs={{ mode: 'both' }} />
+        </Suspense>
         <p className="m-0 text-[14.5px] text-muted">Visiting China with us? Read the <Link href="/turnkey/terms" className="font-semibold text-coral-text underline" data-testid="tk-terms-link">terms and legal</Link> (China visit terms, privacy and passport uploads).</p>
       </div>
     </div>

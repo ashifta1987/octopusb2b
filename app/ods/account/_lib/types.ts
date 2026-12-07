@@ -39,12 +39,13 @@ export type WaitingRowView = {
 };
 
 export type WalletView = {
-  /** major units (US$) */
+  /** major units */
   available: number;
   held: number;
   /** Sum of what can be paid now on orders (today's dueNow()); null = could not be worked out. */
   invoicesDue: number | null;
   pendingTransfers: number;
+  currency?: string;
 };
 
 export type ServiceTileStatus = 'on' | 'paused' | 'not-started' | 'soon';

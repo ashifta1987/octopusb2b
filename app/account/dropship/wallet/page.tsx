@@ -15,8 +15,13 @@ export const metadata = { title: 'Wallet · Octopus Dropship' };
  * appears only for credit_eligible organisations (ds_wallet_get returns null for everyone else). In early access (Orders
  * off) the page is the plain top-up wallet, as before.
  */
-async function Guarded() {
-  const { session: s } = await requireDropshipV2Merchant('/account/dropship/wallet');
+type SP = Promise<{ currency?: string; from?: string; to?: string; type?: string }>;
+
+async function Guarded({ searchParams }: { searchParams: SP }) {
+  const [{ session: s }, sp] = await Promise.all([
+    requireDropshipV2Merchant('/account/dropship/wallet'),
+    searchParams,
+  ]);
   let ds: WalletDsData | null = null;
   let error: string | null = null;
   try {
@@ -33,19 +38,20 @@ async function Guarded() {
     <div className="ds-wallet" data-testid="ds-wallet-page">
       <WalletView
         next="/account/dropship/wallet"
-        subtitle="Your Octopus wallet, in US dollars. The same wallet as the rest of your Octopus account."
+        subtitle="Your Octopus wallet. The same wallet as the rest of your Octopus account."
         slot={slot}
         dropship
         kycVerified={s.org?.kyc_status === 'verified'}
+        searchParams={sp}
       />
     </div>
   );
 }
 
-export default function DropshipWalletPage() {
+export default function DropshipWalletPage({ searchParams }: { searchParams: SP }) {
   return (
     <Suspense fallback={<div className="ds-card">Loading…</div>}>
-      <Guarded />
+      <Guarded searchParams={searchParams} />
     </Suspense>
   );
 }

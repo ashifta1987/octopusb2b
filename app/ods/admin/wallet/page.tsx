@@ -15,6 +15,7 @@ import { approvalReadiness } from '@/lib/office/approvals';
 import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { confirmTopupGated } from '../finance/_accounts-b/gated-actions';
 import { PLATFORM_SETTINGS, priceFor, splitPrices, totalsByCurrency, walletPerms } from '../finance/_accounts-b/core';
+import { loadStaffPv2WalletData } from '@/lib/core/wallet-staff';
 import { WalletScreen, type CreditRow, type PriceRow, type TopupRow, type WalletData, type WalletRow } from './_components/wallet-screen';
 
 export const metadata = { title: 'Wallets & payments' };
@@ -30,7 +31,7 @@ async function WalletContent() {
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
   const seedTop = await seedIds('wallet_topups');
-  const [settings, wallets, topupsRaw, services, prices, rev, ctx, credit, readiness] = await Promise.all([
+  const [settings, wallets, topupsRaw, services, prices, rev, ctx, credit, readiness, pv2] = await Promise.all([
     sb.from('site_settings').select('key, value').in('key', ['wallet_enabled', 'wallet_credit_default', ...PLATFORM_SETTINGS.map((p) => p.key)]),
     sb.rpc('admin_wallet_balances'),
     sb.from('wallet_topups').select('id, org_id, amount_cents, currency, method, reference, status, created_at, organizations(name, country)').order('created_at', { ascending: false }).limit(40 + seedTop.size),
@@ -40,6 +41,7 @@ async function WalletContent() {
     getCurrencyContext(),
     sb.rpc('admin_wallet_credit_overview'),
     perms.canApproveTopups ? approvalReadiness() : Promise.resolve(null),
+    loadStaffPv2WalletData(s),
   ]);
   const set = new Map((settings.data ?? []).map((r) => [r.key as string, r.value as unknown]));
   const ws = wallets.error ? null : ((wallets.data ?? []) as WalletRow[]);
@@ -77,7 +79,7 @@ async function WalletContent() {
     platformCurrency: cur,
     currencies: [...CURRENCIES],
   };
-  return <WalletScreen state="ok" data={data} perms={perms} approvalLimitMinor={readiness && readiness.ok ? readiness.data.limitMinor : null} actions={ACTIONS} />;
+  return <WalletScreen state="ok" data={data} perms={perms} approvalLimitMinor={readiness && readiness.ok ? readiness.data.limitMinor : null} actions={ACTIONS} pv2={pv2} />;
 }
 
 export default function WalletAdminPage() {

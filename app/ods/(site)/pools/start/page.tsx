@@ -181,7 +181,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
         addresses={(addr ?? []) as AddressOpt[]}
         walletEnabled={st.wallet_enabled}
         cardEnabled={cardEnabled}
-        walletBalance={balance.balance}
+        walletBalance={balance.available}
         walletCredit={balance.credit}
         company={s.org.name}
       />

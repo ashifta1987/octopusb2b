@@ -13,6 +13,7 @@ import { LedgerTable } from '@/components/account/ledger-table';
 import { ApproveQuoteButton } from '@/components/account/approve-quote';
 import { approveQuote } from '../rfqs/actions';
 import { factoryLabel } from '@/lib/factory-label';
+import { CustomerEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Ledger and statements' };
 
@@ -73,6 +74,7 @@ async function LedgerContent({ searchParams }: { searchParams: Promise<{ from?: 
     <>
       <PageHeader title={<>Ledger and statements <span className="block sm:inline text-[18px] sm:text-[20px] font-semibold text-muted" data-testid="ledger-period">· {fmtDate(range.from)} – {fmtDate(range.to)}</span></>}
         subtitle={<>Your account with {content.company?.legal_name ?? 'Octopus B2B'}: every charge, payment and credit, with a running balance per currency. Invoices and receipts are on <Link href="/account/invoices" className="text-coral-text font-semibold">Invoices and receipts</Link>.</>} />
+      <CustomerEmergencyStopBanner theme="classic" />
 
       <form method="get" className="flex flex-wrap items-end gap-3 mb-6" aria-label="Filter ledger">
         <div><label htmlFor="from" className="label">From</label><input id="from" name="from" type="date" className="input" defaultValue={range.from} /></div>

@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireCustomer } from '@/lib/auth';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 import { PageHeader, Card, Table, StatusBadge, EmptyState, Notice, Money, Stat } from '@/components/ui';
 import { fmtDate, humanize } from '@/lib/format';
 import { sumByCurrency, CurrencyTotalsInline } from '@/components/account/pool-utils';
@@ -102,6 +104,11 @@ export default async function MyPoolsPage({ searchParams }: { searchParams: Prom
           })}
         </Table>
       </Card>
+      <div className="mt-6">
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader code="F" title="Estimate" />
+        </Suspense>
+      </div>
     </>
   );
 }

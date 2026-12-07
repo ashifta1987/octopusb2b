@@ -19,6 +19,15 @@ export function parseWalletParams(sp: SearchParamsRecord): WalletState {
   const p = one(sp.period);
   return { view: v === 'held' || v === 'due' ? v : 'available', period: p === 'quarter' || p === 'year' ? p : 'month' };
 }
+
+export function parseWalletFilterParams(sp: SearchParamsRecord) {
+  return {
+    currency: one(sp.currency) ?? undefined,
+    from: one(sp.from) ?? undefined,
+    to: one(sp.to) ?? undefined,
+    type: one(sp.type) ?? undefined,
+  };
+}
 export const walletHref = (s: WalletState, patch: Partial<WalletState> = {}, base = '/account/wallet') => {
   const n = { ...s, ...patch };
   return hrefWith(base, { view: n.view === 'available' ? null : n.view, period: n.period === 'month' ? null : n.period });

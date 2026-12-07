@@ -18,6 +18,7 @@ import {
   resolveDefectAction,
   saveQcReportAction,
 } from '../actions';
+import { StaffOrderProfitabilityEmbed } from '@/components/pricing/staff-order-profitability-embed';
 
 export const metadata = { title: 'Order' };
 
@@ -34,22 +35,36 @@ async function OrderContent({ params, searchParams }: Props) {
   const sp = await searchParams;
   const rawTab = first(sp.tab);
   return (
-    <OrderRecord
-      data={data}
-      perms={perms}
-      // two-person limit from settings; null while migration 255 is not applied (then today's flow runs as today)
-      approvalLimitMinor={readiness && readiness.ok ? readiness.data.limitMinor : null}
-      tab={isOrderRecordTab(rawTab) ? rawTab : 'overview'}
-      payOpen={first(sp.pay) === '1'}
-      actions={{
-        recordPayment: recordOrderPaymentAction,
-        move: moveOrderAction,
-        saveQcReport: saveQcReportAction,
-        issueQcReport: issueQcReportAction,
-        resolveDefect: resolveDefectAction,
-        releaseBl: releaseBlAction,
-      }}
-    />
+    <>
+      <OrderRecord
+        data={data}
+        perms={perms}
+        // two-person limit from settings; null while migration 255 is not applied (then today's flow runs as today)
+        approvalLimitMinor={readiness && readiness.ok ? readiness.data.limitMinor : null}
+        tab={isOrderRecordTab(rawTab) ? rawTab : 'overview'}
+        payOpen={first(sp.pay) === '1'}
+        actions={{
+          recordPayment: recordOrderPaymentAction,
+          move: moveOrderAction,
+          saveQcReport: saveQcReportAction,
+          issueQcReport: issueQcReportAction,
+          resolveDefect: resolveDefectAction,
+          releaseBl: releaseBlAction,
+        }}
+      />
+      <div className="mt-4">
+        <StaffOrderProfitabilityEmbed
+          orderId={data.id}
+          initialInputs={{
+            mode: 'actual',
+            revenue_minor: data.totalMinor,
+            has_shipping: (data.shippingMinor ?? 0) > 0,
+            goods_cost_basis: 'none',
+            currency: data.currency,
+          }}
+        />
+      </div>
+    </>
   );
 }
 

@@ -23,6 +23,7 @@ import { pct, poolSettings, priceAt, type PoolSettings } from '@/components/stor
 import { isPoolCardEnabled } from '@/lib/pool-card';
 import { Container } from '../../_components/blocks';
 import { OdsCopyLinkButton, OdsJoinPoolForm, OdsWithdrawButton } from './_components/join-pool-form';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 import { OG_DEFAULT } from '@/lib/og';
 
 type Params = Promise<{ code: string }>;
@@ -249,6 +250,22 @@ async function Content({ params }: { params: Params }) {
                 </li>
               </ul>
             </Card>
+
+            <Suspense fallback={null}>
+              <CalculatorEmbedLoader
+                code="F"
+                title="Estimate"
+                loginHref={`/login?next=${encodeURIComponent(`/pool/${p.code}`)}`}
+                initialInputs={{
+                  pool_id: p.id,
+                  product_id: p.product.id,
+                  pledge_qty: p.min_pledge,
+                  target_qty: p.target_qty,
+                  funded_qty: p.filled_qty,
+                  currency: p.currency,
+                }}
+              />
+            </Suspense>
           </div>
 
           <aside className="flex min-w-0 flex-col gap-5 ods-desktop:sticky ods-desktop:top-20">
@@ -476,7 +493,7 @@ async function JoinPanel({ pool: p, rules, termsId }: { pool: PoolDetail; rules:
       addresses={(addr ?? []) as AddressOpt[]}
       walletEnabled={settings.wallet_enabled}
       cardEnabled={cardEnabled}
-      walletBalance={balance.balance}
+      walletBalance={balance.available}
       walletCredit={balance.credit}
       termsId={termsId}
       company={s.org.name}

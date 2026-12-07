@@ -87,7 +87,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
       <StartPoolForm
         product={{ id: product.id, title: product.title, unit: product.unit, unitOne: u, moq: Math.max(1, product.moq), tiers: product.tiers, currency: product.currency }}
         rules={{ minDays: rules.minDays, maxDays: rules.maxDays, defaultDays: rules.defaultDays, depositPct: rules.depositPct, minPledge: product.pool_minimum_pledge ?? rules.minPledgeDefault, maxBuyers: rules.maxBuyers }}
-        addresses={(addr ?? []) as AddressOpt[]} walletEnabled={st.wallet_enabled} cardEnabled={cardEnabled} walletBalance={balance.balance} walletCredit={balance.credit} company={s.org.name}
+        addresses={(addr ?? []) as AddressOpt[]} walletEnabled={st.wallet_enabled} cardEnabled={cardEnabled} walletBalance={balance.available} walletCredit={balance.credit} company={s.org.name}
       />
     </div>,
   );

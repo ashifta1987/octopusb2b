@@ -12,6 +12,9 @@ import { setSetting, saveSettings } from '../actions';
 import { confirmTopup } from '../finance/actions';
 import { StepUpNote } from '@/components/admin/step-up';
 import { saveCreditDefault, saveCustomerCredit } from './credit-actions';
+import { loadStaffPv2WalletData } from '@/lib/core/wallet-staff';
+import { EmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
+import { StaffWalletPv2Client } from '@/components/admin/wallet-pv2-client';
 
 export const metadata = { title: 'Wallets & payments' };
 
@@ -30,7 +33,7 @@ export default async function WalletAdminPage() {
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
 
   const seedTop = await seedIds('wallet_topups');
-  const [settings, wallets, topupsRaw, services, prices, rev, ctx, credit] = await Promise.all([
+  const [settings, wallets, topupsRaw, services, prices, rev, ctx, credit, pv2Data] = await Promise.all([
     sb.from('site_settings').select('key, value').in('key', ['wallet_enabled', 'wallet_credit_default', ...PLATFORM_SETTINGS.map((p) => p.key)]),
     sb.rpc('admin_wallet_balances'),
     sb.from('wallet_topups').select('id, org_id, amount_cents, currency, method, reference, status, created_at, organizations(name, country)').order('created_at', { ascending: false }).limit(40 + seedTop.size),
@@ -39,6 +42,7 @@ export default async function WalletAdminPage() {
     can(s, 'finance', 'view') || can(s, 'dashboard', 'view') ? sb.rpc('admin_revenue_by_stream', { p_from: monthStart.toISOString() }) : Promise.resolve({ data: [] }),
     getCurrencyContext(),
     sb.rpc('admin_wallet_credit_overview'),
+    loadStaffPv2WalletData(s),
   ]);
 
   // is_seed is hidden from session reads (migration 195): seed ids come from the service role after requireStaff.
@@ -79,8 +83,19 @@ export default async function WalletAdminPage() {
 
   return (
     <>
-      <PageHeader title="Wallets & payments" subtitle="Turn the wallet on or off, see customer balances, confirm top-ups and review the service price list." />
+      <PageHeader
+        title="Wallets & payments"
+        subtitle="Turn the wallet on or off, manage emergency stop, review adjustments, reconciliation, failed charges, and top-ups."
+        actions={
+          <Link href="/admin/pricing/rates/WALLET" className="btn btn-ghost btn-sm" data-testid="typed-rate-versions-link">
+            Typed rate versions
+          </Link>
+        }
+      />
       <StepUpNote className="-mt-3 mb-4" />
+      {pv2Data.controls && !pv2Data.controls.newDebitsEnabled && (
+        <EmergencyStopBanner theme="classic" reason={pv2Data.controls.emergencyStopReason} />
+      )}
 
       <section className="rounded-[12px] bg-ink text-white px-7 py-6 mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -100,56 +115,69 @@ export default async function WalletAdminPage() {
         <Stat label="Transfers to match" value={pending.length} hint={`${pending.filter((t) => !t.reference).length} without reference`} hintTone={pending.length ? 'warn' : undefined} />
       </div>
 
-      <div id="credit" className="scroll-mt-6">
-      <Card className="mb-6" title="Credit facility (retired)" action={<span className="text-xs text-muted">Wallet overdraft credit is retired · use Finance › Credit terms</span>}>
-        <div className="px-6 pb-2 grid gap-6 lg:grid-cols-[1fr_1.6fr]">
-          <div>
-            <h3 className="font-semibold mb-1">Default limit</h3>
-            <p className="text-sm text-muted mb-3">Applies to every customer without their own limit. Set 0 to give no credit by default. Credit used now: <b className="mono text-ink">{money(creditUsedBy, cur)}</b>.</p>
-            <ActionForm action={saveCreditDefault} className="grid gap-3" submitLabel="Save default" hideSubmit={!s.isAdmin} confirm="Change the default wallet credit limit for all customers without their own limit?">
-              <div className="grid grid-cols-[1fr_110px] gap-3">
-                <Field label="Credit limit" htmlFor="cd-amount" hint="e.g. 1000.00"><input id="cd-amount" name="amount" inputMode="decimal" className="input mono" defaultValue={major(creditDefault.amount_minor ?? 0)} disabled={!s.isAdmin} required /></Field>
-                <Field label="Currency" htmlFor="cd-cur">
-                  <select id="cd-cur" name="currency" className="input" defaultValue={creditDefault.currency ?? cur} disabled={!s.isAdmin}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-                </Field>
+      <StaffWalletPv2Client data={pv2Data} isAdmin={s.isAdmin} canApproveFinance={s.isAdmin || can(s, 'finance', 'approve')} />
+
+      <div id="credit" className="scroll-mt-6" data-testid="retired-credit-facility">
+      <Card className="mb-6" title="Credit facility (retired)" action={<Link href="/admin/finance/credit" className="text-xs text-coral-text underline">Open Finance › Credit terms</Link>}>
+        <div className="px-6 pb-4 space-y-3">
+          <Notice tone="amber">
+            <strong>Retired (Migration 314):</strong> Wallet overdraft credit is permanently disabled and credit limits are zero. Customers spend available wallet cash only; Net payment terms are managed under Finance › Credit terms with two-person approval.
+          </Notice>
+          <details className="rounded-[10px] border border-line bg-pearl p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">
+              Legacy credit records &amp; zero-clear tools (retired · negative balances total {money(creditUsedBy, cur)})
+            </summary>
+            <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_1.6fr]">
+              <div>
+                <h3 className="font-semibold mb-1">Default limit (retired)</h3>
+                <p className="text-sm text-muted mb-3">Set 0 to ensure zero default credit. Credit used historically: <b className="mono text-ink">{money(creditUsedBy, cur)}</b>.</p>
+                <ActionForm action={saveCreditDefault} className="grid gap-3" submitLabel="Save default (0)" hideSubmit={!s.isAdmin} confirm="Clear the legacy default wallet credit limit to 0?">
+                  <div className="grid grid-cols-[1fr_110px] gap-3">
+                    <Field label="Credit limit" htmlFor="cd-amount" hint="0 only"><input id="cd-amount" name="amount" inputMode="decimal" className="input mono" defaultValue={major(creditDefault.amount_minor ?? 0)} disabled={!s.isAdmin} required /></Field>
+                    <Field label="Currency" htmlFor="cd-cur">
+                      <select id="cd-cur" name="currency" className="input" defaultValue={creditDefault.currency ?? cur} disabled={!s.isAdmin}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                    </Field>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="verified_only" defaultChecked={creditDefault.verified_only !== false} disabled={!s.isAdmin} /> Only KYC-verified customers get the default</label>
+                </ActionForm>
               </div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="verified_only" defaultChecked={creditDefault.verified_only !== false} disabled={!s.isAdmin} /> Only KYC-verified customers get the default</label>
-              {creditDefault.currency && creditDefault.currency !== cur && <Notice tone="amber">The default is in {creditDefault.currency} but the platform bills in {cur}, so it does not apply. Save it in {cur}.</Notice>}
-            </ActionForm>
-          </div>
-          <div className="min-w-0">
-            <h3 className="font-semibold mb-1">Customer limit</h3>
-            <p className="text-sm text-muted mb-3">Give one customer a higher or lower limit (0 = no credit). Tick “Use default” to remove their own limit.</p>
-            <ActionForm action={saveCustomerCredit} className="grid gap-3 sm:grid-cols-[1.4fr_1fr_100px]" submitLabel="Save customer limit" hideSubmit={!s.isAdmin} confirm="Change this customer's wallet credit limit?">
-              <Field label="Customer" htmlFor="cc-org">
-                <select id="cc-org" name="org_id" className="input" required disabled={!s.isAdmin} defaultValue="">
-                  <option value="" disabled>Choose…</option>
-                  {creditRows.map((r) => <option key={r.org_id} value={r.org_id}>{r.org_name}</option>)}
-                </select>
-              </Field>
-              <Field label="Credit limit" htmlFor="cc-amount" hint="e.g. 2500"><input id="cc-amount" name="amount" inputMode="decimal" className="input mono" disabled={!s.isAdmin} /></Field>
-              <Field label="Currency" htmlFor="cc-cur">
-                <select id="cc-cur" name="currency" className="input" defaultValue={cur} disabled={!s.isAdmin}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-              </Field>
-              <Field label="Note (optional)" htmlFor="cc-note" className="sm:col-span-2"><input id="cc-note" name="note" className="input" maxLength={200} placeholder="e.g. approved by director, 60-day terms" disabled={!s.isAdmin} /></Field>
-              <label className="flex items-center gap-2 text-sm sm:pt-7"><input type="checkbox" name="use_default" disabled={!s.isAdmin} /> Use default</label>
-            </ActionForm>
-          </div>
+              <div className="min-w-0">
+                <h3 className="font-semibold mb-1">Customer limit (clear only)</h3>
+                <p className="text-sm text-muted mb-3">Clear a legacy customer credit-limit row (0 or Use default).</p>
+                <ActionForm action={saveCustomerCredit} className="grid gap-3 sm:grid-cols-[1.4fr_1fr_100px]" submitLabel="Clear customer limit" hideSubmit={!s.isAdmin} confirm="Clear this customer's legacy wallet credit limit?">
+                  <Field label="Customer" htmlFor="cc-org">
+                    <select id="cc-org" name="org_id" className="input" required disabled={!s.isAdmin} defaultValue="">
+                      <option value="" disabled>Choose…</option>
+                      {creditRows.map((r) => <option key={r.org_id} value={r.org_id}>{r.org_name}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Credit limit" htmlFor="cc-amount" hint="0 only"><input id="cc-amount" name="amount" inputMode="decimal" className="input mono" disabled={!s.isAdmin} /></Field>
+                  <Field label="Currency" htmlFor="cc-cur">
+                    <select id="cc-cur" name="currency" className="input" defaultValue={cur} disabled={!s.isAdmin}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                  </Field>
+                  <Field label="Note (optional)" htmlFor="cc-note" className="sm:col-span-2"><input id="cc-note" name="note" className="input" maxLength={200} placeholder="Optional note" disabled={!s.isAdmin} /></Field>
+                  <label className="flex items-center gap-2 text-sm sm:pt-7"><input type="checkbox" name="use_default" disabled={!s.isAdmin} /> Use default</label>
+                </ActionForm>
+              </div>
+            </div>
+            <div className="mt-4">
+              <Table head={['Customer', 'KYC', 'Balance', 'Credit limit', 'Available', 'Source']} empty={<EmptyState title="No customers yet" />}>
+                {creditRows.map((r) => (
+                  <tr key={r.org_id}>
+                    <td className="td font-semibold">{r.org_name} <CountryTag code={r.country} /></td>
+                    <td className="td"><StatusBadge status={r.kyc_status} /></td>
+                    <td className={`td mono font-semibold ${Number(r.balance_minor) < 0 ? 'text-warn' : ''}`}>{money(Number(r.balance_minor), r.currency)}</td>
+                    <td className="td mono">{money(Number(r.credit_limit_minor), r.currency)}</td>
+                    <td className="td mono">{money(Number(r.available_minor), r.currency)}</td>
+                    <td className="td text-sm">{r.override_minor != null
+                      ? <span title={r.note ?? undefined}>Legacy row {money(Number(r.override_minor), r.override_currency ?? r.currency)}{r.note ? ` · ${r.note}` : ''}</span>
+                      : <span className="text-muted">None</span>}</td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          </details>
         </div>
-        <Table head={['Customer', 'KYC', 'Balance', 'Credit limit', 'Available', 'Source']} empty={<EmptyState title="No customers yet" />}>
-          {creditRows.map((r) => (
-            <tr key={r.org_id}>
-              <td className="td font-semibold">{r.org_name} <CountryTag code={r.country} /></td>
-              <td className="td"><StatusBadge status={r.kyc_status} /></td>
-              <td className={`td mono font-semibold ${Number(r.balance_minor) < 0 ? 'text-warn' : ''}`}>{money(Number(r.balance_minor), r.currency)}</td>
-              <td className="td mono">{money(Number(r.credit_limit_minor), r.currency)}</td>
-              <td className="td mono">{money(Number(r.available_minor), r.currency)}</td>
-              <td className="td text-sm">{r.override_minor != null
-                ? <span title={r.note ?? undefined}>Own limit {money(Number(r.override_minor), r.override_currency ?? r.currency)}{r.override_currency && r.override_currency !== r.currency ? ' (other currency — not applied)' : ''}{r.note ? ` · ${r.note}` : ''}</span>
-                : <span className="text-muted">Default{creditDefault.verified_only !== false && r.kyc_status !== 'verified' ? ' · not verified → no credit' : ''}</span>}</td>
-            </tr>
-          ))}
-        </Table>
       </Card>
       </div>
 

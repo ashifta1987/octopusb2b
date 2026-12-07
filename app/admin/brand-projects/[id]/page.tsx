@@ -8,6 +8,7 @@ import { Loading } from '@/components/admin/ui';
 import { fmtDate, COUNTRY_NAMES } from '@/lib/format';
 import { BRAND_METHOD, BRAND_PACK, BRAND_STATUS_LABEL, BRAND_TONE, brandDestination, brandMoves, type BrandRow } from '@/lib/brand-projects';
 import { BrandStatusControls } from '../status-controls';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Brand project' };
 
@@ -85,6 +86,17 @@ async function BrandProject({ params }: { params: Promise<{ id: string }> }) {
             <p className="mt-4 text-[12.5px] text-muted">The customer sees the status and is told when a project is closed. Internal reasons stay in Admin.</p>
           </div>
         </Card>
+      </div>
+      <div className="mt-6">
+        <StaffCalculatorEmbed
+          code="D"
+          title="Estimate — Make My Brand pricing"
+          initialInputs={{
+            artwork_route: 'package',
+            qty: r.quantity ?? 100,
+            product_id: r.product_id ?? '',
+          }}
+        />
       </div>
     </>
   );

@@ -73,7 +73,7 @@ export function AccountShell({ session, ctx, newQuotes, dropshipV2Ui = false, dr
             {ctx?.wallet && (
               <Link href="/account/wallet" className="hidden sm:flex flex-col justify-center min-h-[46px] rounded-[12px] border border-line bg-white px-3.5 leading-tight hover:bg-sand" data-testid="header-wallet">
                 <span className="block text-[12px] text-muted">Wallet</span>
-                <span className="block font-bold text-[15px] text-ink">{money(Number(ctx.wallet.available_cents), 'USD')}</span>
+                <span className="block font-bold text-[15px] text-ink">{money(Number(ctx.wallet.available_cents), ctx.wallet.currency)}</span>
               </Link>
             )}
             <Link href="/account/notifications" data-testid="header-bell" className="app-ibtn">

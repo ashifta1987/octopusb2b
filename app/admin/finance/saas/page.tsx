@@ -5,6 +5,8 @@ import { isDropshipV2UiEnabled } from '@/lib/dropship';
 import { DsLinkButton, DsNotice, DsSkeleton } from '@/components/dropship-ui';
 import { rpcMessage } from '@/lib/dropship-ds6';
 import { getSaasPage, type SaasPageData } from '@/lib/dropship-ds12';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 import { SaasClient } from './saas-client';
 
 export const metadata = { title: 'SaaS billing · Finance · Admin' };
@@ -34,7 +36,15 @@ async function Guarded() {
       </div>
     );
   }
-  return <SaasClient data={data} />;
+  return (
+    <>
+      <StaffEmergencyStopBanner theme="classic" />
+      <SaasClient data={data} />
+      <div className="mt-6">
+        <StaffCalculatorEmbed code="A" title="Estimate — Plan comparison" />
+      </div>
+    </>
+  );
 }
 
 export default function Page() {

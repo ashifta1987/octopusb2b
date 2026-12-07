@@ -31,18 +31,19 @@ async function AccountHomeContent({ searchParams }: { searchParams: Promise<{ no
   const org = s.org!;
   const sb = await createClient();
   const now = nowIso();
-  const [ctx, v2On, bank, rfqs, quotes, orders, transfers, kyc, docs, holds] = await Promise.all([
+  const [ctx, v2On, rfqs, quotes, orders, transfers, kyc, docs, holds] = await Promise.all([
     getAccountContext(org.id),
     isDropshipV2UiEnabled(),
-    getCompanyBankAccount('USD'),
     sb.from('rfqs').select('id, code, title, status, created_at').eq('org_id', org.id).order('created_at', { ascending: false }).limit(200),
     sb.from('quotes').select('id, rfq_id, valid_until, rfqs!inner(code, title, quantity, unit, org_id)').in('status', ['sent', 'viewed']).eq('rfqs.org_id', org.id).gt('valid_until', now),
     sb.from('orders').select('id, code, title, status, total_cents, currency, updated_at').eq('org_id', org.id).order('updated_at', { ascending: false }).limit(50),
-    sb.from('wallet_topups').select('id, amount_cents, amount_received_cents, status, reject_reason, created_at, confirmed_at').eq('org_id', org.id).order('created_at', { ascending: false }).limit(20),
+    sb.from('wallet_topups').select('id, amount_cents, amount_received_cents, currency, status, reject_reason, created_at, confirmed_at').eq('org_id', org.id).order('created_at', { ascending: false }).limit(20),
     sb.from('kyc_submissions').select('id, status, customer_message, reviewed_at').eq('org_id', org.id).order('submitted_at', { ascending: false }).limit(1).maybeSingle(),
     sb.from('documents').select('id, doc_type, number, created_at').eq('org_id', org.id).order('created_at', { ascending: false }).limit(10),
-    sb.from('wallet_holds').select('id, amount_cents, service, ref_type, ref_id').eq('org_id', org.id).eq('status', 'open').order('created_at', { ascending: false }).limit(5),
+    sb.from('wallet_holds').select('id, amount_cents, currency, service, ref_type, ref_id').eq('org_id', org.id).eq('status', 'open').order('created_at', { ascending: false }).limit(5),
   ]);
+  const walletCur = ctx.wallet?.currency ?? 'USD';
+  const bank = await getCompanyBankAccount(walletCur);
 
   // ── waiting for you: only real items that need this customer ──
   const items: Item[] = [];
@@ -84,7 +85,7 @@ async function AccountHomeContent({ searchParams }: { searchParams: Promise<{ no
   const act: { at: string; service: string; text: string; by: string }[] = [
     ...(rfqs.data ?? []).slice(0, 5).map((r) => ({ at: r.created_at as string, service: 'Sourcing', text: `Request ${r.code} sent: ${r.title}`, by: 'You' })),
     ...(orders.data ?? []).slice(0, 5).map((o) => ({ at: o.updated_at as string, service: 'Sourcing', text: `Order ${o.code} · ${String(o.status).replace(/_/g, ' ')}`, by: 'Octopus' })),
-    ...(transfers.data ?? []).filter((t) => t.status === 'credited' && t.confirmed_at).map((t) => ({ at: t.confirmed_at as string, service: 'Wallet', text: `Bank transfer of ${money(Number(t.amount_received_cents ?? t.amount_cents), 'USD')} credited`, by: 'Finance' })),
+    ...(transfers.data ?? []).filter((t) => t.status === 'credited' && t.confirmed_at).map((t) => ({ at: t.confirmed_at as string, service: 'Wallet', text: `Bank transfer of ${money(Number(t.amount_received_cents ?? t.amount_cents), (t.currency as string) ?? 'USD')} credited`, by: 'Finance' })),
     ...(docs.data ?? []).slice(0, 5).map((d) => ({ at: d.created_at as string, service: 'Wallet', text: `${docName(d.doc_type as string)} ${d.number} issued`, by: 'System' })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6);
 
@@ -160,18 +161,18 @@ async function AccountHomeContent({ searchParams }: { searchParams: Promise<{ no
           <section aria-labelledby="wallet-h" className="card p-5" data-testid="wallet-card">
             <h2 id="wallet-h" className="text-[18px] font-bold">Wallet</h2>
             <div className="mono text-[11px] font-semibold uppercase tracking-[.08em] text-muted mt-3">Available</div>
-            <div className="text-[28px] font-extrabold">{money(Number(w?.available_cents ?? 0), 'USD')}</div>
+            <div className="text-[28px] font-extrabold">{money(Number(w?.available_cents ?? 0), walletCur)}</div>
             <dl className="mt-2 space-y-1.5 text-[14px]">
               {(holds.data ?? []).map((h) => (
-                <div key={h.id} className="flex justify-between gap-3"><dt className="text-muted">On hold · {SVC_LABEL[h.service as string]} {h.ref_id}</dt><dd className="font-semibold">{money(Number(h.amount_cents), 'USD')}</dd></div>
+                <div key={h.id} className="flex justify-between gap-3"><dt className="text-muted">On hold · {SVC_LABEL[h.service as string]} {h.ref_id}</dt><dd className="font-semibold">{money(Number(h.amount_cents), (h.currency as string) ?? walletCur)}</dd></div>
               ))}
               {due.map((o) => (
                 <div key={o.id} className="flex justify-between gap-3"><dt className="text-muted">Due · order {o.code}</dt><dd className="font-semibold">{o.status === 'deposit_pending' ? 'Deposit' : 'Balance'}</dd></div>
               ))}
-              {Number(w?.pending_transfers_cents ?? 0) > 0 && <div className="flex justify-between gap-3"><dt className="text-muted">Transfer being checked</dt><dd className="font-semibold">{money(Number(w!.pending_transfers_cents), 'USD')}</dd></div>}
+              {Number(w?.pending_transfers_cents ?? 0) > 0 && <div className="flex justify-between gap-3"><dt className="text-muted">Transfer being checked</dt><dd className="font-semibold">{money(Number(w!.pending_transfers_cents), walletCur)}</dd></div>}
             </dl>
             <p className="text-[13px] text-muted mt-3">
-              Top up by US dollar bank transfer (TT){bank ? <> to the {bank.account_holder} account{bank.bank_name ? ` at ${bank.bank_name}` : ''}</> : null}, quoting your reference <b className="mono text-ink">{w?.reference}</b>. The wallet is credited once Octopus finance confirms the money has arrived. No card payments.
+              Top up by {walletCur} bank transfer (TT){bank ? <> to the {bank.account_holder} account{bank.bank_name ? ` at ${bank.bank_name}` : ''}</> : null}, quoting your reference <b className="mono text-ink">{w?.reference}</b>. The wallet is credited once Octopus finance confirms the money has arrived. No card payments.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <Link href="/account/wallet#bank" className="btn btn-primary btn-sm min-h-11">Bank details</Link>

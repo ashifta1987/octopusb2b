@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireInvoiceAccess } from '@/lib/warehouse-w6-server';
 import { lastClosedMonth, monthLabel, monthOptions, parseMonth, type InvoiceBoard, type InvoicePreview } from '@/lib/warehouse-w6';
 import { InvoicesClient } from './invoices-client';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Client invoices · Warehouse' };
 
@@ -44,6 +45,16 @@ async function Content({ searchParams }: { searchParams: Promise<{ month?: strin
         } />
       <InvoicesClient board={boardRes.data as InvoiceBoard} preview={org && !previewRes.error ? (previewRes.data as InvoicePreview) : null}
         previewError={org && previewRes.error ? previewRes.error.message : null} month={month} canIssue={access.issue} />
+      <StaffCalculatorEmbed
+        code="H"
+        title="Estimate — 3PL monthly simulator & invoice preview"
+        initialInputs={{
+          mode: org ? 'invoice_preview' : 'estimate',
+          period: `${month.slice(0, 7)}-01`,
+          days_in_month: 30,
+          currency: 'USD',
+        }}
+      />
     </div>
   );
 }

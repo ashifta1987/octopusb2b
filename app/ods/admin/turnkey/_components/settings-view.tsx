@@ -4,6 +4,7 @@
  * else with turnkey:view sees the values. Every change is audited (recent changes list).
  */
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { EmptyState } from '@octopus/ui/components/states';
 import { fmtDate } from '@/lib/format';
 import { settingChangeLabel, type TkSettings } from '@/lib/turnkey/reports';
@@ -21,7 +22,17 @@ export function SettingsView({ v, isAdmin, money }: { v: TkSettings | null; isAd
   const edit = !!v?.can_edit && isAdmin;
   return (
     <div className="grid gap-4" data-testid="tk-settings">
-      <TurnkeyHead title="Turnkey settings" subtitle="Prices and rules the Turnkey team works with. Only admins change them; every change is recorded." current="settings" isAdmin={isAdmin} />
+      <TurnkeyHead
+        title="Turnkey settings"
+        subtitle="Prices and rules the Turnkey team works with. Only admins change them; every change is recorded."
+        current="settings"
+        isAdmin={isAdmin}
+        actions={
+          <Link href="/admin/pricing/rates/TK" className="text-ods-small font-semibold text-ods-info underline" data-testid="typed-rate-versions-link">
+            Typed rate versions
+          </Link>
+        }
+      />
       {!v ? <LoadError what="the settings" /> : (
         <>
           {!edit ? <Note>You can see these settings. Only an admin (signed in with 2FA) can change them.</Note> : null}

@@ -7,6 +7,7 @@ import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { LedgerScreen, LEDGER_PATH } from './_components/ledger-screen';
 import { loadLedger, loadLedgerAccounts, loadLedgerOpen } from './_lib/data';
 import { LEDGER_SPEC, exportMonth, parseListQuery } from '../_shared/accounts-core';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Ledger' };
 
@@ -19,7 +20,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const [result, accounts] = await Promise.all([loadLedger(query, nowMs), loadLedgerAccounts().catch(() => [])]);
   const onPage = result.kind === 'ok' && query.open ? result.rows.some((r) => r.id === query.open) : false;
   const openRow = query.open && !onPage ? await loadLedgerOpen(query.open) : null;
-  return <LedgerScreen query={query} result={result} accounts={accounts} exportMonth={can(s, 'finance', 'export') ? exportMonth(query.f.from, nowMs) : null} openRow={openRow} />;
+  return <><StaffEmergencyStopBanner theme="ods" /><LedgerScreen query={query} result={result} accounts={accounts} exportMonth={can(s, 'finance', 'export') ? exportMonth(query.f.from, nowMs) : null} openRow={openRow} /></>;
 }
 
 export default function OfficeLedgerPage({ searchParams }: { searchParams: SP }) {

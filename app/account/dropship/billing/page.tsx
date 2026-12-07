@@ -3,6 +3,7 @@ import { DsLinkButton, DsNotice, DsSkeleton } from '@/components/dropship-ui';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { rpcMessage } from '@/lib/dropship-ds6';
 import { getBillingPage, type BillingPageData } from '@/lib/dropship-ds12';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 import { BillingClient } from './billing-client';
 
 export const metadata = { title: 'Plan and billing · Octopus Dropship' };
@@ -31,7 +32,24 @@ async function Billing() {
       </div>
     );
   }
-  return <BillingClient data={data} kycVerified={s.org?.kyc_status === 'verified'} />;
+  return (
+    <div className="flex flex-col gap-5">
+      <BillingClient data={data} kycVerified={s.org?.kyc_status === 'verified'} />
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader
+          code="A"
+          title="Estimate — Plan comparison"
+          initialInputs={{
+            service_scope: 'dropship',
+            current_plan_code: data.plan_code ?? '',
+            stores: data.usage.stores,
+            live_products: data.usage.live_products,
+            orders_month: data.usage.orders_month,
+          }}
+        />
+      </Suspense>
+    </div>
+  );
 }
 
 export default function Page() {

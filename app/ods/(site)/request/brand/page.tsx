@@ -14,6 +14,7 @@ import { Container } from '../../_components/blocks';
 import { PageHeader } from '../../_components/page-header';
 import { OdsRequestTabs } from '../_components/request-tabs';
 import { OdsBrandRequestWizard } from './_components/brand-request-wizard';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = {
   title: 'Make My Brand · Request Center',
@@ -115,6 +116,14 @@ async function BrandRequest({ searchParams }: { searchParams: SP }) {
               loginHref={loginHref}
               countries={countries}
             />
+            <Suspense fallback={null}>
+              <CalculatorEmbedLoader
+                code="D"
+                title="Estimate"
+                loginHref={loginHref}
+                initialInputs={chosenOk && wanted ? { product_id: wanted } : undefined}
+              />
+            </Suspense>
           </div>
 
           <aside className="flex min-w-0 flex-col gap-4">

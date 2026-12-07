@@ -141,6 +141,7 @@ const ACCOUNT_ODS: RegExp[] = [
   /^\/account\/assistant$/,
   /^\/account\/ledger(\/statement\/print)?$/,
   /^\/account\/pools(\/[A-Za-z0-9-]+)?$/,
+  /^\/account\/calculators(\/[A-Za-z0-9-]+)?$/,
 ];
 export function odsAccountRewritePath(path: string): string | null {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path;

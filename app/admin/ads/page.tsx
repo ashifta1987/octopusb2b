@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Card, Stat, PageHeader, EmptyState, StatusBadge, Table, Notice } from '@/components/ui';
@@ -9,6 +10,7 @@ import { CurrencyTotals, sumByCurrency, rateLabel } from '@/components/admin/cur
 import { setSetting } from '../actions';
 import { moderateCampaign, savePlacement } from './actions';
 import { nowMs } from '@/components/admin/server';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Advertising' };
 
@@ -66,7 +68,14 @@ export default async function AdsAdminPage() {
       <PageHeader
         title="Advertising"
         subtitle='Pay-per-click ads on the storefront and customer portal. Advertisers pay from their wallet for each valid click; revenue goes to Finance as "Advertising (CPC)".'
-        actions={<span className="inline-flex items-center gap-2"><span className="font-semibold">Ads</span><ToggleSetting checked={adsOn} label="Advertising" disabled={!s.isAdmin} showText onToggle={setSetting.bind(null, 'ads_enabled')} /></span>}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/admin/pricing/rates/ADS" className="btn btn-ghost btn-sm" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Link>
+            <span className="inline-flex items-center gap-2"><span className="font-semibold">Ads</span><ToggleSetting checked={adsOn} label="Advertising" disabled={!s.isAdmin} showText onToggle={setSetting.bind(null, 'ads_enabled')} /></span>
+          </div>
+        }
       />
       {!adsOn && <div className="mb-6"><Notice tone="amber">Advertising is OFF — no ads are shown and no clicks are charged.</Notice></div>}
 
@@ -173,6 +182,17 @@ export default async function AdsAdminPage() {
               [...perPlacement.entries()].map(([k, v]) => <Bar key={k} label={(placements.data ?? []).find((p) => p.code === k)?.name ?? k} value={v.rev} max={maxPlacementRev} display={money(v.rev, ctx.currency)} />)}
           </div>
         </Card>
+      </div>
+      <div className="mt-6">
+        <StaffCalculatorEmbed
+          code="J"
+          title="Estimate — Ad budget & shared finance simulator"
+          initialInputs={{
+            mode: 'ad_budget',
+            placement_code: (placements.data ?? [])[0]?.code ?? '',
+            currency: ctx.currency,
+          }}
+        />
       </div>
     </>
   );

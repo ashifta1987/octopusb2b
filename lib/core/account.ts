@@ -16,20 +16,39 @@ export type ServiceState = {
   status_reason?: string | null;
 };
 export type Manager = { name: string; office: string | null; title: string | null; email: string | null } | null;
-export type WalletSummary = { reference: string; available_cents: number; on_hold_cents: number; pending_transfers_cents: number };
+export type WalletSummary = { reference: string; currency: string; available_cents: number; on_hold_cents: number; pending_transfers_cents: number };
 
 /** APP_ENVIRONMENT (Vercel env setting): 'staging' on preview deployments; unset/'production' on live → no badge. */
 export const isStaging = () => process.env.APP_ENVIRONMENT === 'staging';
 
 export async function getAccountContext(orgId: string) {
   const sb = await createClient();
-  const [services, wallet, manager, unread] = await Promise.all([
+  const [services, balancesRes, platformCurRes, orgRefRes, manager, unread] = await Promise.all([
     sb.from('company_services').select('service, status, status_reason, plan, started_at').eq('org_id', orgId),
-    sb.rpc('my_wallet_summary'),
+    sb.rpc('my_wallet_balances'),
+    sb.rpc('current_platform_currency'),
+    sb.from('organizations').select('wallet_reference').eq('id', orgId).maybeSingle(),
     sb.rpc('my_account_team'),
     // bug 1 (8 Nov 2026): same source as the Notifications list — my_notifications(), unread = read_at empty, every type
     sb.rpc('my_notifications', undefined, { count: 'exact', head: true }).is('read_at', null),
   ]);
+  const platformCur = String(platformCurRes.data ?? 'USD').trim().toUpperCase() || 'USD';
+  const balRows = (balancesRes.data ?? []) as {
+    currency: string;
+    available_minor: number;
+    reserved_minor: number;
+    pending_transfers_minor: number;
+  }[];
+  const primaryBal = balRows.find((r) => String(r.currency).trim().toUpperCase() === platformCur) ?? balRows[0] ?? null;
+  const walletSummary: WalletSummary | null = orgRefRes.data || primaryBal
+    ? {
+        reference: String(orgRefRes.data?.wallet_reference ?? ''),
+        currency: primaryBal ? String(primaryBal.currency).trim().toUpperCase() : platformCur,
+        available_cents: Number(primaryBal?.available_minor ?? 0),
+        on_hold_cents: Number(primaryBal?.reserved_minor ?? 0),
+        pending_transfers_cents: Number(primaryBal?.pending_transfers_minor ?? 0),
+      }
+    : null;
   const state = Object.fromEntries(
     SERVICES.map((s) => [s.key, { status: 'off', plan: null, started_at: null, status_reason: null } as ServiceState]),
   ) as Record<ServiceKey, ServiceState>;
@@ -51,7 +70,7 @@ export async function getAccountContext(orgId: string) {
   return {
     services: state,
     onCount: Object.entries(state).filter(([k, s]) => (k === 'dropship' ? s.status === 'on' : s.status === 'on' || s.status === 'trial')).length,
-    wallet: (wallet.data ?? null) as WalletSummary | null,
+    wallet: walletSummary,
     manager: mgr,
     unread: unread.count ?? 0,
   };

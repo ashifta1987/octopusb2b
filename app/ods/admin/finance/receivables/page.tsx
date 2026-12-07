@@ -8,6 +8,7 @@ import { settle } from '@/app/ods/office/_lib/dashboard-data';
 import { ReceivablesView } from '@/app/ods/office/_components/accounts-a-receivables';
 import { PanelSkeleton } from '@/app/ods/office/_components/dashboard';
 import { ErrorPage } from '@/app/ods/office/_components/accounts-a-shared';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 /**
  * ODS T9 · /admin/finance/receivables — grid + customer drill-down drawer. Guard as today:
@@ -29,12 +30,15 @@ async function Content() {
   const r = await settle(() => loadReceivables());
   if (!r.ok) return <ErrorPage title="Receivables & ageing" />;
   return (
-    <ReceivablesView
+    <>
+      <StaffEmergencyStopBanner theme="ods" />
+      <ReceivablesView
       rows={r.data.rows}
       buckets={r.data.buckets}
       alerts={r.data.alerts}
       actions={{ overdueCheck: runCreditAndSaasOverdueCheckAction, reconcile: runPaymentReconciliationAction }}
       canSeeCustomers={can(s, 'customers') || s.roles.includes('account_manager')}
     />
+    </>
   );
 }

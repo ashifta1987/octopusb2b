@@ -12,6 +12,7 @@ import { money, fmtDate, humanize } from '@/lib/format';
 import { poolSettings, pct } from '@/components/store/pools/shared';
 import { cancelPool, confirmDeposit, defaultPledge, extendPool, forceSettlePool, savePoolRules, togglePools } from './actions';
 import { getDivisionScope } from '@/lib/divisions/scope';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Group buying' };
 
@@ -209,6 +210,9 @@ export default async function AdminPoolsPage({ searchParams }: { searchParams: S
           })}
         </Table>
       </Card>
+      <div className="mt-6">
+        <StaffCalculatorEmbed code="F" title="Estimate — MOQ pool margin & settlement" />
+      </div>
     </>
   );
 }

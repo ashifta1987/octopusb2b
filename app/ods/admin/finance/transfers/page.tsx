@@ -10,6 +10,7 @@ import { rejectTransfer } from '@/app/admin/one-app-actions';
 import { approvalReadiness } from '@/lib/office/approvals';
 import { confirmTransferGated, recordProformaGated } from '../_accounts-b/gated-actions';
 import { TransfersScreen, type DecidedTransfer, type PendingTransfer } from './_components/transfers-screen';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Bank transfers' };
 
@@ -39,7 +40,9 @@ async function TransfersContent() {
       }))
     : null;
   return (
-    <TransfersScreen
+    <>
+      <StaffEmergencyStopBanner theme="ods" />
+      <TransfersScreen
       state="ok"
       pending={pending}
       decided={decided}
@@ -47,6 +50,7 @@ async function TransfersContent() {
       approvalLimitMinor={readiness.ok ? readiness.data.limitMinor : null}
       actions={ACTIONS}
     />
+    </>
   );
 }
 

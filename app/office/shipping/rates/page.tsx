@@ -1,10 +1,12 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { RouteCoverageCard } from '@/components/backoffice/route-coverage-card';
 import { redirect } from 'next/navigation';
 import { DsPageHeader, DsSkeleton } from '@/components/dropship-ui';
 import { requireFeesRatesDutyStaff } from '@/lib/dropship-staff';
 import { createClient } from '@/lib/supabase/server';
 import { RatesClient, type RateCard, type RateImport } from './rates-client';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Shipping rates · Back office' };
 
@@ -36,14 +38,32 @@ async function Guarded() {
         title="Shipping rates"
         subtitle="Carrier rate cards by country and service. A published card is never edited: publish a new version."
         icon="truck"
-        actions={access.canEditRates ? (
+        actions={
           <>
-            <a href="#import" className="ds-btn ds-btn-secondary">Import price list</a>
-            <a href="#new-card" className="ds-btn ds-btn-primary">New rate card</a>
+            <Link href="/admin/pricing/rates/SHIP" className="ds-btn ds-btn-secondary" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Link>
+            {access.canEditRates ? (
+              <>
+                <a href="#import" className="ds-btn ds-btn-secondary">Import price list</a>
+                <a href="#new-card" className="ds-btn ds-btn-primary">New rate card</a>
+              </>
+            ) : undefined}
           </>
-        ) : undefined}
+        }
       />
       <RatesClient cards={cards} imports={imports} access={{ userId: access.session.userId, canEditRates: access.canEditRates }} />
+      <StaffCalculatorEmbed
+        code="I"
+        title="Estimate — Shipping & freight rate quote"
+        initialInputs={{
+          division_code: 'SHIP',
+          method: 'standard',
+          freight_mode: 'parcel',
+          country: 'US',
+          currency: 'USD',
+        }}
+      />
       <RouteCoverageCard />
     </div>
   );

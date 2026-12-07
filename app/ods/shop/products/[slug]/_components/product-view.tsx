@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -67,6 +67,7 @@ export type ProductPageViewProps = {
   openQuote?: boolean;
   openPathInitial?: RequestPathKind | null;
   demo?: boolean;
+  estimatePanel?: ReactNode;
 };
 
 const n = (x: number) => x.toLocaleString('en-US');
@@ -100,6 +101,7 @@ export function ProductPageView({
   openQuote,
   openPathInitial,
   demo,
+  estimatePanel,
 }: ProductPageViewProps) {
   const mini = useMiniCart();
   const [qty, setQty] = useState(String(initialQuantity ?? p.moq));
@@ -761,6 +763,8 @@ export function ProductPageView({
                 ))}
               </dl>
             </section>
+
+            {estimatePanel}
 
             {/* Section 5: Five Request Path Cards */}
             <section aria-labelledby="request-paths-h" id="request" data-testid="product-ways">

@@ -5,13 +5,27 @@ import { requireStaff, can } from '@/lib/auth';
 import { nowMs } from '@/components/admin/server';
 import { CurrencyScreen } from './_components/currency-screen';
 import { loadCurrency } from './_lib/data';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Currency' };
 
 async function Content() {
   const s = await requireStaff('finance', 'view', '/admin/currency');
   const data = await loadCurrency(nowMs());
-  return <CurrencyScreen data={data} perms={{ userId: s.userId, isAdmin: s.isAdmin, canApprove: can(s, 'finance', 'approve') }} />;
+  return (
+    <div className="grid min-w-0 gap-4">
+      <CurrencyScreen data={data} perms={{ userId: s.userId, isAdmin: s.isAdmin, canApprove: can(s, 'finance', 'approve') }} />
+      <StaffCalculatorEmbed
+        code="J"
+        title="Estimate — FX conversion & shared finance simulator"
+        initialInputs={{
+          mode: 'fx_conversion',
+          currency: data.current,
+          to_currency: data.current === 'USD' ? 'CNY' : 'USD',
+        }}
+      />
+    </div>
+  );
 }
 
 export default function CurrencyPage() {

@@ -9,6 +9,7 @@ import { loadSectionItems } from '../_lib/loaders';
 import type { ServiceCardModel } from '../_lib/cards';
 import { parseQuoteKey, parseWarehouseView } from './_lib/warehouse-logic';
 import { WarehouseServicesView } from './_components/warehouse-view';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = { title: 'Warehouse (3PL)', robots: { index: false, follow: false } };
 
@@ -44,15 +45,25 @@ async function Content({ searchParams }: { searchParams: SP }) {
   ]);
   const s = viewer.session;
   return (
-    <WarehouseServicesView
-      view={view}
-      quote={quote}
-      services={items ?? []}
-      error={!items}
-      isClient={serviceOn(viewer.services.warehouse)}
-      defaults={{ company: viewer.org.name, contactName: s.profile?.full_name ?? '', email: s.email ?? '', phone: s.profile?.phone ?? '', country: viewer.org.country ?? '' }}
-      warehouses={(wh.data ?? []) as { code: string; name: string; city: string }[]}
-      submit={submitApplicationAction}
-    />
+    <div className="flex flex-col gap-6">
+      <WarehouseServicesView
+        view={view}
+        quote={quote}
+        services={items ?? []}
+        error={!items}
+        isClient={serviceOn(viewer.services.warehouse)}
+        defaults={{ company: viewer.org.name, contactName: s.profile?.full_name ?? '', email: s.email ?? '', phone: s.profile?.phone ?? '', country: viewer.org.country ?? '' }}
+        warehouses={(wh.data ?? []) as { code: string; name: string; city: string }[]}
+        submit={submitApplicationAction}
+      />
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader
+          code="H"
+          title="Estimate — Estimated monthly 3PL cost (before client application)"
+          loginHref="/login?next=%2F3pl%2Fapply"
+          initialInputs={{ mode: 'estimate', days_in_month: 30, currency: 'USD' }}
+        />
+      </Suspense>
+    </div>
   );
 }

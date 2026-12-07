@@ -9,6 +9,7 @@ import { rpcMessage } from '@/lib/dropship-ds6';
 import { getSaasPage, type SaasPageData } from '@/lib/dropship-ds12';
 import { decidePlanAction, decideSwitchAction, proposePlanAction, proposeSwitchAction, removeOverrideAction, setOverrideAction, withdrawSwitchAction } from '@/app/admin/finance/saas/actions';
 import { SaasScreen } from './_components/saas-screen';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'SaaS billing · Finance · Admin' };
 
@@ -27,7 +28,12 @@ async function Guarded() {
   } catch (e) {
     error = rpcMessage(e);
   }
-  return <SaasScreen state={data ? 'ok' : 'error'} data={data} error={error} actions={ACTIONS} />;
+  return (
+    <>
+      <StaffEmergencyStopBanner theme="ods" />
+      <SaasScreen state={data ? 'ok' : 'error'} data={data} error={error} actions={ACTIONS} />
+    </>
+  );
 }
 
 export default function Page() {

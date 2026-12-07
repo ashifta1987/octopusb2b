@@ -23,6 +23,7 @@ import {
 import { addToImportList, removeFromImportList } from '../../actions';
 import { getDropshipFeatures } from '@/lib/dropship-features';
 import { ProductDetailHeroClient } from '../catalogue-v2-client';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata = { title: 'Product detail · Octopus Dropship' };
 
@@ -219,6 +220,34 @@ async function Detail({
           );
         })}
       </DsTableCard>
+
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader
+          code="G"
+          title="Estimate — Dropship fulfilment & merchant retail profit"
+          initialInputs={{
+            quote_mode: 'catalogue',
+            product_id: p.product_id,
+            variant_id: p.variants[0]?.id ?? '',
+            origin_country: sc.origin_country ?? 'CN',
+            country,
+            method: primaryRoute?.shipping_method ?? 'standard',
+            incoterm: primaryRoute?.incoterm ?? 'DDP',
+            qty: 1,
+            weight: sc.weight_g ?? p.weight_g ?? 500,
+            weight_unit: 'g',
+            ...(sc.box_l_cm != null && sc.box_w_cm != null && sc.box_h_cm != null
+              ? {
+                  length: Number(sc.box_l_cm),
+                  width: Number(sc.box_w_cm),
+                  height: Number(sc.box_h_cm),
+                  dim_unit: 'cm',
+                }
+              : {}),
+            currency: 'USD',
+          }}
+        />
+      </Suspense>
 
       {/* Shipping and customs data — ProductDetail.html */}
       <DsCard title="Shipping and customs data" icon="globe" testId="shipping-customs-card">

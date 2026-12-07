@@ -20,6 +20,7 @@ import { HandoverSignForm, PassportDelete, PassportUpload, TripCancelClient, Tri
 import { DrawingComment, DrawingReview, QuoteDecision } from '@/components/turnkey/client-decisions';
 import { ProjectPhases, eventText } from '@/components/turnkey/project-phases';
 import { TkPayFeeButton } from '@/components/turnkey/pay-fee-button';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata = { title: 'Turnkey project' };
 
@@ -493,6 +494,11 @@ async function ProjectDetail({ params, searchParams }: { params: Promise<{ code:
             </div>
           </Card>
         </div>
+      </div>
+      <div className="mt-6">
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader code="E" title="Estimate" initialInputs={{ mode: 'both' }} />
+        </Suspense>
       </div>
     </>
   );

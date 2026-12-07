@@ -9,7 +9,7 @@ import { shareImage } from '@/lib/site-images';
 import { block } from '@/lib/content';
 import { getStoreContent } from '@/components/store/currency';
 import { getSession } from '@/lib/auth';
-import { createClient } from '@/lib/supabase/server';
+import { getWalletFunds } from '@/components/account/data';
 import { COUNTRY_NAMES, money } from '@/lib/format';
 import { Notice } from '@/components/ui';
 import { getServices, getProductById } from '@/components/store/data';
@@ -20,6 +20,7 @@ import { AdSlot } from '@/components/store/ad-slot';
 import { parts } from '@/components/store/seo';
 import { submitRequest } from './actions';
 import { RequestTabs } from '@/components/store/request-tabs';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 type Params = Promise<{ type: string }>;
 type SP = Promise<{ product?: string; qty?: string; title?: string; country?: string; city?: string; category?: string }>;
@@ -104,11 +105,9 @@ async function RequestBody({ type, sp }: { type: RequestType; sp: Awaited<SP> })
   let balance: number | null = null;
   let credit = 0;
   if (session?.org) {
-    const sb = await createClient();
-    // Charges use the wallet in the platform currency (SPEC §15.1); the wallet may use its credit limit (migration 143).
-    const { data } = await sb.rpc('my_wallet_credit', { p_currency: svcCurrency }).maybeSingle<{ balance_minor: number; credit_limit_minor: number }>();
-    balance = data == null ? 0 : Number(data.balance_minor);
-    credit = data == null ? 0 : Number(data.credit_limit_minor);
+    const funds = await getWalletFunds(svcCurrency);
+    balance = funds.available;
+    credit = funds.credit;
   }
   const prefill = new URLSearchParams(Object.entries({ title: product ? undefined : sp.title, qty: sp.qty, country: sp.country, city: sp.city, category: sp.category }).filter(([, v]) => typeof v === 'string' && v) as [string, string][]).toString();
   const productQs = product ? `?product=${product.id}${prefill ? `&${prefill}` : ''}` : prefill ? `?${prefill}` : '';
@@ -195,6 +194,21 @@ async function RequestBody({ type, sp }: { type: RequestType; sp: Awaited<SP> })
             feeLabel={fee > 0 ? `${type === 'sourcing' ? 'RFQ fee' : svc?.name ?? 'Fee'} ${money(fee, svcCurrency)}, charged ${walletEnabled ? 'from your wallet' : 'on your next invoice'} when you submit.` : 'Free to submit.'}
             balanceCents={balance} creditCents={credit} walletEnabled={walletEnabled} currency={svcCurrency} mode={mode} loginHref={loginHref}
           />
+          )}
+          {(type === 'sourcing' || type === 'sample') && (
+            <Suspense fallback={null}>
+              <CalculatorEmbedLoader
+                code="B"
+                title="Estimate"
+                loginHref={loginHref}
+                initialInputs={{
+                  request_kind: type === 'sample' ? 'sample' : 'rfq',
+                  qty: defaults.quantity ? Number(defaults.quantity) : 1,
+                  country: defaults.destination_country ?? '',
+                  currency: svcCurrency,
+                }}
+              />
+            </Suspense>
           )}
         </section>
 

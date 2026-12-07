@@ -16,6 +16,7 @@ import { shopCan, ROLE_REASON } from '@/lib/shop/shared';
 import { AddToList, RecordView } from '@/components/shop/add-to-list';
 import { ShopRequestForm, SampleForm } from '@/components/shop/request-forms';
 import { leadText } from '@/components/shop/shop-card';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 type Params = Promise<{ slug: string }>;
 
@@ -140,6 +141,15 @@ async function Content({ params }: { params: Params }) {
 
       <ProductActions productId={p.id} verified={!!p.factory?.verified} poolsOn={settings.pool_enabled !== false} dropshipLive={dropshipLive}
         rfq={rfqFee ? { priceCents: rfqFee.priceCents, currency: rfqFee.currency } : null} />
+      <div className="mt-6">
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader
+            code="C"
+            title="Estimate"
+            initialInputs={{ product_id: p.id, qty: p.moq, currency: p.currency, country: v.org.country ?? '' }}
+          />
+        </Suspense>
+      </div>
     </div>
   );
 }

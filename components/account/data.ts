@@ -1,5 +1,6 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
+import { mapWalletFundsResult } from '@/lib/core/wallet-helpers';
 
 /** Customer-portal server helpers (reads run with the user's cookie so RLS applies). */
 
@@ -45,12 +46,11 @@ export async function getWalletBalance(currency?: string | null): Promise<number
   return Number(data ?? 0);
 }
 
-/** Wallet credit facility (migration 143): balance, credit limit and spendable amount of my org's wallet in `currency`. */
+/** Available funds of my org's wallet in `currency` (overdraft credit retired in M314: reads available_minor, never adds credit). */
 export async function getWalletFunds(currency?: string | null): Promise<{ balance: number; credit: number; available: number }> {
   const sb = await createClient();
   const { data } = await sb.rpc('my_wallet_credit', currency ? { p_currency: currency } : {}).maybeSingle<{ balance_minor: number; credit_limit_minor: number; available_minor: number }>();
-  const balance = Number(data?.balance_minor ?? 0), credit = Number(data?.credit_limit_minor ?? 0);
-  return { balance, credit, available: balance + credit };
+  return mapWalletFundsResult(data);
 }
 
 export async function latestTermsId(): Promise<{ id: string; version: string } | null> {

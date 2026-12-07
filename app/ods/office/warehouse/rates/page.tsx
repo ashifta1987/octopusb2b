@@ -1,5 +1,6 @@
 // ODS T9 · Warehouse OS Rates and quotes route in the ODS Back Office frame (Part B).
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { Skeleton } from '@octopus/ui/components/states';
 import { createClient } from '@/lib/supabase/server';
 import { requireWarehouseStaff } from '@/lib/warehouse';
@@ -24,6 +25,15 @@ async function Content() {
         access={access}
         title="Rates and quotes"
         subtitle="What clients pay, by plan and warehouse. Every change needs a second person (an admin) to approve."
+        actions={
+          <Link
+            href="/admin/pricing/rates/3PL"
+            className="text-ods-small font-semibold text-ods-info underline"
+            data-testid="typed-rate-versions-link"
+          >
+            Typed rate versions
+          </Link>
+        }
       />
       <RatesScreen
         versions={(versions.data ?? []) as RateVersion[]}

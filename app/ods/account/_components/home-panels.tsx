@@ -133,6 +133,7 @@ export function WaitingPanel({ rows, max = 5 }: { rows: WaitingRowView[]; max?: 
 
 /** Wallet: available, held, invoices due (today's amounts payable now); Add funds, Invoices. */
 export function WalletCard({ wallet }: { wallet: WalletView }) {
+  const cur = wallet.currency === 'CNY' ? 'CN¥' : 'US$';
   const line = (label: string, value: ReactNode) => (
     <div className="flex items-baseline justify-between gap-3 py-1">
       <dt className="text-ods-slate">{label}</dt>
@@ -143,10 +144,10 @@ export function WalletCard({ wallet }: { wallet: WalletView }) {
     <HomePanel id="wallet" testId="wallet-card" icon={Wallet} title="Wallet">
       <div className="px-ods-pad-card pb-ods-pad-card">
         <dl className="m-0 text-ods-body">
-          {line('Available', <Money amount={wallet.available} />)}
-          {line('Held', <Money amount={wallet.held} />)}
-          {line('Invoices due', wallet.invoicesDue === null ? <span className="font-normal text-ods-slate">Not available right now</span> : <Money amount={wallet.invoicesDue} />)}
-          {wallet.pendingTransfers > 0 ? line('Transfer being checked', <Money amount={wallet.pendingTransfers} />) : null}
+          {line('Available', <Money amount={wallet.available} currency={cur} />)}
+          {line('Held', <Money amount={wallet.held} currency={cur} />)}
+          {line('Invoices due', wallet.invoicesDue === null ? <span className="font-normal text-ods-slate">Not available right now</span> : <Money amount={wallet.invoicesDue} currency={cur} />)}
+          {wallet.pendingTransfers > 0 ? line('Transfer being checked', <Money amount={wallet.pendingTransfers} currency={cur} />) : null}
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link href={`${ACCOUNT_PATHS.wallet}#add-funds`} className={buttonClass('primary')}>

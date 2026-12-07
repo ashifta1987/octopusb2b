@@ -10,6 +10,8 @@ import { getAmountsDue } from '@/lib/core/amounts-due';
 import { PayProformaButton } from '@/components/account/pay-proforma-button';
 import { SaasPlansPanel, type SaasPlanRow, type SaasSubscriptionRow } from '@/components/account/saas-plans-panel';
 import { resolveActiveOnlineProvider, type CustomerCreditStatus, type PaymentProviderSettingRow } from '@/lib/payments';
+import { CustomerEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 import crypto from 'node:crypto';
 
 const SVC: Record<string, string> = { sourcing: 'Sourcing', dropship: 'Dropshipping', warehouse: '3PL warehouse', brand: 'Make My Brand', wallet: 'Wallet top-up', turnkey: 'Turnkey project' };
@@ -49,6 +51,7 @@ async function InvoicesPageContent() {
   return (
     <div className="max-w-[1160px]">
       <PageHeader title="Invoices and receipts" subtitle="Invoices, receipts and credit notes for every service. Open one to download or email it." />
+      <CustomerEmergencyStopBanner theme="classic" />
       <div className="card p-5 mb-5 flex flex-wrap gap-x-10 gap-y-2 items-baseline" data-testid="awaiting-total">
         <div className="mono text-[11px] font-semibold uppercase tracking-[.08em] text-muted">Awaiting payment</div>
         {Object.keys(due.byCurrency).length === 0 ? <div className="text-[22px] font-extrabold">{money(0, 'USD')}</div>
@@ -88,6 +91,11 @@ async function InvoicesPageContent() {
           hasOnlineProvider={Boolean(resolveActiveOnlineProvider(((providerRows ?? []) as unknown) as PaymentProviderSettingRow[]))}
         />
       )}
+      <div className="mt-6">
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader code="A" title="Estimate — Plan comparison" />
+        </Suspense>
+      </div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { getTkServices } from '@/lib/turnkey/catalogue';
 import { TK_SERVICE_PHOTOS, servicePrice, type TkService } from '@/lib/turnkey/format';
 import { Container, FinalCta } from '../../_components/blocks';
 import { PageHeader } from '../../_components/page-header';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = {
   title: { absolute: 'Turnkey services and starting fees | Octopus B2B' },
@@ -105,6 +106,10 @@ async function Services() {
               </Link>
             </div>
           </Card>
+
+          <Suspense fallback={null}>
+            <CalculatorEmbedLoader code="E" title="Estimate" loginHref="/login?next=%2Fturnkey%2Fservices" initialInputs={{ mode: 'both' }} />
+          </Suspense>
 
           <p className="m-0 text-ods-table text-ods-slate">
             Visiting China with us? Read the{' '}

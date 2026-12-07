@@ -12,6 +12,7 @@ import { startOnlineCheckoutAction, payWithProtectionFromWalletAction, openPayme
 import { loadOrderDetail } from '../_lib/loaders';
 import { one, type SearchParamsRecord } from '../_lib/commerce-format';
 import { OrderDetailSkeleton, OrderDetailView, parseOrderTab } from '../_components/order-detail-view';
+import { CustomerEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata: Metadata = { title: 'Order', robots: { index: false, follow: false } };
 
@@ -35,7 +36,9 @@ async function Content({ params, searchParams }: { params: Promise<{ ref: string
   const order = await loadOrderDetail(decodeURIComponent(ref), { created: !!one(sp.created) });
   if (!order) notFound();
   return (
-    <OrderDetailView
+    <>
+      <CustomerEmergencyStopBanner theme="ods" />
+      <OrderDetailView
       order={order}
       tab={parseOrderTab(one(sp.tab))}
       actions={{
@@ -50,5 +53,6 @@ async function Content({ params, searchParams }: { params: Promise<{ ref: string
         confirmPayLater: confirmPayLaterAction,
       }}
     />
+    </>
   );
 }

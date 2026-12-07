@@ -7,6 +7,7 @@ import type { ApplyDefaults } from '@/app/(store)/3pl/apply/apply-client';
 import { Container } from '../../_components/blocks';
 import { PageHeader } from '../../_components/page-header';
 import { OdsApplyClient } from './_components/apply-client';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = {
   title: 'Apply for a 3PL account | Octopus B2B',
@@ -48,6 +49,16 @@ async function Content() {
       />
       <section aria-label="Application form" className="bg-ods-canvas py-10 px-ods-pad-page">
         <OdsApplyClient warehouses={(data ?? []) as { code: string; name: string; city: string }[]} defaults={defaults} />
+        <div className="mx-auto mt-6 max-w-[820px]">
+          <Suspense fallback={null}>
+            <CalculatorEmbedLoader
+              code="H"
+              title="Estimate — Estimated monthly 3PL cost (before client application)"
+              loginHref="/login?next=%2F3pl%2Fapply"
+              initialInputs={{ mode: 'estimate', days_in_month: 30, currency: 'USD' }}
+            />
+          </Suspense>
+        </div>
       </section>
     </>
   );

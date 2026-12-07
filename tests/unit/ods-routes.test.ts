@@ -143,6 +143,8 @@ describe('ODS T6+ account routes', () => {
       '/account/ledger/statement/print',
       '/account/pools',
       '/account/pools/0b9c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3',
+      '/account/calculators',
+      '/account/calculators/A',
     ])
       expect(odsAccountRewritePath(p), p).toBe(`/ods${p}`);
 

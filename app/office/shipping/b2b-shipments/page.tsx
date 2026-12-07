@@ -15,6 +15,7 @@ import { isWarehouseMember } from '@/lib/warehouse-retire-server';
 import { B2B_SHIPMENTS_PATH, b2bShippingAccess, isUuid, packFallback } from '@/lib/warehouse-retire';
 import { getDivisionScope } from '@/lib/divisions/scope';
 import { priceTrial, createShipment, releaseShipmentBl } from '@/app/office/actions';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'B2B shipments · Warehouse' };
 
@@ -255,6 +256,17 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
           </tr>
         ))}
       </DsTableCard>
+      <StaffCalculatorEmbed
+        code="I"
+        title="Estimate — B2B shipping & freight quote"
+        initialInputs={{
+          division_code: 'SHIP',
+          method: 'standard',
+          freight_mode: 'parcel',
+          country: org?.country ?? 'US',
+          currency: sel?.currency ?? 'USD',
+        }}
+      />
     </div>
   );
 }

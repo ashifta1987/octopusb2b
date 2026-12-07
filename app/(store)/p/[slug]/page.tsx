@@ -17,6 +17,7 @@ import { Breadcrumbs, JsonLd, breadcrumbLd, parts, SITE_URL } from '@/components
 import { ProductPoolCard } from '@/components/store/pools/product-pool-card';
 import { ProductActions } from '@/components/site/product-actions';
 import { isDropshipV2UiEnabled } from '@/lib/dropship';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 type Params = Promise<{ slug: string }>;
 
@@ -148,6 +149,14 @@ async function Content({ params }: { params: Params }) {
           {/* SPEC §18 — group buying card after the Request quote CTA */}
           <Suspense fallback={null}>
             <ProductPoolCard productId={p.id} moq={p.moq} unit={p.unit} />
+          </Suspense>
+          <Suspense fallback={null}>
+            <CalculatorEmbedLoader
+              code="C"
+              title="Estimate"
+              loginHref={`/login?next=${encodeURIComponent(`/p/${p.slug}`)}`}
+              initialInputs={{ product_id: p.id, qty: p.moq, currency: p.currency }}
+            />
           </Suspense>
         </div>
       </div>

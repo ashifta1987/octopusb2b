@@ -344,7 +344,7 @@ describe('Customer-facing safety & auth isolation for Pricing v2 admin UI', () =
       'components/store',
       'components/account',
     ];
-    const forbidden = /@\/(?:app\/admin\/pricing|components\/pricing|lib\/pricing\/(?:guard|metadata|versions))/;
+    const forbidden = /@\/(?:app\/admin\/pricing|components\/pricing\/(?:pricing-nav|readiness-client|launch-client|versions-client|version-detail-panel|staff-calculator-panel|staff-calculator-embed)|lib\/pricing\/(?:guard|metadata|versions))/;
     const hits: string[] = [];
     for (const d of customerDirs) {
       for (const f of walkTs(join(ROOT, d))) {

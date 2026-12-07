@@ -8,6 +8,7 @@ import { requireFeesRatesDutyStaff } from '@/lib/dropship-staff';
 import { createClient } from '@/lib/supabase/server';
 import type { RateCard, RateImport } from '@/app/office/shipping/rates/rates-client';
 import { RatesScreen } from '@/app/ods/office/dropship/_components/rates-screen';
+import { StaffCalculatorEmbed } from '@/components/pricing/staff-calculator-embed';
 
 export const metadata = { title: 'Shipping rates · Back office' };
 
@@ -48,6 +49,17 @@ async function Content() {
         cards={cards}
         imports={imports}
         access={{ userId: access.session.userId, canEditRates: access.canEditRates }}
+      />
+      <StaffCalculatorEmbed
+        code="I"
+        title="Estimate — Shipping & freight rate quote"
+        initialInputs={{
+          division_code: 'SHIP',
+          method: 'standard',
+          freight_mode: 'parcel',
+          country: 'US',
+          currency: 'USD',
+        }}
       />
       <RouteCoverageCard />
     </div>

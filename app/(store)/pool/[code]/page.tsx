@@ -19,6 +19,7 @@ import { JoinPoolForm, type AddressOpt } from '@/components/store/pools/join-for
 import { WithdrawButton, CopyLinkButton } from '@/components/store/pools/pool-actions';
 import { fillTone, pct, poolSettings, priceAt, type PoolSettings } from '@/components/store/pools/shared';
 import { isPoolCardEnabled } from '@/lib/pool-card';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 type Params = Promise<{ code: string }>;
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -178,6 +179,22 @@ async function Content({ params }: { params: Params }) {
               <li>· Governed by our <Link href="/pools/terms" className="text-ink font-semibold underline">Group Buy Terms</Link>{terms && ` (${terms.version})`}</li>
             </ul>
           </section>
+
+          <Suspense fallback={null}>
+            <CalculatorEmbedLoader
+              code="F"
+              title="Estimate"
+              loginHref={`/login?next=${encodeURIComponent(`/pool/${p.code}`)}`}
+              initialInputs={{
+                pool_id: p.id,
+                product_id: p.product.id,
+                pledge_qty: p.min_pledge,
+                target_qty: p.target_qty,
+                funded_qty: p.filled_qty,
+                currency: p.currency,
+              }}
+            />
+          </Suspense>
         </div>
 
         {/* Right column */}
@@ -298,7 +315,7 @@ async function JoinPanel({ pool: p, rules, termsId }: { pool: PoolDetail; rules:
   return (
     <JoinPoolForm
       pool={{ id: p.id, code: p.code, currency: p.currency, min_pledge: p.min_pledge, filled_qty: p.filled_qty, target_qty: p.target_qty, deposit_pct: p.deposit_pct, tiers: p.tiers, unit: p.product.unit, unitOne: unitOne(p.product.unit) }}
-      addresses={(addr ?? []) as AddressOpt[]} walletEnabled={settings.wallet_enabled} cardEnabled={cardEnabled} walletBalance={balance.balance} walletCredit={balance.credit} termsId={termsId} company={s.org.name}
+      addresses={(addr ?? []) as AddressOpt[]} walletEnabled={settings.wallet_enabled} cardEnabled={cardEnabled} walletBalance={balance.available} walletCredit={balance.credit} termsId={termsId} company={s.org.name}
     />
   );
 }

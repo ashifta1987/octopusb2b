@@ -69,7 +69,14 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
       <PageHeader
         title="Services & charges"
         subtitle="Every paid or free service in one place. Change a price here and it updates on the product page, Request Center and checkout. Prices are kept per currency (USD and CNY); a missing CNY price is converted from USD at the approved rate and marked “converted”. Changes apply to new requests only."
-        actions={editable && <Link href="/admin/services?new=1" className="btn btn-primary">+ Add new service</Link>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/admin/pricing/rates/SRC" className="btn btn-ghost btn-sm" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Link>
+            {editable && <Link href="/admin/services?new=1" className="btn btn-primary">+ Add new service</Link>}
+          </div>
+        }
       />
       {!editable && (
         <div className="mb-6">

@@ -16,6 +16,7 @@ import { LinesGrid, QuotesPanel } from '../_components/rfq-grids';
 import { FilesPanel, LoadError, MessagesPanel, OverviewPanel, RfqHeader, RfqRecordView, TimelinePanel, timelineItems } from '../_components/rfq-record';
 import { isRecordTab, quoteFormGate, rfqPerms, type RecordTab } from '../_lib/rfq-core';
 import { loadRfqQuotes, loadRfqRecord, loadRfqThread, loadSupplierOptions } from '../_lib/rfq-data';
+import { StaffOrderProfitabilityEmbed } from '@/components/pricing/staff-order-profitability-embed';
 
 export const metadata = { title: 'RFQ' };
 
@@ -49,35 +50,50 @@ async function Content({ params, searchParams }: Props) {
     getCurrencyContext(),
   ]);
   const lines = r.lines?.rows ?? [];
+  const firstQuote = quotes?.[0] ?? null;
   return (
-    <RfqRecordView
-      tab={tab}
-      counts={{ lines: lines.length, quotes: quotes?.length ?? null, messages: thread?.messages.length ?? null, files: thread?.files.length ?? null }}
-      header={<RfqHeader r={r} canOpenCustomer={perms.canOpenCustomer} canAddQuote={gate.ok} quoteHref="?tab=quotes&quote=new" quoteCount={quotes?.length ?? 0} />}
-      panels={{
-        overview: <OverviewPanel r={r} />,
-        lines: <LinesGrid rows={lines} fromLines={!!r.lines?.fromLines} currency={r.currency} />,
-        quotes:
-          quotes === null ? (
-            <LoadError what="the quotes" />
-          ) : (
-            <QuotesPanel
-              quotes={quotes}
-              initialOpen={first(sp.quote) === 'new' && gate.ok}
-              drawer={{
-                rfq: { code: r.code, title: r.title, quantity: r.quantity, unit: r.unit, incoterm: r.incoterm, statusRaw: r.statusRaw },
-                gate,
-                canSeeSuppliers: perms.canSeeSuppliers,
-                suppliers,
-                currency: cx.currency,
-                action: sendQuote.bind(null, r.id),
-              }}
-            />
-          ),
-        messages: <MessagesPanel thread={thread} canReply={perms.canReply} replyForm={<MessageForm kind="rfq" id={r.id} refCode={r.code} label="Reply to the customer" />} />,
-        files: <FilesPanel thread={thread} />,
-        timeline: <TimelinePanel items={timelineItems(r, quotes, thread, getNowMs())} />,
-      }}
-    />
+    <>
+      <RfqRecordView
+        tab={tab}
+        counts={{ lines: lines.length, quotes: quotes?.length ?? null, messages: thread?.messages.length ?? null, files: thread?.files.length ?? null }}
+        header={<RfqHeader r={r} canOpenCustomer={perms.canOpenCustomer} canAddQuote={gate.ok} quoteHref="?tab=quotes&quote=new" quoteCount={quotes?.length ?? 0} />}
+        panels={{
+          overview: <OverviewPanel r={r} />,
+          lines: <LinesGrid rows={lines} fromLines={!!r.lines?.fromLines} currency={r.currency} />,
+          quotes:
+            quotes === null ? (
+              <LoadError what="the quotes" />
+            ) : (
+              <QuotesPanel
+                quotes={quotes}
+                initialOpen={first(sp.quote) === 'new' && gate.ok}
+                drawer={{
+                  rfq: { code: r.code, title: r.title, quantity: r.quantity, unit: r.unit, incoterm: r.incoterm, statusRaw: r.statusRaw },
+                  gate,
+                  canSeeSuppliers: perms.canSeeSuppliers,
+                  suppliers,
+                  currency: cx.currency,
+                  action: sendQuote.bind(null, r.id),
+                }}
+              />
+            ),
+          messages: <MessagesPanel thread={thread} canReply={perms.canReply} replyForm={<MessageForm kind="rfq" id={r.id} refCode={r.code} label="Reply to the customer" />} />,
+          files: <FilesPanel thread={thread} />,
+          timeline: <TimelinePanel items={timelineItems(r, quotes, thread, getNowMs())} />,
+        }}
+      />
+      <div className="mt-4">
+        <StaffOrderProfitabilityEmbed
+          quoteType="quote"
+          quoteId={firstQuote?.id ?? null}
+          initialInputs={{
+            mode: 'estimated',
+            ...(firstQuote ? { revenue_minor: firstQuote.totalMinor, currency: firstQuote.currency } : { currency: r.currency ?? cx.currency }),
+            goods_cost_basis: 'supplier_cost',
+            has_shipping: Boolean(firstQuote?.shippingMinor),
+          }}
+        />
+      </div>
+    </>
   );
 }

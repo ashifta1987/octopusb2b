@@ -6,6 +6,10 @@ const SUB_ITEMS = [
   { key: 'readiness', href: '/admin/pricing/readiness', label: 'Readiness dashboard' },
   { key: 'launch', href: '/admin/pricing/launch', label: 'Launch wizard' },
   { key: 'versions', href: '/admin/pricing/versions', label: 'Versions' },
+  { key: 'calculators', href: '/admin/pricing/calculators', label: 'Calculators (A–L)' },
+  { key: 'rates', href: '/admin/pricing/rates', label: 'Department rates' },
+  { key: 'leakage', href: '/admin/pricing/leakage', label: 'Revenue leakage' },
+  { key: 'profitability', href: '/admin/pricing/profitability', label: 'Profitability & OpEx' },
 ] as const;
 
 export type PricingSectionKey = (typeof SUB_ITEMS)[number]['key'];

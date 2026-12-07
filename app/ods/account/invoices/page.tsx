@@ -10,6 +10,8 @@ import { parseInvoiceFilter } from './_lib/invoice-logic';
 import { loadInvoices, loadSaas, type InvoiceRowWithKey } from './_lib/loaders';
 import type { SaasVM } from './_components/saas-plans';
 import { InvoicesView } from './_components/invoices-view';
+import { CustomerEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = { title: 'Invoices and documents', robots: { index: false, follow: false } };
 
@@ -42,14 +44,22 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParamsRec
   ]);
   const issuerName = site?.company?.legal_name || UAE_ENTITY.legal_name;
   return (
-    <InvoicesView
-      filter={filter}
-      status={rows ? 'ready' : 'error'}
-      rows={rows}
-      issuerName={issuerName}
-      payProforma={payProformaFromWallet}
-      saas={saas}
-      subscribeSaas={subscribeSaasPlanAction}
-    />
+    <>
+      <CustomerEmergencyStopBanner theme="ods" />
+      <InvoicesView
+        filter={filter}
+        status={rows ? 'ready' : 'error'}
+        rows={rows}
+        issuerName={issuerName}
+        payProforma={payProformaFromWallet}
+        saas={saas}
+        subscribeSaas={subscribeSaasPlanAction}
+      />
+      <div className="mx-auto w-full max-w-ods-content px-ods-pad-page pb-6">
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader code="A" title="Estimate — Plan comparison" />
+        </Suspense>
+      </div>
+    </>
   );
 }

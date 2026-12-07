@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card } from '@octopus/ui/components/card';
 import { DataTable } from '@octopus/ui/components/data-table';
@@ -124,7 +125,14 @@ export function AdsScreen({ data, perms, actions = ADS_ACTIONS, loading }: AdsSc
       <WebsiteHead
         title="Advertising"
         subtitle="Pay-per-click ads on the storefront and customer portal. Advertisers pay from their wallet for each valid click; revenue goes to Finance as “Advertising (CPC)”."
-        actions={data ? <AdsToggle on={data.adsOn} isAdmin={isAdmin} actions={actions} /> : undefined}
+        actions={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            <Link href="/admin/pricing/rates/ADS" className="text-ods-small font-semibold text-ods-info underline" data-testid="typed-rate-versions-link">
+              Typed rate versions
+            </Link>
+            {data ? <AdsToggle on={data.adsOn} isAdmin={isAdmin} actions={actions} /> : null}
+          </span>
+        }
       />
       {data && !data.adsOn ? <Note tone="warning" testId="ads-off">Advertising is OFF — no ads are shown and no clicks are charged.</Note> : null}
       <KpiStrip

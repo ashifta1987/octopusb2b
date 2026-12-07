@@ -20,6 +20,7 @@ import {
   LandedCostCalculatorClient,
   type CalculatorProductOption,
 } from './calculator-client';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata = { title: 'Landed cost calculator · Octopus Dropship' };
 
@@ -89,6 +90,34 @@ async function LandedCostPage({ searchParams }: { searchParams: Promise<SP> }) {
             actionIcon="search"
           />
         </DsCard>
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader
+            code="G"
+            title="Estimate — Dropship fulfilment & merchant retail profit"
+            initialInputs={{
+              quote_mode: 'order',
+              country: selectedCountry,
+              method: 'standard',
+              qty: 1,
+              weight: 500,
+              weight_unit: 'g',
+              currency: 'USD',
+            }}
+          />
+        </Suspense>
+        <Suspense fallback={null}>
+          <CalculatorEmbedLoader
+            code="I"
+            title="Estimate — Shipping & route check"
+            initialInputs={{
+              division_code: 'DS',
+              country: selectedCountry,
+              method: 'standard',
+              freight_mode: 'parcel',
+              currency: 'USD',
+            }}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -194,6 +223,39 @@ async function LandedCostPage({ searchParams }: { searchParams: Promise<SP> }) {
         countryNames={COUNTRY_NAMES}
         merchantCountries={countries.length > 0 ? countries : ['AE', 'GB', 'US']}
       />
+
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader
+          code="G"
+          title="Estimate — Dropship fulfilment & merchant retail profit"
+          initialInputs={{
+            quote_mode: 'order',
+            product_id: activeProd.productId,
+            variant_id: activeVar?.id ?? '',
+            country: selectedCountry,
+            method: initialMethod,
+            incoterm: initialRoute?.incoterm ?? 'DDP',
+            qty: initialQty,
+            weight: 500,
+            weight_unit: 'g',
+            currency: 'USD',
+          }}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader
+          code="I"
+          title="Estimate — Shipping & freight route quote"
+          initialInputs={{
+            division_code: 'DS',
+            country: selectedCountry,
+            method: initialMethod,
+            freight_mode: 'parcel',
+            currency: 'USD',
+          }}
+        />
+      </Suspense>
     </div>
   );
 }

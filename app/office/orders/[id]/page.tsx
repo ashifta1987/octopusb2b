@@ -22,6 +22,7 @@ import { recordPaymentStepUp } from './payment-actions';
 import { ActionForm as PaymentForm } from '@/components/admin/client';
 import { StepUpCallout, StepUpNote } from '@/components/admin/step-up';
 import { b2bShippingAccess } from '@/lib/warehouse-retire';
+import { StaffOrderProfitabilityEmbed } from '@/components/pricing/staff-order-profitability-embed';
 
 export const metadata = { title: 'Order' };
 
@@ -265,6 +266,18 @@ async function OfficeOrderContent({ params }: { params: Promise<{ id: string }> 
             )}
           </Card>
         </div>
+      </div>
+      <div className="mt-6">
+        <StaffOrderProfitabilityEmbed
+          orderId={o.id}
+          initialInputs={{
+            mode: 'actual',
+            revenue_minor: o.total_cents,
+            has_shipping: (o.shipping_cents ?? 0) > 0,
+            goods_cost_basis: 'none',
+            currency: o.currency,
+          }}
+        />
       </div>
     </>
   );

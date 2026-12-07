@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/server';
 import { UAE_ENTITY } from '@/lib/company-entity';
 import { PageHeader } from '@/components/ui';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 import { CreditTermsClient, type StaffCreditTermRow, type StaffDropshipStatementRow } from './credit-client';
 
 export const metadata = { title: 'Credit terms (Pay later)' };
@@ -94,6 +95,7 @@ async function CreditPageContent() {
         title="Credit terms (Pay later)"
         subtitle="Manage customer credit limits per division, Net payment terms (7, 15, 30, 45, 60 days), and two-person approval requests. Wallet balance is strictly separate from Pay-later credit."
       />
+      <StaffEmergencyStopBanner theme="classic" />
       <CreditTermsClient
         terms={rows}
         statements={statements}

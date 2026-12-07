@@ -5,6 +5,7 @@ import { money } from '@/lib/format';
 import { ServicePage } from '@/components/site/service-page';
 import { ON_REQUEST } from '@/components/site/ui';
 import { siteImage, shareImage } from '@/lib/site-images';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 const TITLE = '3PL and logistics in China: stored in China, delivered worldwide';
 const DESC = 'Send your goods to our warehouse in Foshan, China. We receive and check them, pick and pack each order, dispatch it with Express, Standard or Economy shipping, and handle returns.';
@@ -93,6 +94,21 @@ async function Intro() {
         ['How do I get a quote?', 'Apply for a 3PL account, or log in if you already have one. Your account manager confirms the costs.'],
       ],
       cta: 'Store and ship from one place',
-    }} />
+    }}
+      afterFacts={
+        <section className="px-4 sm:px-6 pt-6" aria-label="3PL monthly estimate">
+          <div className="max-w-[1200px] mx-auto">
+            <Suspense fallback={null}>
+              <CalculatorEmbedLoader
+                code="H"
+                title="Estimate — Estimated monthly 3PL cost (before applying)"
+                loginHref="/login?next=%2F3pl%2Fapply"
+                initialInputs={{ mode: 'estimate', days_in_month: 30, currency: 'USD' }}
+              />
+            </Suspense>
+          </div>
+        </section>
+      }
+    />
   );
 }

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { PageHeader, Notice } from '@/components/ui';
@@ -56,6 +57,11 @@ async function PaymentSettingsContent() {
       <PageHeader
         title="Payment settings"
         subtitle="Manage the 3 payment options per service (Pay now, Payment protection, Pay later), online payment providers (Stripe, Airwallex, Mock), legal entities, and company bank accounts."
+        actions={
+          <Link href="/admin/pricing/rates/WALLET?table=processor_cost_versions" className="btn btn-ghost btn-sm" data-testid="typed-rate-versions-link">
+            Typed rate versions
+          </Link>
+        }
       />
       <BankAccounts isAdmin={canEdit} legalName={(defaultEntity?.legal_name as string) ?? (c?.legal_name as string) ?? UAE_ENTITY.legal_name} />
       <PaymentMatrixAndProvidersClient

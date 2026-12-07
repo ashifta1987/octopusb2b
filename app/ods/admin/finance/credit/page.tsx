@@ -9,6 +9,7 @@ import { UAE_ENTITY } from '@/lib/company-entity';
 import { proposeCreditTermsAction, decideCreditTermsAction, generateDropshipStatementAction } from '@/app/admin/finance/credit/actions';
 import { creditUsage } from '../_accounts-b/core';
 import { CreditScreen, type CreditRow, type OrgOption, type StatementRow } from './_components/credit-screen';
+import { StaffEmergencyStopBanner } from '@/components/wallet/emergency-stop-banner';
 
 export const metadata = { title: 'Credit terms (Pay later)' };
 
@@ -73,7 +74,9 @@ async function CreditContent() {
     };
   });
   return (
-    <CreditScreen
+    <>
+      <StaffEmergencyStopBanner theme="ods" />
+      <CreditScreen
       state="ok"
       rows={rows}
       statements={statements}
@@ -82,6 +85,7 @@ async function CreditContent() {
       meId={s.userId}
       actions={ACTIONS}
     />
+    </>
   );
 }
 

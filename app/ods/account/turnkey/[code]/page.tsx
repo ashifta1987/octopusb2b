@@ -12,6 +12,7 @@ import { getTkClientInspections } from '@/lib/turnkey/qc';
 import { getTkClientShipping, getTkClientTrips, getTkTripPrices } from '@/lib/turnkey/shipping';
 import { TURNKEY_TABS, pickTab } from '../../_services/logic';
 import { TurnkeyDetailView } from '../_components/turnkey-detail-view';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 export const metadata: Metadata = { title: 'Turnkey project' };
 
@@ -26,6 +27,9 @@ export default function TurnkeyProjectPage(props: Props) {
     <PageWrap>
       <Suspense fallback={<div className="flex flex-col gap-6"><Skeleton lines={2} label="Loading the project" /><Skeleton className="h-24" silent /><Skeleton lines={6} silent /></div>}>
       <Detail {...props} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <CalculatorEmbedLoader code="E" title="Estimate" initialInputs={{ mode: 'both' }} />
       </Suspense>
     </PageWrap>
   );

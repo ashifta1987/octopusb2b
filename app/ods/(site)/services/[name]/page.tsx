@@ -6,6 +6,8 @@ import { shareMetadata } from '@/lib/og';
 import { PoolsPage } from '../../_components/pools-page';
 import { ServicePage } from '../../_components/service-page';
 import { siteService } from '../../_components/services';
+import { Container } from '../../_components/blocks';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 /** /services/<name> (Part 4.2). Turnkey lives at /turnkey (owner decision D4). */
 const NAMES = ['sourcing', 'pools', 'dropship', 'warehouse', 'brand'] as const;
@@ -45,5 +47,30 @@ async function Content({ params }: { params: Params }) {
   const { settings } = await getSiteData();
   // site v2: the MOQ Pool has its own page (teaches what an MOQ is first); the other services keep ServicePage
   if (name === 'pools') return <PoolsPage settings={settings} />;
-  return <ServicePage service={s} settings={settings} />;
+  return (
+    <ServicePage
+      service={s}
+      settings={settings}
+      afterHero={
+        name === 'brand' ? (
+          <Container className="py-6">
+            <Suspense fallback={null}>
+              <CalculatorEmbedLoader code="D" title="Estimate" loginHref="/login?next=%2Frequest%2Fbrand" />
+            </Suspense>
+          </Container>
+        ) : name === 'warehouse' ? (
+          <Container className="py-6">
+            <Suspense fallback={null}>
+              <CalculatorEmbedLoader
+                code="H"
+                title="Estimate — Estimated monthly 3PL cost (before applying)"
+                loginHref="/login?next=%2F3pl%2Fapply"
+                initialInputs={{ mode: 'estimate', days_in_month: 30, currency: 'USD' }}
+              />
+            </Suspense>
+          </Container>
+        ) : undefined
+      }
+    />
+  );
 }

@@ -282,6 +282,34 @@ export const PRICING_SCREEN_LINKS: readonly PricingScreenLink[] = [
     description: 'Draft, submit, two-person approve, schedule, diff, impact, rollback & CSV export.',
     category: 'governance',
   },
+  {
+    id: 'rates',
+    label: 'Department rate forms',
+    href: '/admin/pricing/rates',
+    description: 'Schema-driven typed rate editors across all 26 governed tables, tiers, units & bulk CSV/JSON draft import.',
+    category: 'governance',
+  },
+  {
+    id: 'leakage',
+    label: 'Revenue leakage',
+    href: '/admin/pricing/leakage',
+    description: 'Read-only 11-detector revenue assurance scanner, checked exclusions, audited dismissal & refund cap audit.',
+    category: 'governance',
+  },
+  {
+    id: 'profitability',
+    label: 'Profitability & OpEx',
+    href: '/admin/pricing/profitability',
+    description: 'Contribution, break-even, customer/product/lane margins (unknown-cost safe) & governed operating expenses.',
+    category: 'governance',
+  },
+  {
+    id: 'calculators',
+    label: 'Calculators (A–L)',
+    href: '/admin/pricing/calculators',
+    description: 'Authoritative A–L calculator directory, live simulations, saved calculations & printable quotes.',
+    category: 'governance',
+  },
   // Existing 6 primary department screens (summary-B10-architecture.md §5)
   {
     id: 'services',

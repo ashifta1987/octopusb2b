@@ -10,7 +10,7 @@ import { shareImage } from '@/lib/site-images';
 import { block } from '@/lib/content';
 import { getStoreContent } from '@/components/store/currency';
 import { getSession } from '@/lib/auth';
-import { createClient } from '@/lib/supabase/server';
+import { getWalletFunds } from '@/components/account/data';
 import { COUNTRY_NAMES, money } from '@/lib/format';
 import { getProductById, getServices } from '@/components/store/data';
 import { isRequestType, SERVICE_CODE, type RequestType } from '@/components/store/request-schema';
@@ -23,6 +23,7 @@ import { OdsDropshipComingSoon } from '../_components/dropship-coming-soon';
 import { OdsPublicDropshipPage } from '../_components/public-dropship';
 import { OdsRequestForm } from '../_components/request-form';
 import { OdsRequestTabs } from '../_components/request-tabs';
+import { CalculatorEmbedLoader } from '@/components/pricing/calculator-embed-loader';
 
 type Params = Promise<{ type: string }>;
 type SP = Promise<{ product?: string; qty?: string; title?: string; country?: string; city?: string; category?: string }>;
@@ -114,10 +115,9 @@ async function RequestBody({ type, sp }: { type: RequestType; sp: Awaited<SP> })
   let balance: number | null = null;
   let credit = 0;
   if (session?.org) {
-    const sb = await createClient();
-    const { data } = await sb.rpc('my_wallet_credit', { p_currency: svcCurrency }).maybeSingle<{ balance_minor: number; credit_limit_minor: number }>();
-    balance = data == null ? 0 : Number(data.balance_minor);
-    credit = data == null ? 0 : Number(data.credit_limit_minor);
+    const funds = await getWalletFunds(svcCurrency);
+    balance = funds.available;
+    credit = funds.credit;
   }
   const prefill = new URLSearchParams(
     Object.entries({ title: product ? undefined : sp.title, qty: sp.qty, country: sp.country, city: sp.city, category: sp.category }).filter(
@@ -267,6 +267,21 @@ async function RequestBody({ type, sp }: { type: RequestType; sp: Awaited<SP> })
                 mode={mode}
                 loginHref={loginHref}
               />
+              {(type === 'sourcing' || type === 'sample') && (
+                <Suspense fallback={null}>
+                  <CalculatorEmbedLoader
+                    code="B"
+                    title="Estimate"
+                    loginHref={loginHref}
+                    initialInputs={{
+                      request_kind: type === 'sample' ? 'sample' : 'rfq',
+                      qty: defaults.quantity ? Number(defaults.quantity) : 1,
+                      country: defaults.destination_country ?? '',
+                      currency: svcCurrency,
+                    }}
+                  />
+                </Suspense>
+              )}
             </div>
           </Card>
 
