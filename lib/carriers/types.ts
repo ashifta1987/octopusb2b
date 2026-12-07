@@ -100,7 +100,17 @@ export type QuoteOption = {
 };
 
 /** One outbound carrier HTTP call, for integration_logs (the caller writes the row; adapters never touch the database). */
-export type CarrierCallLog = { endpoint: string; status: number; durationMs: number; error?: string };
+export type CarrierCallLog = {
+  endpoint: string;
+  status: number;
+  durationMs: number;
+  error?: string;
+  /**
+   * What happened, in words for the log summary: "no answer (timed out after N ms)", "refused (<carrier code>): <message>",
+   * "no price for this lane". Carrier text is redacted by the adapter first: never a key, token, signature or signed date.
+   */
+  outcome?: string;
+};
 export type CarrierAdapterOptions = { onCall?: (c: CarrierCallLog) => void | Promise<void> };
 
 /** A carrier problem in words for staff (never contains credentials). */
@@ -110,6 +120,8 @@ export class CarrierError extends Error {
     message: string,
     /** Set when the carrier already created a (billable) order before the failure, so the caller can cancel it. */
     public readonly createdTrackingNo?: string,
+    /** Why, where known: the carrier's own refusal code and message (redacted), or the time budget that ran out. */
+    public readonly detail?: { carrierCode?: string; carrierMessage?: string; timedOutMs?: number },
   ) {
     super(message);
     this.name = 'CarrierError';

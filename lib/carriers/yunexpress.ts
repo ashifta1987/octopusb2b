@@ -93,6 +93,8 @@ export function clearYunExpressTokenCache() {
 const ORDER_GONE = new Set(['02039006', '02031002', '02041002', '02041003']);
 /** Create refused because this customer order number was already used (a retry after a lost response). */
 const DUPLICATE_ORDER = new Set(['02039066', '02039015']);
+/** Price trial: YunExpress' "no suitable price" codes (02060004–02060019) — no live option for this lane, not a fault. */
+const NO_PRICE = /^02060(00[4-9]|01\d)$/;
 
 export class YunExpressAdapter implements CarrierAdapter {
   readonly carrier = 'yunexpress' as const;
@@ -108,77 +110,127 @@ export class YunExpressAdapter implements CarrierAdapter {
   }
 
   /** One integration_logs row per outbound call, through the caller's hook. Never contains a key or a token. */
-  private async log(endpoint: string, status: number, t0: number, error?: string) {
+  private async log(endpoint: string, status: number, t0: number, error?: string, outcome?: string) {
     if (!this.opts.onCall) return;
     try {
-      await this.opts.onCall({ endpoint, status, durationMs: Date.now() - t0, error });
+      await this.opts.onCall({ endpoint, status, durationMs: Date.now() - t0, error, outcome });
     } catch {
       /* logging never breaks a carrier call */
     }
   }
 
-  private async token(): Promise<string> {
+  /** Carrier text for a log row: the app secret, the access token and this call's signed headers are cut out first. */
+  private redact(text: string, extra: (string | null | undefined)[] = []): string {
+    let out = text;
+    for (const s of [this.creds.appSecret, ...extra]) if (s && s.length >= 4) out = out.split(s).join('[redacted]');
+    return out;
+  }
+
+  /** Why fetch threw: our own time budget ran out (AbortSignal.timeout) or the connection failed. */
+  private unreachable(e: unknown, endpoint: string, t0: number, budgetMs: number): Promise<never> {
+    const timedOut = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    const outcome = timedOut ? `no answer (timed out after ${budgetMs} ms)` : 'no answer (connection failed)';
+    return this.log(endpoint, 0, t0, 'no answer', outcome).then(() => {
+      throw new CarrierError(
+        'CARRIER_UNREACHABLE',
+        timedOut ? `YunExpress did not answer within ${budgetMs} ms.` : 'YunExpress did not answer. Try again in a minute.',
+        undefined,
+        timedOut ? { timedOutMs: budgetMs } : undefined,
+      );
+    });
+  }
+
+  /** Time left before `deadlineAt` (at least 1 ms), or `fallbackMs` when the caller set no deadline. */
+  private static budget(deadlineAt: number | undefined, fallbackMs: number): number {
+    return deadlineAt === undefined ? fallbackMs : Math.max(1, deadlineAt - Date.now());
+  }
+
+  private async token(deadlineAt?: number): Promise<string> {
     const key = `${this.creds.base}|${this.creds.appId}`;
     const hit = tokenCache.get(key);
     if (hit && hit.expiresAt > Date.now()) return hit.token;
     let res: Response;
     const t0 = Date.now();
+    const budgetMs = YunExpressAdapter.budget(deadlineAt, 20_000);
     try {
       res = await this.fetchImpl(`${this.creds.base}/openapi/oauth2/token`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ grantType: 'client_credentials', appId: this.creds.appId, appSecret: this.creds.appSecret }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(budgetMs),
       });
-    } catch {
-      await this.log('POST /openapi/oauth2/token', 0, t0, 'no answer');
-      throw new CarrierError('CARRIER_UNREACHABLE', 'YunExpress did not answer. Try again in a minute.');
+    } catch (e) {
+      return this.unreachable(e, 'POST /openapi/oauth2/token', t0, budgetMs);
     }
-    await this.log('POST /openapi/oauth2/token', res.status, t0);
     const json = (await res.json().catch(() => null)) as { accessToken?: string; expiresIn?: number; message?: string; code?: string } | null;
     if (!res.ok || !json?.accessToken) {
       const why = res.status === 412 ? 'the AppID or API key is wrong' : json?.message || `HTTP ${res.status}`;
-      throw new CarrierError('CARRIER_REFUSED', `YunExpress refused the credentials: ${String(why).slice(0, 160)}`);
+      const code = json?.code ? String(json.code) : undefined;
+      const said = this.redact(String(why)).slice(0, 160);
+      await this.log('POST /openapi/oauth2/token', res.status, t0, 'refused', `refused${code ? ` (${code})` : ''}: ${said}`);
+      throw new CarrierError('CARRIER_REFUSED', `YunExpress refused the credentials: ${said}`, undefined, { carrierCode: code, carrierMessage: said });
     }
+    await this.log('POST /openapi/oauth2/token', res.status, t0);
     const ttl = Math.max(60, (json.expiresIn ?? 7200) - 300) * 1000;
     tokenCache.set(key, { token: json.accessToken, expiresAt: Date.now() + ttl });
     return json.accessToken;
   }
 
-  /** One signed call. Returns the envelope's `result` (or `detail`); throws CarrierError with YunExpress' code in the message. */
-  private async call<T>(method: 'GET' | 'POST', path: string, opts: { query?: Record<string, string>; body?: unknown; timeoutMs?: number } = {}): Promise<T> {
-    const tok = await this.token();
+  /**
+   * One signed call. Returns the envelope's `result` (or `detail`); throws CarrierError with YunExpress' code in the message.
+   * Logged once, after the answer is read, so the row carries YunExpress' own refusal code and message (redacted).
+   * `deadlineAt` (epoch ms) bounds the whole call including a token fetch, so the caller's own guard never fires first.
+   * `describe` lets a method name the outcome in its own words (e.g. "no price for this lane").
+   */
+  private async call<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    opts: {
+      query?: Record<string, string>; body?: unknown; deadlineAt?: number;
+      describe?: (r: { ok: boolean; code?: string; message: string; result: T | undefined }) => string | undefined;
+    } = {},
+  ): Promise<T> {
+    const tok = await this.token(opts.deadlineAt);
     const body = opts.body === undefined ? null : JSON.stringify(opts.body);
     const date = String(Date.now());
+    const sign = yunExpressSign({ method, uri: path, date, body, appSecret: this.creds.appSecret });
     const qs = opts.query ? `?${new URLSearchParams(opts.query).toString()}` : '';
+    const endpoint = `${method} ${path}`;
     let res: Response;
+    let json: (Envelope<T> & { message?: string }) | null;
     const t0 = Date.now();
+    const budgetMs = YunExpressAdapter.budget(opts.deadlineAt, 25_000);
     try {
       res = await this.fetchImpl(`${this.creds.base}${path}${qs}`, {
         method,
-        headers: {
-          'content-type': 'application/json',
-          'accept-language': 'en-US',
-          token: tok,
-          date,
-          sign: yunExpressSign({ method, uri: path, date, body, appSecret: this.creds.appSecret }),
-        },
+        headers: { 'content-type': 'application/json', 'accept-language': 'en-US', token: tok, date, sign },
         body: body ?? undefined,
-        signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : AbortSignal.timeout(25_000),
+        signal: AbortSignal.timeout(budgetMs),
       });
-    } catch {
-      await this.log(`${method} ${path}`, 0, t0, 'no answer');
-      throw new CarrierError('CARRIER_UNREACHABLE', 'YunExpress did not answer. Try again in a minute.');
+      json = (await res.json().catch((e: unknown) => {
+        if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw e; // body cut off by our budget
+        return null;
+      })) as (Envelope<T> & { message?: string }) | null;
+    } catch (e) {
+      return this.unreachable(e, endpoint, t0, budgetMs);
     }
-    await this.log(`${method} ${path}`, res.status, t0);
     if (res.status === 401) tokenCache.delete(`${this.creds.base}|${this.creds.appId}`);
-    const json = (await res.json().catch(() => null)) as (Envelope<T> & { message?: string }) | null;
-    if (!json) throw new CarrierError(res.status >= 500 ? 'CARRIER_UNREACHABLE' : 'CARRIER_REFUSED', `YunExpress refused: HTTP ${res.status}`);
-    if (!res.ok || json.success === false) {
-      const code = json.code ? String(json.code) : '';
-      throw new CarrierError(res.status >= 500 ? 'CARRIER_UNREACHABLE' : 'CARRIER_REFUSED', `YunExpress refused${code ? ` (${code})` : ''}: ${String(json.msg || json.message || `HTTP ${res.status}`).slice(0, 200)}`);
+    const refused = !json || !res.ok || json.success === false;
+    const code = json?.code ? String(json.code) : undefined;
+    const message = this.redact(String(json?.msg || json?.message || (json ? `HTTP ${res.status}` : `HTTP ${res.status}, no readable answer`)), [tok, sign, date]).slice(0, 200);
+    const result = json ? (json.result ?? json.detail) : undefined;
+    const own = opts.describe?.({ ok: !refused, code, message, result });
+    const outcome = own ?? (refused ? `refused${code ? ` (${code})` : ''}: ${message}` : undefined);
+    await this.log(endpoint, res.status, t0, refused ? 'refused' : undefined, outcome);
+    if (refused) {
+      throw new CarrierError(
+        res.status >= 500 ? 'CARRIER_UNREACHABLE' : 'CARRIER_REFUSED',
+        `YunExpress refused${code ? ` (${code})` : ''}: ${message}`,
+        undefined,
+        { carrierCode: code, carrierMessage: message },
+      );
     }
-    return (json.result ?? json.detail) as T;
+    return result as T;
   }
 
   async createLabel(req: LabelRequest): Promise<LabelResult> {
@@ -336,12 +388,23 @@ export class YunExpressAdapter implements CarrierAdapter {
     if (req.lengthCm && req.widthCm && req.heightCm && req.lengthCm > 0 && req.widthCm > 0 && req.heightCm > 0) {
       Object.assign(query, { length: String(req.lengthCm), width: String(req.widthCm), height: String(req.heightCm), size_unit: 'CM' });
     }
-    let rows: { product_code?: string; product_name?: string; calculate_amount?: number; currency?: string; interval_day?: string }[] | undefined;
+    type PriceRow = { product_code?: string; product_name?: string; calculate_amount?: number; currency?: string; interval_day?: string };
+    const priceable = (r: PriceRow) => Boolean(r.product_code) && typeof r.calculate_amount === 'number';
+    let rows: PriceRow[] | undefined;
     try {
-      rows = await this.call('GET', '/v1/price-trial/get', { query, timeoutMs: opts.timeoutMs });
+      rows = await this.call<PriceRow[] | undefined>('GET', '/v1/price-trial/get', {
+        query,
+        // The whole quote (token included) fits the caller's budget, so our abort fires before the caller's own guard.
+        deadlineAt: opts.timeoutMs ? Date.now() + opts.timeoutMs : undefined,
+        describe: (r) => {
+          if (!r.ok) return r.code && NO_PRICE.test(r.code) ? `no price for this lane (${r.code}): ${r.message}` : undefined;
+          const n = new Set((Array.isArray(r.result) ? r.result : []).filter(priceable).map((x) => x.product_code)).size;
+          return n === 0 ? 'no price for this lane' : `priced: ${n} product${n === 1 ? '' : 's'}`;
+        },
+      });
     } catch (e) {
-      const code = e instanceof CarrierError ? /\((\d+)\)/.exec(e.message)?.[1] : undefined;
-      if (code && /^02060(00[4-9]|01\d)$/.test(code)) return [];
+      const code = e instanceof CarrierError ? e.detail?.carrierCode : undefined;
+      if (code && NO_PRICE.test(code)) return [];
       throw e;
     }
     const byProduct = new Map<string, { name: string; amount: number; currency: string; days?: string; mixed: boolean }>();
