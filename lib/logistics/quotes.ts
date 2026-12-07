@@ -1,6 +1,6 @@
 import 'server-only';
 import { getCarrierAdapter } from '@/lib/carriers';
-import { CARRIER_NAME, type CarrierCode, type QuoteOption, type QuoteRequest } from '@/lib/carriers/types';
+import { CARRIER_NAME, CarrierError, type CarrierCode, type QuoteOption, type QuoteRequest } from '@/lib/carriers/types';
 
 /**
  * Logistics quotes (1 Dec backend review: POST /api/logistics/quotes). For every capable LIVE carrier account: ask the carrier's
@@ -8,12 +8,48 @@ import { CARRIER_NAME, type CarrierCode, type QuoteOption, type QuoteRequest } f
  * rate cards (quote_carrier_rates) and mark those options source 'rate_card'. Carrier-neutral: no carrier name appears here in a
  * condition — capability is "does the adapter have quote()".
  *
- * Never blocks on a slow carrier (LIVE_TIMEOUT_MS), caches live answers per account + lane + 100 g band + size + goods type for
- * CACHE_TTL_MS, and every outbound carrier call is logged to integration_logs through the adapter's onCall hook.
+ * Never blocks on a slow carrier (live budget: site setting LIVE_TIMEOUT_SETTING, else LIVE_TIMEOUT_MS), caches live answers per
+ * account + lane + 100 g band + size + goods type for CACHE_TTL_MS, and every outbound carrier call is logged to integration_logs
+ * through the adapter's onCall hook — with the carrier's own refusal code and message when it refuses.
  * Sandbox accounts are never asked: a sandbox price must never reach a customer-facing response.
  */
-export const LIVE_TIMEOUT_MS = 4_000;
+/**
+ * Live-quote budget when the site setting is absent. MEASURED 7 Dec 2026 from the deployed region (bom1), live YunExpress FS01,
+ * GET /v1/price-trial/get, integration_logs.duration_ms: 26 priced calls 09:58–10:00 UTC — min 633, p50 1,405, p95 3,147,
+ * max 3,806 ms (US slowest, 14–15 products per answer). The same endpoint had a multi-minute slow period at 09:34–09:37 UTC
+ * the same day: eleven calls aborted at the old 4,000 ms budget. 9,000 ms ≈ 2.9 × p95 survives such a period; when the next
+ * one is longer, raise LIVE_TIMEOUT_SETTING instead of shipping a deploy.
+ */
+export const LIVE_TIMEOUT_MS = 9_000;
+/** site_settings key that overrides LIVE_TIMEOUT_MS without a deploy (migration 340). Whole milliseconds. */
+export const LIVE_TIMEOUT_SETTING = 'logistics.live_quote_timeout_ms';
+/** A setting outside these bounds is ignored (LIVE_TIMEOUT_MS is used): below, nothing could answer; above, the adapter's own
+ *  25 s per-call ceiling and the staff member's patience. */
+export const LIVE_TIMEOUT_MIN_MS = 1_000;
+export const LIVE_TIMEOUT_MAX_MS = 20_000;
+/** The outer guard sits this far above the live budget, so the adapter's own abort always fires first and its reason survives. */
+export const OUTER_GUARD_MARGIN_MS = 500;
 export const CACHE_TTL_MS = 5 * 60_000;
+
+/** The live-quote budget from the site setting's raw value (number or numeric string), else LIVE_TIMEOUT_MS. */
+export function resolveLiveTimeoutMs(raw: unknown): number {
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+  return Number.isInteger(n) && n >= LIVE_TIMEOUT_MIN_MS && n <= LIVE_TIMEOUT_MAX_MS ? n : LIVE_TIMEOUT_MS;
+}
+
+/** Why a carrier gave no live price, in the same words as its integration_logs row. Carrier-neutral. */
+export function liveFailureReason(e: unknown, outerGuardMs: number): string {
+  if (e instanceof CarrierError) {
+    if (e.detail?.timedOutMs != null) return `no answer (timed out after ${e.detail.timedOutMs} ms)`;
+    if (e.detail?.carrierCode || e.detail?.carrierMessage) {
+      return `refused${e.detail.carrierCode ? ` (${e.detail.carrierCode})` : ''}: ${(e.detail.carrierMessage ?? '').slice(0, 120)}`;
+    }
+    if (e.code === 'CARRIER_UNREACHABLE') return 'no answer (connection failed)';
+    return e.message.slice(0, 160);
+  }
+  if (e instanceof Error && e.message === 'timeout') return `no answer (timed out after ${outerGuardMs} ms)`;
+  return 'carrier error';
+}
 
 export type QuoteAccount = { id: string; carrier: CarrierCode; name: string; mode: 'sandbox' | 'live'; credential_env: string | null };
 export type QuoteService = { account_id: string; code: string; name: string; max_weight_g: number | null; accepts_battery: boolean; accepts_liquid: boolean; accepts_magnet: boolean | null };
@@ -27,6 +63,8 @@ export type QuoteDeps = {
   services: (accountIds: string[]) => Promise<QuoteService[]>;
   rateCards: (carrier: CarrierCode, req: QuoteRequest) => Promise<RateCardRow[]>;
   log: (row: { integration_code: string; direction: 'out'; status: number; endpoint: string; duration_ms: number; summary: string }) => Promise<void>;
+  /** Raw value of the LIVE_TIMEOUT_SETTING site setting (null/undefined when absent); read once per request. */
+  liveTimeoutSetting?: () => Promise<unknown>;
   /** injectable for tests */
   adapterFor?: typeof getCarrierAdapter;
   now?: () => number;
@@ -67,6 +105,10 @@ export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Pr
   const notes: string[] = [];
   if (accounts.length === 0) notes.push('No live carrier account is set up yet.');
   const services = accounts.length ? await deps.services(accounts.map((a) => a.id)) : [];
+  const budgetMs = accounts.length && deps.liveTimeoutSetting
+    ? resolveLiveTimeoutMs(await deps.liveTimeoutSetting().catch(() => null))
+    : LIVE_TIMEOUT_MS;
+  const outerGuardMs = budgetMs + OUTER_GUARD_MARGIN_MS;
 
   const perAccount = await Promise.all(accounts.map(async (a): Promise<QuoteResultOption[]> => {
     const display = CARRIER_NAME[a.carrier] ?? a.carrier;
@@ -80,6 +122,7 @@ export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Pr
     const tag = (o: QuoteOption): QuoteResultOption => ({ ...o, carrier: display, accountId: a.id });
 
     let live: QuoteOption[] | null = null;
+    let why: string | null = null;
     const key = cacheKey(a.id, req);
     const hit = cache.get(key);
     if (hit && now() - hit.at < CACHE_TTL_MS) live = hit.options;
@@ -88,25 +131,28 @@ export async function getLogisticsQuotes(req: QuoteRequest, deps: QuoteDeps): Pr
         const adapter = adapterFor({ carrier: a.carrier, mode: a.mode, credentialEnv: a.credential_env }, {
           onCall: (c) => deps.log({
             integration_code: a.carrier, direction: 'out', status: c.status, endpoint: c.endpoint, duration_ms: c.durationMs,
-            summary: `quote ${req.country.toUpperCase()} ${req.weightG} g${c.error ? ` · ${c.error}` : ''}`.slice(0, 300),
+            summary: `quote ${req.country.toUpperCase()} ${req.weightG} g${req.battery ? ' battery' : ''}${c.outcome ? ` · ${c.outcome}` : c.error ? ` · ${c.error}` : ''}`.slice(0, 300),
           }),
         });
         if (adapter.quote) {
-          live = await withTimeout(adapter.quote(req, { timeoutMs: LIVE_TIMEOUT_MS }), LIVE_TIMEOUT_MS + 500);
+          live = await withTimeout(adapter.quote(req, { timeoutMs: budgetMs }), outerGuardMs);
           cache.set(key, { at: now(), options: live });
         }
       } catch (e) {
-        notes.push(`${display} (${a.name}): live price unavailable (${e instanceof Error && e.message === 'timeout' ? 'timed out' : 'carrier error'}); rate card used.`);
+        why = `live price unavailable: ${liveFailureReason(e, outerGuardMs)}`;
         live = null;
       }
     }
+    if (live && live.length === 0) why = 'no price for this lane';
     const liveOffered = (live ?? []).map(offer).filter((o): o is QuoteOption => o !== null);
     if (liveOffered.length) return liveOffered.map(tag);
+    if (live && live.length > 0) why = `priced ${live.length} carrier product${live.length === 1 ? '' : 's'}, none of them a configured service that fits this parcel`;
 
     // Fallback: our own rate cards for this carrier (USD cents). Rate cards are curated separately from the account's
     // services, so they are not filtered by them. Priced on BILLABLE weight: the card's own volumetric divisor turns the
     // box size into a box weight (migration 288, rateCardsVia below), so a light bulky parcel is not underpriced here.
     const cards = await deps.rateCards(a.carrier, req).catch(() => [] as RateCardRow[]);
+    if (why) notes.push(`${display} (${a.name}): ${why}${cards.length ? '; rate card used' : ''}.`);
     return cards
       .map((c): QuoteOption => ({
         serviceCode: c.carrier_service_code, serviceName: c.service_label, priceMinor: Number(c.price_cents), currency: 'USD',

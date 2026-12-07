@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { YunExpressAdapter, clearYunExpressTokenCache, yunExpressCurrency } from '@/lib/carriers/yunexpress';
-import { cacheKey, clearQuoteCache, getLogisticsQuotes, rateCardsVia, type QuoteAccount, type QuoteDeps } from '@/lib/logistics/quotes';
-import type { CarrierAdapter, CarrierCallLog, QuoteOption } from '@/lib/carriers/types';
+import {
+  LIVE_TIMEOUT_MS, OUTER_GUARD_MARGIN_MS, cacheKey, clearQuoteCache, getLogisticsQuotes, rateCardsVia, resolveLiveTimeoutMs, type QuoteAccount, type QuoteDeps,
+} from '@/lib/logistics/quotes';
+import { CarrierError, type CarrierAdapter, type CarrierCallLog, type QuoteOption } from '@/lib/carriers/types';
 
 // Task A · live freight quoting. Price-trial shape as in the YunExpress API dictionary and the live answer of 4 Dec 2026.
 const priceRows = [
@@ -102,7 +104,7 @@ describe('getLogisticsQuotes (POST /api/logistics/quotes)', () => {
     vi.useFakeTimers();
     const { d } = deps({ quote: () => new Promise(() => {}) });
     const p = getLogisticsQuotes({ country: 'DE', weightG: 640 }, d);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(LIVE_TIMEOUT_MS + OUTER_GUARD_MARGIN_MS + 100);
     const r = await p;
     vi.useRealTimers();
     expect(r.options[0].source).toBe('rate_card');
@@ -141,6 +143,89 @@ describe('getLogisticsQuotes (POST /api/logistics/quotes)', () => {
     await getLogisticsQuotes({ country: 'DE', weightG: 650 }, d);
     expect(calls).toBe(2);
     expect(cacheKey('a1', { country: 'DE', weightG: 601 })).not.toBe(cacheKey('a1', { country: 'DE', weightG: 701 }));
+  });
+
+  it('live budget comes from the site setting; absent or out of bounds = LIVE_TIMEOUT_MS; outer guard stays above it', async () => {
+    expect(resolveLiveTimeoutMs(9000)).toBe(9000);
+    expect(resolveLiveTimeoutMs('12000')).toBe(12000);
+    for (const bad of [null, undefined, 'abc', 50, 999_999, 7500.5, true, {}]) expect(resolveLiveTimeoutMs(bad)).toBe(LIVE_TIMEOUT_MS);
+    const seen: number[] = [];
+    const { d } = deps({ quote: async (_r, o) => { seen.push(o!.timeoutMs!); return [liveOpt]; }, liveTimeoutSetting: async () => 9000 });
+    await getLogisticsQuotes({ country: 'DE', weightG: 640 }, d);
+    clearQuoteCache();
+    await getLogisticsQuotes({ country: 'DE', weightG: 640 }, { ...d, liveTimeoutSetting: async () => { throw new Error('db down'); } });
+    expect(seen).toEqual([9000, LIVE_TIMEOUT_MS]);
+    expect(OUTER_GUARD_MARGIN_MS).toBeGreaterThan(0);
+  });
+
+  it('notes say which of the three it was: timed out, refused (code), no price for this lane', async () => {
+    const noCards = vi.fn(async () => []);
+    const run = async (quote: CarrierAdapter['quote']) => {
+      clearQuoteCache();
+      const { d } = deps({ quote, rateCards: noCards });
+      return (await getLogisticsQuotes({ country: 'AE', weightG: 285 }, d)).notes.join(' ');
+    };
+    expect(await run(async () => { throw new CarrierError('CARRIER_UNREACHABLE', 'x', undefined, { timedOutMs: 8000 }); }))
+      .toMatch(/FS-01\): live price unavailable: no answer \(timed out after 8000 ms\)\./);
+    expect(await run(async () => { throw new CarrierError('CARRIER_REFUSED', 'x', undefined, { carrierCode: '02050024', carrierMessage: 'regional language not supported' }); }))
+      .toMatch(/refused \(02050024\): regional language not supported\./);
+    expect(await run(async () => [])).toMatch(/FS-01\): no price for this lane\./);
+    expect(await run(async () => [])).not.toMatch(/carrier error|rate card used/);
+  });
+});
+
+describe('YunExpress call log: why it refused, never a credential', () => {
+  const SECRET = 'app-secret-0123456789';
+  const TOKEN = 'access-token-abcdef';
+  beforeEach(() => { process.env.YTL_APP_ID = 'appid-1'; process.env.YTL_APP_SECRET = SECRET; clearYunExpressTokenCache(); });
+
+  function adapter(handler: (url: URL, init: RequestInit) => Response | Promise<Response>, logs: CarrierCallLog[]) {
+    const f = (async (u: string | URL, init: RequestInit) => {
+      const url = new URL(String(u));
+      if (url.pathname === '/openapi/oauth2/token') return new Response(JSON.stringify({ accessToken: TOKEN, expiresIn: 7200 }));
+      return handler(url, init);
+    }) as unknown as typeof fetch;
+    return new YunExpressAdapter('YTL', f, { onCall: (c) => { logs.push(c); } });
+  }
+  const priceCall = (logs: CarrierCallLog[]) => logs.find((l) => l.endpoint === 'GET /v1/price-trial/get')!;
+
+  it('aborted before any answer → "no answer (timed out after N ms)", inside the caller\'s budget', async () => {
+    const logs: CarrierCallLog[] = [];
+    const a = adapter((_u, init) => new Promise<Response>((_res, rej) => init.signal!.addEventListener('abort', () => rej(init.signal!.reason))), logs);
+    const err = await a.quote({ country: 'AE', weightG: 285 }, { timeoutMs: 60 }).catch((e) => e);
+    expect(err).toBeInstanceOf(CarrierError);
+    expect(err.detail.timedOutMs).toBeLessThanOrEqual(60);
+    expect(priceCall(logs)).toMatchObject({ status: 0, outcome: expect.stringMatching(/^no answer \(timed out after \d+ ms\)$/) });
+    expect(priceCall(logs).durationMs).toBeLessThan(1000);
+  });
+
+  it('carrier refused with a body → "refused (<code>): <message>" with credentials, token, sign and date redacted', async () => {
+    const logs: CarrierCallLog[] = [];
+    let headers: Record<string, string> = {};
+    const a = adapter((_u, init) => {
+      headers = init.headers as Record<string, string>;
+      const echo = `bad sign ${headers.sign} at ${headers.date} for ${TOKEN} / ${SECRET}`;
+      return new Response(JSON.stringify({ success: false, code: '02050030', msg: echo }), { status: 200 });
+    }, logs);
+    const err = await a.quote({ country: 'ZZ', weightG: 285 }, { timeoutMs: 5000 }).catch((e) => e);
+    expect(err.detail.carrierCode).toBe('02050030');
+    const row = priceCall(logs);
+    expect(row).toMatchObject({ status: 200, outcome: expect.stringMatching(/^refused \(02050030\): bad sign \[redacted\] at \[redacted\] for \[redacted\] \/ \[redacted\]$/) });
+    const all = JSON.stringify(logs) + err.message;
+    for (const s of [SECRET, TOKEN, headers.sign, headers.date]) expect(all).not.toContain(s);
+  });
+
+  it('no priceable rows → "no price for this lane" (empty answer or the 0206 codes); priced answers say how many', async () => {
+    const logs: CarrierCallLog[] = [];
+    await expect(adapter(() => new Response(JSON.stringify({ success: true, result: [] })), logs).quote({ country: 'AE', weightG: 285 })).resolves.toEqual([]);
+    expect(priceCall(logs).outcome).toBe('no price for this lane');
+    logs.length = 0;
+    await expect(adapter(() => new Response(JSON.stringify({ success: false, code: '02060004', msg: 'no suitable price' }), { status: 400 }), logs)
+      .quote({ country: 'AE', weightG: 285, battery: true })).resolves.toEqual([]);
+    expect(priceCall(logs).outcome).toBe('no price for this lane (02060004): no suitable price');
+    logs.length = 0;
+    await adapter(() => new Response(JSON.stringify({ success: true, result: priceRows })), logs).quote({ country: 'AE', weightG: 285 });
+    expect(priceCall(logs).outcome).toBe('priced: 2 products');
   });
 });
 

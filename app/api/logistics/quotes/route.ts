@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { can, getSession } from '@/lib/auth';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
-import { getLogisticsQuotes, rateCardsVia, type QuoteAccount, type QuoteService } from '@/lib/logistics/quotes';
+import { getLogisticsQuotes, LIVE_TIMEOUT_SETTING, rateCardsVia, type QuoteAccount, type QuoteService } from '@/lib/logistics/quotes';
 
 /**
  * POST /api/logistics/quotes — freight options for a parcel: live carrier prices where the carrier offers them, rate cards
@@ -50,6 +50,11 @@ export async function POST(req: Request) {
       return (data ?? []) as QuoteService[];
     },
     rateCards: rateCardsVia(sb),
+    // Staff can read site_settings (settings_public_read: is_public OR is_staff()); absent or invalid = LIVE_TIMEOUT_MS.
+    liveTimeoutSetting: async () => {
+      const { data } = await sb.from('site_settings').select('value').eq('key', LIVE_TIMEOUT_SETTING).maybeSingle();
+      return data?.value ?? null;
+    },
     log: async (row) => {
       await admin.from('integration_logs').insert(row);
     },
