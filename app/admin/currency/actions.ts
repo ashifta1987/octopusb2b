@@ -3,7 +3,6 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { CURRENCIES, type Currency } from '@/lib/format';
 import { guard, fail, failAt, ok, str, type Result } from '@/components/admin/server';
 import { isStepUpError } from '@/lib/staff/step-up';
-import { shapePreview, type FxPreview } from './fx-review';
 
 /** Currency-switch error codes raised by the RPCs (SPEC §15.1) → user-facing text. */
 const CURRENCY_ERRORS: Record<string, string> = {
@@ -58,30 +57,6 @@ export async function setFxRate(_prev: Result | null, fd: FormData): Promise<Res
   if (error) return failCur(error);
   revalidateCurrency();
   return ok(when && new Date(when).getTime() > Date.now() + 60_000 ? `Rate ${rate} scheduled` : `Approved rate set to ${rate} CNY per USD`);
-}
-
-export type FxPreviewResult =
-  | { ok: true; rate: number; preview: FxPreview | null; unavailable?: string }
-  | { ok: false; error: string; redirect?: string };
-
-type PreviewRpc = { rpc: (fn: 'fx_rate_change_preview', args: { p_rate: number; p_limit: number }) => PromiseLike<{ data: unknown; error: { message: string } | null }> };
-
-/**
- * Admin: impact of a PROPOSED rate before set_fx_rate (owner spec §5) — CNY-stored product / price-tier counts and old vs
- * new USD for the 10 highest-value CNY products. Read-only; all arithmetic is in fx_rate_change_preview (round_minor, the
- * same as convert_amount CNY→USD). When the function cannot be reached the dialog still opens and says so.
- */
-export async function previewFxRate(rateInput: string): Promise<FxPreviewResult> {
-  const g = await guard('finance', 'view');
-  if ('error' in g) return g.error as FxPreviewResult;
-  if (!g.s.isAdmin) return fail('FORBIDDEN') as FxPreviewResult;
-  const rate = parseRate(String(rateInput ?? ''));
-  if (!Number.isFinite(rate)) return failCur('INVALID_RATE') as FxPreviewResult;
-  // fx_rate_change_preview (migration 348, staging) is not in types/supabase.ts yet — typed locally until regenerated
-  const { data, error } = await (g.sb as unknown as PreviewRpc).rpc('fx_rate_change_preview', { p_rate: rate, p_limit: 10 });
-  if (error) return { ok: true, rate, preview: null, unavailable: error.message };
-  const preview = shapePreview(data);
-  return preview ? { ok: true, rate, preview } : { ok: true, rate, preview: null, unavailable: 'The preview returned no data.' };
 }
 
 export type ImpactResult = { ok: true; impact: Record<string, unknown> } | { ok: false; error: string };

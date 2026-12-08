@@ -1,6 +1,6 @@
 import 'server-only';
 import type { createAdminClient } from '@/lib/supabase/server';
-import { usdPrice } from './money';
+import { cur, price, type FxContext } from './money';
 import { factoryLabel } from '@/lib/factory-label';
 
 type Sb = ReturnType<typeof createAdminClient>;
@@ -39,11 +39,8 @@ export function safeSearch(q: string) {
   return q.replace(/[^\p{L}\p{N}\s\-.]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
-/**
- * Catalogue prices are always USD for API customers: `from_price` comes from products.min_price_usd_cents (derived in the
- * database, migration 347). A listing stored in CNY never exposes its CNY amount or currency here.
- */
-export function publicProduct(p: Record<string, unknown>, factory?: PublicFactory) {
+/** Catalogue prices keep their own currency (1688 suppliers quote CNY) + a `converted` amount in the platform currency. */
+export function publicProduct(p: Record<string, unknown>, fx: FxContext, factory?: PublicFactory) {
   return {
     id: p.id,
     slug: p.slug,
@@ -57,8 +54,8 @@ export function publicProduct(p: Record<string, unknown>, factory?: PublicFactor
     origin_country: p.origin_country ?? null,
     hs_code: p.hs_code ?? null,
     image_url: p.image_url ?? null,
-    from_price: usdPrice(p.min_price_usd_cents),
-    currency: 'USD' as const,
+    from_price: price(p.min_price_cents, p.currency, fx),
+    currency: cur(p.currency),
     ready_to_ship: p.ready_to_ship,
     octopus_dropship: p.octopus_dropship,
     factory: factory ?? null,
@@ -68,4 +65,4 @@ export function publicProduct(p: Record<string, unknown>, factory?: PublicFactor
 
 /** `supplier_id` is read (service-role client) only to look up the factory label; publicProduct never returns it. */
 export const PRODUCT_COLUMNS =
-  'id, slug, title, description, category_id, supplier_id, unit, moq, lead_time_days, incoterm, origin_country, hs_code, image_url, min_price_usd_cents, ready_to_ship, octopus_dropship';
+  'id, slug, title, description, category_id, supplier_id, unit, moq, lead_time_days, incoterm, origin_country, hs_code, image_url, min_price_cents, currency, ready_to_ship, octopus_dropship';

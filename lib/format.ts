@@ -127,10 +127,6 @@ export function mapDbError(e: { message?: string } | null | undefined): string {
     INVALID_DATE: 'Enter a valid date.',
   };
   // ADDON-27 publish gate: the reason after the code is already plain language
-  // RMB entry / currency lock (migrations 347–349): the database already words these for people — drop the code prefix
-  if (['FX_RATE_MISSING', 'CURRENCY_LOCKED', 'MIXED_CURRENCY', 'CURRENCY_MISMATCH', 'CONVERSION_NOT_ALLOWED', 'MARKUP_MODE'].includes(code) && m.includes(':')) {
-    return m.slice(m.indexOf(':') + 1).trim();
-  }
   if (code === 'IMPORT_PUBLISH_BLOCKED') return m.slice(m.indexOf(':') + 1).trim().replace(/^./, (c) => c.toUpperCase()) + '.';
   return map[code] ?? m;
 }

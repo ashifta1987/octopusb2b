@@ -49,10 +49,10 @@ export async function buildModule(sb: Sb, m: ExportModule, range: Range): Promis
     case 'products': {
       const products = await fetchAll(
         sb, 'products',
-        'id, slug, title, description, supplier_id, category_id, status, unit, moq, lead_time_days, incoterm, origin_country, hs_code, octopus_dropship, ready_to_ship, featured, image_url, currency, min_price_cents, min_price_usd_cents, created_at, updated_at, archived_at',
+        'id, slug, title, description, supplier_id, category_id, status, unit, moq, lead_time_days, incoterm, origin_country, hs_code, octopus_dropship, ready_to_ship, featured, image_url, currency, created_at, updated_at, archived_at',
         range,
       );
-      const tiers = await fetchAll(sb, 'price_tiers', 'product_id, min_qty, unit_price_cents, currency, unit_price_usd_cents', undefined, 'min_qty');
+      const tiers = await fetchAll(sb, 'price_tiers', 'product_id, min_qty, unit_price_cents, currency', undefined, 'min_qty');
       const ids = new Set(products.map((p) => String(p.id)));
       return buildProducts(products, tiers.filter((t) => ids.has(String(t.product_id))), await fetchAll(sb, 'categories', 'id, parent_id, name', undefined, 'sort'), await sups());
     }

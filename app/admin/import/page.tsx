@@ -29,7 +29,6 @@ export default async function ImportPage() {
     <>
       <PageHeader title="Bulk import" subtitle="Load a supplier's products, tiered prices and photos from one workbook. You see every change before it is written; new products arrive as drafts."
         actions={openReview ? <Link href="/admin/import/review" className="btn btn-ghost">Review queue ({openReview})</Link> : undefined} />
-      <p className="text-sm -mt-2 mb-4">Restoring factory RMB prices for existing listings? <Link href="/admin/import/rmb-restore" className="text-coral-text font-semibold">Restore RMB prices →</Link></p>
       <Card title="Download template" className="mb-6">
         <TemplateCard suppliers={(suppliers ?? []) as { id: string; code: string | null; legal_name: string | null; external_id: string | null }[]} />
       </Card>

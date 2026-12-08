@@ -2,7 +2,7 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { portalProducts } from '@/components/backoffice/hidden-columns';
-import { can, type Session } from '@/lib/auth';
+import type { Session } from '@/lib/auth';
 import { COUNTRY_NAMES, asCurrency } from '@/lib/format';
 import { getAiAdapter } from '@/lib/adapters/ai';
 import { getManagedSuppliers } from './server-utils';
@@ -31,8 +31,7 @@ export async function ProductEditor({ session, productId, presetSupplier }: { se
     category_id: null, tag_ids: [], unit: 'pcs', moq: 1, lead_time_days: null, incoterm: 'FOB', origin_country: null, hs_code: null,
     weight_g: null, box_l_cm: null, box_w_cm: null, box_h_cm: null,
     has_battery: false, has_liquid: false, has_magnet: false, has_powder: false, is_fragile: false,
-    // RMB entry: China-based staff list in CNY by default; everyone else in USD (either can be chosen before the first save)
-    currency: session.profile?.country?.toUpperCase() === 'CN' ? 'CNY' : 'USD', tiers: [{ min_qty: 1, price: NaN }], specs: [], certificate_ids: [], octopus_dropship: false, ready_to_ship: false, images: [],
+    currency: 'USD', tiers: [{ min_qty: 1, price: NaN }], specs: [], certificate_ids: [], octopus_dropship: false, ready_to_ship: false, images: [],
     description: '', seo_title: '', seo_description: '',
   };
 
@@ -88,10 +87,6 @@ export async function ProductEditor({ session, productId, presetSupplier }: { se
     if (!initial.tiers.length) initial.tiers = [{ min_qty: p.moq || 1, price: NaN }];
   }
 
-  // the owner-fixed CNY rate in force (shown beside RMB prices; the conversion itself happens in the database)
-  const { data: rateId } = await sb.rpc('current_fx_rate_id');
-  const { data: fxRow } = rateId ? await sb.from('fx_rates').select('rate').eq('id', rateId as string).maybeSingle() : { data: null };
-
   return (
     <ProductForm
       key={productId ?? 'new'}
@@ -108,9 +103,6 @@ export async function ProductEditor({ session, productId, presetSupplier }: { se
       aiMode={getAiAdapter().mode}
       saveAction={saveProduct}
       submitAction={transitionProduct}
-      fxRate={fxRow ? Number(fxRow.rate) : null}
-      currencyLocked={!!productId}
-      canChangeCurrency={!!productId && can(session, 'products', 'edit') && (session.isAdmin || can(session, 'products', 'approve'))}
     />
   );
 }

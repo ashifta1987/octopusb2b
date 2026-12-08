@@ -1,7 +1,7 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { supabase, ok, fail } from "@/lib/mcp/supabase";
-import { TABLES, MAX_ROWS, mcpProduct, mcpPriceBreak } from "@/lib/mcp/config";
+import { TABLES, MAX_ROWS, centsToUsd } from "@/lib/mcp/config";
 import { resolveSession } from "@/lib/mcp/session";
 import { getWorkQueue } from "@/lib/core/work-queue";
 
@@ -71,8 +71,10 @@ const handler = createMcpHandler((server) => {
             if (error) return fail(error.message);
             if (!data?.length) return ok({ results: [], note: "No products matched that search." });
 
-            // USD only (derived column): never the stored CNY amount
-            const results = (data as unknown as Row[]).map(mcpProduct);
+            const results = (data as unknown as Row[]).map((p) => {
+                const { min_price_cents, ...rest } = p;
+                return { ...rest, min_price_usd: centsToUsd(min_price_cents as number | null) };
+            });
 
             return ok({ count: results.length, results });
         }
@@ -110,9 +112,15 @@ const handler = createMcpHandler((server) => {
                 .eq(tCfg.productKey, (product as unknown as Row).id as string)
                 .order("min_qty", { ascending: true });
 
+            const { min_price_cents, ...rest } = product as unknown as Row;
+
             return ok({
-                product: mcpProduct(product as unknown as Row),
-                price_breaks: ((tiers ?? []) as unknown as Row[]).map(mcpPriceBreak),
+                product: { ...rest, min_price_usd: centsToUsd(min_price_cents as number | null) },
+                price_breaks: (tiers ?? []).map((t: Row) => ({
+                    min_qty: t.min_qty as number,
+                    unit_price_usd: centsToUsd(t.unit_price_cents as number | null),
+                    currency: t.currency as string,
+                })),
             });
         }
     );

@@ -3,8 +3,8 @@ import { cacheLife, cacheTag } from 'next/cache';
 import { isOptimizableImage } from '@octopus/ui/image-url';
 import { createAdminClient, createClient, createPublicClient } from '@/lib/supabase/server';
 import { getSession } from '@/lib/auth';
-import { usdMinor, usdTiers, type UsdRawTier } from '@/components/store/card-shape';
-import { toCents } from '@/lib/format';
+import { getCurrencyContext, toPlatform } from '@/lib/currency';
+import { asCurrency, toCents } from '@/lib/format';
 import { categoryPath, descendantIds, type Category } from '@/lib/content';
 import { countryName as isoCountryName, provinceName } from '@/lib/factory-label';
 import { stockTotals } from '@/lib/category-stock';
@@ -211,14 +211,14 @@ export async function loadProductList(s: ProductFilterState, categories: Categor
     sort: s.sort,
     page: s.page,
   };
-  const { items, total } = await listProducts(f);
+  const [{ items, total }, ctx] = await Promise.all([listProducts(f), getCurrencyContext()]);
   const now = Date.parse(nowIso());
   return {
     items: items.map((p) => toSourcingCard(p, { now })),
     total,
     page: s.page,
     pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    currency: currencyLabel('USD'), // catalogue prices are always USD (derived columns)
+    currency: currencyLabel(ctx.currency),
   };
 }
 
@@ -228,7 +228,8 @@ type RawProduct = {
   title: string;
   unit: string;
   moq: number;
-  min_price_usd_cents: number | string | null;
+  min_price_cents: number | null;
+  currency: string | null;
   image_url: string | null;
   category_id: string | null;
   lead_time_days: number | null;
@@ -246,7 +247,7 @@ type RawProduct = {
   seo_title: string | null;
   seo_description: string | null;
   pool_minimum_pledge: number | null;
-  price_tiers: UsdRawTier[] | null;
+  price_tiers: { min_qty: number; unit_price_cents: number; currency: string | null }[] | null;
   product_tags: { tags: { name: string; slug: string; kind: string } | { name: string; slug: string; kind: string }[] | null }[] | null;
   product_specs: { name: string; value: string; sort: number }[] | null;
   product_media: { url: string; alt: string | null; sort: number; kind: string }[] | null;
@@ -254,7 +255,7 @@ type RawProduct = {
 };
 
 /**
- * Live product by slug with USD prices (derived columns, no conversion here) + buyer-safe logistics & supplier code ONLY.
+ * Live product by slug with platform currency conversion + buyer-safe logistics & supplier code ONLY.
  * Never returns supplier_id, supplier legal name, address, street city, factory_model, cost or margin.
  */
 export async function loadProductRow(slug: string) {
@@ -266,7 +267,8 @@ export async function loadProductRow(slug: string) {
   const { data } = await sb.from('products').select(PRODUCT_COLS).eq('slug', slug).eq('status', 'live').is('archived_at', null).maybeSingle();
   if (!data) return null;
   const raw = data as unknown as RawProduct;
-  const [fac, place] = await Promise.all([
+  const [ctx, fac, place] = await Promise.all([
+    getCurrencyContext(),
     sb.from('product_factory').select(PRODUCT_FACTORY_COLS).eq('product_id', raw.id).maybeSingle(),
     sb.from('product_factory').select('country, province').eq('product_id', raw.id).maybeSingle(),
   ]);
@@ -316,8 +318,10 @@ export async function loadProductRow(slug: string) {
     /* local preview without service role key keeps buyer-safe public defaults */
   }
 
-  // USD only: price_tiers.unit_price_usd_cents (migration 347, converted + rounded in the database)
-  const tiers: PriceTier[] = usdTiers(raw.price_tiers).map((t) => ({ minQty: t.min_qty, unitCents: t.unit_price_cents }));
+  const source = asCurrency(raw.currency);
+  const tiers: PriceTier[] = (raw.price_tiers ?? [])
+    .map((t) => ({ minQty: t.min_qty, unitCents: toPlatform(ctx, t.unit_price_cents, t.currency ?? source) ?? 0 }))
+    .sort((a, b) => a.minQty - b.minQty);
 
   const tagObjs = (raw.product_tags ?? []).flatMap((t) => (Array.isArray(t.tags) ? t.tags : t.tags ? [t.tags] : []));
   const tags = tagObjs.map((t) => t.slug);
@@ -342,9 +346,9 @@ export async function loadProductRow(slug: string) {
     seoDescription: raw.seo_description,
     unit: raw.unit,
     moq: raw.moq,
-    minPriceCents: usdMinor(raw.min_price_usd_cents),
-    currencyCode: 'USD',
-    currency: currencyLabel('USD'),
+    minPriceCents: toPlatform(ctx, raw.min_price_cents, source),
+    currencyCode: ctx.currency,
+    currency: currencyLabel(ctx.currency),
     categoryId: raw.category_id,
     leadDays: raw.lead_time_days,
     description: raw.description,

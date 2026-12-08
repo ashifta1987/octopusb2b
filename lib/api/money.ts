@@ -53,17 +53,6 @@ export function price(minor: unknown, currency: unknown, fx: FxContext): Price |
   };
 }
 
-/**
- * A catalogue price for API customers: always USD (owner rule, 8 Dec 2026 — no CNY amount on any customer surface).
- * `minorUsd` is a derived USD column (products.min_price_usd_cents / price_tiers.unit_price_usd_cents, migration 347),
- * already converted and rounded in the database; nothing is converted here. `converted` repeats it (USD = USD).
- */
-export function usdPrice(minorUsd: unknown): Price | null {
-  const a = amt(minorUsd, 'USD');
-  if (!a) return null;
-  return { ...a, converted: { amount_minor: a.amount_minor, currency: 'USD', fx_rate_id: null } };
-}
-
 export function currencySettings(fx: FxContext): CurrencySettings {
   return { currency: fx.currency, rate: { base: 'USD', quote: 'CNY', rate: fx.rate, effective_from: fx.effectiveFrom, fx_rate_id: fx.fxRateId } };
 }

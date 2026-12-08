@@ -6,8 +6,7 @@ import { useForm, useFieldArray, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/cn';
-import { money, toCents, CURRENCIES, CURRENCY_PREFIX, asCurrency } from '@/lib/format';
-import { ChangeCurrency } from './change-currency';
+import { money, CURRENCIES, CURRENCY_PREFIX, asCurrency } from '@/lib/format';
 import { createProductMediaUpload } from '@/app/distributor/products/actions';
 import { productSchema, INCOTERMS, UNITS, type ProductFormValues } from './product-schema';
 
@@ -19,7 +18,6 @@ export type FormCert = { id: string; supplier_id: string; name: string; issuer: 
 
 export function ProductForm({
   productId: initialId, status, initial, hsInfo, legacyPackaging, suppliers, categories, tags, certificates, countries, aiMode, saveAction, submitAction,
-  fxRate = null, currencyLocked = false, canChangeCurrency = false,
 }: {
   productId: string | null; status: string; initial: ProductFormValues;
   hsInfo?: { status: string | null; source: string | null; note: string | null; verified?: boolean } | null;
@@ -28,11 +26,6 @@ export function ProductForm({
   tags: FormTag[]; certificates: FormCert[]; countries: Record<string, string>; aiMode: 'live' | 'mock';
   saveAction: (id: string | null, v: ProductFormValues, mode: 'draft' | 'full') => Promise<Result>;
   submitAction: (id: string, to: 'submitted') => Promise<Result>;
-  /** owner-fixed CNY per USD in force, for the label beside RMB prices (null = no rate set) */
-  fxRate?: number | null;
-  /** a saved listing's currency is locked (guard_listing_currency); changing it is the explicit action below */
-  currencyLocked?: boolean;
-  canChangeCurrency?: boolean;
 }) {
   const router = useRouter();
   const [productId, setProductId] = useState<string | null>(initialId);
@@ -119,7 +112,7 @@ export function ProductForm({
     if (seq !== saveSeq.current) return;
     if (!r.ok) { setSaveState({ tone: 'bad', text: r.error ?? 'Save failed' }); return; }
     if (!productId && r.data?.id) { setProductId(r.data.id); window.history.replaceState(null, '', `/distributor/products/${r.data.id}/edit`); }
-    setSaveState({ tone: 'ok', text: r.message ?? 'Saved' });
+    setSaveState({ tone: 'ok', text: 'Saved' });
     router.refresh();
   }), () => setSaveState({ tone: 'bad', text: 'Fix the highlighted fields' }));
 
@@ -371,19 +364,8 @@ export function ProductForm({
           <div className="grid sm:grid-cols-4 gap-4 mb-4">
             <div>
               <label htmlFor="pf-cur" className="label">Currency</label>
-              {currencyLocked && productId ? (
-                <>
-                  {/* locked after the first save: shown read-only, still submitted (a disabled field would drop out of the form) */}
-                  <input type="hidden" {...register('currency')} />
-                  <div id="pf-cur" className="input mono bg-surface-2" aria-readonly="true">{cur} ({CURRENCY_PREFIX[cur]})</div>
-                </>
-              ) : (
-                <select id="pf-cur" className="input" aria-describedby="pf-cur-hint" {...register('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c} ({CURRENCY_PREFIX[c]})</option>)}</select>
-              )}
-              <p id="pf-cur-hint" className="text-xs text-muted mt-1">
-                {currencyLocked && productId ? 'Fixed after the first save.' : '1688 suppliers quote CNY'}
-              </p>
-              {currencyLocked && productId && canChangeCurrency && <ChangeCurrency productId={productId} current={cur} fxRate={fxRate} />}
+              <select id="pf-cur" className="input" aria-describedby="pf-cur-hint" {...register('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c} ({CURRENCY_PREFIX[c]})</option>)}</select>
+              <p id="pf-cur-hint" className="text-xs text-muted mt-1">1688 suppliers quote CNY</p>
             </div>
             <div>
               <label htmlFor="pf-unit" className="label">Unit</label>
@@ -409,8 +391,7 @@ export function ProductForm({
                 </div>
                 <div>
                   <label htmlFor={`t-p-${i}`} className="label text-xs">Price per unit ({cur})</label>
-                  <input id={`t-p-${i}`} type="number" min={0} step="0.001" className="input mono" aria-describedby={cur === 'CNY' ? `t-usd-${i}` : undefined} {...register(`tiers.${i}.price`, { valueAsNumber: true })} />
-                  {cur === 'CNY' && <UsdPreview id={`t-usd-${i}`} price={tierVals[i]?.price} fxRate={fxRate} />}
+                  <input id={`t-p-${i}`} type="number" min={0} step="0.001" className="input mono" {...register(`tiers.${i}.price`, { valueAsNumber: true })} />
                   {err(errors.tiers?.[i]?.price)}
                 </div>
                 <button type="button" className="btn btn-ghost btn-sm mt-6" aria-label={`Remove tier ${i + 1}`} disabled={tiers.fields.length === 1} onClick={() => tiers.remove(i)}>Remove</button>
@@ -418,10 +399,7 @@ export function ProductForm({
             ))}
           </div>
           {err(errors.tiers?.root ?? (errors.tiers as { message?: string } | undefined))}
-          <p className="text-xs text-muted mt-3">Quantities must go up from tier to tier. All tiers use one currency; prices are stored exactly as entered, in {cur === 'CNY' ? 'RMB (fen)' : 'US dollars (cents)'}.
-            {cur === 'CNY' && (fxRate
-              ? <> Buyers always see US dollars, converted automatically at the fixed rate of <b className="mono">{fxRate}</b> CNY per USD.</>
-              : <b className="text-coral-text"> No CNY rate is set, so RMB prices cannot be saved yet. An admin must set the rate in Admin › Currency.</b>)}</p>
+          <p className="text-xs text-muted mt-3">Quantities must go up from tier to tier. All tiers use one currency; prices are stored in {cur} minor units ({cur === 'CNY' ? 'fen' : 'cents'}). The storefront converts them to the platform currency at the approved rate.</p>
         </section>
 
         {/* Specs */}
@@ -644,9 +622,7 @@ export function ProductForm({
             <div className="eyebrow text-muted">Buyer preview</div>
             <div className="font-semibold mt-1">{title || 'Product title'}</div>
             <div className="mono font-bold text-lg mt-1">
-              {cur === 'CNY'
-                ? (prices.length ? <BuyerUsdFrom lowest={Math.min(...prices)} fxRate={fxRate} /> : '—')
-                : prices.length ? `${money(Math.round(Math.min(...prices) * 100), cur)}${prices.length > 1 ? `–${money(Math.round(Math.max(...prices) * 100), cur)}` : ''}` : '—'}
+              {prices.length ? `${money(Math.round(Math.min(...prices) * 100), cur)}${prices.length > 1 ? `–${money(Math.round(Math.max(...prices) * 100), cur)}` : ''}` : '—'}
               <span className="text-xs text-muted font-normal"> / {watch('unit')}</span>
             </div>
             <div className="text-xs text-muted">MOQ {watch('moq') || '—'} {watch('unit')} · Verified factory · {supplier?.country ?? '—'}</div>
@@ -672,43 +648,4 @@ export function ProductForm({
       </aside>
     </form>
   );
-}
-
-/**
- * "≈ US$ 6.76 at 7.10 CNY/USD" beside an RMB price, while typing. The number comes from the database
- * (fx_usd_cache_value → convert_amount → round_minor), the same arithmetic that fills the stored USD column, so the preview
- * and the saved price always agree. Debounced; nothing is converted or rounded here.
- */
-/** USD (minor units) for an RMB amount in fen, from the database (fx_usd_cache_value). Debounced; null while unknown. */
-function useUsdFromFen(fen: number, fxRate: number | null): number | null {
-  // keyed by the fen amount it was computed for, so a stale answer is never shown for a new figure
-  const [usd, setUsd] = useState<{ fen: number; cents: number | null } | null>(null);
-  useEffect(() => {
-    if (!fxRate || !Number.isFinite(fen)) return;
-    let live = true;
-    const t = setTimeout(async () => {
-      const { data, error } = await createClient().rpc('fx_usd_cache_value', { p_amount: fen, p_currency: 'CNY' });
-      if (live) setUsd({ fen, cents: error || data == null ? null : Number(data) });
-    }, 350);
-    return () => { live = false; clearTimeout(t); };
-  }, [fen, fxRate]);
-  return usd && usd.fen === fen ? usd.cents : null;
-}
-
-const fenOf = (price: number | undefined) => (Number.isFinite(price) && (price as number) > 0 ? toCents(price as number) : NaN);
-
-function UsdPreview({ id, price, fxRate }: { id: string; price: number | undefined; fxRate: number | null }) {
-  const shown = useUsdFromFen(fenOf(price), fxRate);
-  if (!fxRate) return <p id={id} className="text-xs text-coral-text mt-1">No CNY rate set (Admin › Currency)</p>;
-  return (
-    <p id={id} className="text-xs text-muted mt-1 mono" aria-live="polite">
-      {shown != null ? <>≈ {money(shown, 'USD')} at {fxRate} CNY/USD</> : <>US$ — at {fxRate} CNY/USD</>}
-    </p>
-  );
-}
-
-/** The buyer-preview price for an RMB listing: buyers only ever see US dollars, so show the USD "from" price. */
-function BuyerUsdFrom({ lowest, fxRate }: { lowest: number | undefined; fxRate: number | null }) {
-  const shown = useUsdFromFen(fenOf(lowest), fxRate);
-  return <>{shown != null ? `from ${money(shown, 'USD')}` : 'US$ —'}</>;
 }
