@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { rpcMessage } from '@/lib/dropship-ds6';
 import { connectorPushNow } from '@/lib/connectors/runtime-server';
-import { runPushQueue } from '@/lib/dropship-push-executor';
+import { wakeShopifyPush } from '@/lib/dropship-push-wake';
 
 /**
  * Octopus Dropship · Step 6 + 6b merchant — server actions. Every action checks the merchant (and that the feature that
@@ -25,12 +25,14 @@ const Uuid = z.string().uuid();
  *
  * Two queues, because they are different machines: connectorPushNow() is the
  * WooCommerce path and returns immediately unless Woo is configured, while
- * runPushQueue() is the Shopify one (Step 5). Whatever either leaves behind is
- * picked up by its scheduled job.
+ * wakeShopifyPush() asks the Octopus Dropship Shopify app to claim and run the
+ * queued Shopify jobs (the app holds the store token; octopusb2b never runs a
+ * Shopify push itself). Whatever either leaves behind stays queued and is
+ * picked up by the next wake or scheduled job.
  */
 const kickPush = () => after(async () => {
   await connectorPushNow().catch(() => undefined);
-  await runPushQueue(10).catch(() => undefined);
+  await wakeShopifyPush().catch(() => undefined);
 });
 const Uuids = z.array(Uuid).min(1).max(200);
 

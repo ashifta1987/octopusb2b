@@ -3,8 +3,6 @@
 import { redirect } from 'next/navigation';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { createAdminClient } from '@/lib/supabase/server';
-import { saveCredential } from '@/lib/connectors/credentials';
-import { tokenBoxConfigured } from '@/lib/crypto/token-box';
 import { traceLog } from '@/lib/trace';
 
 /**
@@ -22,6 +20,11 @@ import { traceLog } from '@/lib/trace';
  *
  * The receipt only names a shop, and only this server can redeem it, because
  * redeeming needs OCTOPUS_INTERNAL_CONNECT_SECRET.
+ *
+ * No store token crosses (8 Dec 2026). The Shopify app keeps the offline token
+ * and refreshes it (offline tokens expire hourly; only the app holds the app
+ * secret needed to refresh). octopusb2b records the connection only; pushes run
+ * in the app, which claims jobs from /api/internal/dropship/shopify/push/claim.
  */
 
 const SHOP_RE = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
@@ -41,11 +44,6 @@ export async function finishShopifyConnect(formData: FormData) {
   if (!receipt || receipt.length > 1024) fail('RECEIPT_INVALID');
   if (!SHOP_RE.test(shopDomain)) fail('SHOP_INVALID');
 
-  if (!tokenBoxConfigured()) {
-    traceLog('error', 'shopify_finish_no_token_key', { shop: shopDomain });
-    fail('NOT_CONFIGURED');
-  }
-
   const appUrl = process.env.SHOPIFY_APP_URL?.replace(/\/+$/, '');
   const secret = process.env.OCTOPUS_INTERNAL_CONNECT_SECRET;
   if (!appUrl || !secret || secret.length < 32) {
@@ -56,7 +54,6 @@ export async function finishShopifyConnect(formData: FormData) {
   // ─── redeem the receipt with the Shopify app ───
   let claimed: {
     shop_domain?: string;
-    access_token?: string;
     scopes?: string[] | null;
     shop_name?: string | null;
     currency?: string | null;
@@ -88,7 +85,7 @@ export async function finishShopifyConnect(formData: FormData) {
     }
     claimed = parsed as typeof claimed;
   } catch (error) {
-    // never log the body: it carries the access token
+    // never log the body
     traceLog('error', 'shopify_claim_unreachable', { shop: shopDomain });
     if (error && typeof error === 'object' && 'digest' in error) throw error; // a redirect from fail()
     fail('APP_UNREACHABLE');
@@ -102,7 +99,6 @@ export async function finishShopifyConnect(formData: FormData) {
     });
     fail('SHOP_MISMATCH');
   }
-  if (!claimed.access_token) fail('NO_TOKEN');
 
   // ─── record the connection against THIS company ───
   const sb = createAdminClient();
@@ -123,23 +119,6 @@ export async function finishShopifyConnect(formData: FormData) {
   }
   const connectionId = typeof activated.data === 'string' ? activated.data : null;
   if (!connectionId) fail('ACTIVATE_FAILED');
-
-  // ─── seal the token ───
-  try {
-    await saveCredential(connectionId, 'access_token', claimed.access_token);
-  } catch (error) {
-    // a connection with no usable token would fail every push in silence
-    await sb.rpc('c1_connection_set_status', {
-      p_id: connectionId,
-      p_status: 'needs_reconnect',
-      p_reason: 'The store access could not be saved. Please connect again.',
-    });
-    traceLog('error', 'shopify_token_seal_failed', {
-      shop: shopDomain,
-      error: error instanceof Error ? error.message.slice(0, 200) : 'error',
-    });
-    fail('TOKEN_NOT_SAVED');
-  }
 
   traceLog('info', 'shopify_store_connected', { shop: shopDomain, connection_id: connectionId });
   redirect(`${BACK}?connected=${encodeURIComponent(shopDomain)}`);

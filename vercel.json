@@ -50,7 +50,7 @@
       "schedule": "50 1 * * *"
     },
     {
-      "path": "/api/cron/dropship-push",
+      "path": "/api/cron/dropship-push-wake",
       "schedule": "0 4 * * *"
     }
   ]
