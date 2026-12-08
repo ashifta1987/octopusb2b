@@ -55,7 +55,7 @@ async function CompanyContent() {
         subtitle="The default issuing legal entity behind all six divisions. It issues every new proforma and tax invoice and holds every customer wallet." />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card title="Legal details" action={<span className="text-xs text-muted">Admin only · audited</span>}>
-          <ActionForm action={saveCompany} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Save legal details" submitIntent="success" submitIcon={Save}
+          <ActionForm action={saveCompany} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Save legal details" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />}
             confirm="Save the legal company details? They print on every invoice. You may be asked for your 2FA code.">
             {(['legal_name', 'legal_name_ar', 'legal_name_cn', 'registration_no', 'tax_id'] as const).map((k) => (
               <Field key={k} label={LABELS[k]} htmlFor={`co-${k}`} hint={!v(k) && k !== 'legal_name' ? 'Not given yet — left empty' : undefined}>
@@ -101,7 +101,7 @@ async function CompanyContent() {
         </div>
       </div>
       <Card title="Tax invoices for service proformas" className="mt-6" action={<span className="text-xs text-muted">Admin only · audited</span>}>
-        <ActionForm action={saveInvoicingRule} className="px-6 pb-6 grid gap-3" submitLabel="Save rule" submitIntent="success" submitIcon={Save} confirm="Change when tax invoices are issued for service proformas? It applies to payments from now on. You may be asked for your 2FA code.">
+        <ActionForm action={saveInvoicingRule} className="px-6 pb-6 grid gap-3" submitLabel="Save rule" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} confirm="Change when tax invoices are issued for service proformas? It applies to payments from now on. You may be asked for your 2FA code.">
           <p className="text-sm text-muted">Make My Brand, 3PL and other service proformas. Revenue counts from the tax invoice; until then payments show as Customer deposits in the reports.</p>
           <label className="flex items-start gap-3 rounded-[10px] border border-line p-3 has-[:checked]:border-coral-text has-[:checked]:bg-tint">
             <input type="radio" name="rule" value="on_full_payment" defaultChecked={rule === 'on_full_payment'} className="mt-1" />

@@ -72,7 +72,7 @@ export default async function HsCodesPage() {
                 <td className="td">{t.confirmed ? <StatusBadge status="confirmed" label="Confirmed" tone="green" /> : t.heading ? <StatusBadge status="suggested" label="Suggested" tone="amber" /> : <StatusBadge status="missing" label="Needs heading" tone="red" />}</td>
                 <td className="td">
                   {edit && <div className="flex flex-wrap gap-2 items-start">
-                    {!t.confirmed && t.heading && <RunButton intent="success" icon={CircleCheck} action={confirmHsType.bind(null, t.id)} confirm={`Confirm heading ${t.heading} for "${t.name}"? ${u.suggested} suggested product(s) become confirmed.`}>Confirm</RunButton>}
+                    {!t.confirmed && t.heading && <RunButton intent="success" icon={<CircleCheck className="act-i" aria-hidden="true" />} action={confirmHsType.bind(null, t.id)} confirm={`Confirm heading ${t.heading} for "${t.name}"? ${u.suggested} suggested product(s) become confirmed.`}>Confirm</RunButton>}
                     <ChangeHeading typeId={t.id} current={t.heading} preview={preview.bind(null, t.id)} />
                   </div>}
                 </td>
@@ -84,8 +84,8 @@ export default async function HsCodesPage() {
 
       <Card title="Backfill existing products" action={<span className="text-sm text-muted">Preview first — nothing changes until an Admin applies it</span>}>
         <div className="px-6 pb-4 flex flex-wrap gap-3 items-center">
-          {edit && <RunButton intent="utility" appearance="outline" icon={RefreshCw} action={runBackfillPreview} confirm="Classify every product without an HS code (rules first, then AI for the rest)? Results are a preview only.">{(props ?? []).length ? 'Refresh preview' : 'Build preview'}</RunButton>}
-          {isAdmin && (props ?? []).length > 0 && <RunButton intent="success" appearance="solid" icon={CircleCheck} action={applyBackfill} confirm={`Apply the previewed HS codes to ${(props ?? []).length} products?`}>Apply to {(props ?? []).length} products</RunButton>}
+          {edit && <RunButton intent="utility" appearance="outline" icon={<RefreshCw className="act-i" aria-hidden="true" />} action={runBackfillPreview} confirm="Classify every product without an HS code (rules first, then AI for the rest)? Results are a preview only.">{(props ?? []).length ? 'Refresh preview' : 'Build preview'}</RunButton>}
+          {isAdmin && (props ?? []).length > 0 && <RunButton intent="success" appearance="solid" icon={<CircleCheck className="act-i" aria-hidden="true" />} action={applyBackfill} confirm={`Apply the previewed HS codes to ${(props ?? []).length} products?`}>Apply to {(props ?? []).length} products</RunButton>}
         </div>
         {(props ?? []).length > 0 ? (
           <Table head={['Product', 'Would receive', 'Type', 'Status', 'Note']}>

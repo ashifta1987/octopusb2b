@@ -41,8 +41,8 @@ async function Content() {
         subtitle={`${access.current ? access.current.name : 'All warehouses'} · every bin is rack-row-bin (A-01-03) and has its own location label.`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button href="/office/warehouse/labels?kind=bin" variant="secondary" size="sm" intent="utility" appearance="outline" iconStart={Printer}>Bin labels</Button>
-            <Button href="/office/warehouse/putaway" variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={ArrowLeft}>Putaway</Button>
+            <Button href="/office/warehouse/labels?kind=bin" variant="secondary" size="sm" intent="utility" appearance="outline" iconStart={<Printer className="act-i" aria-hidden="true" />}>Bin labels</Button>
+            <Button href="/office/warehouse/putaway" variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={<ArrowLeft className="act-i" aria-hidden="true" />}>Putaway</Button>
           </div>
         }
       />

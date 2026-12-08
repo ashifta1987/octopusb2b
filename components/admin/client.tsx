@@ -1,5 +1,5 @@
 'use client';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition, isValidElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/cn';
 import { Switch } from '@/components/client';
@@ -11,10 +11,13 @@ import { actionClass, type ActionAppearance, type ActionIntent, type ActionSize 
  * Semantic action button content (back office): optional icon + label, and while pending a centred spinner over the
  * still-laid-out label, so the button keeps its width and cannot be pressed twice (it is disabled meanwhile).
  */
-function ActContent({ icon: I, pending, children }: { icon?: LucideIcon; pending: boolean; children: React.ReactNode }) {
+/** An icon component (client callers) or a ready element such as <Save /> (server components: a component function
+ *  cannot be passed across the server/client boundary, an element can). */
+export type ActIcon = LucideIcon | React.ReactElement;
+function ActContent({ icon: I, pending, children }: { icon?: ActIcon; pending: boolean; children: React.ReactNode }) {
   return (
     <>
-      {I ? <I className="act-i" aria-hidden="true" /> : null}
+      {I ? (isValidElement(I) ? I : <I className="act-i" aria-hidden="true" />) : null}
       <span>{children}</span>
       {pending ? <LoaderCircle className="act-spinner" aria-hidden="true" /> : null}
     </>
@@ -50,7 +53,7 @@ export function ActionForm({
   action: FormAction; children?: React.ReactNode; className?: string; submitLabel?: React.ReactNode; submitClass?: string;
   confirm?: string; hideSubmit?: boolean; resetOnSuccess?: boolean; inline?: boolean;
   /** Back office: what the submit does (e.g. 'success' for Save, 'create' for Add). Overrides `submitClass`. */
-  submitIntent?: ActionIntent; submitAppearance?: ActionAppearance; submitSize?: ActionSize; submitIcon?: LucideIcon;
+  submitIntent?: ActionIntent; submitAppearance?: ActionAppearance; submitSize?: ActionSize; submitIcon?: ActIcon;
 }) {
   const [state, formAction, pending] = useActionState(async (prev: R | null, fd: FormData) => {
     const r = await action(prev, fd);
@@ -130,7 +133,7 @@ export function ToggleSetting({ checked, label, onToggle, disabled, showText }: 
 export function RunButton({ action, children, className = 'btn btn-ghost btn-sm', confirm, prompt, intent, appearance = 'soft', size = 'sm', icon }: {
   action: (reason?: string) => Promise<R>; children: React.ReactNode; className?: string; confirm?: string; prompt?: string;
   /** Back office: what the button does. Overrides `className`; row actions default to soft / small. */
-  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: LucideIcon;
+  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: ActIcon;
 }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<R | null>(null);

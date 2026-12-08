@@ -378,7 +378,7 @@ export function SettingsCard({ settings, isAdmin }: { settings: BackupSettings; 
   return (
     <section className="card p-5">
       <h2 className="text-lg font-semibold mb-4">Backup settings</h2>
-      <ActionForm action={saveBackupSettings} submitLabel="Save settings" submitIntent="success" submitIcon={Save} hideSubmit={!isAdmin} confirm="Save the backup settings?">
+      <ActionForm action={saveBackupSettings} submitLabel="Save settings" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={!isAdmin} confirm="Save the backup settings?">
         <fieldset disabled={!isAdmin} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
             <div>

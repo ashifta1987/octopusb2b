@@ -35,7 +35,7 @@ export function EvidenceListView({ board, q }: { board: EvidenceBoard; q: string
               className="h-ods-control rounded-ods-control border border-ods-line-strong bg-ods-surface px-2.5 text-ods-body text-ods-text"
             />
           </label>
-          <Button type="submit" variant="secondary" intent="secondary" appearance="outline" iconStart={Search} size="sm">Find</Button>
+          <Button type="submit" variant="secondary" intent="secondary" appearance="outline" iconStart={<Search className="act-i" aria-hidden="true" />} size="sm">Find</Button>
         </form>
       </Panel>
 

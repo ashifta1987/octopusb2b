@@ -36,7 +36,7 @@ export async function CustomerOneApp({ orgId, session }: { orgId: string; sessio
           {SERVICES.map(([k, label]) => {
             const r = st.get(k);
             return (
-              <ActionForm key={k} action={setService.bind(null, orgId)} submitLabel="Save" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save} submitExtraClass="min-h-11" className="rounded-[10px] border border-line p-3 grid grid-cols-[1fr_auto] gap-2 items-end">
+              <ActionForm key={k} action={setService.bind(null, orgId)} submitLabel="Save" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={<Save className="act-i" aria-hidden="true" />} submitExtraClass="min-h-11" className="rounded-[10px] border border-line p-3 grid grid-cols-[1fr_auto] gap-2 items-end">
                 <input type="hidden" name="service" value={k} />
                 <div className="grid grid-cols-2 gap-2">
                   <div><label htmlFor={`svc-${k}`} className="label">{label}</label>
@@ -59,7 +59,7 @@ export async function CustomerOneApp({ orgId, session }: { orgId: string; sessio
             submitIntent="success"
             submitAppearance="soft"
             submitSize="sm"
-            submitIcon={Save}
+            submitIcon={<Save className="act-i" aria-hidden="true" />}
             submitExtraClass="min-h-10"
             className="rounded-[10px] border border-line p-3 space-y-2 mt-3"
           >
@@ -92,7 +92,7 @@ export async function CustomerOneApp({ orgId, session }: { orgId: string; sessio
           <p className="text-sm text-muted">Inside these limits prices are approved automatically. Above them they come to the account manager; above the manager&apos;s own limit, to the owner.</p>
           {!session.isAdmin && isMine && (ceiling ? <p className="text-sm">Your own limit: <b>{money(Number(ceiling.max_amount_cents), 'USD')}</b>, minimum margin <b>{ceiling.min_margin_pct}%</b>.</p>
             : <Notice tone="amber">The owner has not set your own limit yet, so you cannot set this customer&apos;s limits.</Notice>)}
-          <ActionForm action={saveCustomerLimits.bind(null, orgId)} submitLabel="Save limits" submitIntent="success" submitIcon={Save} submitExtraClass="min-h-11" className="grid gap-3 sm:grid-cols-3"
+          <ActionForm action={saveCustomerLimits.bind(null, orgId)} submitLabel="Save limits" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} submitExtraClass="min-h-11" className="grid gap-3 sm:grid-cols-3"
             confirm="Save these customer limits? The change is written to the audit log.">
             <div><label htmlFor="cl-order" className="label">Per order (US$)</label><input id="cl-order" name="max_order" inputMode="decimal" className="input" defaultValue={dollars(lim?.max_order_cents as number | null)} disabled={!canLimits} /></div>
             <div><label htmlFor="cl-month" className="label">Per month (US$)</label><input id="cl-month" name="max_month" inputMode="decimal" className="input" defaultValue={dollars(lim?.max_month_cents as number | null)} disabled={!canLimits} /></div>

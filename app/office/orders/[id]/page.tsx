@@ -221,7 +221,7 @@ async function OfficeOrderContent({ params }: { params: Promise<{ id: string }> 
               {!canPay ? <p className="text-sm text-muted">Only Finance can record payments.</p> : outstanding <= 0 ? <p className="text-sm text-ok">Fully paid.</p> : (
                 <>
                 {payFresh === false && <div className="mb-3"><StepUpCallout path={`/office/orders/${o.id}`} text="Recording a payment needs a fresh 2FA code (yours is older than 10 minutes)." /></div>}
-                <PaymentForm action={recordPaymentStepUp.bind(null, o.id)} submitLabel="Record payment" submitIntent="success" submitIcon={CreditCard} resetOnSuccess confirm={`Record this payment in ${o.currency}? It posts to the ledger and cannot be edited.`}>
+                <PaymentForm action={recordPaymentStepUp.bind(null, o.id)} submitLabel="Record payment" submitIntent="success" submitIcon={<CreditCard className="act-i" aria-hidden="true" />} resetOnSuccess confirm={`Record this payment in ${o.currency}? It posts to the ledger and cannot be edited.`}>
                   <div className="space-y-3">
                     <div>
                       <label htmlFor="rp-amt" className="label">Amount ({o.currency})</label>

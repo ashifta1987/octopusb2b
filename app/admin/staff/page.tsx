@@ -151,16 +151,16 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 <td className="td">
                   <span className="flex flex-wrap gap-2 justify-end max-w-[360px] ml-auto">
                     <Link href={`/admin/staff?user=${t.id}${selRole ? `&role=${selRole.code}` : ''}#edit-user`} className={actionClass('edit', 'soft', 'sm')}><Pencil className="act-i" aria-hidden="true" />Edit</Link>
-                    {create && invited && <RunButton intent="create" icon={Send} confirm={`Send the invitation to ${t.email} again? The new link is valid for 24 hours.`} action={resendInvite.bind(null, t.id)}>Resend invite</RunButton>}
-                    {edit && locked && sec && <RunButton intent="success" icon={LockOpen} confirm={`Unlock ${t.full_name}'s account now?`} action={unlockAccount.bind(null, sec.email)}>Unlock</RunButton>}
+                    {create && invited && <RunButton intent="create" icon={<Send className="act-i" aria-hidden="true" />} confirm={`Send the invitation to ${t.email} again? The new link is valid for 24 hours.`} action={resendInvite.bind(null, t.id)}>Resend invite</RunButton>}
+                    {edit && locked && sec && <RunButton intent="success" icon={<LockOpen className="act-i" aria-hidden="true" />} confirm={`Unlock ${t.full_name}'s account now?`} action={unlockAccount.bind(null, sec.email)}>Unlock</RunButton>}
                     {s.isAdmin && !self && twoFa && !deactivated && (
-                      <RunButton intent="destructive" icon={KeyRound} prompt={`Reset 2FA for ${t.full_name}? Their authenticator and backup codes are removed and they are signed out. Reason (required, logged):`} action={resetTwoFactor.bind(null, t.id)}>Reset 2FA</RunButton>
+                      <RunButton intent="destructive" icon={<KeyRound className="act-i" aria-hidden="true" />} prompt={`Reset 2FA for ${t.full_name}? Their authenticator and backup codes are removed and they are signed out. Reason (required, logged):`} action={resetTwoFactor.bind(null, t.id)}>Reset 2FA</RunButton>
                     )}
                     {edit && !self && (sec?.active_sessions ?? 0) > 0 && (
-                      <RunButton intent="destructive" icon={Ban} confirm={`Sign ${t.full_name} out of every device now?`} action={endSessions.bind(null, t.id)}>End sessions</RunButton>
+                      <RunButton intent="destructive" icon={<Ban className="act-i" aria-hidden="true" />} confirm={`Sign ${t.full_name} out of every device now?`} action={endSessions.bind(null, t.id)}>End sessions</RunButton>
                     )}
                     {edit && !self && (!targetIsAdmin || s.isAdmin) && (
-                      <RunButton intent={deactivated ? 'success' : 'warning'} icon={deactivated ? CircleCheck : CirclePause}
+                      <RunButton intent={deactivated ? 'success' : 'warning'} icon={deactivated ? <CircleCheck className="act-i" aria-hidden="true" /> : <CirclePause className="act-i" aria-hidden="true" />}
                         confirm={deactivated ? `Reactivate ${t.full_name}? They can sign in again (with 2FA).` : `Deactivate ${t.full_name}? All their sessions end now and they cannot sign in.`}
                         action={setStaffActive.bind(null, t.id, deactivated)}>
                         {deactivated ? 'Reactivate' : 'Deactivate'}
@@ -205,7 +205,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </Table>
           {edit && (
             <div id="add-division" className="scroll-mt-24 border-t border-line">
-              <ActionForm action={addToDivisions} className="px-6 py-5 grid gap-4 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(0,200px)]" submitLabel="Add to divisions" submitIntent="create" submitIcon={Plus}
+              <ActionForm action={addToDivisions} className="px-6 py-5 grid gap-4 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(0,200px)]" submitLabel="Add to divisions" submitIntent="create" submitIcon={<Plus className="act-i" aria-hidden="true" />}
                 confirm="Add this person to the ticked divisions? You may be asked for your 2FA code.">
                 <Field label="Person" htmlFor="dv-user">
                   <select id="dv-user" name="user_id" className="input" required defaultValue={selUser?.id ?? ''}>
@@ -238,7 +238,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       {selUser && (
         <div id="edit-user" className="mb-6">
           <Card title={`Roles · ${selUser.full_name}`} action={<Link href="/admin/staff" className="text-sm text-coral-text">Close</Link>}>
-            <ActionForm key={selUser.id} action={setUserRoles} className="px-6 pb-6" submitLabel="Save roles" submitIntent="success" submitIcon={Save} hideSubmit={!edit} confirm="Update this person's roles? You may be asked for your 2FA code.">
+            <ActionForm key={selUser.id} action={setUserRoles} className="px-6 pb-6" submitLabel="Save roles" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={!edit} confirm="Update this person's roles? You may be asked for your 2FA code.">
               <input type="hidden" name="user_id" value={selUser.id} />
               <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <legend className="sr-only">Roles</legend>
@@ -277,7 +277,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <h2 className="text-lg font-semibold">Permissions · {selRole.name}</h2>
               <p className="text-sm text-muted">{selRole.code === 'admin' ? 'Admin always has every permission (implicit).' : 'Tick what this role can do in each area.'}</p>
             </div>
-            <ActionForm key={selRole.code} action={savePermissions} className="px-6 pb-6 pt-3" submitLabel="Save permissions" submitIntent="success" submitIcon={Save} hideSubmit={!edit || selRole.code === 'admin'} confirm={`Save the permission matrix for ${selRole.name}?`}>
+            <ActionForm key={selRole.code} action={savePermissions} className="px-6 pb-6 pt-3" submitLabel="Save permissions" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={!edit || selRole.code === 'admin'} confirm={`Save the permission matrix for ${selRole.name}?`}>
               <input type="hidden" name="role" value={selRole.code} />
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
                 <table className="w-full border-collapse">
@@ -321,7 +321,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         {create && (
           <div id="invite">
             <Card title="Invite staff member">
-              <ActionForm action={inviteStaff} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Send invitation" submitIntent="create" submitIcon={Send} resetOnSuccess confirm="Send this invitation? The person gets an email with a link to set a password (valid 24 hours).">
+              <ActionForm action={inviteStaff} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Send invitation" submitIntent="create" submitIcon={<Send className="act-i" aria-hidden="true" />} resetOnSuccess confirm="Send this invitation? The person gets an email with a link to set a password (valid 24 hours).">
                 <Field label="Full name" htmlFor="inv-name"><input id="inv-name" name="full_name" className="input" required autoComplete="off" /></Field>
                 <Field label="Work email" htmlFor="inv-email"><input id="inv-email" name="email" type="email" className="input" required autoComplete="off" placeholder="name@octopusb2b.com" /></Field>
                 <Field label="Office" htmlFor="inv-office" hint="e.g. Shenzhen office" className="sm:col-span-2">
@@ -342,7 +342,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 <details className="px-6 pb-6 border-t border-line pt-4">
                   <summary className="cursor-pointer text-sm font-semibold text-muted">Advanced: create without email</summary>
                   <p className="text-xs text-muted mt-2">Only for environments where email sending is not set up. You must share the temporary password securely; the person still sets up 2FA at first sign-in.</p>
-                  <ActionForm action={createStaffWithoutEmail} className="grid gap-4 sm:grid-cols-2 mt-3" submitLabel="Create account" submitClass="btn btn-ghost" submitIntent="create" submitAppearance="outline" submitIcon={CirclePlus} resetOnSuccess confirm="Create this staff account with a temporary password (no invitation email)?">
+                  <ActionForm action={createStaffWithoutEmail} className="grid gap-4 sm:grid-cols-2 mt-3" submitLabel="Create account" submitClass="btn btn-ghost" submitIntent="create" submitAppearance="outline" submitIcon={<CirclePlus className="act-i" aria-hidden="true" />} resetOnSuccess confirm="Create this staff account with a temporary password (no invitation email)?">
                     <Field label="Full name" htmlFor="adv-name"><input id="adv-name" name="full_name" className="input" required autoComplete="off" /></Field>
                     <Field label="Work email" htmlFor="adv-email"><input id="adv-email" name="email" type="email" className="input" required autoComplete="off" /></Field>
                     <Field label="Office" htmlFor="adv-office"><input id="adv-office" name="office" className="input" list="inv-offices" maxLength={120} /></Field>
@@ -370,13 +370,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <tr key={a.distributor_id + a.supplier_id}>
                       <td className="td font-semibold">{nameById.get(a.distributor_id) ?? a.distributor_id.slice(0, 8)}</td>
                       <td className="td">{sup ? `${sup.code} · ${sup.legal_name}` : '—'}</td>
-                      <td className="td text-right">{can(s, 'suppliers', 'edit') && <RunButton intent="destructive" icon={CircleMinus} confirm="Remove this assignment? The distributor loses access to this supplier." action={unassignSupplier.bind(null, a.distributor_id, a.supplier_id)}>Remove</RunButton>}</td>
+                      <td className="td text-right">{can(s, 'suppliers', 'edit') && <RunButton intent="destructive" icon={<CircleMinus className="act-i" aria-hidden="true" />} confirm="Remove this assignment? The distributor loses access to this supplier." action={unassignSupplier.bind(null, a.distributor_id, a.supplier_id)}>Remove</RunButton>}</td>
                     </tr>
                   );
                 })}
               </Table>
               {can(s, 'suppliers', 'edit') && (
-                <ActionForm action={assignSupplier} className="px-6 py-5 border-t border-line grid gap-3 sm:grid-cols-2" submitLabel="Assign" submitIntent="create" submitIcon={Plus}>
+                <ActionForm action={assignSupplier} className="px-6 py-5 border-t border-line grid gap-3 sm:grid-cols-2" submitLabel="Assign" submitIntent="create" submitIcon={<Plus className="act-i" aria-hidden="true" />}>
                   <Field label="Distributor" htmlFor="as-d">
                     <select id="as-d" name="distributor_id" className="input" required defaultValue=""><option value="" disabled>Select…</option>{distributors.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}</select>
                   </Field>

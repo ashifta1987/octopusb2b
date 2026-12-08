@@ -1,8 +1,12 @@
 'use client';
-import { useId, useRef, useState, useTransition } from 'react';
+import { isValidElement, useId, useRef, useState, useTransition, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/cn';
 import { CircleCheck, CircleX, X, type LucideIcon } from 'lucide-react';
+
+/** Icon component (client callers) or a ready element such as <Save /> (server components cannot pass a component). */
+type ActIcon = LucideIcon | ReactElement;
+const glyph = (G: ActIcon) => (isValidElement(G) ? G : <G className="act-i" aria-hidden="true" />);
 import { actionClass, type ActionAppearance, type ActionIntent, type ActionSize } from '@octopus/ui/actions';
 
 export type ActionResult = { ok: boolean; error?: string; message?: string; data?: unknown } | void;
@@ -15,7 +19,7 @@ export function ActionForm({
   action: (fd: FormData) => Promise<ActionResult>; children?: React.ReactNode; submitLabel: React.ReactNode; submitClass?: string;
   className?: string; confirm?: string; resetOnSuccess?: boolean; extra?: React.ReactNode; onDone?: (r: ActionResult) => void;
   /** Back office: what the submit does (e.g. 'success' for Save, 'create' for Add). Overrides `submitClass`. */
-  submitIntent?: ActionIntent; submitAppearance?: ActionAppearance; submitSize?: ActionSize; submitIcon?: LucideIcon;
+  submitIntent?: ActionIntent; submitAppearance?: ActionAppearance; submitSize?: ActionSize; submitIcon?: ActIcon;
   /** Layout utilities joined onto the semantic submit class (e.g. 'min-h-11'). */
   submitExtraClass?: string;
 }) {
@@ -47,7 +51,7 @@ export function ActionForm({
       <div className="flex flex-wrap items-center gap-3 mt-3">
         {submitIntent ? (
           <button type="submit" className={cn(actionClass(submitIntent, submitAppearance, submitSize), submitExtraClass)} disabled={pending} aria-busy={pending || undefined}>
-            {SubmitIcon ? <SubmitIcon className="act-i" aria-hidden="true" /> : null}
+            {SubmitIcon ? glyph(SubmitIcon) : null}
             {pending ? 'Working…' : submitLabel}
           </button>
         ) : (
@@ -69,7 +73,7 @@ export function ReasonButton({
   action: (reason: string) => Promise<ActionResult>; label: React.ReactNode; title: string; placeholder?: string; required?: boolean;
   className?: string; confirmLabel?: string; danger?: boolean;
   /** Back office: what the opening button does. Overrides `className`; the dialog's confirm button uses the same intent. */
-  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: LucideIcon;
+  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: ActIcon;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -80,7 +84,7 @@ export function ReasonButton({
   return (
     <>
       <button type="button" className={intent ? actionClass(intent, appearance, size) : className} onClick={() => { setErr(null); setOpen(true); }}>
-        {intent && Icon ? <Icon className="act-i" aria-hidden="true" /> : null}{label}
+        {intent && Icon ? glyph(Icon) : null}{label}
       </button>
       {open && (
         <div className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`}>
@@ -96,7 +100,7 @@ export function ReasonButton({
                   const r = await action(reason.trim());
                   if (r && !r.ok) { setErr(r.error ?? 'Failed'); return; }
                   setOpen(false); setReason(''); router.refresh();
-                })}>{Icon ? <Icon className="act-i" aria-hidden="true" /> : danger ? <CircleX className="act-i" aria-hidden="true" /> : <CircleCheck className="act-i" aria-hidden="true" />}{pending ? 'Working…' : confirmLabel}</button>
+                })}>{Icon ? glyph(Icon) : danger ? <CircleX className="act-i" aria-hidden="true" /> : <CircleCheck className="act-i" aria-hidden="true" />}{pending ? 'Working…' : confirmLabel}</button>
             </div>
           </div>
         </div>
@@ -109,7 +113,7 @@ export function ReasonButton({
 export function RunButton({ action, children, className = 'btn btn-ghost btn-sm', confirm, intent, appearance = 'soft', size = 'sm', icon: Icon }: {
   action: () => Promise<ActionResult>; children: React.ReactNode; className?: string; confirm?: string;
   /** Back office: what the button does. Overrides `className`. */
-  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: LucideIcon;
+  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: ActIcon;
 }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -120,7 +124,7 @@ export function RunButton({ action, children, className = 'btn btn-ghost btn-sm'
         if (confirm && !window.confirm(confirm)) return;
         setErr(null);
         start(async () => { const r = await action(); if (r && !r.ok) setErr(r.error ?? 'Failed'); else router.refresh(); });
-      }}>{intent && Icon ? <Icon className="act-i" aria-hidden="true" /> : null}{pending ? '…' : children}</button>
+      }}>{intent && Icon ? glyph(Icon) : null}{pending ? '…' : children}</button>
       {err && <span className="text-xs text-bad mt-1" role="alert">{err}</span>}
     </span>
   );

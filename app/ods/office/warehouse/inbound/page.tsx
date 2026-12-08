@@ -25,7 +25,7 @@ async function Content() {
         access={access}
         title="Inbound"
         subtitle={`${access.current ? access.current.name : 'All warehouses'} · stock notices from clients and Octopus. No notice, no check-in at the dock.`}
-        actions={canCreate ? <Button href="/office/warehouse/inbound/new" intent="create" appearance="solid" iconStart={CirclePlus} data-testid="wh-inbound-new">New stock notice</Button> : undefined}
+        actions={canCreate ? <Button href="/office/warehouse/inbound/new" intent="create" appearance="solid" iconStart={<CirclePlus className="act-i" aria-hidden="true" />} data-testid="wh-inbound-new">New stock notice</Button> : undefined}
       />
       <InboundScreen
         asns={(data ?? []) as AsnRow[]}

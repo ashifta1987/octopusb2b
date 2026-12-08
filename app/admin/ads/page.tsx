@@ -86,7 +86,7 @@ export default async function AdsAdminPage() {
             return (
               <tr key={p.code}>
                 <td className="td" colSpan={3}>
-                  <ActionForm action={savePlacement} className="grid gap-3 sm:grid-cols-[1fr_140px_140px] items-center" submitLabel="Save" submitClass="btn btn-ghost btn-sm" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save} hideSubmit={!edit} inline>
+                  <ActionForm action={savePlacement} className="grid gap-3 sm:grid-cols-[1fr_140px_140px] items-center" submitLabel="Save" submitClass="btn btn-ghost btn-sm" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={!edit} inline>
                     <input type="hidden" name="code" value={p.code} />
                     <label className="sr-only" htmlFor={`pl-name-${p.code}`}>Slot name</label>
                     <input id={`pl-name-${p.code}`} name="name" className="input font-semibold" defaultValue={p.name} disabled={!edit} />
@@ -126,12 +126,12 @@ export default async function AdsAdminPage() {
                   {edit && (
                     <span className="flex flex-wrap gap-2">
                       {c.status === 'in_review' && <>
-                        <RunButton intent="success" icon={CircleCheck} confirm={`Approve “${c.name}” and make it live?`} action={moderateCampaign.bind(null, c.id, 'active')}>Approve</RunButton>
-                        <RunButton intent="destructive" icon={CircleX} prompt="Reason for rejection (shown to the advertiser):" action={moderateCampaign.bind(null, c.id, 'rejected')}>Reject</RunButton>
+                        <RunButton intent="success" icon={<CircleCheck className="act-i" aria-hidden="true" />} confirm={`Approve “${c.name}” and make it live?`} action={moderateCampaign.bind(null, c.id, 'active')}>Approve</RunButton>
+                        <RunButton intent="destructive" icon={<CircleX className="act-i" aria-hidden="true" />} prompt="Reason for rejection (shown to the advertiser):" action={moderateCampaign.bind(null, c.id, 'rejected')}>Reject</RunButton>
                       </>}
-                      {c.status === 'active' && <RunButton intent="warning" icon={CirclePause} confirm={`Pause “${c.name}”?`} action={moderateCampaign.bind(null, c.id, 'paused')}>Pause</RunButton>}
-                      {c.status === 'paused' && <RunButton intent="success" icon={Play} confirm={`Resume “${c.name}”?`} action={moderateCampaign.bind(null, c.id, 'active')}>Resume</RunButton>}
-                      {(c.status === 'active' || c.status === 'paused') && <RunButton intent="destructive" icon={Ban} confirm={`End “${c.name}”? This cannot be undone.`} action={moderateCampaign.bind(null, c.id, 'ended')}>End</RunButton>}
+                      {c.status === 'active' && <RunButton intent="warning" icon={<CirclePause className="act-i" aria-hidden="true" />} confirm={`Pause “${c.name}”?`} action={moderateCampaign.bind(null, c.id, 'paused')}>Pause</RunButton>}
+                      {c.status === 'paused' && <RunButton intent="success" icon={<Play className="act-i" aria-hidden="true" />} confirm={`Resume “${c.name}”?`} action={moderateCampaign.bind(null, c.id, 'active')}>Resume</RunButton>}
+                      {(c.status === 'active' || c.status === 'paused') && <RunButton intent="destructive" icon={<Ban className="act-i" aria-hidden="true" />} confirm={`End “${c.name}”? This cannot be undone.`} action={moderateCampaign.bind(null, c.id, 'ended')}>End</RunButton>}
                     </span>
                   )}
                 </td>

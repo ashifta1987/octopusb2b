@@ -79,7 +79,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                 <li key={v.id} className="flex flex-wrap items-start justify-between gap-3 border border-line rounded-[10px] px-4 py-3">
                   <div className="text-sm"><div className="font-semibold">{v.variant_name} {v.is_canonical && <StatusBadge status="canonical" tone="green" label="Canonical" />}</div>
                     {v.variant_address && <div className="text-muted">{v.variant_address}</div>}<div className="text-xs text-muted">Seen in: {String(v.seen_in ?? '').replace(/_/g, ' ')}</div></div>
-                  {edit && !v.is_canonical && <RunButton intent="success" icon={CircleCheck} confirm={`Make "${v.variant_name}" the canonical legal name? It becomes the supplier's legal name on contracts and documents.`} action={setCanonicalName.bind(null, sel.id, v.id)}>Use this name</RunButton>}
+                  {edit && !v.is_canonical && <RunButton intent="success" icon={<CircleCheck className="act-i" aria-hidden="true" />} confirm={`Make "${v.variant_name}" the canonical legal name? It becomes the supplier's legal name on contracts and documents.`} action={setCanonicalName.bind(null, sel.id, v.id)}>Use this name</RunButton>}
                 </li>
               ))}
             </ul>
@@ -88,7 +88,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       )}
       {(sp.new || sel) && (
         <Card title={sel ? `Edit ${sel.code}` : 'New supplier'} className="mb-6" action={<Link href="/admin/suppliers" className="text-sm text-coral-text">Close</Link>}>
-          <ActionForm key={sel?.id ?? 'new'} action={sel ? updateSupplier : createSupplier} className="px-6 pb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" submitLabel={sel ? 'Save supplier' : 'Create supplier'} submitIntent={sel ? 'success' : 'create'} submitIcon={sel ? Save : CirclePlus} hideSubmit={sel ? !edit : false} resetOnSuccess={!sel}>
+          <ActionForm key={sel?.id ?? 'new'} action={sel ? updateSupplier : createSupplier} className="px-6 pb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" submitLabel={sel ? 'Save supplier' : 'Create supplier'} submitIntent={sel ? 'success' : 'create'} submitIcon={sel ? <Save className="act-i" aria-hidden="true" /> : <CirclePlus className="act-i" aria-hidden="true" />} hideSubmit={sel ? !edit : false} resetOnSuccess={!sel}>
             {sel && <input type="hidden" name="id" value={sel.id} />}
             <Field label="Legal name" htmlFor="su-name" className="lg:col-span-2"><input id="su-name" name="legal_name" className="input" required defaultValue={String(sel?.legal_name ?? '')} /></Field>
             <Field label="Country" htmlFor="su-country">
@@ -117,7 +117,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           </ActionForm>
           {sel && edit && (
             <div className="px-6 pb-5">
-              <RunButton intent={sel.archived_at ? 'success' : 'warning'} icon={sel.archived_at ? RotateCcw : Archive} appearance="outline" size="md" confirm={sel.archived_at
+              <RunButton intent={sel.archived_at ? 'success' : 'warning'} icon={sel.archived_at ? <RotateCcw className="act-i" aria-hidden="true" /> : <Archive className="act-i" aria-hidden="true" />} appearance="outline" size="md" confirm={sel.archived_at
                 ? 'Restore this supplier? Products archived with it come back: live ones as paused (resume them in Moderation), ones that were in moderation go back to the queue, drafts stay drafts.'
                 : (() => { const c = prodCount.get(sel.id); return c?.total ? `Archive ${sel.code}? All ${c.total} of its products will be archived too — ${c.live} live, ${c.review} in moderation, ${c.total - c.live - c.review} other. They disappear from the storefront, the moderation queue and the distributor portal. You can restore the supplier later.` : `Archive ${sel.code}? It has no active products.`; })()} action={setArchived.bind(null, sel.id, !sel.archived_at)}>{sel.archived_at ? 'Restore supplier' : 'Archive supplier'}</RunButton>
             </div>
@@ -136,7 +136,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                 <li className="sm:col-span-2 text-muted">The audit log keeps one &ldquo;supplier deleted&rdquo; entry (code, who, when, counts); older entries are scrubbed of names and contacts.</li>
               </ul>
               {delPreview.can_delete ? (
-                <ActionForm action={deleteSupplier} submitLabel={`Delete ${delPreview.code} permanently`} submitClass="btn bg-bad text-white" submitIntent="destructive" submitIcon={Trash2}
+                <ActionForm action={deleteSupplier} submitLabel={`Delete ${delPreview.code} permanently`} submitClass="btn bg-bad text-white" submitIntent="destructive" submitIcon={<Trash2 className="act-i" aria-hidden="true" />}
                   confirm={`Permanently delete ${delPreview.code} and its ${delPreview.products} products? This cannot be undone.`} className="mt-4">
                   <input type="hidden" name="id" value={sel.id} />
                   <Field label={`Type ${delPreview.code} to confirm`} htmlFor="del-code">

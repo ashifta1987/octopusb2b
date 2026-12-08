@@ -108,7 +108,7 @@ export default async function WalletAdminPage() {
           <div>
             <h3 className="font-semibold mb-1">Default limit</h3>
             <p className="text-sm text-muted mb-3">Applies to every customer without their own limit. Set 0 to give no credit by default. Credit used now: <b className="mono text-ink">{money(creditUsedBy, cur)}</b>.</p>
-            <ActionForm action={saveCreditDefault} className="grid gap-3" submitLabel="Save default" submitIntent="success" submitIcon={Save} hideSubmit={!s.isAdmin} confirm="Change the default wallet credit limit for all customers without their own limit?">
+            <ActionForm action={saveCreditDefault} className="grid gap-3" submitLabel="Save default" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={!s.isAdmin} confirm="Change the default wallet credit limit for all customers without their own limit?">
               <div className="grid grid-cols-[1fr_110px] gap-3">
                 <Field label="Credit limit" htmlFor="cd-amount" hint="e.g. 1000.00"><input id="cd-amount" name="amount" inputMode="decimal" className="input mono" defaultValue={major(creditDefault.amount_minor ?? 0)} disabled={!s.isAdmin} required /></Field>
                 <Field label="Currency" htmlFor="cd-cur">
@@ -122,7 +122,7 @@ export default async function WalletAdminPage() {
           <div className="min-w-0">
             <h3 className="font-semibold mb-1">Customer limit</h3>
             <p className="text-sm text-muted mb-3">Give one customer a higher or lower limit (0 = no credit). Tick “Use default” to remove their own limit.</p>
-            <ActionForm action={saveCustomerCredit} className="grid gap-3 sm:grid-cols-[1.4fr_1fr_100px]" submitLabel="Save customer limit" submitIntent="success" submitIcon={Save} hideSubmit={!s.isAdmin} confirm="Change this customer's wallet credit limit?">
+            <ActionForm action={saveCustomerCredit} className="grid gap-3 sm:grid-cols-[1.4fr_1fr_100px]" submitLabel="Save customer limit" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={!s.isAdmin} confirm="Change this customer's wallet credit limit?">
               <Field label="Customer" htmlFor="cc-org">
                 <select id="cc-org" name="org_id" className="input" required disabled={!s.isAdmin} defaultValue="">
                   <option value="" disabled>Choose…</option>
@@ -207,7 +207,7 @@ export default async function WalletAdminPage() {
                 <td className="td mono text-sm">{t.reference ?? <span className="text-warn">none</span>}</td>
                 <td className="td mono font-semibold text-ok">+{money(Number(t.amount_cents), t.currency)}</td>
                 <td className="td"><StatusBadge status={t.status} /></td>
-                <td className="td text-right">{t.status === 'pending' && can(s, 'wallet', 'approve') && <RunButton intent="success" icon={CircleCheck} confirm={`Confirm ${money(Number(t.amount_cents), t.currency)} received and credit the ${t.currency} wallet of ${org?.name ?? 'the customer'}?`} action={confirmTopup.bind(null, t.id)}>Confirm match</RunButton>}</td>
+                <td className="td text-right">{t.status === 'pending' && can(s, 'wallet', 'approve') && <RunButton intent="success" icon={<CircleCheck className="act-i" aria-hidden="true" />} confirm={`Confirm ${money(Number(t.amount_cents), t.currency)} received and credit the ${t.currency} wallet of ${org?.name ?? 'the customer'}?`} action={confirmTopup.bind(null, t.id)}>Confirm match</RunButton>}</td>
               </tr>
             );
           })}
@@ -216,7 +216,7 @@ export default async function WalletAdminPage() {
 
       <div id="settings">
         <Card title="Platform settings" action={!s.isAdmin && <span className="text-xs text-muted">Admin only</span>}>
-          <ActionForm action={saveSettings} className="px-6 pb-6" submitLabel="Save settings" submitIntent="success" submitIcon={Save} confirm="Save platform settings? Changes apply to new documents and requests.">
+          <ActionForm action={saveSettings} className="px-6 pb-6" submitLabel="Save settings" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} confirm="Save platform settings? Changes apply to new documents and requests.">
             <input type="hidden" name="_keys" value={PLATFORM_SETTINGS.map((p) => p.key).join(',')} />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {PLATFORM_SETTINGS.map((p) => (

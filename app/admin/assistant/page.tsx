@@ -108,7 +108,7 @@ export default async function AdminAssistantPage({ searchParams }: { searchParam
 
       <div className="grid gap-6 lg:grid-cols-2 mb-8">
         <Card title="Rules">
-          <ActionForm action={saveRules} submitLabel="Save rules" submitIntent="success" submitIcon={Save} hideSubmit={readOnly}>
+          <ActionForm action={saveRules} submitLabel="Save rules" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={readOnly}>
             <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-2">
               <Field label="Confidence threshold (0–1)" htmlFor="r-thr" hint="Escalate after 3 bot turns in a row below this.">
                 <input id="r-thr" name="confidence_threshold" type="number" min={0} max={1} step={0.01} defaultValue={settings.threshold} className="input" required />
@@ -137,7 +137,7 @@ export default async function AdminAssistantPage({ searchParams }: { searchParam
         </Card>
 
         <Card title="Office hours">
-          <ActionForm action={saveOfficeHours} submitLabel="Save office hours" submitIntent="success" submitIcon={Save} hideSubmit={readOnly}>
+          <ActionForm action={saveOfficeHours} submitLabel="Save office hours" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />} hideSubmit={readOnly}>
             <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-3">
               <Field label="Timezone" htmlFor="oh-tz" className="sm:col-span-3">
                 <select id="oh-tz" name="timezone" defaultValue={settings.officeHours.timezone} className="input">

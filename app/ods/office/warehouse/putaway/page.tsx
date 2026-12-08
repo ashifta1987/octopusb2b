@@ -24,7 +24,7 @@ async function Content() {
         title="Putaway and pallets"
         subtitle={`${access.current ? access.current.name : 'All warehouses'} · put released lots into a rack, row and bin. Putaway changes where stock is, never how much is on hand.`}
         actions={
-          <Button href="/office/warehouse/putaway/bins" variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={Settings} data-testid="wh-manage-bins">
+          <Button href="/office/warehouse/putaway/bins" variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={<Settings className="act-i" aria-hidden="true" />} data-testid="wh-manage-bins">
             Manage bins
           </Button>
         }

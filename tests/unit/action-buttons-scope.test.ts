@@ -38,6 +38,23 @@ describe('button colour system scope', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('server components pass icons as elements, not component functions (cannot cross into client buttons)', () => {
+    // Pre-existing usages that target server-rendered components, unchanged by the button work.
+    const allow = new Set([
+      'app/ods/admin/customers/[id]/_components/panels.tsx',
+      'app/ods/office/_components/admin-c-backups.tsx',
+      'app/ods/office/turnkey/inspect/_components/inspect-views.tsx',
+    ]);
+    const offenders: string[] = [];
+    for (const f of [...ADMIN, 'components/shell'].flatMap(walk)) {
+      if (allow.has(f.split(path.sep).join('/'))) continue;
+      const s = readFileSync(f, 'utf8');
+      if (/^\s*['"]use client['"]/.test(s)) continue;
+      for (const m of s.matchAll(/\b(?:icon|submitIcon|iconStart|iconEnd)=\{(?:[A-Z]\w*|[^}]*\?\s*[A-Z]\w*\s*:\s*[A-Z]\w*)\}/g)) offenders.push(`${f}: ${m[0]}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('migrated admin files do not mix in legacy primary button classes', () => {
     const offenders = ADMIN.flatMap(walk).filter((f) => {
       const s = readFileSync(f, 'utf8');

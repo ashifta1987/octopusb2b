@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { forwardRef, useId, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, isValidElement, useId, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { cx } from '../cx';
 import { Icon } from '../icon';
@@ -10,6 +10,8 @@ import type { ActionAppearance, ActionIntent } from '../actions';
 import { Tooltip } from './tooltip';
 
 export type { ButtonSize, ButtonVariant };
+
+const glyph = (g: LucideIcon | ReactElement) => (isValidElement(g) ? g : <Icon icon={g as LucideIcon} />);
 
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & {
   variant?: ButtonVariant;
@@ -25,8 +27,9 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disable
   disabled?: boolean;
   /** Disabled buttons always say why (2.6): shown next to the button and linked with aria-describedby. */
   disabledReason?: string;
-  iconStart?: LucideIcon;
-  iconEnd?: LucideIcon;
+  /** An icon component, or a ready element (e.g. <Save />) when rendered from a server component. */
+  iconStart?: LucideIcon | ReactElement;
+  iconEnd?: LucideIcon | ReactElement;
   fullWidth?: boolean;
   /** Renders a link styled as a button. */
   href?: string;
@@ -52,16 +55,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   // semantic (act) buttons keep their width while loading: the label stays laid out (hidden) under a centred spinner
   const inner = intent ? (
     <>
-      {iconStart ? <Icon icon={iconStart} /> : null}
+      {iconStart ? glyph(iconStart) : null}
       <span>{loading && loadingText ? loadingText : children}</span>
-      {iconEnd ? <Icon icon={iconEnd} /> : null}
+      {iconEnd ? glyph(iconEnd) : null}
       {loading ? <LoaderCircle className="act-spinner" aria-hidden="true" /> : null}
     </>
   ) : (
     <>
-      {loading ? <Icon icon={LoaderCircle} className="animate-spin" /> : iconStart ? <Icon icon={iconStart} /> : null}
+      {loading ? <Icon icon={LoaderCircle} className="animate-spin" /> : iconStart ? glyph(iconStart) : null}
       <span>{loading && loadingText ? loadingText : children}</span>
-      {!loading && iconEnd ? <Icon icon={iconEnd} /> : null}
+      {!loading && iconEnd ? glyph(iconEnd) : null}
     </>
   );
   const el =

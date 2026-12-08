@@ -57,14 +57,14 @@ export default async function ImportReviewPage({ searchParams }: { searchParams:
                 <td className="td align-top">
                   {i.status === 'open' || i.status === 'held' ? (edit && (
                     <div className="flex flex-wrap gap-2">
-                      <RunButton intent="success" icon={CircleCheck} prompt="Accept the supplier QUOTE figures. Optional note:" action={decideReview.bind(null, i.id, 'accepted_quote')}>Accept quote</RunButton>
-                      <RunButton intent="success" icon={CircleCheck} prompt="Accept the DASHBOARD / listing figures. Optional note:" action={decideReview.bind(null, i.id, 'accepted_dashboard')}>Accept dashboard</RunButton>
-                      <RunButton intent="success" icon={CircleCheck} prompt="Mark resolved (e.g. confirmed with the supplier). Note:" action={decideReview.bind(null, i.id, 'resolved')}>Resolved</RunButton>
-                      {i.status === 'open' && <RunButton intent="warning" icon={CirclePause} prompt="Hold — why?" action={decideReview.bind(null, i.id, 'held')}>Hold</RunButton>}
+                      <RunButton intent="success" icon={<CircleCheck className="act-i" aria-hidden="true" />} prompt="Accept the supplier QUOTE figures. Optional note:" action={decideReview.bind(null, i.id, 'accepted_quote')}>Accept quote</RunButton>
+                      <RunButton intent="success" icon={<CircleCheck className="act-i" aria-hidden="true" />} prompt="Accept the DASHBOARD / listing figures. Optional note:" action={decideReview.bind(null, i.id, 'accepted_dashboard')}>Accept dashboard</RunButton>
+                      <RunButton intent="success" icon={<CircleCheck className="act-i" aria-hidden="true" />} prompt="Mark resolved (e.g. confirmed with the supplier). Note:" action={decideReview.bind(null, i.id, 'resolved')}>Resolved</RunButton>
+                      {i.status === 'open' && <RunButton intent="warning" icon={<CirclePause className="act-i" aria-hidden="true" />} prompt="Hold — why?" action={decideReview.bind(null, i.id, 'held')}>Hold</RunButton>}
                     </div>
                   )) : (
                     <div className="text-sm"><StatusBadge status={i.status} />{i.decision_note && <div className="text-muted mt-1">{i.decision_note}</div>}<div className="text-xs text-muted">{fmtDate(i.decided_at, true)}</div>
-                      {edit && <div className="mt-1"><RunButton intent="edit" icon={RotateCcw} action={decideReview.bind(null, i.id, 'open')}>Reopen</RunButton></div>}</div>
+                      {edit && <div className="mt-1"><RunButton intent="edit" icon={<RotateCcw className="act-i" aria-hidden="true" />} action={decideReview.bind(null, i.id, 'open')}>Reopen</RunButton></div>}</div>
                   )}
                 </td>
               </tr>
@@ -86,7 +86,7 @@ export default async function ImportReviewPage({ searchParams }: { searchParams:
                 <td className="td mono text-xs">{[...(p.price_tiers ?? [])].sort((a, b) => a.min_qty - b.min_qty).map((t) => <div key={t.min_qty}>{t.min_qty}+ · {money(t.unit_price_cents, p.currency)}</div>)}{!p.price_tiers?.length && <span className="text-muted">none</span>}</td>
                 <td className="td">
                   {edit ? (
-                    <ActionForm action={setProductPricing} className="flex flex-wrap items-end gap-2" submitLabel="Apply" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save}>
+                    <ActionForm action={setProductPricing} className="flex flex-wrap items-end gap-2" submitLabel="Apply" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={<Save className="act-i" aria-hidden="true" />}>
                       <input type="hidden" name="product_id" value={p.id} />
                       <label className="text-xs"><span className="sr-only">Markup %</span>
                         <input name="markup" type="number" min={0} max={1000} step="0.5" className="input w-24 py-1" placeholder={`${defMarkup}%`} defaultValue={p.markup_pct ?? ''} aria-label={`Markup % for ${p.external_id}`} />

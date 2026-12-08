@@ -38,7 +38,7 @@ async function DivisionsContent() {
         {(divs ?? []).map((d) => (
           <Card key={d.code} title={<span className="flex items-center gap-2"><span className="mono text-xs px-2 py-0.5 rounded bg-pearl">{d.code}</span>{d.name}</span>}
             action={<StatusBadge status={d.status} tone={d.status === 'active' ? 'green' : 'gray'} label={d.status === 'active' ? 'Active' : 'Inactive'} />}>
-            <ActionForm action={saveDivision} className="px-6 pb-6 grid gap-4 sm:grid-cols-[1fr_110px]" submitLabel="Save" submitIntent="success" submitIcon={Save}
+            <ActionForm action={saveDivision} className="px-6 pb-6 grid gap-4 sm:grid-cols-[1fr_110px]" submitLabel="Save" submitIntent="success" submitIcon={<Save className="act-i" aria-hidden="true" />}
               confirm={`Save ${d.name}? You may be asked for your 2FA code.`}>
               <input type="hidden" name="code" value={d.code} />
               <Field label="Name" htmlFor={`dv-name-${d.code}`}><input id={`dv-name-${d.code}`} name="name" defaultValue={d.name} className="input" required minLength={2} maxLength={60} /></Field>

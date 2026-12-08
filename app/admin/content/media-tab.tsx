@@ -32,7 +32,7 @@ export async function MediaTab({ editable }: { editable: boolean }) {
                   </div>
                 </div>
                 {editable ? (
-                  <ActionForm action={saveSiteMedia} className="mt-3 grid gap-2" submitLabel="Save picture" submitClass="btn btn-primary btn-sm" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save}>
+                  <ActionForm action={saveSiteMedia} className="mt-3 grid gap-2" submitLabel="Save picture" submitClass="btn btn-primary btn-sm" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={<Save className="act-i" aria-hidden="true" />}>
                     <input type="hidden" name="key" value={m.key as string} />
                     <label className="label !mb-0" htmlFor={`alt-${m.key}`}>Alt text</label>
                     <input id={`alt-${m.key}`} name="alt" defaultValue={m.alt as string} className="input" placeholder="What the picture shows" />

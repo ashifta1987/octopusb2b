@@ -76,7 +76,7 @@ async function TransfersPageContent() {
       </Card>
       <Card title="Bank transfer for a proforma" className="mt-6">
         <p className="px-6 -mt-1 text-sm text-muted">A customer paid a service proforma (Make My Brand, 3PL, …) by bank transfer. Enter what arrived; when the proforma is fully paid its tax invoice is issued automatically. Recording the same bank reference twice changes nothing.</p>
-        <AdminActionForm action={recordProformaTransfer} className="px-6 pb-6 pt-3 grid gap-3 sm:grid-cols-3" submitLabel="Record payment" submitIntent="success" submitIcon={CreditCard} resetOnSuccess
+        <AdminActionForm action={recordProformaTransfer} className="px-6 pb-6 pt-3 grid gap-3 sm:grid-cols-3" submitLabel="Record payment" submitIntent="success" submitIcon={<CreditCard className="act-i" aria-hidden="true" />} resetOnSuccess
           confirm="Record this bank transfer against the proforma? You may be asked for your 2FA code.">
           <div><label className="label" htmlFor="pf-number">Proforma number</label><input id="pf-number" name="number" className="input mono" placeholder="PF-2026-000012" required /></div>
           <div><label className="label" htmlFor="pf-amount">Amount received</label><input id="pf-amount" name="amount" inputMode="decimal" className="input" required /></div>

@@ -138,7 +138,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const actions = (
     <>
       {carrierStatus ? <span data-testid="carrier-connection-badge"><StatusPill tone="neutral">{`YunExpress · ${carrierStatus}`}</StatusPill></span> : null}
-      {whMember ? <Button variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={Truck} href="/office/shipping/dispatch">Dispatch and freight</Button> : null}
+      {whMember ? <Button variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={<Truck className="act-i" aria-hidden="true" />} href="/office/shipping/dispatch">Dispatch and freight</Button> : null}
     </>
   );
 
