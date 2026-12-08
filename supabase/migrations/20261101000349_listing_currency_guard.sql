@@ -4,7 +4,8 @@
 -- Why: products and price_tiers had no currency lock. Flipping currency after creation leaves the stored number unchanged,
 -- so a $5.77 item silently becomes ¥5.77 (~$0.81).
 -- 1. guard_listing_currency — BEFORE UPDATE OF currency on products and price_tiers: CURRENCY_LOCKED, unless the transaction-local
---    flag octopus.listing_currency_change = 'on' is set, which only listing_change_currency() does. A separate function on
+--    flag octopus.listing_currency_change = 'on' is set, which only listing_change_currency() does. A product with no stored
+--    price yet (min_price_cents null, e.g. a fresh autosaved draft) may still choose its currency. A separate function on
 --    purpose: guard_currency_immutable and the 11 financial tables it protects are untouched.
 -- 2. guard_tier_currency — a price tier must use its listing's currency (MIXED_CURRENCY). One currency per product.
 -- 3. listing_change_currency(product, to, mode, tiers, note) — the only way to change a listing's currency. Staff with
@@ -26,7 +27,9 @@ language plpgsql
 set search_path to 'public'
 as $function$
 begin
+  -- the risk is reinterpreting a STORED price; a listing with no price yet (a fresh draft) may still choose its currency
   if new.currency is distinct from old.currency
+     and (tg_table_name = 'price_tiers' or (to_jsonb(old) ->> 'min_price_cents') is not null)
      and coalesce(current_setting('octopus.listing_currency_change', true), '') <> 'on' then
     raise exception 'CURRENCY_LOCKED: A listing''s currency cannot be changed directly. Use the change-currency action, which converts or replaces the stored prices.';
   end if;

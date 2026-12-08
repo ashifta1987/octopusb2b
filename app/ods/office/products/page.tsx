@@ -5,7 +5,6 @@ import { Suspense } from 'react';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { portalProducts } from '@/components/backoffice/hidden-columns';
-import { getCurrencyContext, toPlatform } from '@/lib/currency';
 import { getDivisionScope } from '@/lib/divisions/scope';
 import { fetchAllRows } from '@/lib/supabase/paginate';
 import {
@@ -93,20 +92,20 @@ async function ModerationContent({ searchParams }: { searchParams: SP }) {
 
 async function loadDetail(sb: Awaited<ReturnType<typeof createClient>>, id: string): Promise<ProductDetail | null> {
   const { data: pr } = await portalProducts(sb)
-    .select('id, external_id, title, description, status, moderation_hold, moderation_hold_reason, hs_code_status, hs_code_source, hs_code_note, unit, moq, lead_time_days, incoterm, origin_country, hs_code, net_weight, colour_box_mm, octopus_dropship, ready_to_ship, seo_title, seo_description, image_url, updated_at, rejection_reason, suppliers!products_supplier_id_fkey(code, legal_name, country, verified, supplier_switches(listings_live)), categories(name), currency, price_tiers(min_qty, unit_price_cents, currency), product_specs(name, value, sort), product_media(url, sort, kind), product_tags(tags(name)), product_certificates(certificates(name, status))')
+    .select('id, external_id, title, description, status, moderation_hold, moderation_hold_reason, hs_code_status, hs_code_source, hs_code_note, unit, moq, lead_time_days, incoterm, origin_country, hs_code, net_weight, colour_box_mm, octopus_dropship, ready_to_ship, seo_title, seo_description, image_url, updated_at, rejection_reason, suppliers!products_supplier_id_fkey(code, legal_name, country, verified, supplier_switches(listings_live)), categories(name), currency, price_tiers(min_qty, unit_price_cents, currency, unit_price_usd_cents), product_specs(name, value, sort), product_media(url, sort, kind), product_tags(tags(name)), product_certificates(certificates(name, status))')
     .eq('id', id)
     .maybeSingle();
   if (!pr) return null;
   const p = pr as Record<string, unknown>;
-  const [{ data: im }, { data: blocker }, cx] = await Promise.all([
+  const [{ data: im }, { data: blocker }] = await Promise.all([
     sb.from('item_master').select('weight_g, box_l_cm, box_w_cm, box_h_cm, origin_country, has_battery, has_liquid, has_magnet, has_powder, is_fragile, hs_code, hs_verified, hs_verified_code, hs_verified_at, hs_verified_by').eq('sourcing_product_id', id).maybeSingle(),
     sb.rpc('product_publish_blocker', { p_product: id }),
-    getCurrencyContext(),
   ]);
   const sup = one(p.suppliers as { code: string; legal_name: string; country: string; verified: boolean; supplier_switches: { listings_live: boolean } | { listings_live: boolean }[] | null } | null);
-  const tiers = ((p.price_tiers ?? []) as { min_qty: number; unit_price_cents: number; currency: string }[]).sort((a, b) => a.min_qty - b.min_qty);
+  const tiers = ((p.price_tiers ?? []) as { min_qty: number; unit_price_cents: number; currency: string; unit_price_usd_cents: number | null }[]).sort((a, b) => a.min_qty - b.min_qty);
   const lowest = tiers[tiers.length - 1];
-  const lowestPlatform = lowest && lowest.currency !== cx.currency ? toPlatform(cx, lowest.unit_price_cents, lowest.currency) : null;
+  // stored in CNY → also show the storefront USD price (derived column, migration 347; no conversion here)
+  const lowestPlatform = lowest && lowest.currency !== 'USD' && lowest.unit_price_usd_cents != null ? Number(lowest.unit_price_usd_cents) : null;
   const media = ((p.product_media ?? []) as { url: string; sort: number; kind: string }[]).filter((m) => m.kind === 'image').sort((a, b) => a.sort - b.sort);
   return {
     id,
@@ -144,7 +143,7 @@ async function loadDetail(sb: Awaited<ReturnType<typeof createClient>>, id: stri
     supplier: sup ? { code: sup.code, legal_name: sup.legal_name, country: sup.country, verified: !!sup.verified } : null,
     category: one(p.categories as { name: string } | null)?.name ?? null,
     tiers,
-    lowestPlatform: lowestPlatform != null ? { minor: lowestPlatform, currency: cx.currency } : null,
+    lowestPlatform: lowestPlatform != null ? { minor: lowestPlatform, currency: 'USD' } : null,
     specs: ((p.product_specs ?? []) as { name: string; value: string; sort: number }[]).sort((a, b) => a.sort - b.sort).map((s) => ({ name: s.name, value: s.value })),
     media: media.map((m) => m.url),
     tags: ((p.product_tags ?? []) as { tags: { name: string } | { name: string }[] | null }[]).map((t) => one(t.tags)?.name).filter((x): x is string => !!x),

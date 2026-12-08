@@ -1,9 +1,10 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import { createPublicClient, createAdminClient } from '@/lib/supabase/server';
-import { getCurrencyContext, toPlatform, type CurrencyContext } from '@/lib/currency';
+import { getCurrencyContext } from '@/lib/currency';
 import { asCurrency, convertMinor, type Currency } from '@/lib/format';
 import { priceAt, type PoolTier } from '@/components/store/pools/shared';
+import { shapeCard, usdTiers, type RawCard, type UsdRawTier } from '@/components/store/card-shape';
 
 /**
  * Storefront data layer (SPEC P3). Every function is a `use cache` scope (Cache Components ISR equivalent,
@@ -14,23 +15,24 @@ import { priceAt, type PoolTier } from '@/components/store/pools/shared';
  * certificate fallback, verified factories) resolve it server-side with the admin client and return only product data
  * or factory labels.
  *
- * Currency (SPEC §15.1): price tiers / products keep the currency they were entered in. Every catalogue function
- * converts prices to the PLATFORM currency (getCurrencyContext + toPlatform) before returning, so `CardProduct.tiers`,
- * `min_price_cents` and `ServiceInfo.priceCents` are always in `currency` (= platform currency). All price-bearing
- * caches are tagged 'currency' so a switch (revalidateTag('currency','max')) refreshes them.
- * Price filters/sorting use the `products.min_price_platform` computed column (migration 065), which converts in SQL
- * with the same approved rate + rounding, so the bounds a buyer types in the platform currency match the cards.
+ * Currency (owner rule, 8 Dec 2026): customers always see USD. A listing may be stored in CNY, but catalogue functions
+ * read only the database's derived USD columns (products.min_price_usd_cents, price_tiers.unit_price_usd_cents —
+ * migration 347) and never select the stored currency or CNY amounts, so `CardProduct.tiers` and `min_price_cents` are
+ * USD (`currency: 'USD'`), with no conversion or rounding in TypeScript (components/store/card-shape.ts).
+ * `ServiceInfo.priceCents` is in `currency` (platform currency). All price-bearing caches are tagged 'currency' so a
+ * rate change or switch (revalidateTag('currency','max')) refreshes them.
+ * Price filters/sorting use the same `products.min_price_usd_cents` column, so the bounds a buyer types (USD) match the cards.
  */
 
 /** What a buyer may know about the factory: `factoryLabel(factory)` → "Verified factory · China (Guangdong)". */
 export type Factory = { verified: boolean; country: string | null; province: string | null };
-/** A price tier converted to the platform currency (`source_currency` = the currency the supplier entered). */
-export type Tier = { min_qty: number; unit_price_cents: number; source_currency?: Currency };
+/** A price tier in USD (price_tiers.unit_price_usd_cents). */
+export type Tier = { min_qty: number; unit_price_cents: number };
 export type TagRef = { name: string; slug: string; kind: string };
 export type CardProduct = {
   id: string; slug: string; title: string; unit: string; moq: number; min_price_cents: number | null; image_url: string | null;
-  /** Platform currency every price on this card is expressed in. `source_currency` = currency the listing was entered in. */
-  currency: Currency; source_currency: Currency;
+  /** Every price on this card is USD (derived columns); the stored listing currency is never exposed to buyers. */
+  currency: 'USD';
   category_id: string | null; octopus_dropship: boolean; ready_to_ship: boolean;
   tiers: Tier[]; tags: TagRef[]; factory: Factory | null;
   /** CH-1 shop cards: lead time in days (null = not known → "on request", never 0) and when it was listed (new arrivals). */
@@ -43,29 +45,12 @@ export type ProductDetail = CardProduct & {
   certificates: { id: string; name: string; issuer: string | null; status: string; expires_at: string | null }[];
 };
 
+/** USD columns only (migration 347): no stored currency, no CNY amount ever reaches a buyer's RSC payload. */
 const CARD_COLS =
-  'id, slug, title, unit, moq, min_price_cents, currency, image_url, category_id, octopus_dropship, ready_to_ship, lead_time_days, created_at, price_tiers(min_qty, unit_price_cents, currency), product_tags(tags(name, slug, kind))';
+  'id, slug, title, unit, moq, min_price_usd_cents, image_url, category_id, octopus_dropship, ready_to_ship, lead_time_days, created_at, price_tiers(min_qty, unit_price_usd_cents), product_tags(tags(name, slug, kind))';
 
+/** Pool tiers keep the stored amount: pools price at their own locked fx_rate_id (mirror of SQL pool_unit_price). */
 type RawTier = { min_qty: number; unit_price_cents: number; currency: string | null };
-type RawCard = Omit<CardProduct, 'tiers' | 'tags' | 'factory' | 'currency' | 'source_currency'> & {
-  currency: string | null; price_tiers: RawTier[] | null; product_tags: { tags: TagRef | TagRef[] | null }[] | null;
-};
-
-function shape(r: RawCard, fac: Map<string, Factory>, ctx: CurrencyContext): CardProduct {
-  const { price_tiers, product_tags, currency, ...rest } = r;
-  const source = asCurrency(currency);
-  return {
-    ...rest,
-    currency: ctx.currency,
-    source_currency: source,
-    min_price_cents: toPlatform(ctx, rest.min_price_cents, source),
-    tiers: [...(price_tiers ?? [])]
-      .map((t) => ({ min_qty: t.min_qty, unit_price_cents: toPlatform(ctx, t.unit_price_cents, t.currency ?? source) ?? 0, source_currency: asCurrency(t.currency ?? source) }))
-      .sort((a, b) => a.min_qty - b.min_qty),
-    tags: (product_tags ?? []).flatMap((t) => (Array.isArray(t.tags) ? t.tags : t.tags ? [t.tags] : [])),
-    factory: fac.get(r.id) ?? null,
-  };
-}
 
 /** Factory label data by PRODUCT id, from the public `product_factory` view (no supplier id / code). */
 async function factoryMap(productIds: string[]) {
@@ -78,8 +63,8 @@ async function factoryMap(productIds: string[]) {
 }
 
 async function toCards(rows: RawCard[]) {
-  const [fac, ctx] = await Promise.all([factoryMap(rows.map((r) => r.id)), getCurrencyContext()]);
-  return rows.map((r) => shape(r, fac, ctx));
+  const fac = await factoryMap(rows.map((r) => r.id));
+  return rows.map((r) => shapeCard(r, fac.get(r.id) ?? null));
 }
 
 /** Product ids split by whether their factory is verified (public view; paged — PostgREST caps responses at 1000). */
@@ -172,9 +157,9 @@ export async function listProducts(f: ListFilters): Promise<{ items: CardProduct
   let query = sb.from('products').select(CARD_COLS, { count: 'exact' }).eq('status', 'live').is('archived_at', null);
 
   if (f.categoryIds?.length) query = query.in('category_id', f.categoryIds);
-  // Bounds are in the platform currency → compare against the SQL-converted computed column (migration 065).
-  if (f.minCents != null) query = query.gte('min_price_platform', f.minCents);
-  if (f.maxCents != null) query = query.lte('min_price_platform', f.maxCents);
+  // Bounds are in USD (what buyers see) → compare against the derived USD column (migration 347).
+  if (f.minCents != null) query = query.gte('min_price_usd_cents', f.minCents);
+  if (f.maxCents != null) query = query.lte('min_price_usd_cents', f.maxCents);
   if (f.moqMax != null) query = query.lte('moq', f.moqMax);
   if (f.dropship) query = query.eq('octopus_dropship', true);
   if (f.ready) query = query.eq('ready_to_ship', true);
@@ -208,8 +193,8 @@ export async function listProducts(f: ListFilters): Promise<{ items: CardProduct
   }
 
   switch (f.sort) {
-    case 'price_asc': query = query.order('min_price_platform', { ascending: true, nullsFirst: false }); break;
-    case 'price_desc': query = query.order('min_price_platform', { ascending: false, nullsFirst: false }); break;
+    case 'price_asc': query = query.order('min_price_usd_cents', { ascending: true, nullsFirst: false }); break;
+    case 'price_desc': query = query.order('min_price_usd_cents', { ascending: false, nullsFirst: false }); break;
     case 'moq_asc': query = query.order('moq', { ascending: true }); break;
     case 'lead_asc': query = query.order('lead_time_days', { ascending: true, nullsFirst: false }); break;
     case 'newest': query = query.order('created_at', { ascending: false }); break;
@@ -636,22 +621,20 @@ export async function getGroupBuyTerms(): Promise<{ id: string; version: string;
   return { id: data.id as string, version: data.version as string, published_at: data.published_at as string | null, sections: [...sections].sort((a, b) => a.no - b.no) };
 }
 
-/** Product facts + price tiers for the start-a-pool form (tiers converted to the platform currency = the new pool's currency). */
+/** Product facts + price tiers for the start-a-pool form (tiers in USD from price_tiers.unit_price_usd_cents). */
 export async function getPoolStartProduct(id: string): Promise<(PoolProduct & { currency: Currency; tiers: PoolTier[]; pool_minimum_pledge: number | null; factory: Factory | null }) | null> {
   'use cache';
   cacheLife({ revalidate: 300 });
   cacheTag('products', 'currency');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { data } = await createPublicClient().from('products')
-    .select('id, slug, title, unit, moq, image_url, category_id, hs_code, currency, pool_minimum_pledge, price_tiers(min_qty, unit_price_cents, currency)')
+    .select('id, slug, title, unit, moq, image_url, category_id, hs_code, pool_minimum_pledge, price_tiers(min_qty, unit_price_usd_cents)')
     .eq('id', id).eq('status', 'live').is('archived_at', null).maybeSingle();
   if (!data) return null;
-  const [ctx, fac] = await Promise.all([getCurrencyContext(), factoryMap([data.id as string])]);
-  const tiers = ((data.price_tiers ?? []) as RawTier[])
-    .map((t) => ({ min_qty: t.min_qty, unit_price_minor: toPlatform(ctx, Number(t.unit_price_cents), t.currency ?? data.currency) ?? 0 }))
-    .sort((a, b) => a.min_qty - b.min_qty);
+  const fac = await factoryMap([data.id as string]);
+  const tiers = usdTiers((data.price_tiers ?? []) as UsdRawTier[]).map((t) => ({ min_qty: t.min_qty, unit_price_minor: t.unit_price_cents }));
   return {
     id: data.id, slug: data.slug, title: data.title, unit: data.unit, moq: data.moq, image_url: data.image_url, category_id: data.category_id, hs_code: data.hs_code,
-    currency: ctx.currency, tiers, pool_minimum_pledge: data.pool_minimum_pledge as number | null, factory: fac.get(data.id as string) ?? null,
+    currency: 'USD', tiers, pool_minimum_pledge: data.pool_minimum_pledge as number | null, factory: fac.get(data.id as string) ?? null,
   };
 }

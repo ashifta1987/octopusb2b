@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { publicProduct } from '@/lib/api/data';
-import { amt, amt0, convert, currencySettings, findBareAmounts, price, type FxContext } from '@/lib/api/money';
+import { amt, amt0, convert, currencySettings, findBareAmounts, price, usdPrice, type FxContext } from '@/lib/api/money';
 import { publicDocument, publicOrder, publicQuote, publicRfq, publicServiceRequest } from '@/lib/api/trade';
 import { Amount, CurrencySettings, Price, WEBHOOK_EVENTS, WebhookEndpointCreate } from '@/lib/contracts';
 import { buildOpenApi } from '@/lib/api/openapi';
@@ -30,10 +30,19 @@ describe('API money shape { amount_minor, currency } (SPEC §15.1)', () => {
     expect(price(1000, 'USD', usdFx)).toEqual({ amount_minor: 1000, currency: 'USD', converted: { amount_minor: 1000, currency: 'USD', fx_rate_id: null } });
     expect(price(1000, 'USD', cnyFx)!.converted).toEqual({ amount_minor: 7100, currency: 'CNY', fx_rate_id: 'fx1' });
     expect(Price.safeParse(price(650, 'CNY', usdFx)).success).toBe(true);
-    const p = publicProduct({ id: 'p', slug: 's', title: 't', unit: 'pcs', moq: 1, min_price_cents: 650, currency: 'CNY', ready_to_ship: true, octopus_dropship: false }, usdFx);
-    expect(p.currency).toBe('CNY');
-    expect(p.from_price).toMatchObject({ amount_minor: 650, currency: 'CNY', converted: { currency: 'USD' } });
+    expect(findBareAmounts(price(650, 'CNY', usdFx))).toEqual([]);
+  });
+
+  it('public catalogue products are USD only: from_price is the derived USD column, a stored CNY amount never leaks', () => {
+    // CNY-stored listing (owner rule, 8 Dec 2026): ¥6.50 stored, US$0.92 derived by the database (migration 347)
+    const p = publicProduct({ id: 'p', slug: 's', title: 't', unit: 'pcs', moq: 1, min_price_cents: 650, currency: 'CNY', min_price_usd_cents: 92, ready_to_ship: true, octopus_dropship: false });
+    expect(p.currency).toBe('USD');
+    expect(p.from_price).toEqual({ amount_minor: 92, currency: 'USD', converted: { amount_minor: 92, currency: 'USD', fx_rate_id: null } });
+    expect(JSON.stringify(p)).not.toMatch(/CNY|650/);
+    expect(Price.safeParse(p.from_price).success).toBe(true);
     expect(findBareAmounts(p)).toEqual([]);
+    expect(usdPrice(null)).toBeNull();
+    expect(publicProduct({ id: 'p', slug: 's', title: 't', unit: 'pcs', moq: 1, min_price_usd_cents: null }).from_price).toBeNull();
   });
 
   it('documents keep their locked currency', () => {

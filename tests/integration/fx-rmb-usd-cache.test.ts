@@ -28,7 +28,7 @@ beforeAll(async () => {
   await c.query("update fx_rates set rate = 7.10 where id = $1", [rate0.id]); // pin 7.10 for the spec's example (rolled back)
   await c.query("select fx_recompute_usd_cache('test')");
   if (p.currency === 'CNY') await c.query(`select listing_change_currency($1, 'USD', 'reconvert')`, [p.id]);
-  const after = await one(`select listing_change_currency($1, 'CNY', 'replace', '[{"min_qty":1,"unit_price_cents":4800}]'::jsonb, 'test') a`, [p.id]);
+  await one(`select listing_change_currency($1, 'CNY', 'replace', '[{"min_qty":1,"unit_price_cents":4800}]'::jsonb, 'test') a`, [p.id]);
   const row = await one('select currency, min_price_cents, min_price_usd_cents, min_price_platform(p) plat from products p where id = $1', [p.id]);
   ok('CNY 48.00 at 7.10 stores 4800 CNY and caches 676 USD', row.currency === 'CNY' && Number(row.min_price_cents) === 4800 && Number(row.min_price_usd_cents) === 676, JSON.stringify(row));
   ok('buyer price (min_price_platform) = US$ 6.76', Number(row.plat) === 676);
@@ -42,7 +42,7 @@ beforeAll(async () => {
   const pis = await one("select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) h from proforma_invoices x");
 
   // rate change to 6.90 through the recompute path (set_fx_rate itself needs an admin session; its guards are tested below)
-  const r2 = await one("insert into fx_rates(rate, source, note, effective_from) values (6.90, 'manual', 'test', now() - interval '1 minute') returning id");
+  await one("insert into fx_rates(rate, source, note, effective_from) values (6.90, 'manual', 'test', now() - interval '1 minute') returning id");
   const job = await one("select fx_recompute_usd_cache('set_fx_rate') j");
   const row2 = await one('select min_price_usd_cents, min_price_platform(p) plat from products p where id = $1', [p.id]);
   ok('rate 6.90 → cache 696 and buyer price 696', Number(row2.min_price_usd_cents) === 696 && Number(row2.plat) === 696, JSON.stringify(row2) + ' recompute ' + JSON.stringify(job.j));
@@ -61,6 +61,10 @@ beforeAll(async () => {
   const usdBad = await one("select count(*) n from products where currency = 'USD' and min_price_usd_cents is distinct from min_price_cents");
   ok('every USD product: cached = stored amount', Number(usdBad.n) === 0);
 
+  // buyers (anon / signed-in) can read the derived USD columns the catalogue selects
+  const priv = await one("select has_column_privilege('anon', 'public.products', 'min_price_usd_cents', 'select') a, has_column_privilege('authenticated', 'public.products', 'min_price_usd_cents', 'select') u, has_column_privilege('anon', 'public.price_tiers', 'unit_price_usd_cents', 'select') t");
+  ok('anon and authenticated can SELECT the derived USD columns', priv.a && priv.u && priv.t, JSON.stringify(priv));
+
   // the cached columns cannot be set by a client
   await c.query('update products set min_price_usd_cents = 1 where id = $1', [p.id]);
   ok('a write to min_price_usd_cents is overwritten by the trigger', Number((await one('select min_price_usd_cents v from products where id = $1', [p.id])).v) === 696);
@@ -75,6 +79,12 @@ beforeAll(async () => {
   const spp = await one("select p.id from products p where p.sell_price_mode = 'markup' and exists (select 1 from supplier_product_prices s where s.product_id = p.id and not s.is_superseded) limit 1");
   if (spp) await expectError('replace on a listing priced from supplier costs → MARKUP_MODE', `select listing_change_currency($1, 'CNY', 'replace', '[{"min_qty":1,"unit_price_cents":100}]'::jsonb)`, [spp.id], /^MARKUP_MODE/);
   await expectError('reconvert USD → CNY is refused (never store a USD listing as CNY)', "select listing_change_currency($1, 'CNY', 'reconvert')", [usdP.id], /^CONVERSION_NOT_ALLOWED/);
+
+  // a fresh draft with no stored price may still choose its currency
+  await c.query('savepoint fresh');
+  const fresh = await one("select id from products where min_price_cents is null limit 1");
+  if (fresh) { await c.query("update products set currency = case when currency = 'USD' then 'CNY' else 'USD' end where id = $1", [fresh.id]); ok('a listing with no stored price may still change currency', true); }
+  await c.query('rollback to savepoint fresh');
 
   // no manual rate → readable error
   await c.query('savepoint norate');
@@ -108,6 +118,19 @@ beforeAll(async () => {
   } catch (e) { ok('set_fx_rate (admin + fresh 2FA) recomputes the cache in the same transaction', false, (e as Error).message); }
   await c.query('rollback to savepoint sf');
 
+  // impact preview (admin) agrees with what the recompute stores
+  await c.query('savepoint pv');
+  await c.query(`select set_config('request.jwt.claims', $1, true), set_config('role', 'authenticated', true)`,
+    [JSON.stringify({ sub: admin.id, role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) }] })]);
+  const pv = await one('select fx_rate_change_preview(6.5) j');
+  await c.query("select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true)");
+  const mine = pv.j.top.find((x: { id: string }) => x.id === p.id);
+  ok('rate-change preview: counts and new USD = convert_amount arithmetic', pv.j.products >= 1 && mine && Number(mine.new_usd_cents) === Math.round(4800 / 6.5), JSON.stringify({ products: pv.j.products, tiers: pv.j.price_tiers, mine }));
+  await c.query('rollback to savepoint pv');
+  await asUser(customer.id);
+  await expectError('rate-change preview refused for a non-admin', 'select fx_rate_change_preview(6.5)', [], /FORBIDDEN/);
+  await c.query("select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true)");
+
   // scheduled rate picked up by the minute job
   await c.query("insert into fx_rates(rate, source, note, effective_from) values (7.25, 'manual', 'test scheduled', now())");
   await c.query('select job_fx_usd_cache()');
@@ -135,7 +158,7 @@ afterAll(async () => {
 
 describe('RMB entry → USD cache (staging, rolled back)', () => {
   it('runs every acceptance check', () => {
-    expect(results.length).toBeGreaterThanOrEqual(29);
+    expect(results.length).toBeGreaterThanOrEqual(32);
   });
   it.each([...Array(40).keys()])('check %i', (i) => {
     const r = results[i];

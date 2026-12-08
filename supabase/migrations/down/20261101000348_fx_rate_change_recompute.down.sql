@@ -3,6 +3,7 @@ do $$ begin
   if to_regnamespace('cron') is not null and exists (select 1 from cron.job where jobname = 'octopus-fx-usd-cache') then perform cron.unschedule('octopus-fx-usd-cache'); end if;
 end $$;
 drop function if exists public.job_fx_usd_cache();
+drop function if exists public.fx_rate_change_preview(numeric, int);
 drop function if exists public.fx_recompute_usd_cache(text);
 CREATE OR REPLACE FUNCTION public.set_fx_rate(p_rate numeric, p_note text DEFAULT NULL::text, p_effective_from timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS uuid

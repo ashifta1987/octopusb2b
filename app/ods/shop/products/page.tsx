@@ -4,7 +4,6 @@ import { getShopActor, loadCategories, loadProductList, currencyLabel } from './
 import { parseProductParams, type SearchParamsRecord } from './_lib/filters';
 import type { ProductListVM } from './_lib/types';
 import { ProductsView } from './_components/products-view';
-import { getCurrencyContext } from '@/lib/currency';
 
 export const metadata: Metadata = { title: 'Products', alternates: { canonical: '/products' }, robots: { index: false, follow: false } };
 
@@ -24,7 +23,7 @@ export default function ShopProductsPage({ searchParams }: { searchParams: Promi
 
 async function Content({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   const state = parseProductParams(await searchParams);
-  const [actor, cats, ctx] = await Promise.all([getShopActor(), loadCategories(), getCurrencyContext()]);
+  const [actor, cats] = await Promise.all([getShopActor(), loadCategories()]);
   let list: ProductListVM | null = null;
   try {
     list = await loadProductList(state, cats.all);
@@ -32,6 +31,6 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParamsRec
     list = null;
   }
   return (
-    <ProductsView state={state} categories={cats.options} chips={cats.chips} status={list ? 'ready' : 'error'} list={list} currency={currencyLabel(ctx.currency)} actor={actor} />
+    <ProductsView state={state} categories={cats.options} chips={cats.chips} status={list ? 'ready' : 'error'} list={list} currency={currencyLabel('USD')} actor={actor} />
   );
 }

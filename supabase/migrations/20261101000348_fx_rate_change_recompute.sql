@@ -10,6 +10,9 @@
 -- 3. job_fx_usd_cache — a future-dated rate becomes current when the clock passes effective_from, with no transaction to hang
 --    the recompute on. pg_cron runs this every minute: when current_fx_rate_id() differs from the marker it recomputes.
 --    Costs one indexed lookup per minute when nothing changed.
+-- 4. fx_rate_change_preview(rate) — read-only impact for Admin › Currency before a rate is confirmed: CNY product and tier
+--    counts, and old vs new USD for the highest-value CNY listings, with the same arithmetic as convert_amount (round_minor of
+--    amount / rate), so the preview matches what the recompute will store. Admin only.
 
 create or replace function public.fx_recompute_usd_cache(p_reason text default 'manual')
 returns jsonb
@@ -90,3 +93,31 @@ begin
     perform cron.schedule('octopus-fx-usd-cache', '* * * * *', 'select public.job_fx_usd_cache()');
   end if;
 end $$;
+
+create or replace function public.fx_rate_change_preview(p_rate numeric, p_limit int default 10)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $function$
+declare v_limit int := least(greatest(coalesce(p_limit, 10), 1), 50);
+begin
+  if not is_admin() then raise exception 'FORBIDDEN'; end if;
+  if p_rate is null or p_rate <= 0 then raise exception 'INVALID_RATE'; end if;
+  return jsonb_build_object(
+    'rate', p_rate,
+    'products', (select count(*) from products where currency = 'CNY'),
+    'price_tiers', (select count(*) from price_tiers where currency = 'CNY'),
+    'top', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', p.id, 'title', p.title, 'min_price_cents', p.min_price_cents,
+        'old_usd_cents', p.min_price_usd_cents,
+        'new_usd_cents', round_minor(p.min_price_cents::numeric / p_rate, 'USD'))   -- = convert_amount CNY→USD arithmetic
+        order by p.min_price_cents desc, p.id)
+      from (select id, title, min_price_cents, min_price_usd_cents from products
+             where currency = 'CNY' and min_price_cents is not null
+             order by min_price_cents desc, id limit v_limit) p), '[]'::jsonb));
+end $function$;
+
+revoke all on function public.fx_rate_change_preview(numeric, int) from public, anon;
+grant execute on function public.fx_rate_change_preview(numeric, int) to authenticated, service_role;

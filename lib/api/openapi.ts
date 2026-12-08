@@ -129,7 +129,7 @@ const currency = { type: 'string', enum: [...CURRENCY_CODES], description: 'Curr
 
 const MONEY_SCHEMAS: Record<string, unknown> = {
   Amount: { ...schema(Amount), description: 'Every amount in the API: integer minor units + ISO 4217 currency (USD or CNY).' },
-  Price: { ...schema(Price), description: 'A catalogue price in the currency it was entered in, plus `converted` into the platform currency at the approved rate.' },
+  Price: { ...schema(Price), description: 'A catalogue price. Public catalogue prices are always USD (`converted` repeats the same USD amount).' },
   CurrencySettings: schema(CurrencySettings),
 };
 
@@ -146,7 +146,7 @@ const SCHEMAS: Record<string, unknown> = {
   Product: obj(
     {
       id: str, slug: str, title: str, description: nullable(str), category_id: nullable(str), unit: str, moq: int, lead_time_days: nullable(int), incoterm: nullable(str),
-      origin_country: nullable(str), hs_code: nullable(str), image_url: nullable(str), from_price: nullable(ref('Price')), currency: { ...currency, description: 'Currency the supplier entered the prices in' },
+      origin_country: nullable(str), hs_code: nullable(str), image_url: nullable(str), from_price: nullable(ref('Price')), currency: { ...currency, description: 'Always USD: catalogue prices are published in US dollars' },
       ready_to_ship: bool, octopus_dropship: bool, factory: nullable(ref('Factory')), supplier: supplierAlias(),
     },
     ['id', 'slug', 'title', 'unit', 'moq', 'from_price', 'currency'],
@@ -356,7 +356,7 @@ function tokenPath(baseUrl: string) {
   };
 }
 
-const MONEY_DOC = '* **Money:** every amount is `{ "amount_minor": 19000, "currency": "USD" }` (minor units = cents / fen). Quotes, orders, invoices and service requests keep the currency they were created in; catalogue prices keep the supplier\'s currency and add a `converted` amount in the platform currency. `GET /settings/currency` returns the platform currency (USD or CNY) and the approved rate; the `settings.currency_changed` webhook announces a switch.';
+const MONEY_DOC = '* **Money:** every amount is `{ "amount_minor": 19000, "currency": "USD" }` (minor units = cents / fen). Quotes, orders, invoices and service requests keep the currency they were created in; catalogue prices are always published in USD (`currency` and `converted` are both USD), whatever currency the listing was entered in. `GET /settings/currency` returns the platform currency (USD or CNY) and the approved rate; the `settings.currency_changed` webhook announces a switch.';
 
 export function buildOpenApi(baseUrl: string) {
   const paths = buildPaths(OPERATIONS);

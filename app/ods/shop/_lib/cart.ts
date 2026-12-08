@@ -5,7 +5,6 @@ import { createClient, createPublicClient } from '@/lib/supabase/server';
 import { getShopViewer } from '@/lib/shop/data';
 import { shopCan, ROLE_REASON } from '@/lib/shop/shared';
 import { countryName } from '@/lib/factory-label';
-import { getCurrencyContext, toPlatform } from '@/lib/currency';
 import { nowIso } from '@/lib/core/account';
 import { priceForQuantity } from '../products/_lib/price';
 import {
@@ -29,7 +28,7 @@ import { CUSTOMISATION_OPTIONS, type BuyKind, type BuyLine, type CartImage, type
  * Data read (customer-safe only, Part 1 rule 7): shop_cart_lines() (ids, titles, slug, image, pool code, prices, limits),
  * shop_carts (ship_to_country, ship_to_city), quote_list_items (id, product_id, quantity, target_price_minor, customisation,
  * saved_for_later), products (id, slug, title, unit, moq, image_url, status, archived_at), price_tiers (min_qty,
- * unit_price_cents, currency — next-tier note), pools (code, product_id — open pools). No duty estimate (duty module
+ * unit_price_usd_cents — next-tier note; USD from the database, never the stored CNY amount), pools (code, product_id — open pools). No duty estimate (duty module
  * removed, migration 308).
  * Never supplier / factory names or codes, model numbers, cost or margin.
  */
@@ -112,21 +111,22 @@ export async function buildCart(recheck = false): Promise<CartView> {
   const productIds = [...new Set([...quote.rows.map((q) => q.product_id), ...lineRows.filter((l) => l.product_id).map((l) => l.product_id as string)])];
   const stockIds = [...new Set(lineRows.filter((l) => l.kind === 'stock' && l.product_id).map((l) => l.product_id as string))];
   const now = nowIso();
-  const [prodRes, poolRes, tierRes, ctx] = await Promise.all([
+  const [prodRes, poolRes, tierRes] = await Promise.all([
     productIds.length ? sb.from('products').select('id, slug, title, unit, moq, image_url, status, archived_at').in('id', productIds) : Promise.resolve({ data: [], error: null }),
     quote.rows.length
       ? createPublicClient().from('pools').select('code, product_id, deadline_at').in('product_id', [...new Set(quote.rows.map((q) => q.product_id))]).eq('status', 'open').gt('deadline_at', now).order('deadline_at')
       : Promise.resolve({ data: [], error: null }),
-    stockIds.length ? sb.from('price_tiers').select('product_id, min_qty, unit_price_cents, currency').in('product_id', stockIds) : Promise.resolve({ data: [], error: null }),
-    getCurrencyContext(),
+    stockIds.length ? sb.from('price_tiers').select('product_id, min_qty, unit_price_usd_cents').in('product_id', stockIds) : Promise.resolve({ data: [], error: null }),
   ]);
   const products = new Map(((prodRes.data ?? []) as ProductRow[]).map((p) => [p.id, p]));
   const poolBy = new Map<string, string>();
   for (const p of (poolRes.data ?? []) as { code: string; product_id: string }[]) if (!poolBy.has(p.product_id)) poolBy.set(p.product_id, p.code);
   const tiersBy = new Map<string, { minQty: number; unitCents: number }[]>();
-  for (const t of (tierRes.data ?? []) as { product_id: string; min_qty: number; unit_price_cents: number; currency: string | null }[]) {
+  // next-tier note: USD tier prices from price_tiers.unit_price_usd_cents (the value shop_cart_tier_price converts to)
+  for (const t of (tierRes.data ?? []) as { product_id: string; min_qty: number; unit_price_usd_cents: number | string | null }[]) {
+    if (t.unit_price_usd_cents == null) continue;
     const list = tiersBy.get(t.product_id) ?? [];
-    list.push({ minQty: Number(t.min_qty), unitCents: toPlatform(ctx, Number(t.unit_price_cents), t.currency) ?? 0 });
+    list.push({ minQty: Number(t.min_qty), unitCents: Number(t.unit_price_usd_cents) });
     tiersBy.set(t.product_id, list);
   }
 
@@ -140,7 +140,7 @@ export async function buildCart(recheck = false): Promise<CartView> {
     let note: string | null = null;
     if (kind === 'sample') note = 'One sample fee per request, whatever the number of pieces.';
     if (kind === 'pool' && deposit != null) note = `Deposit ${fmtMinor(deposit, r.currency)} held until the pool fills. The balance is due only if it fills.`;
-    if (kind === 'stock' && r.product_id) {
+    if (kind === 'stock' && r.product_id && String(r.currency ?? '').trim().toUpperCase() === 'USD') {
       const pr = priceForQuantity(tiersBy.get(r.product_id) ?? [], r.qty, r.min_qty ?? 1);
       if (pr.status === 'ok' && pr.next && (r.max_qty == null || pr.next.tier.minQty <= r.max_qty)) {
         note = `Order ${pr.next.unitsToGo.toLocaleString('en-US')} more for ${fmtMinor(pr.next.tier.unitCents, r.currency)} each.`;

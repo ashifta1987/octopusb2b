@@ -7,7 +7,7 @@
 --   price_tiers.unit_price_usd_cents = convert_amount(unit_price_cents, currency, 'USD', current_fx_rate_id())
 -- A USD row copies the amount through unchanged. Rounding is convert_amount → round_minor (no rounding anywhere else).
 -- The trigger overwrites whatever a caller sends, on every insert and update, so the columns cannot be set by any client
--- (both tables carry table-level UPDATE grants, under which a column-level revoke has no effect; the trigger is the guarantee).
+-- (a column-level revoke would not hold against the existing table-level write grants; the trigger is the guarantee).
 -- A CNY write with no manual rate fails with a readable FX_RATE_MISSING instead of a bare error.
 -- Rate changes recompute these columns in 348. Additive: two nullable columns, one trigger function, a settings marker.
 
@@ -59,6 +59,10 @@ create trigger trg_products_usd_cache before insert or update on public.products
 drop trigger if exists trg_price_tiers_usd_cache on public.price_tiers;
 create trigger trg_price_tiers_usd_cache before insert or update on public.price_tiers
   for each row execute function public.fx_fill_usd_cache();
+
+-- products is read through column-level SELECT grants (migration 195 hides some columns), so the new derived column must be
+-- granted explicitly: it is what every buyer-facing catalogue read now selects. Read only; writes are overwritten by the trigger.
+grant select (min_price_usd_cents) on public.products to anon, authenticated;
 
 revoke all on function public.fx_fill_usd_cache() from public, anon, authenticated;
 revoke all on function public.fx_usd_cache_value(bigint, text) from public, anon;

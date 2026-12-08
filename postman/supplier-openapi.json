@@ -3,7 +3,7 @@
   "info": {
     "title": "Octopus B2B Supplier API",
     "version": "1.0.0-beta",
-    "description": "Bulk product sync, stock and price updates and quoting from your own ERP. Writes still pass moderation and the supplier switches.\n\n* **Status:** returns `403 SUPPLIER_PORTAL_DISABLED` until the supplier portal opens; endpoints then roll out (`501` until available).\n* **Auth:** same OAuth 2 client credentials as the public API (`POST /api/v1/oauth/token`) with supplier scopes.\n* **Money:** every amount is `{ \"amount_minor\": 19000, \"currency\": \"USD\" }` (minor units = cents / fen). Prices may be entered in USD or CNY (1688 suppliers often quote CNY). Quotes, orders, invoices and service requests keep the currency they were created in; catalogue prices keep the supplier's currency and add a `converted` amount in the platform currency. `GET /settings/currency` returns the platform currency (USD or CNY) and the approved rate; the `settings.currency_changed` webhook announces a switch.",
+    "description": "Bulk product sync, stock and price updates and quoting from your own ERP. Writes still pass moderation and the supplier switches.\n\n* **Status:** returns `403 SUPPLIER_PORTAL_DISABLED` until the supplier portal opens; endpoints then roll out (`501` until available).\n* **Auth:** same OAuth 2 client credentials as the public API (`POST /api/v1/oauth/token`) with supplier scopes.\n* **Money:** every amount is `{ \"amount_minor\": 19000, \"currency\": \"USD\" }` (minor units = cents / fen). Prices may be entered in USD or CNY (1688 suppliers often quote CNY). Quotes, orders, invoices and service requests keep the currency they were created in; catalogue prices are always published in USD (`currency` and `converted` are both USD), whatever currency the listing was entered in. `GET /settings/currency` returns the platform currency (USD or CNY) and the approved rate; the `settings.currency_changed` webhook announces a switch.",
     "contact": {
       "name": "Octopus B2B",
       "email": "support@octopusb2b.com",
@@ -1263,7 +1263,7 @@
           "currency",
           "converted"
         ],
-        "description": "A catalogue price in the currency it was entered in, plus `converted` into the platform currency at the approved rate."
+        "description": "A catalogue price. Public catalogue prices are always USD (`converted` repeats the same USD amount)."
       },
       "CurrencySettings": {
         "type": "object",
