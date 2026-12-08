@@ -9,7 +9,6 @@ import { Card, PageHeader, StatusBadge, EmptyState, Money, Notice } from '@/comp
 import { ReasonButton, RunButton } from '@/components/backoffice/action-form';
 import { one } from '@/components/backoffice/server-utils';
 import { fmtDate, money } from '@/lib/format';
-import { getCurrencyContext, toPlatform } from '@/lib/currency';
 import { getDivisionScope } from '@/lib/divisions/scope';
 import { fetchAllRows } from '@/lib/supabase/paginate';
 import {
@@ -59,7 +58,7 @@ async function ModerationContent({ searchParams }: { searchParams: Promise<{ p?:
   const queueError = rowsRes.error?.message ?? countsRes.error;
   const sel = selId ?? queue?.[0]?.id;
   const { data: p } = sel ? await portalProducts(sb)
-    .select('id, external_id, title, description, status, moderation_hold, moderation_hold_reason, hs_code_status, hs_code_source, hs_code_note, unit, moq, lead_time_days, incoterm, origin_country, hs_code, net_weight, colour_box_mm, octopus_dropship, ready_to_ship, seo_title, seo_description, image_url, updated_at, rejection_reason, suppliers!products_supplier_id_fkey(code, legal_name, country, verified, supplier_switches(listings_live)), categories(name), currency, price_tiers(min_qty, unit_price_cents, currency), product_specs(name, value, sort), product_media(url, sort, kind), product_tags(tags(name)), product_certificates(certificates(name, status))')
+    .select('id, external_id, title, description, status, moderation_hold, moderation_hold_reason, hs_code_status, hs_code_source, hs_code_note, unit, moq, lead_time_days, incoterm, origin_country, hs_code, net_weight, colour_box_mm, octopus_dropship, ready_to_ship, seo_title, seo_description, image_url, updated_at, rejection_reason, suppliers!products_supplier_id_fkey(code, legal_name, country, verified, supplier_switches(listings_live)), categories(name), currency, price_tiers(min_qty, unit_price_cents, currency, unit_price_usd_cents), product_specs(name, value, sort), product_media(url, sort, kind), product_tags(tags(name)), product_certificates(certificates(name, status))')
     .eq('id', sel).maybeSingle() : { data: null };
   const { data: im } = p ? await sb
     .from('item_master')
@@ -69,10 +68,10 @@ async function ModerationContent({ searchParams }: { searchParams: Promise<{ p?:
   const sup = p ? one(p.suppliers as unknown as { code: string; legal_name: string; country: string; verified: boolean; supplier_switches: { listings_live: boolean } | { listings_live: boolean }[] | null } | null) : null;
   const { data: blocker } = p ? await sb.rpc('product_publish_blocker', { p_product: p.id }) : { data: null };
   const listingsOff = sup ? one(sup.supplier_switches)?.listings_live === false : false;
-  const tiers = ((p?.price_tiers ?? []) as { min_qty: number; unit_price_cents: number; currency: string }[]).sort((a, b) => a.min_qty - b.min_qty);
-  const cx = await getCurrencyContext();
+  const tiers = ((p?.price_tiers ?? []) as { min_qty: number; unit_price_cents: number; currency: string; unit_price_usd_cents: number | null }[]).sort((a, b) => a.min_qty - b.min_qty);
   const lowest = tiers[tiers.length - 1];
-  const lowestPlatform = lowest && lowest.currency !== cx.currency ? toPlatform(cx, lowest.unit_price_cents, lowest.currency) : null;
+  // stored in CNY → also show the storefront USD price (derived column, migration 347; no conversion here)
+  const lowestPlatform = lowest && lowest.currency !== 'USD' && lowest.unit_price_usd_cents != null ? Number(lowest.unit_price_usd_cents) : null;
   const media = ((p?.product_media ?? []) as { url: string; sort: number; kind: string }[]).filter((m) => m.kind === 'image').sort((a, b) => a.sort - b.sort);
   const issues = p ? [
     !p.description || p.description.length < 80 ? 'Description is short (under 80 characters)' : null,
@@ -210,7 +209,7 @@ async function ModerationContent({ searchParams }: { searchParams: Promise<{ p?:
               <div className="text-xs text-muted">Search preview</div>
               <div className="text-coral-text font-semibold">{p.seo_title || p.title}</div>
               <div className="text-muted">{p.seo_description || '—'}</div>
-              {tiers[0] && <div className="text-xs text-muted mt-1">From {money(lowest.unit_price_cents, lowest.currency)} / {p.unit}{lowestPlatform != null ? ` · storefront ≈ ${money(lowestPlatform, cx.currency)} (converted)` : ''}</div>}
+              {tiers[0] && <div className="text-xs text-muted mt-1">From {money(lowest.unit_price_cents, lowest.currency)} / {p.unit}{lowestPlatform != null ? ` · storefront ${money(lowestPlatform, 'USD')} (USD)` : ''}</div>}
             </div>
             {(acts?.startReview || acts?.reject || acts?.approve) && (
               <div className="border-t border-line mt-6 pt-5 flex flex-wrap gap-3 justify-end">

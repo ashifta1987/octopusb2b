@@ -41,14 +41,15 @@ export async function getHomeLiveData(): Promise<HomeLiveData> {
     admin
       ? admin.from('suppliers').select('id', { count: 'exact', head: true }).eq('verified', true).is('archived_at', null).or('identity_status.is.null,identity_status.eq.ok')
       : none,
-    pub.from('price_tiers').select('product_id, min_qty, unit_price_cents').limit(5000),
+    pub.from('price_tiers').select('product_id, min_qty, unit_price_usd_cents').limit(5000),
   ]);
 
-  // best saving: (base tier − best tier) / base tier, per product
+  // best saving: (base tier − best tier) / base tier, per product — on the derived USD tier prices (migration 347)
   const byProduct = new Map<string, { min_qty: number; unit_price_cents: number }[]>();
   for (const t of tiers.data ?? []) {
+    if (t.unit_price_usd_cents == null) continue;
     const arr = byProduct.get(t.product_id as string) ?? [];
-    arr.push({ min_qty: Number(t.min_qty), unit_price_cents: Number(t.unit_price_cents) });
+    arr.push({ min_qty: Number(t.min_qty), unit_price_cents: Number(t.unit_price_usd_cents) });
     byProduct.set(t.product_id as string, arr);
   }
   let best: number | null = null;

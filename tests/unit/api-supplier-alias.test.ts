@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { publicProduct, supplierAlias, type PublicFactory } from '@/lib/api/data';
-import type { FxContext } from '@/lib/api/money';
 import { publicOrder, publicQuote } from '@/lib/api/trade';
 import { buildOpenApi } from '@/lib/api/openapi';
 import examples from '../../postman/examples.json';
 
 // API v1 (19 Nov 2026): `supplier` is a DEPRECATED alias of `factory` on products, quotes and orders. It must carry
 // exactly the safe part of `factory` (verified, country, province, label) — never an id, code, name or contact.
-const fx: FxContext = { currency: 'USD', rate: 7.1, fxRateId: 'fx1', effectiveFrom: '2026-11-01T00:00:00Z', steps: { USD: 1, CNY: 1 } };
 const factory: PublicFactory = { verified: true, country: 'CN', province: 'Guangdong', label: 'Verified factory · China (Guangdong)' };
 const SAFE = ['verified', 'country', 'province', 'label'];
 const FORBIDDEN = /^(id|supplier_id|code|supplier_code|name|legal_name|contact|email|phone)$/;
@@ -16,7 +14,7 @@ const safePart = (f: Record<string, unknown>) => Object.fromEntries(Object.entri
 
 describe('deprecated `supplier` alias', () => {
   const shapes = {
-    product: publicProduct({ id: 'p', slug: 's', title: 't', unit: 'pcs', moq: 1, min_price_cents: 100, currency: 'USD', supplier_id: 'sup-uuid' }, fx, factory),
+    product: publicProduct({ id: 'p', slug: 's', title: 't', unit: 'pcs', moq: 1, min_price_usd_cents: 100, supplier_id: 'sup-uuid' }, factory),
     quote: publicQuote({ id: 'q', supplier_id: 'sup-uuid', unit_price_cents: 10, quantity: 5, shipping_cents: 0, currency: 'USD' }, factory),
     order: publicOrder({ id: 'o', supplier_id: 'sup-uuid', unit_price_cents: 10, shipping_cents: 0, total_cents: 50, deposit_cents: 0, paid_cents: 0, currency: 'USD' }, factory),
   };

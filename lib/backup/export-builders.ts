@@ -114,9 +114,13 @@ export function buildProducts(products: Row[], tiers: Row[], cats: Row[], suppli
       description: p.description,
     };
     template.push(Object.fromEntries(PRODUCT_TEMPLATE_COLUMNS.map((k) => [k, row[k] ?? null])));
+    // staff-only details sheet: the stored amounts in the listing currency AND the derived USD columns (migration 347)
+    const numOrNull = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
     meta.push({
       id: p.id, slug: p.slug, title: p.title, status: p.status, supplier_code: row.supplier_code, category_path: row.category_path, currency,
+      min_price_cents: numOrNull(p.min_price_cents), min_price_usd_cents: numOrNull(p.min_price_usd_cents),
       tiers: ts.map((x) => `${x.min_qty}@${(Number(x.unit_price_cents) / 100).toFixed(2)} ${cur(x.currency)}`).join('; '),
+      tiers_usd: ts.map((x) => (numOrNull(x.unit_price_usd_cents) == null ? `${x.min_qty}@— USD` : `${x.min_qty}@${(Number(x.unit_price_usd_cents) / 100).toFixed(2)} USD`)).join('; '),
       featured: p.featured, image_url: p.image_url, created_at: p.created_at, updated_at: p.updated_at, archived_at: p.archived_at,
     });
   }

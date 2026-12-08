@@ -2,11 +2,12 @@ import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { withHiddenColumns } from '@/components/backoffice/hidden-columns';
 import { Card, PageHeader, EmptyState, StatusBadge, Table, Notice, Stat } from '@/components/ui';
-import { Field } from '@/components/admin/ui';
-import { ActionForm, RunButton } from '@/components/admin/client';
-import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/components/admin/currency-switch';
-import { asCurrency, fmtDate, humanize, money, CURRENCY_PREFIX } from '@/lib/format';
-import { setFxRate, approveSwitch, cancelSwitch } from './actions';
+import { RunButton } from '@/components/admin/client';
+import { CurrencySwitchWizard, ImpactView } from '@/components/admin/currency-switch';
+import { asCurrency, fmtDate, humanize, CURRENCY_PREFIX } from '@/lib/format';
+import { setFxRate, previewFxRate, approveSwitch, cancelSwitch } from './actions';
+import { FxRateForm } from './fx-rate-form';
+import { latestReference, nextScheduled, parseWarnPct, rateInForce, referenceCheck, referenceCheckText, setByLabel } from './fx-review';
 import { StepUpNote } from '@/components/admin/step-up';
 
 export const metadata = { title: 'Currency' };
@@ -26,8 +27,9 @@ export default async function CurrencyPage() {
   const s = await requireStaff('finance', 'view', '/admin/currency');
   const sb = await createClient();
   const [settings, fx, switches, services] = await Promise.all([
-    sb.from('site_settings').select('key, value').in('key', ['platform_currency', 'currency_switch_banner', 'currency_rounding']),
-    sb.from('fx_rates').select('id, rate, effective_from, created_at').order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(50),
+    sb.from('site_settings').select('key, value').in('key', ['platform_currency', 'currency_switch_banner', 'currency_rounding', 'fx.reference_warn_pct']),
+    // full history (manual + ECB reference); reference rows are written only when the ECB rate changes
+    sb.from('fx_rates').select('id, rate, effective_from, created_at').order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(500),
     sb.from('currency_switch_requests').select('*').order('created_at', { ascending: false }).limit(30),
     sb.from('services').select('code, name').order('sort'),
   ]);
@@ -37,9 +39,10 @@ export default async function CurrencyPage() {
   // set_by / source / note are hidden from session reads (migration 195): added with the service role after requireStaff.
   const rates = (await withHiddenColumns('fx_rates', fx.data, 'set_by, source, note')) as unknown as FxRow[];
   const now = new Date().toISOString();
-  const approved = rates.find((r) => r.source === 'manual' && r.effective_from <= now);
-  const upcoming = rates.filter((r) => r.source === 'manual' && r.effective_from > now).at(-1);
-  const reference = rates.find((r) => r.source === 'reference');
+  const approved = rateInForce(rates, now);
+  const upcoming = nextScheduled(rates, now);
+  const reference = latestReference(rates);
+  const warnPct = parseWarnPct(set.get('fx.reference_warn_pct'));
   const reqs = (switches.data ?? []) as SwitchRow[];
   const open = reqs.find((r) => r.status === 'pending_approval' || r.status === 'scheduled');
   const people = [...new Set([...rates.map((r) => r.set_by), ...reqs.flatMap((r) => [r.requested_by, r.approved_by])].filter(Boolean) as string[])];
@@ -50,7 +53,11 @@ export default async function CurrencyPage() {
   const rate = Number(approved?.rate ?? 7.1);
   const isAdmin = s.isAdmin;
   const canApprove = can(s, 'finance', 'approve');
-  const diff = reference && approved ? ((Number(reference.rate) - rate) / rate) * 100 : null;
+  const check = referenceCheck(approved?.rate ?? null, reference?.rate ?? null, warnPct);
+  const sourceBadge = (r: FxRow) => <StatusBadge status={r.source} label={r.source === 'manual' ? 'Manual' : 'Reference · ECB'} tone={r.source === 'manual' ? 'navy' : 'gray'} />;
+  const statusBadge = (r: FxRow) => r.source !== 'manual' ? <span className="text-xs text-muted">display only</span>
+    : r.id === approved?.id ? <StatusBadge status="active" label="In force" />
+      : r.effective_from > now ? <StatusBadge status="scheduled" /> : <StatusBadge status="superseded" label="Previous" />;
 
   return (
     <>
@@ -79,46 +86,58 @@ export default async function CurrencyPage() {
       )}
       {!isAdmin && <div className="mb-6"><Notice tone="blue">Only an Admin can set rates or request a switch. {canApprove ? 'As Finance you approve or cancel requests below.' : ''}</Notice></div>}
 
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 mb-6">
+      {check.state === 'warn' && (
+        <div className="mb-6"><Notice tone="amber">{referenceCheckText(check)} Review the approved rate.</Notice></div>
+      )}
+
+      <div className="grid gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 mb-6">
         <Stat label="Active currency" value={current} hint={current === 'CNY' ? 'Chinese yuan · CN¥' : 'US dollar · US$'} />
-        <Stat label="Approved rate (CNY per USD)" value={<span className="mono">{rate.toLocaleString('en-US', { maximumFractionDigits: 6 })}</span>} hint={approved ? `effective ${fmtDate(approved.effective_from, true)}` : 'seed rate'} />
-        <Stat label="Example" value={<span className="mono text-xl">{money(19000, 'USD')} = {money(Math.round(19000 * rate), 'CNY')}</span>} hint="at the approved rate" />
-        <Stat label="Reference rate" value={reference ? <span className="mono">{Number(reference.rate)}</span> : '—'}
-          hint={reference ? `${fmtDate(reference.effective_from, true)} · ${diff! >= 0 ? '+' : ''}${diff!.toFixed(2)}% vs approved` : 'daily job not run yet'}
-          hintTone={diff != null && Math.abs(diff) > 2 ? 'warn' : undefined} />
+        <Stat label="Rate in force (CNY per USD)" value={<span className="mono">{approved ? Number(approved.rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) : '—'}</span>}
+          hint={approved ? `effective ${fmtDate(approved.effective_from, true)} ${new Date(approved.effective_from).getFullYear()}` : 'No approved rate yet — CNY prices cannot be saved'}
+          hintTone={approved ? undefined : 'warn'} />
+        <Stat label="Set by" value={<span className="text-xl break-words">{approved ? setByLabel(approved, name) : '—'}</span>}
+          hint={approved?.note ? `“${approved.note}”` : approved ? 'No note' : undefined} />
+        <Stat label="Reference rate (ECB)" value={reference ? <span className="mono">{Number(reference.rate)}</span> : <span className="text-xl">No reference rate yet</span>}
+          hint={<>{reference && <>{fmtDate(reference.effective_from, true)} · </>}{referenceCheckText(check)}</>}
+          hintTone={check.state === 'warn' ? 'warn' : undefined} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr] mb-6">
         <Card title="Set new approved rate" action={!isAdmin && <span className="text-xs text-muted">Admin only</span>}>
-          <p className="px-6 -mt-1 mb-3 text-sm text-muted">Billing uses only approved (manual) rates. Reference rates are for comparison only. New documents lock the rate in force when they are created.</p>
+          <p className="px-6 -mt-1 mb-3 text-sm text-muted">Billing uses only approved (manual) rates. Reference rates are for comparison only. New documents lock the rate in force when they are created. Before saving you see how many CNY-stored listings are affected and their USD prices before and after.</p>
           {isAdmin ? (
-            <ActionForm action={setFxRate} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Set approved rate" resetOnSuccess
-              confirm="Set this as the approved billing rate? New quotes, invoices and storefront prices use it from the effective time.">
-              <Field label="Rate (CNY per 1 USD)" htmlFor="fx-rate"><input id="fx-rate" name="rate" className="input mono" inputMode="decimal" required placeholder={String(rate)} pattern="[0-9]+([.,][0-9]{1,6})?" /></Field>
-              <Field label="Effective from" htmlFor="fx-from" hint="Leave empty for now, or schedule a future time."><LocalDateTimeInput id="fx-from" name="effective_from" isoName="effective_from_iso" /></Field>
-              <Field label="Note" htmlFor="fx-note" className="sm:col-span-2"><input id="fx-note" name="note" className="input" maxLength={200} placeholder="e.g. Monthly review, bank rate 1 Nov" /></Field>
-            </ActionForm>
-          ) : <div className="px-6 pb-6 text-sm text-muted">Current approved rate: <b className="mono text-ink">{rate}</b></div>}
+            <FxRateForm setRate={setFxRate} preview={previewFxRate} currentRate={approved ? Number(approved.rate) : null} referenceRate={reference ? Number(reference.rate) : null} warnPct={warnPct} />
+          ) : <div className="px-6 pb-6 text-sm text-muted">Rate in force: <b className="mono text-ink">{approved ? Number(approved.rate) : '—'}</b></div>}
           {upcoming && <p className="px-6 pb-5 text-sm">Scheduled: <b className="mono">{Number(upcoming.rate)}</b> from {fmtDate(upcoming.effective_from, true)}</p>}
         </Card>
 
-        <Card title="Rate history" action={<span className="text-xs text-muted">Manual = approved · Reference = daily comparison</span>}>
-          <Table head={['Effective from', 'Rate', 'Source', 'Set by', 'Note', 'Status']} empty={<EmptyState title="No rates yet" />}>
-            {rates.map((r) => (
-              <tr key={r.id}>
-                <td className="td text-sm whitespace-nowrap">{fmtDate(r.effective_from, true)} {new Date(r.effective_from).getFullYear()}</td>
-                <td className="td mono font-semibold">{Number(r.rate)}</td>
-                <td className="td"><StatusBadge status={r.source} label={r.source === 'manual' ? 'Manual' : 'Reference'} tone={r.source === 'manual' ? 'navy' : 'gray'} /></td>
-                <td className="td text-sm">{r.source === 'reference' ? 'Daily job' : r.set_by ? name(r.set_by) : 'Seed'}</td>
-                <td className="td text-sm max-w-[220px]">{r.note ?? '—'}</td>
-                <td className="td">
-                  {r.source !== 'manual' ? <span className="text-xs text-muted">display only</span>
-                    : r.id === approved?.id ? <StatusBadge status="active" label="Approved · in use" />
-                      : r.effective_from > now ? <StatusBadge status="scheduled" /> : <StatusBadge status="superseded" label="Previous" />}
-                </td>
-              </tr>
-            ))}
-          </Table>
+        <Card title="Rate history" action={<span className="text-xs text-muted text-right">Manual = approved · Reference = ECB, display only</span>}>
+          <div className="hidden sm:block">
+            <Table head={['Effective from', 'Rate', 'Source', 'Set by', 'Note', 'Status']} empty={<EmptyState title="No rates yet" />}>
+              {rates.map((r) => (
+                <tr key={r.id} className={r.id === approved?.id ? 'bg-tint/50' : undefined}>
+                  <td className="td text-sm whitespace-nowrap">{fmtDate(r.effective_from, true)} {new Date(r.effective_from).getFullYear()}</td>
+                  <td className="td mono font-semibold">{Number(r.rate)}</td>
+                  <td className="td">{sourceBadge(r)}</td>
+                  <td className="td text-sm">{setByLabel(r, name)}</td>
+                  <td className="td text-sm max-w-[220px] break-words">{r.note ?? '—'}</td>
+                  <td className="td">{statusBadge(r)}</td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+          <ul className="sm:hidden px-4 pb-4 grid gap-2" aria-label="Rate history">
+            {rates.length ? rates.map((r) => (
+              <li key={r.id} className={`rounded-[10px] border px-4 py-3 ${r.id === approved?.id ? 'border-coral-text/40 bg-tint/50' : 'border-line'}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="mono text-lg font-semibold">{Number(r.rate)}</span>
+                  <span className="flex flex-wrap justify-end gap-1.5">{sourceBadge(r)}{statusBadge(r)}</span>
+                </div>
+                <div className="mt-1 text-sm text-muted">{fmtDate(r.effective_from, true)} {new Date(r.effective_from).getFullYear()} · {setByLabel(r, name)}</div>
+                {r.note && <div className="mt-1 text-sm break-words">“{r.note}”</div>}
+              </li>
+            )) : <li><EmptyState title="No rates yet" /></li>}
+          </ul>
         </Card>
       </div>
 

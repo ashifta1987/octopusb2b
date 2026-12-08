@@ -6,7 +6,7 @@ import { after } from 'next/server';
 import { runHsClassification } from '@/lib/hs/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { can } from '@/lib/auth';
-import { toCents, asCurrency } from '@/lib/format';
+import { toCents, asCurrency, money } from '@/lib/format';
 import { cleanProductSlug } from '@/lib/slug';
 import { actionSession, fail, ok, type Result } from '@/components/backoffice/server-utils';
 import { productSchema, draftSchema, type ProductFormValues } from '@/components/backoffice/product-schema';
@@ -97,8 +97,12 @@ export async function saveProduct(id: string | null, values: ProductFormValues, 
   const cols = columns(values);
   let pid = id;
   if (pid) {
-    const { data: cur } = await sb.from('products').select('status').eq('id', pid).maybeSingle();
+    const { data: cur } = await sb.from('products').select('status, currency, min_price_cents').eq('id', pid).maybeSingle();
     if (!cur) return fail('Product not found or not editable.');
+    // a listing's currency is locked once it has a price (migration 349); changing it is the explicit change-currency action
+    if (cur.min_price_cents != null && String(cur.currency) !== cols.currency) {
+      return fail(`This listing is stored in ${cur.currency}. Its currency is fixed after the first save — use “Change currency…” to convert or replace its prices.`);
+    }
     if (mode === 'draft' && !['draft', 'rejected'].includes(cur.status)) return fail('Autosave only runs on drafts.');
     const { hs_code: _nextHsCode, ...productCols } = cols;
     const { error, data } = await sb.from('products').update(productCols).eq('id', pid).select('id');
@@ -147,6 +151,15 @@ export async function saveProduct(id: string | null, values: ProductFormValues, 
   if (!(values.hs_code ?? '').trim()) after(() => runHsClassification([pid!]));
   revalidatePath('/distributor/products');
   revalidateTag('products', 'max');
+  // RMB entry: confirm the USD price buyers will see (computed in the database by the 347 trigger, at the fixed rate)
+  if (cols.currency === 'CNY') {
+    const { data: saved } = await sb.from('products').select('min_price_cents, min_price_usd_cents').eq('id', pid!).maybeSingle();
+    const { data: rateId } = await sb.rpc('current_fx_rate_id');
+    const { data: fx } = rateId ? await sb.from('fx_rates').select('rate').eq('id', rateId as string).maybeSingle() : { data: null };
+    if (saved?.min_price_usd_cents != null) {
+      return ok({ id: pid! }, `Saved · buyers see from ${money(Number(saved.min_price_usd_cents), 'USD')} (${money(Number(saved.min_price_cents), 'CNY')} at ${Number(fx?.rate)} CNY/USD)`);
+    }
+  }
   return ok({ id: pid! }, 'Saved');
 }
 

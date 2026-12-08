@@ -7,16 +7,21 @@ import { EmptyState } from '@octopus/ui/components/states';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
 import { StatusPill } from '@octopus/ui/components/status-pill';
 import { formatDate } from '@octopus/ui/format';
-import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/components/admin/currency-switch';
+import { CurrencySwitchWizard, ImpactView } from '@/components/admin/currency-switch';
 import { StepUpNote } from '@/components/admin/step-up';
-import { money, CURRENCY_PREFIX } from '@/lib/format';
-import { setFxRate, approveSwitch, cancelSwitch } from '@/app/admin/currency/actions';
-import { Note, OdsForm, RunAction, WebsiteHead, fieldCls, hintCls, labelCls } from '../../_website/ods-form';
-import { SWITCH_LABEL, rateStatus, rateSummary, switchActions, switchTone, type FxRow, type SwitchRow } from '../../_website/website-core';
+import { CURRENCY_PREFIX } from '@/lib/format';
+import { setFxRate, previewFxRate, approveSwitch, cancelSwitch } from '@/app/admin/currency/actions';
+import { DEFAULT_REFERENCE_WARN_PCT, latestReference, nextScheduled, rateInForce, referenceCheck, referenceCheckText, setByLabel } from '@/app/admin/currency/fx-review';
+import { Note, RunAction, WebsiteHead } from '../../_website/ods-form';
+import { SWITCH_LABEL, rateStatus, switchActions, switchTone, type FxRow, type SwitchRow } from '../../_website/website-core';
 import type { CurrencyData } from '../_lib/data';
+import { OdsFxRateForm } from './fx-rate-form';
 
-/** TODAY's actions (app/admin/currency/actions): set_fx_rate, approve_currency_switch, cancel_currency_switch (the wizard calls request / preview itself). */
-export const CURRENCY_ACTIONS = { setFxRate, approveSwitch, cancelSwitch };
+/**
+ * TODAY's actions (app/admin/currency/actions): set_fx_rate (after the previewFxRate impact read, owner spec §5),
+ * approve_currency_switch, cancel_currency_switch (the wizard calls request / preview itself).
+ */
+export const CURRENCY_ACTIONS = { setFxRate, previewFxRate, approveSwitch, cancelSwitch };
 export type CurrencyActions = typeof CURRENCY_ACTIONS;
 
 export type CurrencyScreenProps = {
@@ -40,21 +45,40 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
       </div>
     );
   }
-  const { approved, upcoming, reference, rate, diff } = rateSummary(data.rates, data.nowIso);
+  const approved = rateInForce(data.rates, data.nowIso);
+  const upcoming = nextScheduled(data.rates, data.nowIso);
+  const reference = latestReference(data.rates);
+  const rate = Number(approved?.rate ?? 7.1); // the switch wizard's default only
+  const warnPct = data.warnPct ?? DEFAULT_REFERENCE_WARN_PCT;
+  const check = referenceCheck(approved?.rate ?? null, reference?.rate ?? null, warnPct);
   const open = data.requests.find((r) => r.status === 'pending_approval' || r.status === 'scheduled');
   const name = (id: string | null) => (id ? (data.names[id] ?? 'Staff member') : 'System');
   const rateCols = [
-    { id: 'from', header: 'Effective from', primary: true, cell: (r: FxRow) => formatDate(r.effective_from) },
+    {
+      id: 'from',
+      header: 'Effective from',
+      primary: true,
+      cell: (r: FxRow) => (
+        <>
+          <span className="whitespace-nowrap">{formatDate(r.effective_from)}</span>
+          {/* phones: the hidden Set by / Note columns, under the date */}
+          <span className="block text-ods-small text-ods-slate ods-tablet:hidden">
+            {setByLabel(r, name)}
+            {r.note ? ` · “${r.note}”` : ''}
+          </span>
+        </>
+      ),
+    },
     { id: 'rate', header: 'Rate', numeric: true, cell: (r: FxRow) => <b className="font-mono">{Number(r.rate)}</b> },
-    { id: 'source', header: 'Source', cell: (r: FxRow) => <StatusPill tone={r.source === 'manual' ? 'info' : 'neutral'}>{r.source === 'manual' ? 'Manual' : 'Reference'}</StatusPill> },
-    { id: 'by', header: 'Set by', cell: (r: FxRow) => (r.source === 'reference' ? 'Daily job' : r.set_by ? name(r.set_by) : 'Seed'), hideOnPhone: true },
-    { id: 'note', header: 'Note', cell: (r: FxRow) => r.note ?? '—', hideOnPhone: true },
+    { id: 'source', header: 'Source', cell: (r: FxRow) => <StatusPill tone={r.source === 'manual' ? 'info' : 'neutral'}>{r.source === 'manual' ? 'Manual' : 'Reference · ECB'}</StatusPill> },
+    { id: 'by', header: 'Set by', cell: (r: FxRow) => setByLabel(r, name), hideOnPhone: true },
+    { id: 'note', header: 'Note', cell: (r: FxRow) => <span className="block max-w-[240px] break-words">{r.note ?? '—'}</span>, hideOnPhone: true },
     {
       id: 'status',
       header: 'Status',
       cell: (r: FxRow) => {
         const s = rateStatus(r, approved?.id ?? null, data.nowIso);
-        return s === 'display' ? <span className="text-ods-small text-ods-slate">display only</span> : s === 'in-use' ? <StatusPill tone="success">Approved · in use</StatusPill> : s === 'scheduled' ? <StatusPill tone="info">Scheduled</StatusPill> : <StatusPill tone="neutral">Previous</StatusPill>;
+        return s === 'display' ? <span className="text-ods-small text-ods-slate">display only</span> : s === 'in-use' ? <StatusPill tone="success">In force</StatusPill> : s === 'scheduled' ? <StatusPill tone="info">Scheduled</StatusPill> : <StatusPill tone="neutral">Previous</StatusPill>;
       },
     },
   ];
@@ -152,6 +176,7 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
           Last switch: {data.banner.from} → {data.banner.to} at {data.banner.rate} CNY/USD on {formatDate(data.banner.applied_at)} · wallets {data.banner.wallet_option === 'convert' ? 'converted' : 'kept'}.
         </Note>
       ) : null}
+      {check.state === 'warn' ? <Note tone="warning" testId="fx-reference-warning">{referenceCheckText(check)} Review the approved rate.</Note> : null}
       {!isAdmin ? <Note>Only an Admin can set rates or request a switch. {canApprove ? 'As Finance you approve or cancel requests below.' : ''}</Note> : null}
       <KpiStrip
         data-testid="currency-kpis"
@@ -159,41 +184,37 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
         variant="strip"
         items={[
           { label: 'Active currency', value: data.current, hint: data.current === 'CNY' ? 'Chinese yuan · CN¥' : 'US dollar · US$' },
-          { label: 'Approved rate (CNY per USD)', value: <span className="font-mono">{rate.toLocaleString('en-US', { maximumFractionDigits: 6 })}</span>, hint: approved ? `effective ${formatDate(approved.effective_from)}` : 'seed rate' },
-          { label: 'Example', value: <span className="font-mono text-ods-h2">{money(19000, 'USD')} = {money(Math.round(19000 * rate), 'CNY')}</span>, hint: 'at the approved rate' },
-          { label: 'Reference rate', value: reference ? <span className="font-mono">{Number(reference.rate)}</span> : '—', hint: reference && diff !== null ? `${formatDate(reference.effective_from)} · ${diff >= 0 ? '+' : ''}${diff.toFixed(2)}% vs approved` : 'daily job not run yet' },
+          {
+            label: 'Rate in force (CNY per USD)',
+            value: <span className="font-mono">{approved ? Number(approved.rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) : '—'}</span>,
+            hint: approved ? `effective ${formatDate(approved.effective_from)}` : <span className="text-ods-warning">No approved rate yet — CNY prices cannot be saved</span>,
+          },
+          { label: 'Set by', value: <span className="break-words text-ods-h3">{approved ? setByLabel(approved, name) : '—'}</span>, hint: approved?.note ? `“${approved.note}”` : approved ? 'No note' : undefined },
+          {
+            label: 'Reference rate (ECB)',
+            value: reference ? <span className="font-mono">{Number(reference.rate)}</span> : <span className="text-ods-h3">No reference rate yet</span>,
+            hint: (
+              <span className={check.state === 'warn' ? 'text-ods-warning' : undefined}>
+                {reference ? `${formatDate(reference.effective_from)} · ` : ''}
+                {referenceCheckText(check)}
+              </span>
+            ),
+          },
         ]}
       />
       <div className="grid gap-4 ods-desktop:grid-cols-[1fr_1.3fr]">
-        <Card headingLevel={2} title="Set new approved rate" description="Billing uses only approved (manual) rates. Reference rates are for comparison only. New documents lock the rate in force when they are created." actions={!isAdmin ? <span className="text-ods-small text-ods-slate">Admin only</span> : undefined}>
+        <Card headingLevel={2} title="Set new approved rate" description="Billing uses only approved (manual) rates. Reference rates are for comparison only. New documents lock the rate in force when they are created. Before saving you see how many CNY-stored listings are affected and their USD prices before and after." actions={!isAdmin ? <span className="text-ods-small text-ods-slate">Admin only</span> : undefined}>
           {isAdmin ? (
-            <OdsForm
-              action={actions.setFxRate}
-              submitLabel="Set approved rate"
-              resetOnSuccess
-              confirm={{ title: 'Set this as the approved billing rate?', body: 'New quotes, invoices and storefront prices use it from the effective time.', confirmLabel: 'Set rate' }}
-              label="Set approved rate"
-              data-testid="fx-form"
-            >
-              <div className="grid gap-4 ods-tablet:grid-cols-2">
-                <label className={labelCls}>
-                  Rate (CNY per 1 USD)
-                  <input name="rate" className={`${fieldCls} text-end font-mono`} inputMode="decimal" required placeholder={String(rate)} pattern="[0-9]+([.,][0-9]{1,6})?" />
-                </label>
-                <div className={labelCls}>
-                  <label htmlFor="fx-from">Effective from</label>
-                  <LocalDateTimeInput id="fx-from" name="effective_from" isoName="effective_from_iso" />
-                  <span className={hintCls}>Leave empty for now, or schedule a future time.</span>
-                </div>
-                <label className={`${labelCls} ods-tablet:col-span-2`}>
-                  Note
-                  <input name="note" className={fieldCls} maxLength={200} placeholder="e.g. Monthly review, bank rate 1 Nov" />
-                </label>
-              </div>
-            </OdsForm>
+            <OdsFxRateForm
+              setRate={actions.setFxRate}
+              preview={actions.previewFxRate}
+              currentRate={approved ? Number(approved.rate) : null}
+              referenceRate={reference ? Number(reference.rate) : null}
+              warnPct={warnPct}
+            />
           ) : (
             <p className="m-0 text-ods-small text-ods-slate">
-              Current approved rate: <b className="font-mono text-ods-navy">{rate}</b>
+              Rate in force: <b className="font-mono text-ods-navy">{approved ? Number(approved.rate) : '—'}</b>
             </p>
           )}
           {upcoming ? (
@@ -202,7 +223,7 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
             </p>
           ) : null}
         </Card>
-        <Card headingLevel={2} title="Rate history" description="Manual = approved · Reference = daily comparison">
+        <Card headingLevel={2} title="Rate history" description="Manual = approved · Reference = ECB, display only">
           {data.rates.length ? (
             // a plain read-only table in a focusable scroll region (no links inside, so the region itself takes focus)
             <div tabIndex={0} role="region" aria-label="Rate history" className="overflow-x-auto rounded-ods-control" data-testid="rate-history">
@@ -210,7 +231,7 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
                 <thead>
                   <tr>
                     {rateCols.map((c) => (
-                      <th key={c.id} scope="col" className={`whitespace-nowrap border-b border-ods-line-strong bg-ods-canvas px-2 py-1.5 text-ods-label font-semibold text-ods-slate ${c.numeric ? 'text-end' : 'text-start'}`}>
+                      <th key={c.id} scope="col" className={`whitespace-nowrap border-b border-ods-line-strong bg-ods-canvas px-2 py-1.5 text-ods-label font-semibold text-ods-slate ${c.numeric ? 'text-end' : 'text-start'} ${c.hideOnPhone ? 'hidden ods-tablet:table-cell' : ''}`}>
                         {c.header}
                       </th>
                     ))}
@@ -218,9 +239,9 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
                 </thead>
                 <tbody>
                   {data.rates.map((r) => (
-                    <tr key={r.id}>
+                    <tr key={r.id} className={r.id === approved?.id ? 'bg-ods-info-tint' : undefined}>
                       {rateCols.map((c) => (
-                        <td key={c.id} className={`border-b border-ods-line px-2 py-1.5 align-top ${c.numeric ? 'text-end tabular-nums' : ''}`}>
+                        <td key={c.id} className={`border-b border-ods-line px-2 py-1.5 align-top ${c.numeric ? 'text-end tabular-nums' : ''} ${c.hideOnPhone ? 'hidden ods-tablet:table-cell' : ''}`}>
                           {c.cell(r)}
                         </td>
                       ))}
