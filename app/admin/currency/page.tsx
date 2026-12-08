@@ -130,7 +130,7 @@ export default async function CurrencyPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr] mb-6">
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.6fr] mb-6">
         <Card title="Store-currency rates (dropship)" action={!canRecordStore && <span className="text-xs text-muted">Admin or Finance</span>}>
           <p className="px-6 -mt-1 mb-3 text-sm text-muted">
             Dropship prices are worked out in US dollars and converted into each merchant store&apos;s currency at the rate in force here.
@@ -157,21 +157,28 @@ export default async function CurrencyPage() {
         </Card>
 
         <Card title="Store-currency rates in force" action={<span className="text-xs text-muted">Units per 1 USD</span>}>
-          <Table head={['Currency', 'Rate', '1 unit in USD', 'Source', 'Recorded', 'By']} empty={<EmptyState title="No store currencies" />}>
-            {storeCurrencies.map((c) => {
-              const r = storeNow.get(c);
+          <Table head={['Currency', 'Rate', '1 unit in USD', 'Source', 'Since', 'By']} empty={<EmptyState title="No store-currency rates yet" body="Dropship prices cannot be shown in a store currency until its rate is recorded." />}>
+            {storeCurrencies.filter((c) => storeNow.has(c)).map((c) => {
+              const r = storeNow.get(c)!;
               return (
                 <tr key={c}>
                   <td className="td mono font-semibold">{c}</td>
-                  <td className="td mono">{r ? r.rate_per_usd : <StatusBadge status="missing" label="No rate" tone="amber" />}</td>
-                  <td className="td mono text-sm">{r ? (1 / r.rate_per_usd).toFixed(6) : '—'}</td>
-                  <td className="td text-sm max-w-[240px]">{r?.source_name ?? <span className="text-muted">Prices in {c} cannot be worked out yet</span>}</td>
-                  <td className="td text-sm whitespace-nowrap">{r ? fmtDate(r.effective_from, true) : '—'}</td>
-                  <td className="td text-sm">{r ? (r.recorded_by ? name(r.recorded_by) : 'Daily job') : '—'}</td>
+                  <td className="td mono">{r.rate_per_usd}</td>
+                  <td className="td mono text-sm">{(1 / r.rate_per_usd).toFixed(6)}</td>
+                  <td className="td text-sm min-w-[220px]">{r.source_name}</td>
+                  <td className="td text-sm whitespace-nowrap">{fmtDate(r.effective_from, true)}</td>
+                  <td className="td text-sm whitespace-nowrap">{r.recorded_by ? name(r.recorded_by) : 'Daily job'}</td>
                 </tr>
               );
             })}
           </Table>
+          {storeCurrencies.some((c) => !storeNow.has(c)) && (
+            <p className="px-6 pt-3 text-sm">
+              <StatusBadge status="missing" label="No rate yet" tone="amber" />{' '}
+              <span className="mono">{storeCurrencies.filter((c) => !storeNow.has(c)).join(' · ')}</span>
+              <span className="text-muted"> — dropship prices cannot be worked out in these currencies until a rate is recorded.</span>
+            </p>
+          )}
           {storeRows.length > 0 && (
             <details className="px-6 py-3">
               <summary className="cursor-pointer text-sm font-semibold text-coral-text">History ({storeRows.length})</summary>
