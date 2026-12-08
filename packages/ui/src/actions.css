@@ -79,7 +79,9 @@
   .act.act-lg { height: 40px; min-height: 40px; padding: 0 18px; }
   .act.act-icon { width: 32px; height: 32px; min-height: 32px; padding: 0; }
   .act.act-icon.act-sm { width: 30px; height: 30px; min-height: 30px; }
-  .act.act-block { width: 100%; }
+  /* Full-width buttons may carry long labels (e.g. provider names on a phone): wrap instead of overflowing; the
+     height stays at least the size's minimum. */
+  .act.act-block { width: 100%; white-space: normal; height: auto; padding-top: 7px; padding-bottom: 7px; line-height: 1.25; text-align: center; }
 
   /* states: disabled has no hover; loading keeps the label width (the label is hidden, the spinner overlays it) */
   .act:disabled, .act[aria-disabled="true"] {
