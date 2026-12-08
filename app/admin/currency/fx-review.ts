@@ -112,3 +112,189 @@ export function isScheduled(effectiveIso: string | null | undefined, nowMs: numb
   const t = Date.parse(effectiveIso);
   return Number.isFinite(t) && t > nowMs + 60_000;
 }
+
+// ───────── Rate changes need an admin's approval (migration 351) ─────────
+
+/** FX error codes raised by propose_fx_rate / decide_fx_rate_change → fallback text when the DB gives none. */
+export const FX_ERROR_TEXT: Record<string, string> = {
+  FX_CHANGE_PENDING: 'A rate change is already waiting for a decision. Approve or reject it first.',
+  FX_CHANGE_TOO_LARGE: 'This change is larger than the allowed limit. Tick override and give the reason to propose it anyway.',
+  REASON_REQUIRED: 'Give a reason.',
+  INVALID_RATE: 'Enter a rate above 0 with at most 6 decimals.',
+  INVALID_INPUT: 'Check the values and try again.',
+  FORBIDDEN: 'Only an Admin can do this.',
+  MAKER_CANNOT_APPROVE: 'Another admin must approve the rate you proposed.',
+  PROPOSAL_REFRESHED: 'The figures were refreshed since you opened them. Review them again.',
+  INVALID_TRANSITION: 'This rate change was already decided.',
+  NOT_FOUND: 'Rate change not found.',
+};
+
+/**
+ * "CODE: readable text" from the DB → { code, text } with the CODE: prefix stripped. Unknown codes (or plain messages)
+ * return code null so the caller can fall back to the generic error mapping.
+ */
+export function fxError(raw: string | null | undefined): { code: string | null; text: string } {
+  const s = String(raw ?? '').trim();
+  const m = /^([A-Z][A-Z0-9_]+)(?::\s*([\s\S]*))?$/.exec(s);
+  if (!m || !FX_ERROR_TEXT[m[1]]) return { code: null, text: s };
+  const rest = (m[2] ?? '').trim();
+  return { code: m[1], text: rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : FX_ERROR_TEXT[m[1]] };
+}
+
+/** fx_rates.note of an approved rate starts with the approval code: "APR-00224 · reason" → "APR-00224". */
+export function aprCodeFromNote(note: string | null | undefined): string | null {
+  const m = /^\s*(APR-\d+)\b/.exec(note ?? '');
+  return m ? m[1] : null;
+}
+
+/** site_settings 'fx.allow_self_approval' (jsonb boolean; tolerate "true" / 1). */
+export function parseAllowSelfApproval(v: unknown): boolean {
+  return v === true || v === 1 || v === 'true' || v === '1';
+}
+
+/** site_settings 'fx.max_change_pct' (default 5). */
+export function parseMaxChangePct(v: unknown): number {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : 5;
+}
+
+export type FxTopImpact = { sku: string; cnyAmount: number | null; usdNow: number | null; usdProposed: number | null };
+export type FxChange = {
+  id: string;
+  code: string;
+  status: string;
+  source: 'weekly' | 'manual';
+  requestedBy: string | null;
+  requestedAt: string | null;
+  approvedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  reason: string;
+  /** rates are shown as the DB returned them (numeric text), never recomputed */
+  proposedRate: string | null;
+  currentRate: string | null;
+  currentRateEffectiveFrom: string | null;
+  referenceRate: string | null;
+  referenceSource: string | null;
+  referenceAsOf: string | null;
+  varianceVsCurrentPct: number | null;
+  varianceVsReferencePct: number | null;
+  cnyProductCount: number | null;
+  cnyTierCount: number | null;
+  top10: FxTopImpact[];
+  effectiveFrom: string | null;
+  override: boolean;
+  overrideReason: string | null;
+  maxChangePct: number | null;
+  refreshCount: number;
+  refreshedAt: string | null;
+  firstProposedAt: string | null;
+};
+
+export type FxChangeRow = {
+  id: string; code: string; status: string; reason: string | null; details: unknown; requested_by: string | null; requested_at: string | null;
+  approved_by: string | null; decided_at: string | null; decision_note: string | null; executed_at?: string | null;
+};
+
+const txt = (v: unknown): string | null => (v == null || v === '' ? null : String(v));
+const num = (v: unknown): number | null => int(v);
+
+/** A staff_approvals row (kind 'fx_rate_change') → display shape. details is read verbatim (minor units, DB-rounded). */
+export function shapeFxChange(r: FxChangeRow): FxChange {
+  const d = (r.details && typeof r.details === 'object' && !Array.isArray(r.details) ? r.details : {}) as Record<string, unknown>;
+  const top = (Array.isArray(d.top10_impact) ? d.top10_impact : [])
+    .filter((t): t is Record<string, unknown> => !!t && typeof t === 'object')
+    .map((t) => ({ sku: txt(t.sku) ?? '—', cnyAmount: num(t.cny_amount), usdNow: num(t.usd_now), usdProposed: num(t.usd_proposed) }));
+  return {
+    id: r.id,
+    code: r.code,
+    status: r.status,
+    source: d.source === 'weekly' || r.requested_by == null ? 'weekly' : 'manual',
+    requestedBy: r.requested_by,
+    requestedAt: r.requested_at,
+    approvedBy: r.approved_by,
+    decidedAt: r.decided_at,
+    decisionNote: r.decision_note,
+    reason: r.reason ?? '',
+    proposedRate: txt(d.proposed_rate),
+    currentRate: txt(d.current_rate),
+    currentRateEffectiveFrom: txt(d.current_rate_effective_from),
+    referenceRate: txt(d.reference_rate),
+    referenceSource: txt(d.reference_source),
+    referenceAsOf: txt(d.reference_as_of),
+    varianceVsCurrentPct: num(d.variance_vs_current_pct),
+    varianceVsReferencePct: num(d.variance_vs_reference_pct),
+    cnyProductCount: num(d.cny_product_count),
+    cnyTierCount: num(d.cny_tier_count),
+    top10: top,
+    effectiveFrom: txt(d.effective_from),
+    override: d.override === true,
+    overrideReason: txt(d.override_reason),
+    maxChangePct: num(d.max_change_pct),
+    refreshCount: num(d.refresh_count) ?? 0,
+    refreshedAt: txt(d.refreshed_at),
+    firstProposedAt: txt(d.first_proposed_at),
+  };
+}
+
+/** A rate as text without trailing zeros ("7.100000" → "7.1"); display only. */
+export function fmtRate(v: string | number | null | undefined): string {
+  if (v == null || v === '') return '—';
+  const s = String(v);
+  return /^\d+\.\d*$/.test(s) ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+}
+
+export type FxOutcome = 'waiting' | 'approved' | 'self-approved' | 'rejected' | 'self-withdrawn' | 'other';
+export const FX_OUTCOME_LABEL: Record<FxOutcome, string> = {
+  waiting: 'Waiting', approved: 'Approved', 'self-approved': 'SELF-APPROVED', rejected: 'Rejected', 'self-withdrawn': 'SELF-WITHDRAWN', other: 'Closed',
+};
+
+/** Outcome of a rate change, from its status and the note prefix decide_fx_rate_change writes. */
+export function fxOutcome(c: Pick<FxChange, 'status' | 'decisionNote'>): FxOutcome {
+  const n = c.decisionNote ?? '';
+  if (c.status === 'waiting') return 'waiting';
+  if (c.status === 'approved') return n.startsWith('SELF-APPROVED') ? 'self-approved' : 'approved';
+  if (c.status === 'rejected') return n.startsWith('SELF-WITHDRAWN') ? 'self-withdrawn' : 'rejected';
+  return 'other';
+}
+
+/** The decision note without the SELF-… prefix (the outcome badge already says it). */
+export function decisionNoteText(note: string | null | undefined): string | null {
+  if (!note) return null;
+  const s = note.replace(/^SELF-WITHDRAWN:\s*/, '').replace(/^SELF-APPROVED \(fx\.allow_self_approval is on\):\s*/, '').trim();
+  return s && s !== 'no note' ? s : null;
+}
+
+/** Rate after the change: the proposed rate when approved, else unchanged (null). */
+export function rateAfter(c: Pick<FxChange, 'status' | 'proposedRate'>): string | null {
+  return c.status === 'approved' ? c.proposedRate : null;
+}
+
+/** What the viewer may do with a WAITING rate change (the RPC enforces it again). */
+export function fxDecisionGate(c: Pick<FxChange, 'status' | 'requestedBy'>, viewer: { userId: string; isAdmin: boolean }, allowSelfApproval: boolean) {
+  const waiting = c.status === 'waiting';
+  const mine = !!c.requestedBy && c.requestedBy === viewer.userId;
+  const admin = viewer.isAdmin && waiting;
+  return {
+    mine,
+    /** hidden when you proposed it and self-approval is off (MAKER_CANNOT_APPROVE) */
+    canApprove: admin && (!mine || allowSelfApproval),
+    /** for the proposer this is a withdrawal (recorded SELF-WITHDRAWN) */
+    canReject: admin,
+    selfApproval: admin && mine && allowSelfApproval,
+    blockedSelf: admin && mine && !allowSelfApproval,
+  };
+}
+
+/** Variance of a proposed RATE from the rate in force, in percent (rates only; the DB re-checks with its own rounding). */
+export function exceedsMaxChange(proposed: number | string | null | undefined, current: number | string | null | undefined, maxPct: number): boolean {
+  const p = Number(proposed);
+  const c = Number(current);
+  if (!Number.isFinite(p) || !Number.isFinite(c) || p <= 0 || c <= 0) return false;
+  return Math.abs(Number((((p - c) / c) * 100).toFixed(2))) > maxPct;
+}
+
+/** Signed percent text for a variance the DB already rounded. */
+export function fmtVariance(v: number | null | undefined): string {
+  return v == null ? '—' : fmtDiffPct(v);
+}

@@ -10,18 +10,23 @@ import { formatDate } from '@octopus/ui/format';
 import { CurrencySwitchWizard, ImpactView } from '@/components/admin/currency-switch';
 import { StepUpNote } from '@/components/admin/step-up';
 import { CURRENCY_PREFIX } from '@/lib/format';
-import { setFxRate, previewFxRate, approveSwitch, cancelSwitch } from '@/app/admin/currency/actions';
-import { DEFAULT_REFERENCE_WARN_PCT, latestReference, nextScheduled, rateInForce, referenceCheck, referenceCheckText, setByLabel } from '@/app/admin/currency/fx-review';
+import { proposeFxRate, previewFxRate, decideFxRateChange, approveSwitch, cancelSwitch } from '@/app/admin/currency/actions';
+import {
+  DEFAULT_REFERENCE_WARN_PCT, aprCodeFromNote, fxDecisionGate, latestReference, nextScheduled, rateInForce, referenceCheck, referenceCheckText, setByLabel,
+  shapeFxChange,
+} from '@/app/admin/currency/fx-review';
 import { Note, RunAction, WebsiteHead } from '../../_website/ods-form';
 import { SWITCH_LABEL, rateStatus, switchActions, switchTone, type FxRow, type SwitchRow } from '../../_website/website-core';
 import type { CurrencyData } from '../_lib/data';
-import { OdsFxRateForm } from './fx-rate-form';
+import { OdsFxProposeForm } from './fx-rate-form';
+import { OdsFxChangeHistory, OdsPendingChange } from './fx-change-panels';
 
 /**
- * TODAY's actions (app/admin/currency/actions): set_fx_rate (after the previewFxRate impact read, owner spec §5),
- * approve_currency_switch, cancel_currency_switch (the wizard calls request / preview itself).
+ * TODAY's actions (app/admin/currency/actions): propose_fx_rate (after the previewFxRate impact read) and
+ * decide_fx_rate_change (migration 351 — a rate applies only when another admin approves), approve_currency_switch,
+ * cancel_currency_switch (the wizard calls request / preview itself).
  */
-export const CURRENCY_ACTIONS = { setFxRate, previewFxRate, approveSwitch, cancelSwitch };
+export const CURRENCY_ACTIONS = { proposeFxRate, previewFxRate, decideFxRateChange, approveSwitch, cancelSwitch };
 export type CurrencyActions = typeof CURRENCY_ACTIONS;
 
 export type CurrencyScreenProps = {
@@ -51,6 +56,11 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
   const rate = Number(approved?.rate ?? 7.1); // the switch wizard's default only
   const warnPct = data.warnPct ?? DEFAULT_REFERENCE_WARN_PCT;
   const check = referenceCheck(approved?.rate ?? null, reference?.rate ?? null, warnPct);
+  const maxChangePct = data.maxChangePct ?? 5;
+  const changes = (data.fxChanges ?? []).map(shapeFxChange);
+  const waiting = changes.find((c) => c.status === 'waiting') ?? null;
+  const gate = waiting ? fxDecisionGate(waiting, { userId, isAdmin }, !!data.allowSelfApproval) : null;
+  const inForceCode = aprCodeFromNote(approved?.note);
   const open = data.requests.find((r) => r.status === 'pending_approval' || r.status === 'scheduled');
   const name = (id: string | null) => (id ? (data.names[id] ?? 'Staff member') : 'System');
   const rateCols = [
@@ -177,7 +187,7 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
         </Note>
       ) : null}
       {check.state === 'warn' ? <Note tone="warning" testId="fx-reference-warning">{referenceCheckText(check)} Review the approved rate.</Note> : null}
-      {!isAdmin ? <Note>Only an Admin can set rates or request a switch. {canApprove ? 'As Finance you approve or cancel requests below.' : ''}</Note> : null}
+      {!isAdmin ? <Note>Only an Admin can propose or approve rates or request a switch. {canApprove ? 'As Finance you approve or cancel requests below.' : ''}</Note> : null}
       <KpiStrip
         data-testid="currency-kpis"
         label="Currency figures"
@@ -187,9 +197,18 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
           {
             label: 'Rate in force (CNY per USD)',
             value: <span className="font-mono">{approved ? Number(approved.rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) : '—'}</span>,
-            hint: approved ? `effective ${formatDate(approved.effective_from)}` : <span className="text-ods-warning">No approved rate yet — CNY prices cannot be saved</span>,
+            hint: approved ? `effective ${formatDate(approved.effective_from)}${inForceCode ? ` · from ${inForceCode}` : ''}` : <span className="text-ods-warning">No approved rate yet — CNY prices cannot be saved</span>,
           },
-          { label: 'Set by', value: <span className="break-words text-ods-h3">{approved ? setByLabel(approved, name) : '—'}</span>, hint: approved?.note ? `“${approved.note}”` : approved ? 'No note' : undefined },
+          { label: 'Set by', value: <span className="break-words text-ods-h3">{approved ? setByLabel(approved, name) : '—'}</span>, hint: approved ? (
+              <>
+                {inForceCode ? (
+                  <>
+                    Approval <b className="font-mono">{inForceCode}</b> ·{' '}
+                  </>
+                ) : null}
+                {approved.note ? `“${approved.note.replace(/^\s*APR-\d+\s*·\s*/, '')}”` : 'No note'}
+              </>
+            ) : undefined },
           {
             label: 'Reference rate (ECB)',
             value: reference ? <span className="font-mono">{Number(reference.rate)}</span> : <span className="text-ods-h3">No reference rate yet</span>,
@@ -202,15 +221,27 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
           },
         ]}
       />
+      {waiting && gate ? (
+        <Card headingLevel={2} title="Pending rate change" description="Waiting for an admin's decision · approving needs your 2-step code">
+          <OdsPendingChange c={waiting} name={name} gate={gate} decide={(approve, note) => actions.decideFxRateChange(waiting.id, approve, waiting.refreshCount, note)} />
+        </Card>
+      ) : null}
       <div className="grid gap-4 ods-desktop:grid-cols-[1fr_1.3fr]">
-        <Card headingLevel={2} title="Set new approved rate" description="Billing uses only approved (manual) rates. Reference rates are for comparison only. New documents lock the rate in force when they are created. Before saving you see how many CNY-stored listings are affected and their USD prices before and after." actions={!isAdmin ? <span className="text-ods-small text-ods-slate">Admin only</span> : undefined}>
+        <Card
+          headingLevel={2}
+          title="Propose a rate change"
+          description={`A new rate applies only after another admin approves it (maker–checker). Billing uses only approved rates; reference rates are for comparison. A change over ${maxChangePct} % from the rate in force needs an override with its reason. Before sending you see how many CNY-stored listings are affected and their USD prices before and after.`}
+          actions={!isAdmin ? <span className="text-ods-small text-ods-slate">Admin only</span> : undefined}
+        >
           {isAdmin ? (
-            <OdsFxRateForm
-              setRate={actions.setFxRate}
+            <OdsFxProposeForm
+              propose={actions.proposeFxRate}
               preview={actions.previewFxRate}
               currentRate={approved ? Number(approved.rate) : null}
               referenceRate={reference ? Number(reference.rate) : null}
               warnPct={warnPct}
+              maxChangePct={maxChangePct}
+              waitingCode={waiting?.code ?? null}
             />
           ) : (
             <p className="m-0 text-ods-small text-ods-slate">
@@ -255,6 +286,9 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
           )}
         </Card>
       </div>
+      <Card headingLevel={2} title="Rate change history" description="Every proposal with its approval code and decision">
+        <OdsFxChangeHistory changes={changes} name={name} />
+      </Card>
       <Card headingLevel={2} title="Switch platform currency" actions={!isAdmin ? <span className="text-ods-small text-ods-slate">Admin only</span> : undefined}>
         <p className="m-0 mb-3 text-ods-small text-ods-slate">
           Maker–checker: an Admin requests the switch, a Finance user (not the requester) approves it. At the effective time the setting changes, wallets are converted if chosen, storefront prices are revalidated, a site banner is shown, customers are emailed and the <span className="font-mono">settings.currency_changed</span> webhook is sent.

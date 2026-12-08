@@ -98,25 +98,14 @@ beforeAll(async () => {
   const admin = await one("select user_id id from user_roles where role_code = 'admin' limit 1");
   await c.query('savepoint g');
   await asUser(customer.id);
-  await expectError('set_fx_rate as a customer → FORBIDDEN', 'select set_fx_rate(7.0)', [], /FORBIDDEN/);
+  // 351: set_fx_rate is no longer callable by any signed-in user; rate changes go through propose_fx_rate + decide_fx_rate_change
+  // (covered in tests/integration/fx-rate-approval.test.ts, including the same-transaction recompute on approval)
+  await expectError('set_fx_rate as a customer → refused', 'select set_fx_rate(7.0)', [], /permission denied|FORBIDDEN/);
   await asUser(staffNonAdmin.id);
-  await expectError('set_fx_rate as non-admin staff → rejected', 'select set_fx_rate(7.0)', [], /STEP_UP_REQUIRED|FORBIDDEN/);
+  await expectError('set_fx_rate as non-admin staff → refused', 'select set_fx_rate(7.0)', [], /permission denied|STEP_UP_REQUIRED|FORBIDDEN/);
   await asUser(admin.id);
-  await expectError('set_fx_rate as admin without a fresh 2FA step-up → STEP_UP_REQUIRED', 'select set_fx_rate(7.0)', [], /STEP_UP_REQUIRED/);
+  await expectError('set_fx_rate as admin → refused (EXECUTE revoked in 351)', 'select set_fx_rate(7.0)', [], /permission denied/);
   await c.query('rollback to savepoint g');
-  // the real path: an admin with a fresh 2FA step-up calls set_fx_rate → recompute in the same transaction
-  await c.query('savepoint sf');
-  const now = Math.floor(Date.now() / 1000);
-  await c.query(`select set_config('request.jwt.claims', $1, true), set_config('role', 'authenticated', true)`,
-    [JSON.stringify({ sub: admin.id, role: 'authenticated', aal: 'aal2', amr: [{ method: 'totp', timestamp: now }], session_id: 'fxtest' })]);
-  try {
-    await c.query("select set_fx_rate(6.95, 'test via set_fx_rate')");
-    await c.query("select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true)");
-    const v = Number((await one('select min_price_usd_cents v from products where id = $1', [p.id])).v);
-    const a1 = await one("select details from audit_log where action = 'fx.set_rate' order by created_at desc limit 1");
-    ok('set_fx_rate (admin + fresh 2FA) recomputes the cache in the same transaction', v === Math.round(4800 / 6.95), `cache ${v}, audit ${JSON.stringify(a1.details)}`);
-  } catch (e) { ok('set_fx_rate (admin + fresh 2FA) recomputes the cache in the same transaction', false, (e as Error).message); }
-  await c.query('rollback to savepoint sf');
 
   // impact preview (admin) agrees with what the recompute stores
   await c.query('savepoint pv');

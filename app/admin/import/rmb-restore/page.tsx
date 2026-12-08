@@ -15,8 +15,10 @@ export default async function RmbRestorePage() {
       <p className="text-sm mb-4"><Link href="/admin/import" className="text-coral-text font-semibold">← Bulk import</Link></p>
       <div className="mb-6">
         <Notice tone="blue">
-          Columns: <span className="mono">sku, min_qty, price_cny</span> — one row per price tier, the RMB price per unit as the factory quoted it
-          (for example <span className="mono">XTW-0002, 1, 91.00</span>). Nothing is back-calculated: listings not in the sheet are left as they are.
+          Columns: <span className="mono">sku, min_qty</span> and exactly one money column, which declares what the sheet holds:
+          <span className="mono"> price_cny</span> = the published listing price per unit (restored as the listing price), or
+          <span className="mono"> cost_cny</span> = the factory cost per unit (never written as a price). A sheet with both, or neither, is refused.
+          Nothing is back-calculated: listings not in the sheet are left as they are.
           You see every change before anything is written, and each restored listing is recorded in the audit log.
         </Notice>
       </div>

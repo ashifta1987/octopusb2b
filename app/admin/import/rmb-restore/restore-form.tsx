@@ -25,16 +25,21 @@ export function RmbRestoreForm() {
       <Card title="1 · The sheet">
         <div className="px-6 pb-6 grid gap-3">
           <input type="file" accept=".csv,text/csv" aria-label="CSV file" onChange={(e) => onFile(e.target.files?.[0])} />
-          <textarea aria-label="Or paste the CSV" className="input mono min-h-[140px]" placeholder={'sku,min_qty,price_cny\nXTW-0002,1,91.00'} value={text} onChange={(e) => { setText(e.target.value); setRes(null); setCommitted(false); }} />
+          <textarea aria-label="Or paste the CSV" className="input mono min-h-[140px]" placeholder={'sku,min_qty,price_cny\nXTW-0002,1,91.00\n\n(or cost_cny for factory cost — one of the two, never both)'} value={text} onChange={(e) => { setText(e.target.value); setRes(null); setCommitted(false); }} />
           <div><button type="button" className="btn btn-primary btn-sm" disabled={pending || !text.trim()} onClick={preview}>{pending && !res ? 'Checking…' : 'Preview'}</button></div>
         </div>
       </Card>
 
       {res && (
         <Card title={committed ? '3 · Result' : '2 · Check, then restore'} action={res.rate ? <span className="text-xs text-muted">Fixed rate {res.rate} CNY per USD</span> : <span className="text-xs text-coral-text">No CNY rate set</span>}>
+          {res.sentence && (
+            <p className={`mx-6 mb-3 rounded-[10px] px-4 py-3 text-sm font-semibold ${res.mode === 'cost' ? 'bg-amber-50 text-amber-900' : 'bg-blue-50 text-ink'}`} role="status">
+              {res.sentence}
+            </p>
+          )}
           {res.error && <p className="px-6 text-sm text-coral-text" role="alert">{res.error}</p>}
           {res.fileErrors.map((e) => <p key={e} className="px-6 text-sm text-coral-text">{e}</p>)}
-          <Table head={['SKU', 'Listing', 'Now', 'RMB tiers (as quoted)', 'Buyers see from', 'Status']}>
+          {res.rows.length > 0 && <Table head={['SKU', 'Listing', 'Now', res.mode === 'cost' ? 'Factory cost tiers (CNY)' : 'RMB tiers (as quoted)', 'Buyers see from', 'Status']}>
             {res.rows.map((r) => (
               <tr key={r.sku} className="align-top">
                 <td className="td mono font-semibold">{r.sku}</td>
@@ -49,12 +54,12 @@ export function RmbRestoreForm() {
                 </td>
               </tr>
             ))}
-          </Table>
+          </Table>}
           {!committed && (
             <div className="px-6 py-4 flex flex-wrap gap-3 items-center">
               <input aria-label="Reason (kept in the audit log)" className="input max-w-[360px]" maxLength={160} placeholder="Reason, e.g. China team sheet 10 Dec" value={note} onChange={(e) => setNote(e.target.value)} />
               <button type="button" className="btn btn-primary btn-sm" disabled={pending || !ready}
-                onClick={() => { if (window.confirm(`Restore ${ready} listing(s) to CNY with these RMB prices? Buyers' US dollar prices change to the figures shown.`)) commit(); }}>
+                onClick={() => { if (res.mode === 'price' && window.confirm(`Restore the LISTING PRICE of ${ready} listing(s) in CNY? Buyers' US dollar prices change to the figures shown.`)) commit(); }}>
                 {pending ? 'Restoring…' : `Restore ${ready} listing(s)`}
               </button>
             </div>

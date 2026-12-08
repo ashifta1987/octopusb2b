@@ -3,7 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { CURRENCIES, type Currency } from '@/lib/format';
 import { guard, fail, failAt, ok, str, type Result } from '@/components/admin/server';
 import { isStepUpError } from '@/lib/staff/step-up';
-import { shapePreview, type FxPreview } from './fx-review';
+import { fxError, shapePreview, type FxPreview } from './fx-review';
 
 /** Currency-switch error codes raised by the RPCs (SPEC §15.1) → user-facing text. */
 const CURRENCY_ERRORS: Record<string, string> = {
@@ -45,19 +45,67 @@ function parseWhen(v: string): string | null | 'invalid' {
   return Number.isNaN(d.getTime()) ? 'invalid' : d.toISOString();
 }
 
-/** Admin: set a new approved (manual) rate, CNY per 1 USD. Billing uses only approved rates. */
-export async function setFxRate(_prev: Result | null, fd: FormData): Promise<Result> {
+export type FxResult = Result & { code?: string | null };
+
+type FxRpc = {
+  rpc: {
+    (fn: 'propose_fx_rate', args: { p_rate: number; p_reason: string; p_effective_from: string | null; p_override: boolean; p_override_reason: string | null }): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    (fn: 'decide_fx_rate_change', args: { p_approval_id: string; p_approve: boolean; p_note: string | null; p_seen_refresh: number | null }): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  };
+};
+
+/** FX RPC error → readable text (CODE: prefix stripped); step-up → /staff/verify and back (SPEC §17.3). */
+function fxFail(e: { message?: string } | string | null | undefined): FxResult {
+  if (isStepUpError(e)) return failAt(e, '/admin/currency');
+  const raw = typeof e === 'string' ? e : e?.message ?? '';
+  const { code, text } = fxError(raw);
+  return code ? { ok: false, error: text, code } : fail(e);
+}
+
+/**
+ * Admin: PROPOSE a new rate (CNY per 1 USD) — propose_fx_rate (migration 351). Nothing changes until another admin approves
+ * it (decideFxRateChange). A change larger than fx.max_change_pct needs override + its reason (FX_CHANGE_TOO_LARGE).
+ */
+export async function proposeFxRate(_prev: FxResult | null, fd: FormData): Promise<FxResult> {
   const g = await guard('finance', 'view');
   if ('error' in g) return g.error;
-  if (!g.s.isAdmin) return fail('FORBIDDEN');
+  if (!g.s.isAdmin) return fxFail('FORBIDDEN');
   const rate = parseRate(str(fd, 'rate'));
-  if (!Number.isFinite(rate)) return failCur('INVALID_RATE');
+  if (!Number.isFinite(rate)) return fxFail('INVALID_RATE');
   const when = parseWhen(str(fd, 'effective_from_iso'));
   if (when === 'invalid') return fail('Invalid date');
-  const { error } = await g.sb.rpc('set_fx_rate', { p_rate: rate, p_note: str(fd, 'note') || null, p_effective_from: when });
-  if (error) return failCur(error);
+  const override = str(fd, 'override') === 'on';
+  const { data, error } = await (g.sb as unknown as FxRpc).rpc('propose_fx_rate', {
+    p_rate: rate, p_reason: str(fd, 'reason'), p_effective_from: when, p_override: override, p_override_reason: override ? str(fd, 'override_reason') || null : null,
+  });
+  if (error) return fxFail(error);
+  revalidatePath('/admin/currency');
+  const code = (data as { code?: string } | null)?.code;
+  return ok(`${code ?? 'Rate change'} proposed: ${rate} CNY per USD. Another admin must approve it before it applies.`);
+}
+
+/**
+ * Admin + 2FA step-up: approve or reject the waiting rate change — decide_fx_rate_change (351). `seenRefresh` is the
+ * details.refresh_count the viewer saw; PROPOSAL_REFRESHED means the weekly job refreshed it, so the page reloads.
+ * Reject needs a note (≥ 3 characters); a proposer rejecting their own proposal withdraws it (SELF-WITHDRAWN).
+ */
+export async function decideFxRateChange(id: string, approve: boolean, seenRefresh: number | null, note?: string): Promise<FxResult> {
+  const g = await guard('finance', 'view');
+  if ('error' in g) return g.error;
+  if (!g.s.isAdmin) return fxFail('FORBIDDEN');
+  const n = (note ?? '').trim();
+  if (!approve && n.length < 3) return fxFail('REASON_REQUIRED: Say why it is rejected (3 characters or more).');
+  const { data, error } = await (g.sb as unknown as FxRpc).rpc('decide_fx_rate_change', {
+    p_approval_id: id, p_approve: approve, p_note: n || null, p_seen_refresh: seenRefresh,
+  });
+  if (error) {
+    const r = fxFail(error);
+    if (r.ok === false && r.code === 'PROPOSAL_REFRESHED') revalidatePath('/admin/currency');
+    return r;
+  }
   revalidateCurrency();
-  return ok(when && new Date(when).getTime() > Date.now() + 60_000 ? `Rate ${rate} scheduled` : `Approved rate set to ${rate} CNY per USD`);
+  const code = (data as { code?: string } | null)?.code ?? 'Rate change';
+  return ok(approve ? `${code} approved — the new rate is set.` : `${code} rejected.`);
 }
 
 export type FxPreviewResult =
@@ -67,7 +115,7 @@ export type FxPreviewResult =
 type PreviewRpc = { rpc: (fn: 'fx_rate_change_preview', args: { p_rate: number; p_limit: number }) => PromiseLike<{ data: unknown; error: { message: string } | null }> };
 
 /**
- * Admin: impact of a PROPOSED rate before set_fx_rate (owner spec §5) — CNY-stored product / price-tier counts and old vs
+ * Admin: impact of a PROPOSED rate before it is proposed (owner spec §5) — CNY-stored product / price-tier counts and old vs
  * new USD for the 10 highest-value CNY products. Read-only; all arithmetic is in fx_rate_change_preview (round_minor, the
  * same as convert_amount CNY→USD). When the function cannot be reached the dialog still opens and says so.
  */

@@ -5,9 +5,13 @@ import { Card, PageHeader, EmptyState, StatusBadge, Table, Notice, Stat } from '
 import { RunButton } from '@/components/admin/client';
 import { CurrencySwitchWizard, ImpactView } from '@/components/admin/currency-switch';
 import { asCurrency, fmtDate, humanize, CURRENCY_PREFIX } from '@/lib/format';
-import { setFxRate, previewFxRate, approveSwitch, cancelSwitch } from './actions';
-import { FxRateForm } from './fx-rate-form';
-import { latestReference, nextScheduled, parseWarnPct, rateInForce, referenceCheck, referenceCheckText, setByLabel } from './fx-review';
+import { proposeFxRate, previewFxRate, decideFxRateChange, approveSwitch, cancelSwitch } from './actions';
+import { FxProposeForm } from './fx-rate-form';
+import { FxChangeHistory, PendingChange } from './fx-change-views';
+import {
+  aprCodeFromNote, fxDecisionGate, latestReference, nextScheduled, parseAllowSelfApproval, parseMaxChangePct, parseWarnPct, rateInForce,
+  referenceCheck, referenceCheckText, setByLabel, shapeFxChange, type FxChangeRow,
+} from './fx-review';
 import { StepUpNote } from '@/components/admin/step-up';
 
 export const metadata = { title: 'Currency' };
@@ -26,12 +30,15 @@ const STATUS_TONE: Record<string, 'gray' | 'amber' | 'blue' | 'green' | 'red'> =
 export default async function CurrencyPage() {
   const s = await requireStaff('finance', 'view', '/admin/currency');
   const sb = await createClient();
-  const [settings, fx, switches, services] = await Promise.all([
-    sb.from('site_settings').select('key, value').in('key', ['platform_currency', 'currency_switch_banner', 'currency_rounding', 'fx.reference_warn_pct']),
+  const [settings, fx, switches, services, fxApprovals] = await Promise.all([
+    sb.from('site_settings').select('key, value').in('key', ['platform_currency', 'currency_switch_banner', 'currency_rounding', 'fx.reference_warn_pct', 'fx.max_change_pct', 'fx.allow_self_approval']),
     // full history (manual + ECB reference); reference rows are written only when the ECB rate changes
     sb.from('fx_rates').select('id, rate, effective_from, created_at').order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(500),
     sb.from('currency_switch_requests').select('*').order('created_at', { ascending: false }).limit(30),
     sb.from('services').select('code, name').order('sort'),
+    // rate changes need an admin's approval (migration 351); staff_approvals_read lets finance:view read them
+    sb.from('staff_approvals').select('id, code, status, reason, details, requested_by, requested_at, approved_by, decided_at, decision_note, executed_at')
+      .eq('kind', 'fx_rate_change').order('requested_at', { ascending: false }).limit(100),
   ]);
   const set = new Map((settings.data ?? []).map((r) => [r.key, r.value]));
   const current = asCurrency(set.get('platform_currency') as string);
@@ -43,9 +50,15 @@ export default async function CurrencyPage() {
   const upcoming = nextScheduled(rates, now);
   const reference = latestReference(rates);
   const warnPct = parseWarnPct(set.get('fx.reference_warn_pct'));
+  const maxChangePct = parseMaxChangePct(set.get('fx.max_change_pct'));
+  const allowSelf = parseAllowSelfApproval(set.get('fx.allow_self_approval'));
+  const changes = ((fxApprovals.data ?? []) as unknown as FxChangeRow[]).map(shapeFxChange);
+  const waiting = changes.find((c) => c.status === 'waiting') ?? null;
+  const gate = waiting ? fxDecisionGate(waiting, { userId: s.userId, isAdmin: s.isAdmin }, allowSelf) : null;
+  const inForceCode = aprCodeFromNote(approved?.note);
   const reqs = (switches.data ?? []) as SwitchRow[];
   const open = reqs.find((r) => r.status === 'pending_approval' || r.status === 'scheduled');
-  const people = [...new Set([...rates.map((r) => r.set_by), ...reqs.flatMap((r) => [r.requested_by, r.approved_by])].filter(Boolean) as string[])];
+  const people = [...new Set([...rates.map((r) => r.set_by), ...reqs.flatMap((r) => [r.requested_by, r.approved_by]), ...changes.flatMap((c) => [c.requestedBy, c.approvedBy])].filter(Boolean) as string[])];
   const { data: profs } = people.length ? await sb.from('profiles').select('id, full_name').in('id', people) : { data: [] };
   const who = new Map((profs ?? []).map((p) => [p.id, p.full_name as string]));
   const name = (id: string | null) => (id ? who.get(id) ?? 'Staff member' : 'System');
@@ -84,7 +97,7 @@ export default async function CurrencyPage() {
       {banner && (
         <div className="mb-6"><Notice tone="green">Last switch: {banner.from} → {banner.to} at {banner.rate} CNY/USD on {fmtDate(banner.applied_at, true)} · wallets {banner.wallet_option === 'convert' ? 'converted' : 'kept'}.</Notice></div>
       )}
-      {!isAdmin && <div className="mb-6"><Notice tone="blue">Only an Admin can set rates or request a switch. {canApprove ? 'As Finance you approve or cancel requests below.' : ''}</Notice></div>}
+      {!isAdmin && <div className="mb-6"><Notice tone="blue">Only an Admin can propose or approve rates or request a switch. {canApprove ? 'As Finance you approve or cancel requests below.' : ''}</Notice></div>}
 
       {check.state === 'warn' && (
         <div className="mb-6"><Notice tone="amber">{referenceCheckText(check)} Review the approved rate.</Notice></div>
@@ -93,20 +106,29 @@ export default async function CurrencyPage() {
       <div className="grid gap-4 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 mb-6">
         <Stat label="Active currency" value={current} hint={current === 'CNY' ? 'Chinese yuan · CN¥' : 'US dollar · US$'} />
         <Stat label="Rate in force (CNY per USD)" value={<span className="mono">{approved ? Number(approved.rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) : '—'}</span>}
-          hint={approved ? `effective ${fmtDate(approved.effective_from, true)} ${new Date(approved.effective_from).getFullYear()}` : 'No approved rate yet — CNY prices cannot be saved'}
+          hint={approved ? `effective ${fmtDate(approved.effective_from, true)} ${new Date(approved.effective_from).getFullYear()}${inForceCode ? ` · from ${inForceCode}` : ''}` : 'No approved rate yet — CNY prices cannot be saved'}
           hintTone={approved ? undefined : 'warn'} />
         <Stat label="Set by" value={<span className="text-xl break-words">{approved ? setByLabel(approved, name) : '—'}</span>}
-          hint={approved?.note ? `“${approved.note}”` : approved ? 'No note' : undefined} />
+          hint={approved ? <>{inForceCode ? <>Approval <b className="mono">{inForceCode}</b> · </> : null}{approved.note ? `“${approved.note.replace(/^\s*APR-\d+\s*·\s*/, '')}”` : 'No note'}</> : undefined} />
         <Stat label="Reference rate (ECB)" value={reference ? <span className="mono">{Number(reference.rate)}</span> : <span className="text-xl">No reference rate yet</span>}
           hint={<>{reference && <>{fmtDate(reference.effective_from, true)} · </>}{referenceCheckText(check)}</>}
           hintTone={check.state === 'warn' ? 'warn' : undefined} />
       </div>
 
+      {waiting && gate && (
+        <Card title="Pending rate change" className="mb-6 border-warn-line" action={<span className="text-xs text-muted text-right">Waiting for an admin · approval needs your 2FA code</span>}>
+          <PendingChange c={waiting} name={name} gate={gate}
+            approve={decideFxRateChange.bind(null, waiting.id, true, waiting.refreshCount)}
+            reject={decideFxRateChange.bind(null, waiting.id, false, waiting.refreshCount)} />
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr] mb-6">
-        <Card title="Set new approved rate" action={!isAdmin && <span className="text-xs text-muted">Admin only</span>}>
-          <p className="px-6 -mt-1 mb-3 text-sm text-muted">Billing uses only approved (manual) rates. Reference rates are for comparison only. New documents lock the rate in force when they are created. Before saving you see how many CNY-stored listings are affected and their USD prices before and after.</p>
+        <Card title="Propose a rate change" action={!isAdmin && <span className="text-xs text-muted">Admin only</span>}>
+          <p className="px-6 -mt-1 mb-3 text-sm text-muted">A new rate applies only after another admin approves it (maker–checker). Billing uses only approved rates; reference rates are for comparison. A change over {maxChangePct} % from the rate in force needs an override with its reason. Before sending you see how many CNY-stored listings are affected and their USD prices before and after.</p>
           {isAdmin ? (
-            <FxRateForm setRate={setFxRate} preview={previewFxRate} currentRate={approved ? Number(approved.rate) : null} referenceRate={reference ? Number(reference.rate) : null} warnPct={warnPct} />
+            <FxProposeForm propose={proposeFxRate} preview={previewFxRate} currentRate={approved ? Number(approved.rate) : null} referenceRate={reference ? Number(reference.rate) : null}
+              warnPct={warnPct} maxChangePct={maxChangePct} waitingCode={waiting?.code ?? null} />
           ) : <div className="px-6 pb-6 text-sm text-muted">Rate in force: <b className="mono text-ink">{approved ? Number(approved.rate) : '—'}</b></div>}
           {upcoming && <p className="px-6 pb-5 text-sm">Scheduled: <b className="mono">{Number(upcoming.rate)}</b> from {fmtDate(upcoming.effective_from, true)}</p>}
         </Card>
@@ -140,6 +162,10 @@ export default async function CurrencyPage() {
           </ul>
         </Card>
       </div>
+
+      <Card title="Rate change history" className="mb-6" action={<span className="text-xs text-muted text-right">Every proposal with its approval code and decision</span>}>
+        <FxChangeHistory changes={changes} name={name} />
+      </Card>
 
       <Card title="Switch platform currency" className="mb-6" action={!isAdmin && <span className="text-xs text-muted">Admin only</span>}>
         <p className="px-6 -mt-1 mb-4 text-sm text-muted">

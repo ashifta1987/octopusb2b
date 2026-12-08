@@ -1,18 +1,20 @@
 /**
- * RMB price restore (owner spec §7): a staff CSV that puts listings back into CNY storage with the factory's RMB prices.
- * Pure parsing and validation (no I/O), shared by the preview and the commit, so the commit re-parses the file server-side
- * and never trusts a preview the browser sent back.
+ * RMB price restore (owner spec §7, safeguard 8 Dec 2026). A staff CSV for the 83 listings the 8 Dec job converted.
+ * Pure parsing and validation (no I/O), shared by the preview and the commit; the commit re-parses the file server-side.
  *
- * Columns (header row required, any order, case-insensitive): sku, min_qty, price_cny
- *   one row per price tier; several rows with the same SKU make that listing's tiers.
- *   price_cny = the RMB price per unit exactly as the factory quoted it (yuan, up to 2 decimals). It is stored verbatim as the
- *   listing price in fen; the USD price buyers see is derived by the database at the fixed rate.
+ * What the sheet holds is DECLARED by its header, never guessed from the numbers. Exactly one of:
+ *   price_cny — the published LISTING PRICE per unit in yuan (what the 8 Dec job overwrote). Restored verbatim into the
+ *               listing price (fen); the USD price buyers see is derived by the database at the fixed rate.
+ *   cost_cny  — the FACTORY COST per unit in yuan. It must never reach the price fields: it belongs to the cost side, and the
+ *               sell price is derived from it at the product's markup. A file with both columns, or neither, is refused.
+ * Other columns: sku, min_qty (one row per tier; several rows with the same SKU make that listing's tiers).
  */
 import { parseCsv } from '@/lib/dropship-ds14-shared';
 
+export type RmbMode = 'price' | 'cost';
 export type RmbTier = { min_qty: number; price_fen: number };
 export type RmbRestoreGroup = { sku: string; tiers: RmbTier[]; errors: string[] };
-export type RmbRestoreParse = { groups: RmbRestoreGroup[]; fileErrors: string[] };
+export type RmbRestoreParse = { mode: RmbMode | null; groups: RmbRestoreGroup[]; fileErrors: string[] };
 
 const MAX_ROWS = 2000;
 
@@ -24,18 +26,32 @@ export function yuanToFen(raw: string): number {
   return Number(i) * 100 + Number((d + '00').slice(0, 2));
 }
 
+/** The sentence the preview shows, so nobody can miss which field is written. */
+export function modeSentence(mode: RmbMode, skus: number): string {
+  return mode === 'price'
+    ? `${skus} SKU${skus === 1 ? '' : 's'}: restoring LISTING PRICE in CNY (min price and price tiers, stored exactly as quoted).`
+    : `${skus} SKU${skus === 1 ? '' : 's'}: writing FACTORY COST, sell price derived at each product's markup_pct. Listing prices are not written from this file.`;
+}
+
 export function parseRmbRestore(text: string): RmbRestoreParse {
   const rows = parseCsv(text);
-  const fileErrors: string[] = [];
-  if (!rows.length) return { groups: [], fileErrors: ['The file is empty.'] };
-  const head = rows[0].map((h) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-  const col = (name: string, ...alts: string[]) => [name, ...alts].map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
-  const iSku = col('sku', 'model', 'model_no');
-  const iQty = col('min_qty', 'qty', 'moq', 'from_qty');
-  const iPrice = col('price_cny', 'price_rmb', 'rmb', 'cny', 'unit_price_cny');
-  if (iSku < 0 || iQty < 0 || iPrice < 0) {
-    return { groups: [], fileErrors: ['The header row must have the columns sku, min_qty and price_cny.'] };
+  if (!rows.length) return { mode: null, groups: [], fileErrors: ['The file is empty.'] };
+  const head = rows[0].map((h) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''));
+  const iSku = head.indexOf('sku');
+  const iQty = head.indexOf('min_qty');
+  const iPrice = head.indexOf('price_cny');
+  const iCost = head.indexOf('cost_cny');
+  if (iPrice >= 0 && iCost >= 0) {
+    return { mode: null, groups: [], fileErrors: ['The file has both price_cny and cost_cny. A sheet must declare one: price_cny (published listing price) or cost_cny (factory cost) — not both.'] };
   }
+  if (iPrice < 0 && iCost < 0) {
+    return { mode: null, groups: [], fileErrors: ['The file has neither price_cny nor cost_cny. Name the money column price_cny (published listing price) or cost_cny (factory cost) so it is clear what is being loaded.'] };
+  }
+  if (iSku < 0 || iQty < 0) return { mode: null, groups: [], fileErrors: ['The header row must also have the columns sku and min_qty.'] };
+  const mode: RmbMode = iPrice >= 0 ? 'price' : 'cost';
+  const iMoney = mode === 'price' ? iPrice : iCost;
+  const col = mode === 'price' ? 'price_cny' : 'cost_cny';
+  const fileErrors: string[] = [];
   if (rows.length - 1 > MAX_ROWS) fileErrors.push(`Only the first ${MAX_ROWS} rows are read.`);
   const bySku = new Map<string, RmbRestoreGroup>();
   rows.slice(1, MAX_ROWS + 1).forEach((r, n) => {
@@ -45,13 +61,13 @@ export function parseRmbRestore(text: string): RmbRestoreParse {
     const g = bySku.get(sku) ?? { sku, tiers: [], errors: [] };
     bySku.set(sku, g);
     const qty = Number((r[iQty] ?? '').trim());
-    const fen = yuanToFen(r[iPrice] ?? '');
+    const fen = yuanToFen(r[iMoney] ?? '');
     if (!Number.isInteger(qty) || qty < 1) g.errors.push(`Row ${line}: quantity must be a whole number of at least 1.`);
-    else if (!Number.isFinite(fen) || fen < 1) g.errors.push(`Row ${line}: price_cny must be a yuan amount above 0 (up to 2 decimals).`);
+    else if (!Number.isFinite(fen) || fen < 1) g.errors.push(`Row ${line}: ${col} must be a yuan amount above 0 (up to 2 decimals).`);
     else if (g.tiers.some((t) => t.min_qty === qty)) g.errors.push(`Row ${line}: quantity ${qty} appears twice for ${sku}.`);
     else g.tiers.push({ min_qty: qty, price_fen: fen });
   });
   const groups = [...bySku.values()].map((g) => ({ ...g, tiers: [...g.tiers].sort((a, b) => a.min_qty - b.min_qty) }));
   for (const g of groups) if (g.tiers.length > 20) g.errors.push('More than 20 tiers.');
-  return { groups, fileErrors };
+  return { mode, groups, fileErrors };
 }
