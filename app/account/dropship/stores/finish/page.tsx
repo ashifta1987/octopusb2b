@@ -23,8 +23,6 @@ const MESSAGES: Record<string, string> = {
   ALREADY_LINKED: 'That store is already connected to a different Octopus account.',
   PLAN_LIMIT: 'Your plan does not allow another connected store. Disconnect one, or change your plan.',
   NO_COMPANY: 'Your account is not attached to a company yet.',
-  NO_TOKEN: 'That store did not give us usable access. Please install the app again.',
-  TOKEN_NOT_SAVED: 'We could not save the store access securely. Please try again.',
   APP_UNREACHABLE: 'We could not reach the Shopify app just now. Please try again in a moment.',
   NOT_CONFIGURED: 'This is not set up on our side yet. Please contact support.',
   ACTIVATE_FAILED: 'The store could not be connected. Please try again.',
