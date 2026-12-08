@@ -7,6 +7,7 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, CircleX, Eye, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Modal } from '@octopus/ui/components/modal';
@@ -57,7 +58,7 @@ export function SupplierReview(p: SupplierReviewProps) {
           </Panel>
           <Panel title="Product sheet" headingLevel={2} actions={<span className="text-ods-small text-ods-slate">Link expires in 60 s · reload to refresh</span>}>
             {!p.sheet ? <InlineNotice tone="warning">No product sheet was attached.</InlineNotice>
-              : p.sheet.url ? <Button variant="secondary" size="sm" href={p.sheet.url} target="_blank">Open {p.sheet.name}</Button>
+              : p.sheet.url ? <Button variant="secondary" intent="secondary" appearance="outline" iconStart={Eye} size="sm" href={p.sheet.url} target="_blank">Open {p.sheet.name}</Button>
                 : <InlineNotice tone="danger" role="alert">The file could not be found in storage.</InlineNotice>}
           </Panel>
           {p.checks.length ? (
@@ -106,16 +107,16 @@ function SupplierDecision(p: SupplierReviewProps) {
           <p className="m-0 text-ods-small text-ods-slate">{d.text}</p>
         ) : (
           <>
-            {d.canStartReview ? <Button variant="secondary" size="sm" loading={pending} onClick={() => p.startReview && run(p.startReview, 'Review started')}>Start review</Button> : null}
+            {d.canStartReview ? <Button variant="secondary" intent="verify" appearance="outline" iconStart={ShieldCheck} size="sm" loading={pending} onClick={() => p.startReview && run(p.startReview, 'Review started')}>Start review</Button> : null}
             <Field label="Note" optional hint="Internal. Required to reject." error={err && confirm === null && !note.trim() && err.startsWith('Add a reason') ? err : undefined}>
               <Textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
             <div className="flex flex-wrap gap-2">
-              <Button variant="danger" size="sm" onClick={() => { const v = validateSupplierReject(note); if (v) { setErr(v); return; } setErr(null); setConfirm('rejected'); }}>Reject</Button>
+              <Button variant="danger" intent="destructive" appearance="outline" iconStart={CircleX} size="sm" onClick={() => { const v = validateSupplierReject(note); if (v) { setErr(v); return; } setErr(null); setConfirm('rejected'); }}>Reject</Button>
               {d.waitingForSecond ? (
                 <span className="text-ods-small text-ods-slate" data-testid="supplier-second-needed">Waiting for a second approver.</span>
               ) : (
-                <Button size="sm" onClick={() => { setErr(null); setConfirm('approved'); }}>{d.approveLabel}</Button>
+                <Button size="sm" intent="success" appearance="solid" iconStart={CircleCheck} onClick={() => { setErr(null); setConfirm('approved'); }}>{d.approveLabel}</Button>
               )}
             </div>
             {err && !err.startsWith('Add a reason') ? <InlineNotice tone="danger" role="alert">{err}</InlineNotice> : null}
@@ -131,6 +132,7 @@ function SupplierDecision(p: SupplierReviewProps) {
         description={confirm === 'rejected' ? 'The application is closed as rejected.' : 'The database records your approval; a different colleague gives the other one.'}
         destructive={confirm === 'rejected'}
         confirmLabel={confirm === 'rejected' ? 'Reject application' : 'Approve'}
+        confirmIntent={confirm === 'rejected' ? 'destructive' : 'success'}
         loading={pending}
         onConfirm={() => confirm && run(() => p.decide(confirm, note), confirm === 'rejected' ? 'Application rejected' : 'Approval recorded')}
       />

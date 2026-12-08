@@ -2,15 +2,22 @@
 import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/cn';
+import { CircleCheck, CircleX, X, type LucideIcon } from 'lucide-react';
+import { actionClass, type ActionAppearance, type ActionIntent, type ActionSize } from '@octopus/ui/actions';
 
 export type ActionResult = { ok: boolean; error?: string; message?: string; data?: unknown } | void;
 
 /** Form that posts FormData to a server action, shows the error/success inline and refreshes the route. */
 export function ActionForm({
   action, children, submitLabel, submitClass = 'btn btn-primary', className, confirm, resetOnSuccess, extra, onDone,
+  submitIntent, submitAppearance = 'solid', submitSize = 'md', submitIcon: SubmitIcon, submitExtraClass,
 }: {
   action: (fd: FormData) => Promise<ActionResult>; children?: React.ReactNode; submitLabel: React.ReactNode; submitClass?: string;
   className?: string; confirm?: string; resetOnSuccess?: boolean; extra?: React.ReactNode; onDone?: (r: ActionResult) => void;
+  /** Back office: what the submit does (e.g. 'success' for Save, 'create' for Add). Overrides `submitClass`. */
+  submitIntent?: ActionIntent; submitAppearance?: ActionAppearance; submitSize?: ActionSize; submitIcon?: LucideIcon;
+  /** Layout utilities joined onto the semantic submit class (e.g. 'min-h-11'). */
+  submitExtraClass?: string;
 }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -38,7 +45,14 @@ export function ActionForm({
     >
       {children}
       <div className="flex flex-wrap items-center gap-3 mt-3">
-        <button type="submit" className={submitClass} disabled={pending}>{pending ? 'Working…' : submitLabel}</button>
+        {submitIntent ? (
+          <button type="submit" className={cn(actionClass(submitIntent, submitAppearance, submitSize), submitExtraClass)} disabled={pending} aria-busy={pending || undefined}>
+            {SubmitIcon ? <SubmitIcon className="act-i" aria-hidden="true" /> : null}
+            {pending ? 'Working…' : submitLabel}
+          </button>
+        ) : (
+          <button type="submit" className={submitClass} disabled={pending}>{pending ? 'Working…' : submitLabel}</button>
+        )}
         {extra}
         {err && <span className="text-sm text-bad" role="alert">{err}</span>}
         {msg && <span className="text-sm text-ok" role="status">{msg}</span>}
@@ -50,9 +64,12 @@ export function ActionForm({
 /** Button that opens a small dialog asking for a reason/note, then calls the action. */
 export function ReasonButton({
   action, label, title, placeholder = 'Reason', required = true, className = 'btn btn-ghost btn-sm', confirmLabel = 'Confirm', danger,
+  intent, appearance = 'soft', size = 'sm', icon: Icon,
 }: {
   action: (reason: string) => Promise<ActionResult>; label: React.ReactNode; title: string; placeholder?: string; required?: boolean;
   className?: string; confirmLabel?: string; danger?: boolean;
+  /** Back office: what the opening button does. Overrides `className`; the dialog's confirm button uses the same intent. */
+  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: LucideIcon;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -62,7 +79,9 @@ export function ReasonButton({
   const id = `rb${useId().replace(/:/g, '')}`;
   return (
     <>
-      <button type="button" className={className} onClick={() => { setErr(null); setOpen(true); }}>{label}</button>
+      <button type="button" className={intent ? actionClass(intent, appearance, size) : className} onClick={() => { setErr(null); setOpen(true); }}>
+        {intent && Icon ? <Icon className="act-i" aria-hidden="true" /> : null}{label}
+      </button>
       {open && (
         <div className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`}>
           <div className="card w-full max-w-md p-6">
@@ -71,13 +90,13 @@ export function ReasonButton({
             <textarea id={`${id}-r`} className="input min-h-24 py-2" value={reason} onChange={(e) => setReason(e.target.value)} />
             {err && <p className="mt-3 text-sm text-bad" role="alert">{err}</p>}
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={pending}>Cancel</button>
-              <button type="button" className={cn('btn', danger ? 'btn-danger' : 'btn-primary')} disabled={pending || (required && !reason.trim())}
+              <button type="button" className={actionClass('secondary', 'outline')} onClick={() => setOpen(false)} disabled={pending}><X className="act-i" aria-hidden="true" />Cancel</button>
+              <button type="button" className={actionClass(intent && intent !== 'secondary' ? intent : danger ? 'destructive' : 'success', 'solid')} disabled={pending || (required && !reason.trim())}
                 onClick={() => start(async () => {
                   const r = await action(reason.trim());
                   if (r && !r.ok) { setErr(r.error ?? 'Failed'); return; }
                   setOpen(false); setReason(''); router.refresh();
-                })}>{pending ? 'Working…' : confirmLabel}</button>
+                })}>{Icon ? <Icon className="act-i" aria-hidden="true" /> : danger ? <CircleX className="act-i" aria-hidden="true" /> : <CircleCheck className="act-i" aria-hidden="true" />}{pending ? 'Working…' : confirmLabel}</button>
             </div>
           </div>
         </div>
@@ -87,19 +106,21 @@ export function ReasonButton({
 }
 
 /** Simple confirmed action button that refreshes the route on success. */
-export function RunButton({ action, children, className = 'btn btn-ghost btn-sm', confirm }: {
+export function RunButton({ action, children, className = 'btn btn-ghost btn-sm', confirm, intent, appearance = 'soft', size = 'sm', icon: Icon }: {
   action: () => Promise<ActionResult>; children: React.ReactNode; className?: string; confirm?: string;
+  /** Back office: what the button does. Overrides `className`. */
+  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: LucideIcon;
 }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const router = useRouter();
   return (
     <span className="inline-flex flex-col items-start">
-      <button type="button" className={className} disabled={pending} onClick={() => {
+      <button type="button" className={intent ? actionClass(intent, appearance, size) : className} disabled={pending} aria-busy={(intent && pending) || undefined} onClick={() => {
         if (confirm && !window.confirm(confirm)) return;
         setErr(null);
         start(async () => { const r = await action(); if (r && !r.ok) setErr(r.error ?? 'Failed'); else router.refresh(); });
-      }}>{pending ? '…' : children}</button>
+      }}>{intent && Icon ? <Icon className="act-i" aria-hidden="true" /> : null}{pending ? '…' : children}</button>
       {err && <span className="text-xs text-bad mt-1" role="alert">{err}</span>}
     </span>
   );

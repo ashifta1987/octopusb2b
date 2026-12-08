@@ -2,6 +2,7 @@
 // ODS T9 · Warehouse OS Dock appointments screen (Part B floor — comfortable density layout).
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { ArrowLeft, ArrowRight, CircleCheck, CirclePlus, Link2, Play, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -131,7 +132,7 @@ function BookForm({ board, bookable }: { board: DockBoard; bookable: { code: str
           <Input value={f.note} onChange={set('note')} maxLength={300} />
         </Field>
         <div>
-          <Button type="submit" disabled={pending} loading={pending} data-testid="wh-dock-book-submit">
+          <Button type="submit" intent="create" appearance="solid" iconStart={CirclePlus} disabled={pending} loading={pending} data-testid="wh-dock-book-submit">
             Book slot
           </Button>
         </div>
@@ -175,6 +176,9 @@ function SlotRow({ s, asns }: { s: DockSlot; asns: OpenAsn[] }) {
         <div className="flex flex-wrap items-start gap-2">
           {s.status === 'booked' ? (
             <Button
+              intent="success"
+              appearance="soft"
+              iconStart={CircleCheck}
               disabled={pending || !s.asn_id}
               disabledReason={!s.asn_id ? 'No ASN — link a stock notice before check-in' : undefined}
               onClick={() => run(() => slotStepAction(s.id, 'arrived'))}
@@ -202,22 +206,25 @@ function SlotRow({ s, asns }: { s: DockSlot; asns: OpenAsn[] }) {
                   </Select>
                 </Field>
               </div>
-              <Button type="submit" variant="secondary" disabled={pending || !link}>Link</Button>
+              <Button type="submit" variant="secondary" intent="success" appearance="soft" iconStart={Link2} disabled={pending || !link}>Link</Button>
             </form>
           ) : null}
 
           {s.status === 'arrived' ? (
-            <Button disabled={pending} onClick={() => run(() => slotStepAction(s.id, 'unloading'))} data-testid="wh-slot-unload">
+            <Button intent="utility" appearance="soft" iconStart={Play} disabled={pending} onClick={() => run(() => slotStepAction(s.id, 'unloading'))} data-testid="wh-slot-unload">
               Start unloading
             </Button>
           ) : null}
 
           {(s.status === 'arrived' || s.status === 'unloading') && s.asn_code ? (
-            <Button href={`/office/warehouse/receive/${s.asn_code}`} variant="secondary">Receive</Button>
+            <Button href={`/office/warehouse/receive/${s.asn_code}`} variant="secondary" intent="create" appearance="soft" iconStart={ArrowRight}>Receive</Button>
           ) : null}
 
           {s.status === 'unloading' ? (
             <Button
+              intent="success"
+              appearance="soft"
+              iconStart={CircleCheck}
               disabled={pending || s.asn_status !== 'received'}
               disabledReason={s.asn_status !== 'received' ? 'Count and accept every line first' : undefined}
               onClick={() => run(() => slotStepAction(s.id, 'done'))}
@@ -239,11 +246,11 @@ function SlotRow({ s, asns }: { s: DockSlot; asns: OpenAsn[] }) {
                 <Field label="Why is it cancelled?" id={`wh-slot-cancel-${s.id}`}>
                   <Input value={reason} onChange={(e) => setReason(e.target.value)} required />
                 </Field>
-                <Button type="submit" variant="danger" disabled={pending || !reason.trim()}>Cancel slot</Button>
-                <Button variant="link" onClick={() => setCancelling(false)}>Keep</Button>
+                <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={X} disabled={pending || !reason.trim()}>Cancel slot</Button>
+                <Button variant="link" intent="secondary" appearance="outline" iconStart={ArrowLeft} onClick={() => setCancelling(false)}>Keep</Button>
               </form>
             ) : (
-              <Button variant="link" onClick={() => { setCancelling(true); setReason(''); }}>
+              <Button variant="link" intent="destructive" appearance="soft" iconStart={X} onClick={() => { setCancelling(true); setReason(''); }}>
                 Cancel slot
               </Button>
             )
@@ -264,9 +271,9 @@ export function DockScreen({ board, bookable, warehouseNames }: {
   return (
     <div className="grid min-w-0 gap-5">
       <nav aria-label="Day" className="flex flex-wrap items-center gap-2">
-        <Button href={`/office/warehouse/dock?day=${shiftDay(board.day, -1)}`} variant="secondary">Previous day</Button>
+        <Button href={`/office/warehouse/dock?day=${shiftDay(board.day, -1)}`} variant="secondary" intent="secondary" appearance="outline" iconStart={ArrowLeft}>Previous day</Button>
         <h2 className="m-0 px-2 text-ods-h2 font-semibold text-ods-navy" data-testid="wh-dock-day">{fmtDay(board.day)}</h2>
-        <Button href={`/office/warehouse/dock?day=${shiftDay(board.day, 1)}`} variant="secondary">Next day</Button>
+        <Button href={`/office/warehouse/dock?day=${shiftDay(board.day, 1)}`} variant="secondary" intent="secondary" appearance="outline" iconEnd={ArrowRight}>Next day</Button>
         <Button href="/office/warehouse/dock" variant="link">Today</Button>
       </nav>
 

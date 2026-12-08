@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { CreditCard, Download, ExternalLink, FileText, Save } from 'lucide-react';
+import { CreditCard, Download, ExternalLink, FileText, Save, X } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -446,11 +446,11 @@ export function InvoicesScreen({
             ) : null}
           </select>
         </label>
-        <Button variant="ghost" size="sm" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
+        <Button variant="ghost" intent="success" appearance="ghost" size="sm" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
           Save view
         </Button>
         {filtersOn ? (
-          <Button variant="link" size="sm" onClick={clearFilters}>
+          <Button variant="link" intent="secondary" appearance="ghost" size="sm" iconStart={X} onClick={clearFilters}>
             Clear filters
           </Button>
         ) : null}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, CircleCheck, Eye } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
@@ -73,6 +73,9 @@ export function NotificationsDrawer({
           {/* a real link (it navigates): the click still goes through onOpenHref so the drawer closes first */}
           <Button
             variant="secondary"
+            intent="secondary"
+            appearance="outline"
+            iconStart={Eye}
             size="sm"
             href="/admin/notifications"
             prefetch={false}
@@ -84,7 +87,7 @@ export function NotificationsDrawer({
             Staff inbox{inboxUnread ? ` (${inboxUnread} unread)` : ''}
           </Button>
           {unread ? (
-            <Button variant="ghost" size="sm" onClick={markAll}>
+            <Button variant="ghost" intent="success" appearance="ghost" iconStart={CircleCheck} size="sm" onClick={markAll}>
               Mark all as read
             </Button>
           ) : null}

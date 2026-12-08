@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import type { PaymentOptionMatrixRow, PaymentProviderSettingRow } from '@/lib/payments';
 import { PAYMENT_PROVIDER_ENV_VARS, type PaymentProviderName } from '@/lib/payments/types';
 import { isUaeVatEntity } from '@/lib/company-entity';
@@ -249,8 +251,9 @@ export function PaymentMatrixAndProvidersClient({
                             type="submit"
                             disabled={!canEdit || pending}
                             data-testid={`matrix-save-${svc}-${opt}`}
-                            className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-40"
+                            className={actionClass('success', 'soft', 'sm')}
                           >
+                            <Save className="act-i" aria-hidden="true" />
                             Save
                           </button>
                         </form>
@@ -390,8 +393,9 @@ export function PaymentMatrixAndProvidersClient({
                   type="submit"
                   disabled={!canEdit || pending}
                   data-testid={`provider-save-${p.provider}`}
-                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-40"
+                  className={`${actionClass('success', 'solid', 'md', true)} mt-3`}
                 >
+                  <Save className="act-i" aria-hidden="true" />
                   Save {p.display_name}
                 </button>
               </form>
@@ -515,8 +519,9 @@ export function PaymentMatrixAndProvidersClient({
               type="submit"
               disabled={pending}
               data-testid="save-hk-entity-btn"
-              className="inline-flex min-h-10 items-center rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white"
+              className={actionClass('success', 'solid')}
             >
+              <Save className="act-i" aria-hidden="true" />
               Save upcoming entity (keep {currentDefault?.legal_name ?? 'current default'} active)
             </button>
           </form>

@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Scale check screen (Part B floor — comfortable density layout).
 import { useState } from 'react';
+import { CircleCheck, CirclePause, Plus, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { Field } from '@octopus/ui/components/field';
@@ -58,6 +59,9 @@ function CheckForm({ b, station }: { b: Bench; station: ScaleStation }) {
       <Button
         type="submit"
         variant="secondary"
+        intent="verify"
+        appearance="solid"
+        iconStart={ShieldCheck}
         disabled={pending || !ref || !read || needsSupervisor}
         disabledReason={
           needsSupervisor ? 'This bench failed its last check; a supervisor runs the check that unlocks it.' : undefined
@@ -117,11 +121,14 @@ function BenchSettings({ b, station }: { b: Bench; station: ScaleStation }) {
         <Field label="Check every (hours)" id={`wh-be-ev-${b.id}`} hint="Empty = no fixed interval">
           <Input inputMode="numeric" value={f.every} onChange={(e) => setF({ ...f, every: digits(e.target.value) })} />
         </Field>
-        <Button type="submit" variant="secondary" disabled={pending}>Save</Button>
+        <Button type="submit" variant="secondary" intent="success" appearance="solid" iconStart={Save} disabled={pending}>Save</Button>
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button
           variant="link"
+          intent={b.active ? 'warning' : 'success'}
+          appearance="outline"
+          iconStart={b.active ? CirclePause : CircleCheck}
           disabled={pending}
           onClick={() =>
             run(() =>
@@ -302,7 +309,7 @@ export function ScaleScreen({ station }: { station: ScaleStation }) {
             <Input inputMode="numeric" value={f.every} onChange={(e) => setF({ ...f, every: digits(e.target.value) })} />
           </Field>
           <div className="col-span-2 flex flex-wrap items-center gap-3 sm:col-span-6">
-            <Button type="submit" variant="secondary" disabled={add.pending || !f.code || !f.name.trim() || !f.tol} data-testid="wh-bench-submit">
+            <Button type="submit" variant="secondary" intent="create" appearance="solid" iconStart={Plus} disabled={add.pending || !f.code || !f.name.trim() || !f.tol} data-testid="wh-bench-submit">
               Add bench
             </Button>
             <span className="text-ods-small text-ods-slate">A new bench is locked until it passes its first check.</span>

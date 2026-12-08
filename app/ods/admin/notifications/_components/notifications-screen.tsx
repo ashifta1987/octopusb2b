@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell } from 'lucide-react';
+import { Bell, CircleCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -52,7 +52,7 @@ export function NotificationsScreen({ rows, divisionName, actions = NOTIFICATION
           unread > 0 && seen ? (
             <form action={actions.markNotificationsRead}>
               <input type="hidden" name="seen" value={seen} />
-              <Button type="submit" variant="secondary" size="sm" data-testid="mark-all-read">
+              <Button type="submit" variant="secondary" size="sm" intent="success" appearance="solid" iconStart={CircleCheck} data-testid="mark-all-read">
                 Mark all as read
               </Button>
             </form>

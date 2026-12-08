@@ -3,6 +3,7 @@
 // (per product: Sourcing photos, images it would gain, duplicates skipped, bytes) is shown, and nothing is written until
 // a person presses "Copy images" on that report.
 import { useState, useTransition } from 'react';
+import { Copy, Plus, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { bulkImagesFromSourcingAction } from '@/app/office/dropship/sourcing-image-actions';
 import type { ImageRunResult } from '@/lib/dropship-sourcing-images';
@@ -39,7 +40,7 @@ export function BulkSourcingImages({ formId }: { formId: string }) {
 
   return (
     <>
-      <Button type="button" variant="secondary" size="sm" onClick={dryRun} loading={pending && !report} data-testid="bulk-sourcing-images-btn">
+      <Button type="button" variant="secondary" intent="create" appearance="outline" iconStart={Plus} size="sm" onClick={dryRun} loading={pending && !report} data-testid="bulk-sourcing-images-btn">
         Add images from Sourcing
       </Button>
       {err ? <span role="alert" className="text-ods-small text-ods-danger">{err}</span> : null}
@@ -73,11 +74,11 @@ export function BulkSourcingImages({ formId }: { formId: string }) {
             </table>
             <div className="mt-4 flex flex-wrap gap-2">
               {!report.applied && totals!.add > 0 ? (
-                <Button type="button" onClick={apply} loading={pending} data-testid="bulk-sourcing-images-apply">
+                <Button type="button" intent="success" appearance="solid" iconStart={Copy} onClick={apply} loading={pending} data-testid="bulk-sourcing-images-apply">
                   Copy {totals!.add} image{totals!.add === 1 ? '' : 's'}
                 </Button>
               ) : null}
-              <Button type="button" variant="secondary" onClick={() => { setReport(null); if (report.applied) window.location.reload(); }}>
+              <Button type="button" variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={() => { setReport(null); if (report.applied) window.location.reload(); }}>
                 {report.applied ? 'Done' : 'Cancel'}
               </Button>
             </div>

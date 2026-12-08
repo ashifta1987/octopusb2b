@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { CirclePlus, CloudUpload, Plus, FilePenLine, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -84,7 +85,7 @@ export function ContentScreen({ tab, data, perms, basePath = '/admin/content', e
             </Card>
             {canCreate ? (
               <Card title="Add content block" headingLevel={2}>
-                <OdsForm action={actions.createBlock} submitLabel="Add block" resetOnSuccess label="Add content block">
+                <OdsForm action={actions.createBlock} submitLabel="Add block" submitIntent="create" submitIcon={Plus} resetOnSuccess label="Add content block">
                   <div className="grid gap-4 ods-tablet:grid-cols-[260px_1fr]">
                     <label className={labelCls}>
                       Key <span className={hintCls}>e.g. home.banner.title</span>
@@ -182,7 +183,7 @@ function TermsPanel({ data, perms, sectionNo, viewId, href, suggested, actions }
   if (!v.current) {
     return (
       <Card>
-        <EmptyState headingLevel={2} title="No terms yet" description="Create the first draft with 15 sections." action={editable ? <RunAction action={() => actions.newTermsDraft()} variant="primary">Create draft</RunAction> : undefined} />
+        <EmptyState headingLevel={2} title="No terms yet" description="Create the first draft with 15 sections." action={editable ? <RunAction action={() => actions.newTermsDraft()} variant="primary" intent="create" appearance="solid" icon={CirclePlus}>Create draft</RunAction> : undefined} />
       </Card>
     );
   }
@@ -199,7 +200,7 @@ function TermsPanel({ data, perms, sectionNo, viewId, href, suggested, actions }
         actions={
           <span className="flex flex-wrap items-center gap-2">
             {pill(cur.status)}
-            {editable && !v.working ? <RunAction action={() => actions.newTermsDraft()} confirm={{ title: 'Create a new draft?', body: 'It copies the latest version.', confirmLabel: 'Create draft' }}>New draft version</RunAction> : null}
+            {editable && !v.working ? <RunAction action={() => actions.newTermsDraft()} intent="create" appearance="outline" icon={CirclePlus} confirm={{ title: 'Create a new draft?', body: 'It copies the latest version.', confirmLabel: 'Create draft' }}>New draft version</RunAction> : null}
           </span>
         }
       >
@@ -250,11 +251,11 @@ function TermsPanel({ data, perms, sectionNo, viewId, href, suggested, actions }
                 <span className="font-semibold">{v.working.version}</span>
                 {pill(v.working.status)}
                 {editable && v.working.status === 'draft' ? (
-                  <RunAction action={() => actions.setTermsStatus(v.working!.id, 'in_review')} confirm={{ title: `Send ${v.working.version} for Admin approval?`, confirmLabel: 'Send for approval' }}>
+                  <RunAction action={() => actions.setTermsStatus(v.working!.id, 'in_review')} intent="publish" appearance="outline" icon={Send} confirm={{ title: `Send ${v.working.version} for Admin approval?`, confirmLabel: 'Send for approval' }}>
                     Send {v.working.version} for Admin approval
                   </RunAction>
                 ) : null}
-                {editable && v.working.status === 'in_review' ? <RunAction action={() => actions.setTermsStatus(v.working!.id, 'draft')}>Back to draft</RunAction> : null}
+                {editable && v.working.status === 'in_review' ? <RunAction action={() => actions.setTermsStatus(v.working!.id, 'draft')} intent="edit" appearance="outline" icon={RotateCcw}>Back to draft</RunAction> : null}
               </div>
               {isAdmin ? (
                 <OdsForm
@@ -330,7 +331,7 @@ function PagesPanel({ data, perms, href, actions }: { data: Extract<ContentData,
         </Card>
         {canCreate ? (
           <Card headingLevel={2} title="New page">
-            <OdsForm action={actions.createPage} submitLabel="Create draft" resetOnSuccess label="New page">
+            <OdsForm action={actions.createPage} submitLabel="Create draft" submitIntent="create" submitIcon={CirclePlus} resetOnSuccess label="New page">
               <label className={labelCls}>
                 Title
                 <input name="title" className={fieldCls} required />
@@ -362,22 +363,22 @@ function PagesPanel({ data, perms, href, actions }: { data: Extract<ContentData,
                 editable ? (
                   <>
                     {intents.includes('proposal') ? (
-                      <Button type="submit" size="sm" name="intent" value="review">
+                      <Button type="submit" size="sm" intent="publish" appearance="solid" iconStart={Send} name="intent" value="review">
                         Submit changes for Admin approval
                       </Button>
                     ) : null}
                     {intents.includes('draft') ? (
-                      <Button type="submit" size="sm" variant="secondary" name="intent" value="draft">
+                      <Button type="submit" size="sm" variant="secondary" intent="secondary" appearance="outline" iconStart={FilePenLine} name="intent" value="draft">
                         Save draft
                       </Button>
                     ) : null}
                     {intents.includes('review') ? (
-                      <Button type="submit" size="sm" variant="secondary" name="intent" value="review">
+                      <Button type="submit" size="sm" variant="secondary" intent="publish" appearance="outline" iconStart={Send} name="intent" value="review">
                         Send for review
                       </Button>
                     ) : null}
                     {intents.includes('publish') ? (
-                      <Button type="submit" size="sm" name="intent" value="publish">
+                      <Button type="submit" size="sm" intent="publish" appearance="solid" iconStart={CloudUpload} name="intent" value="publish">
                         Publish
                       </Button>
                     ) : null}
@@ -410,7 +411,7 @@ function PagesPanel({ data, perms, href, actions }: { data: Extract<ContentData,
                         </span>
                         {isAdmin ? (
                           <span className="ms-auto">
-                            <RunAction variant="primary" action={() => actions.applyProposal(p.id)} confirm={{ title: 'Publish this proposal?', body: 'It replaces the live legal page.', confirmLabel: 'Publish proposal' }}>
+                            <RunAction variant="primary" intent="publish" icon={CloudUpload} action={() => actions.applyProposal(p.id)} confirm={{ title: 'Publish this proposal?', body: 'It replaces the live legal page.', confirmLabel: 'Publish proposal' }}>
                               Publish proposal
                             </RunAction>
                           </span>
@@ -576,7 +577,7 @@ function CompanyPanel({ data, perms, alert, actions }: { data: Extract<ContentDa
               </OdsForm>
               {editable ? (
                 <div className="mt-2">
-                  <RunAction variant="danger" action={() => actions.deleteBranch(String(b.id))} confirm={{ title: `Delete branch “${String(b.name)}”?`, body: 'This cannot be undone.', confirmLabel: 'Delete branch', destructive: true }}>
+                  <RunAction variant="danger" intent="destructive" icon={Trash2} action={() => actions.deleteBranch(String(b.id))} confirm={{ title: `Delete branch “${String(b.name)}”?`, body: 'This cannot be undone.', confirmLabel: 'Delete branch', destructive: true }}>
                     Delete branch
                   </RunAction>
                 </div>
@@ -587,7 +588,7 @@ function CompanyPanel({ data, perms, alert, actions }: { data: Extract<ContentDa
         {editable ? (
           <div className="mt-2 border-t border-ods-line pt-4">
             <h3 className="mb-3 text-ods-body font-bold text-ods-navy">Add branch</h3>
-            <OdsForm action={actions.saveBranch} submitLabel="Add branch" resetOnSuccess label="Add branch">
+            <OdsForm action={actions.saveBranch} submitLabel="Add branch" submitIntent="create" submitIcon={Plus} resetOnSuccess label="Add branch">
               <BranchFields b={{ active: true, sort: data.branches.length + 1 }} editable countries={data.countries} />
             </OdsForm>
           </div>
@@ -607,7 +608,7 @@ function BannerForm({ b, editable, actions }: { b?: Banner; editable: boolean; a
     </label>
   );
   return (
-    <OdsForm action={actions.saveBanner} submitLabel={b ? 'Save banner' : 'Add banner'} hideSubmit={!editable} resetOnSuccess={!b} label={b ? `Banner ${b.title}` : 'New banner'}>
+    <OdsForm action={actions.saveBanner} submitLabel={b ? 'Save banner' : 'Add banner'} submitIntent={b ? 'success' : 'create'} submitIcon={b ? undefined : Plus} hideSubmit={!editable} resetOnSuccess={!b} label={b ? `Banner ${b.title}` : 'New banner'}>
       <input type="hidden" name="id" value={b?.id ?? ''} />
       <div className="grid gap-3 ods-tablet:grid-cols-2">
         {t('eyebrow', 'Eyebrow pills (“New · Turnkey Projects”)', b?.eyebrow ?? '')}
@@ -663,7 +664,7 @@ function HomePanel({ data, perms, actions }: { data: Extract<ContentData, { tab:
               <BannerForm b={b} editable={editable} actions={actions} />
               {editable ? (
                 <div className="mt-2">
-                  <RunAction variant="danger" action={() => actions.deleteBanner(b.id)} confirm={{ title: `Delete “${b.title}”?`, confirmLabel: 'Delete banner', destructive: true }}>
+                  <RunAction variant="danger" intent="destructive" icon={Trash2} action={() => actions.deleteBanner(b.id)} confirm={{ title: `Delete “${b.title}”?`, confirmLabel: 'Delete banner', destructive: true }}>
                     Delete banner
                   </RunAction>
                 </div>

@@ -7,6 +7,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/cn';
 import { money, CURRENCIES, CURRENCY_PREFIX, asCurrency } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleMinus, CloudUpload, FileCog, Plus, Save } from 'lucide-react';
 import { createProductMediaUpload } from '@/app/distributor/products/actions';
 import { productSchema, INCOTERMS, UNITS, type ProductFormValues } from './product-schema';
 
@@ -281,7 +283,7 @@ export function ProductForm({
           <div>
             <div className="flex items-center justify-between">
               <label htmlFor="pf-desc" className="label">Description</label>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={aiBlocked || !!aiBusy} onClick={() => runAi('description')}>{aiBusy === 'description' ? 'Writing…' : '✦ Write description'}</button>
+              <button type="button" className={actionClass('utility', 'ghost', 'sm')} disabled={aiBlocked || !!aiBusy} onClick={() => runAi('description')}><FileCog className="act-i" aria-hidden="true" />{aiBusy === 'description' ? 'Writing…' : 'Write description'}</button>
             </div>
             <textarea id="pf-desc" className="input min-h-32 py-2" {...register('description')} />
             {err(errors.description)}
@@ -315,8 +317,8 @@ export function ProductForm({
             <div className="font-semibold text-sm">Enhance photos with AI</div>
             <p className="text-xs text-muted mt-1">White background, remove supplier logos and watermarks, auto-crop. Only enhance photos you have the right to use. Originals are always kept.</p>
             <div className="flex flex-wrap gap-2 mt-3">
-              <button type="button" className="btn btn-primary btn-sm" disabled={aiBlocked || !!aiBusy || !images.length} onClick={() => runAi('photo_enhance')}>{aiBusy === 'photo_enhance' ? 'Enhancing…' : '✦ Enhance photo'}</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={aiBlocked || !!aiBusy} onClick={() => runAi('poster')}>{aiBusy === 'poster' ? 'Creating…' : '✦ Make poster'}</button>
+              <button type="button" className={actionClass('utility', 'outline', 'sm')} disabled={aiBlocked || !!aiBusy || !images.length} onClick={() => runAi('photo_enhance')}><FileCog className="act-i" aria-hidden="true" />{aiBusy === 'photo_enhance' ? 'Enhancing…' : 'Enhance photo'}</button>
+              <button type="button" className={actionClass('utility', 'ghost', 'sm')} disabled={aiBlocked || !!aiBusy} onClick={() => runAi('poster')}><FileCog className="act-i" aria-hidden="true" />{aiBusy === 'poster' ? 'Creating…' : 'Make poster'}</button>
             </div>
             {poster && (
               <div className="mt-4 rounded-[10px] bg-ink text-white p-5 max-w-sm">
@@ -335,7 +337,7 @@ export function ProductForm({
               <h2 className="text-lg font-semibold">SEO</h2>
               <p className="text-sm text-muted">Fix it with one click before saving.</p>
             </div>
-            <button type="button" className="btn btn-primary btn-sm" disabled={aiBlocked || !!aiBusy} onClick={() => runAi('seo_fix')}>{aiBusy === 'seo_fix' ? 'Fixing…' : '✦ Fix SEO with AI'}</button>
+            <button type="button" className={actionClass('utility', 'outline', 'sm')} disabled={aiBlocked || !!aiBusy} onClick={() => runAi('seo_fix')}><FileCog className="act-i" aria-hidden="true" />{aiBusy === 'seo_fix' ? 'Fixing…' : 'Fix SEO with AI'}</button>
           </div>
           <div>
             <label htmlFor="pf-seot" className="label">SEO title</label>
@@ -356,10 +358,10 @@ export function ProductForm({
         <section className="card p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">Price tiers ({cur})</h2>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+            <button type="button" className={actionClass('create', 'outline', 'sm')} onClick={() => {
               const last = tierVals[tierVals.length - 1];
               tiers.append({ min_qty: last ? Number(last.min_qty) * 5 || 1 : getValues('moq') || 1, price: last ? Number(last.price) : NaN });
-            }}>+ Add tier</button>
+            }}><Plus className="act-i" aria-hidden="true" />Add tier</button>
           </div>
           <div className="grid sm:grid-cols-4 gap-4 mb-4">
             <div>
@@ -394,7 +396,7 @@ export function ProductForm({
                   <input id={`t-p-${i}`} type="number" min={0} step="0.001" className="input mono" {...register(`tiers.${i}.price`, { valueAsNumber: true })} />
                   {err(errors.tiers?.[i]?.price)}
                 </div>
-                <button type="button" className="btn btn-ghost btn-sm mt-6" aria-label={`Remove tier ${i + 1}`} disabled={tiers.fields.length === 1} onClick={() => tiers.remove(i)}>Remove</button>
+                <button type="button" className={`${actionClass('destructive', 'soft', 'sm')} mt-6`} aria-label={`Remove tier ${i + 1}`} disabled={tiers.fields.length === 1} onClick={() => tiers.remove(i)}><CircleMinus className="act-i" aria-hidden="true" />Remove</button>
               </div>
             ))}
           </div>
@@ -406,14 +408,14 @@ export function ProductForm({
         <section className="card p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">Specifications</h2>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => specs.append({ name: '', value: '' })}>+ Add row</button>
+            <button type="button" className={actionClass('create', 'outline', 'sm')} onClick={() => specs.append({ name: '', value: '' })}><Plus className="act-i" aria-hidden="true" />Add row</button>
           </div>
           <div className="space-y-2">
             {specs.fields.map((f, i) => (
               <div key={f.id} className="grid grid-cols-[1fr_1.4fr_auto] gap-3">
                 <input aria-label={`Spec ${i + 1} name`} className="input" placeholder="e.g. Material" {...register(`specs.${i}.name`)} />
                 <input aria-label={`Spec ${i + 1} value`} className="input" placeholder="e.g. Stainless steel A2-70" {...register(`specs.${i}.value`)} />
-                <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove spec ${i + 1}`} onClick={() => specs.remove(i)}>Remove</button>
+                <button type="button" className={actionClass('destructive', 'soft', 'sm')} aria-label={`Remove spec ${i + 1}`} onClick={() => specs.remove(i)}><CircleMinus className="act-i" aria-hidden="true" />Remove</button>
               </div>
             ))}
             {!specs.fields.length && <p className="text-sm text-muted">No specifications yet.</p>}
@@ -640,8 +642,8 @@ export function ProductForm({
         <div className="card p-4 space-y-3">
           <div className="text-sm"><span className="text-muted">Status: </span><b>{status}</b></div>
           {saveState && <p role="status" className={cn('text-sm', saveState.tone === 'ok' ? 'text-ok' : saveState.tone === 'bad' ? 'text-bad' : 'text-muted')}>{saveState.text}</p>}
-          <button type="submit" className="btn btn-dark w-full" disabled={pending || uploadBlocked}>{pending ? 'Saving…' : 'Save product'}</button>
-          {editable && <button type="button" className="btn btn-primary w-full" disabled={pending || uploadBlocked} onClick={onSubmitModeration}>Submit for moderation</button>}
+          <button type="submit" className={actionClass('success', 'solid', 'md', true)} disabled={pending || uploadBlocked}><Save className="act-i" aria-hidden="true" />{pending ? 'Saving…' : 'Save product'}</button>
+          {editable && <button type="button" className={actionClass('publish', 'outline', 'md', true)} disabled={pending || uploadBlocked} onClick={onSubmitModeration}><CloudUpload className="act-i" aria-hidden="true" />Submit for moderation</button>}
           <p className="text-xs text-muted">{editable ? 'Drafts autosave every few seconds. Moderation publishes the listing.' : 'This product is not a draft — changes save only when you click Save.'}</p>
           <p className="text-xs text-muted">AI mode: <b>{aiMode}</b>{aiMode === 'mock' ? ' (set OPENAI_API_KEY for live results)' : ''}</p>
         </div>

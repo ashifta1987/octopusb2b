@@ -8,6 +8,7 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, CircleX, CreditCard } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -155,9 +156,9 @@ function ServiceDrawer({ row, canEdit, transition, sample, onClose }: { row: Ser
           actions.length ? (
             <div className="flex flex-wrap justify-end gap-2">
               {actions.filter((a) => a.kind === 'run').map((a) => (
-                <Button key={a.to} size="sm" variant={a.primary ? 'primary' : 'secondary'} loading={pending && confirm?.to === a.to} onClick={() => (a.confirm ? setConfirm(a) : run(a))}>{a.label}</Button>
+                <Button key={a.to} size="sm" variant={a.primary ? 'primary' : 'secondary'} intent={a.to === 'refunded' ? 'destructive' : 'success'} appearance={a.primary ? 'solid' : 'outline'} iconStart={a.to === 'refunded' ? CreditCard : CircleCheck} loading={pending && confirm?.to === a.to} onClick={() => (a.confirm ? setConfirm(a) : run(a))}>{a.label}</Button>
               ))}
-              {reject ? <Button size="sm" variant="danger" onClick={() => { const v = validateServiceReason('rejected', reason); if (v) { setErr(v); return; } setConfirm(reject); }}>Reject</Button> : null}
+              {reject ? <Button size="sm" variant="danger" intent="destructive" appearance="outline" iconStart={CircleX} onClick={() => { const v = validateServiceReason('rejected', reason); if (v) { setErr(v); return; } setConfirm(reject); }}>Reject</Button> : null}
             </div>
           ) : <p className="m-0 text-ods-small text-ods-slate">No actions at this stage.</p>
         ) : <p className="m-0 text-ods-small text-ods-slate">View only. Moving a request needs Requests · edit.</p>
@@ -190,6 +191,7 @@ function ServiceDrawer({ row, canEdit, transition, sample, onClose }: { row: Ser
         title={confirm?.kind === 'reason' ? `Reject ${row?.code ?? ''}?` : confirm?.confirm ?? ''}
         description={confirm?.kind === 'reason' ? (row?.paidVia === 'wallet' ? 'The fee is refunded to the customer’s wallet.' : 'The customer sees the request as rejected.') : undefined}
         destructive={confirm?.kind === 'reason'}
+        confirmIntent="success"
         confirmLabel={confirm?.kind === 'reason' ? 'Reject request' : confirm ? `Mark ${serviceStageLabel(confirm.to).toLowerCase()}` : ''}
         loading={pending}
         onConfirm={() => confirm && run(confirm)}

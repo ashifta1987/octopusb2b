@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { CloudUpload, Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsIcon } from '@/components/dropship-ui';
 import { quickSaveDropshipReview, type PublishChecklistResult } from './actions';
 
@@ -320,18 +322,20 @@ export function CatalogReviewDrawer({
                 type="button"
                 disabled={pending}
                 onClick={() => handleSave(false)}
-                className="ds-btn ds-btn-secondary"
+                className={actionClass('success', 'outline')}
                 data-testid="drawer-save-btn"
               >
+                <Save className="act-i" aria-hidden="true" />
                 {pending ? 'Saving…' : 'Save review'}
               </button>
               <button
                 type="button"
                 disabled={pending || !checklist.ready}
                 onClick={() => handleSave(true)}
-                className="ds-btn ds-btn-primary"
+                className={actionClass('publish', 'solid')}
                 data-testid="drawer-publish-btn"
               >
+                <CloudUpload className="act-i" aria-hidden="true" />
                 Publish
               </button>
               {!checklist.ready && checklist.blockers.length > 0 && (

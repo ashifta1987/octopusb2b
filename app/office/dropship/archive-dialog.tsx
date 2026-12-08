@@ -5,6 +5,8 @@
 //   → named. With none of these it still asks for confirmation naming the products. Results are reported per product.
 import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
+import { Archive, CirclePause, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import {
   archiveProductsAction, retirementStatusAction, setProductPausedAction, type ArchiveResult, type RetirementStatus,
 } from './retirement-actions';
@@ -65,7 +67,7 @@ export function ArchiveDialog({ productIds, onClose, onDone }: { productIds: str
               </p>
             ))}
             {results.notices.map((t, i) => <p key={i} className="m-0 text-muted">{t}</p>)}
-            <button type="button" className="ds-btn ds-btn-secondary" onClick={onClose}>Close</button>
+            <button type="button" className={actionClass('secondary', 'outline')} onClick={onClose}><X className="act-i" aria-hidden="true" />Close</button>
           </div>
         ) : rows ? (
           <>
@@ -113,13 +115,13 @@ export function ArchiveDialog({ productIds, onClose, onDone }: { productIds: str
             <div className="flex flex-wrap gap-2">
               {withStock.length ? (
                 <>
-                  <button type="button" className="ds-btn ds-btn-primary" onClick={pauseInstead} disabled={pending} data-testid="archive-pause-instead">Pause instead</button>
-                  <button type="button" className="ds-btn ds-btn-secondary" onClick={archive} disabled={pending || Boolean(why)} title={why} data-testid="archive-confirm">Archive anyway</button>
+                  <button type="button" className={actionClass('warning', 'solid')} onClick={pauseInstead} disabled={pending} data-testid="archive-pause-instead"><CirclePause className="act-i" aria-hidden="true" />Pause instead</button>
+                  <button type="button" className={actionClass('warning', 'outline')} onClick={archive} disabled={pending || Boolean(why)} title={why} data-testid="archive-confirm"><Archive className="act-i" aria-hidden="true" />Archive anyway</button>
                 </>
               ) : (
-                <button type="button" className="ds-btn ds-btn-danger" onClick={archive} disabled={pending || Boolean(why)} title={why} data-testid="archive-confirm">Archive</button>
+                <button type="button" className={actionClass('warning', 'solid')} onClick={archive} disabled={pending || Boolean(why)} title={why} data-testid="archive-confirm"><Archive className="act-i" aria-hidden="true" />Archive</button>
               )}
-              <button type="button" className="ds-btn ds-btn-secondary" onClick={onClose} disabled={pending}>Cancel</button>
+              <button type="button" className={actionClass('secondary', 'outline')} onClick={onClose} disabled={pending}><X className="act-i" aria-hidden="true" />Cancel</button>
             </div>
             {why && archivable.length === 0 ? <p className="m-0 text-[13px] text-muted">{why}.</p> : null}
           </>

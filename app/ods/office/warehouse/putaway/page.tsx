@@ -1,5 +1,6 @@
 // ODS T9 · Warehouse OS Putaway and pallets route in the ODS Back Office frame (Part B comfortable floor).
 import { Suspense } from 'react';
+import { Settings } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Skeleton } from '@octopus/ui/components/states';
 import { createClient } from '@/lib/supabase/server';
@@ -23,7 +24,7 @@ async function Content() {
         title="Putaway and pallets"
         subtitle={`${access.current ? access.current.name : 'All warehouses'} · put released lots into a rack, row and bin. Putaway changes where stock is, never how much is on hand.`}
         actions={
-          <Button href="/office/warehouse/putaway/bins" variant="secondary" size="sm" data-testid="wh-manage-bins">
+          <Button href="/office/warehouse/putaway/bins" variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={Settings} data-testid="wh-manage-bins">
             Manage bins
           </Button>
         }

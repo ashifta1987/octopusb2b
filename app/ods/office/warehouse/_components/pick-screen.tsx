@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Handheld Picking screen (Part B floor — runs inside comfortable layout).
 import { useState } from 'react';
+import { CircleCheck, CirclePause, Play, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -38,10 +39,10 @@ function ShortForm({ d, line }: { d: OrderDetail; line: DetailLine }) {
         <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Bin empty, damaged units …" />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="danger" disabled={pending || !reason.trim()} data-testid={`wh-short-submit-${line.sku}`}>
+        <Button type="submit" variant="danger" intent="warning" appearance="solid" iconStart={CirclePause} disabled={pending || !reason.trim()} data-testid={`wh-short-submit-${line.sku}`}>
           Report short
         </Button>
-        <Button variant="link" onClick={() => setOpen(false)}>Keep picking</Button>
+        <Button variant="link" intent="secondary" appearance="outline" iconStart={X} onClick={() => setOpen(false)}>Keep picking</Button>
       </div>
       <MsgLine msg={msg} testId="wh-short-msg" />
     </form>
@@ -112,6 +113,9 @@ function PickOrder({ d }: { d: OrderDetail }) {
         {o.status === 'allocated' && d.can_pick ? (
           <div className="mt-3">
             <Button
+              intent="create"
+              appearance="solid"
+              iconStart={Play}
               disabled={pending}
               onClick={() => run(() => startPickAction(o.id, o.code))}
               data-testid="wh-pick-start"
@@ -163,6 +167,9 @@ function PickOrder({ d }: { d: OrderDetail }) {
             </Field>
             <Button
               type="submit"
+              intent="success"
+              appearance="solid"
+              iconStart={CircleCheck}
               disabled={pending || Boolean(why)}
               disabledReason={why}
               className="min-h-[52px] w-full"

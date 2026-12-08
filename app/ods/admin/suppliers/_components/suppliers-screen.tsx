@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import { Archive, CircleCheck, CirclePause, CirclePlus, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -97,7 +97,7 @@ export function SuppliersScreen({
         crumbs={CRUMBS}
         title="Suppliers"
         subtitle="Legal names, contacts and verification are staff-only. Buyers see only “Verified factory · China (region)”."
-        actions={perms.canCreate ? <Button iconStart={Plus} onClick={() => go({ new: '1' })} data-testid="add-supplier">Add supplier</Button> : null}
+        actions={perms.canCreate ? <Button intent="create" appearance="solid" iconStart={Plus} onClick={() => go({ new: '1' })} data-testid="add-supplier">Add supplier</Button> : null}
       />
       <KpiStrip
         data-testid="suppliers-kpis"
@@ -246,7 +246,7 @@ function SupplierDrawer({
             <span className="text-ods-body">{s.label}</span>
             <span className="flex items-center gap-2">
               <PillView p={on ? { label: 'On', tone: 'success' } : { label: 'Off', tone: 'danger' }} />
-              <Button size="sm" variant="secondary" disabled={!perms.canEdit || sw.pending} disabledReason={!perms.canEdit ? 'Needs the Suppliers edit permission.' : undefined} onClick={() => sw.run(() => actions.setSwitch(x.id, s.key, !on), `${s.label} ${on ? 'off' : 'on'}`)}>
+              <Button size="sm" variant="secondary" intent={on ? 'warning' : 'success'} appearance="soft" iconStart={on ? CirclePause : CircleCheck} disabled={!perms.canEdit || sw.pending} disabledReason={!perms.canEdit ? 'Needs the Suppliers edit permission.' : undefined} onClick={() => sw.run(() => actions.setSwitch(x.id, s.key, !on), `${s.label} ${on ? 'off' : 'on'}`)}>
                 {on ? 'Turn off' : 'Turn on'}<span className="sr-only"> {s.label} for {x.code}</span>
               </Button>
             </span>
@@ -270,7 +270,7 @@ function SupplierDrawer({
               <div className="text-ods-slate">Seen in: {String(v.seen_in ?? '').replace(/_/g, ' ')}</div>
             </div>
             {perms.canEdit && !v.is_canonical ? (
-              <Button size="sm" variant="secondary" onClick={() => c.open({ title: 'Use this legal name?', text: `Make "${v.variant_name}" the canonical legal name? It becomes the supplier's legal name on contracts and documents.`, confirmLabel: 'Use this name', onYes: () => sw.run(() => actions.setCanonical(x.id, v.id), 'Canonical name chosen') })}>Use this name</Button>
+              <Button size="sm" variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} onClick={() => c.open({ intent: 'success', title: 'Use this legal name?', text: `Make "${v.variant_name}" the canonical legal name? It becomes the supplier's legal name on contracts and documents.`, confirmLabel: 'Use this name', onYes: () => sw.run(() => actions.setCanonical(x.id, v.id), 'Canonical name chosen') })}>Use this name</Button>
             ) : null}
           </li>
         ))}
@@ -281,7 +281,7 @@ function SupplierDrawer({
     <div className="flex flex-col gap-3 pt-2">
       {perms.canEdit ? (
         <div>
-          <Button variant="secondary" loading={danger.pending} onClick={() => c.open({ title: x.archived_at ? `Restore ${x.code}` : `Archive ${x.code}`, text: archiveConfirmText(x.code, !!x.archived_at, x.counts), confirmLabel: x.archived_at ? 'Restore supplier' : 'Archive supplier', destructive: !x.archived_at, onYes: () => danger.run(() => actions.setArchived(x.id, !x.archived_at)) })} data-testid="archive-supplier">
+          <Button variant="secondary" intent={x.archived_at ? 'success' : 'warning'} appearance="outline" iconStart={x.archived_at ? RotateCcw : Archive} loading={danger.pending} onClick={() => c.open({ intent: x.archived_at ? 'success' : 'warning', title: x.archived_at ? `Restore ${x.code}` : `Archive ${x.code}`, text: archiveConfirmText(x.code, !!x.archived_at, x.counts), confirmLabel: x.archived_at ? 'Restore supplier' : 'Archive supplier', destructive: !x.archived_at, onYes: () => danger.run(() => actions.setArchived(x.id, !x.archived_at)) })} data-testid="archive-supplier">
             {x.archived_at ? 'Restore supplier' : 'Archive supplier'}
           </Button>
         </div>
@@ -299,7 +299,7 @@ function SupplierDrawer({
           {delPreview.can_delete ? (
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <Field label={`Type ${delPreview.code} to confirm`}><Input value={confirmCode} onChange={(e) => setConfirmCode(e.target.value)} className="font-mono" autoComplete="off" placeholder={delPreview.code} /></Field>
-              <Button className="bg-ods-danger text-white" disabled={!confirmCode.trim()} disabledReason={!confirmCode.trim() ? 'Type the supplier code first.' : undefined} loading={danger.pending}
+              <Button intent="destructive" appearance="solid" iconStart={Trash2} disabled={!confirmCode.trim()} disabledReason={!confirmCode.trim() ? 'Type the supplier code first.' : undefined} loading={danger.pending}
                 onClick={() => c.open({ title: `Delete ${delPreview.code}`, text: `Permanently delete ${delPreview.code} and its ${delPreview.products} products? This cannot be undone.`, confirmLabel: `Delete ${delPreview.code} permanently`, destructive: true, onYes: () => { const fd = new FormData(); fd.set('id', x.id); fd.set('confirm_code', confirmCode); danger.run(() => actions.remove(null, fd)); } })}>
                 Delete permanently
               </Button>
@@ -321,7 +321,7 @@ function SupplierDrawer({
       description={x ? <span className="inline-flex flex-wrap items-center gap-2">{x.division_name ?? 'Product Sourcing'} · {x.country}{x.city ? ` · ${x.city}` : ''} · {x.counts.live} live / {x.counts.total} products <PillView p={x.verified ? { label: 'Verified', tone: 'success' } : { label: 'Not verified', tone: 'warning' }} /></span> : 'Staff only — buyers never see these details.'}
       dirty={!save.msg?.ok && canSave && tab === 'details' && (isNew ? f.legal_name !== '' : f.legal_name !== x?.legal_name || f.division_id !== (x?.division_id ?? f.division_id))}
       onSave={canSave && tab === 'details' ? submit : undefined}
-      footer={tab === 'details' && canSave ? <div className="flex gap-2"><Button onClick={submit} loading={save.pending} data-testid="save-supplier">{x ? 'Save supplier' : 'Create supplier'}</Button><Button variant="secondary" onClick={onClose}>Close</Button></div> : undefined}
+      footer={tab === 'details' && canSave ? <div className="flex gap-2"><Button intent={x ? 'success' : 'create'} appearance="solid" iconStart={x ? Save : CirclePlus} onClick={submit} loading={save.pending} data-testid="save-supplier">{x ? 'Save supplier' : 'Create supplier'}</Button><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button></div> : undefined}
     >
       {x ? (
         <Tabs label={`${x.code} sections`} value={tab} onChange={setTab} items={[

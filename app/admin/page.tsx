@@ -1,3 +1,5 @@
+import { Eye, ShieldCheck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import Link from 'next/link';
 import { requireStaffOrManager, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -47,8 +49,8 @@ export default async function WorkQueue({ searchParams }: { searchParams: Promis
       <h1 className="text-[32px] font-extrabold leading-tight">Work queue</h1>
       <p className="text-[15px] text-muted mt-1">Everything your customers need from you, across Sourcing, Dropshipping, 3PL warehouse and Make My Brand. Late and blocked items first.</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        {can(s, 'support', 'view') && <Link href="/office/support" className="btn btn-ghost min-h-11">Messages</Link>}
-        {can(s, 'requests', 'view') && <Link href="/office/rfqs" className="btn btn-dark min-h-11">Sourcing requests</Link>}
+        {can(s, 'support', 'view') && <Link href="/office/support" className={`${actionClass('secondary', 'outline')} min-h-11`}><Eye className="act-i" aria-hidden="true" />Messages</Link>}
+        {can(s, 'requests', 'view') && <Link href="/office/rfqs" className={`${actionClass('secondary', 'solid')} min-h-11`}><Eye className="act-i" aria-hidden="true" />Sourcing requests</Link>}
       </div>
 
       <section className="card p-5 mt-6" aria-labelledby="today-h">
@@ -91,7 +93,7 @@ export default async function WorkQueue({ searchParams }: { searchParams: Promis
                     <td className="px-4 py-4"><div className="mono text-[13px] font-semibold">{i.ref}</div><div className="text-[14px] text-muted">{i.item}</div></td>
                     <td className="px-4 py-4 text-[14px] max-w-[300px]">{i.needed}</td>
                     <td className="px-4 py-4 whitespace-nowrap"><div className={`font-semibold ${i.late ? 'text-needs' : ''}`}>{i.dueLabel}</div><div className="text-[13px] text-muted">{i.age}</div></td>
-                    <td className="px-4 py-4 text-right"><Link href={i.href} className={`btn min-h-11 whitespace-nowrap ${i.primary ? 'btn-primary' : 'btn-ghost'}`}>{i.cta}</Link></td>
+                    <td className="px-4 py-4 text-right"><Link href={i.href} className={`${i.primary ? actionClass('verify', 'soft') : actionClass('secondary', 'soft')} min-h-11 whitespace-nowrap`}>{i.primary ? <ShieldCheck className="act-i" aria-hidden="true" /> : <Eye className="act-i" aria-hidden="true" />}{i.cta}</Link></td>
                   </tr>
                 ))}
               </tbody>

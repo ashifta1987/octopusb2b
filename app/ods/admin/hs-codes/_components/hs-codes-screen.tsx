@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Pencil } from 'lucide-react';
+import { CircleCheck, FileCog, Pencil, ScanEye, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -62,8 +62,8 @@ export function HsCodesScreen({ state, types, proposals, counts, canEdit, isAdmi
       cell: (t) =>
         canEdit ? (
           <span className="flex gap-1">
-            {!t.confirmed && t.heading ? <Button size="sm" iconStart={CheckCircle2} onClick={() => c.open({ title: `Confirm ${t.heading}`, text: `Confirm heading ${t.heading} for "${t.name}"? ${t.suggested} suggested product(s) become confirmed.`, confirmLabel: 'Confirm', onYes: () => q.run(() => actions.confirm(t.id)) })}>Confirm</Button> : null}
-            <Button size="sm" variant="secondary" iconStart={Pencil} onClick={() => setChange(t.id)}>Change</Button>
+            {!t.confirmed && t.heading ? <Button size="sm" intent="success" appearance="soft" iconStart={CircleCheck} onClick={() => c.open({ intent: 'success', title: `Confirm ${t.heading}`, text: `Confirm heading ${t.heading} for "${t.name}"? ${t.suggested} suggested product(s) become confirmed.`, confirmLabel: 'Confirm', onYes: () => q.run(() => actions.confirm(t.id)) })}>Confirm</Button> : null}
+            <Button size="sm" variant="secondary" intent="edit" appearance="soft" iconStart={Pencil} onClick={() => setChange(t.id)}>Change</Button>
           </span>
         ) : null,
     },
@@ -114,8 +114,8 @@ export function HsCodesScreen({ state, types, proposals, counts, canEdit, isAdmi
         description="Preview first — nothing changes until an Admin applies it."
         actions={
           <span className="flex flex-wrap gap-2">
-            {canEdit ? <Button size="sm" variant="secondary" loading={q.pending} onClick={() => c.open({ title: proposals.length ? 'Refresh preview' : 'Build preview', text: 'Classify every product without an HS code (rules first, then AI for the rest)? Results are a preview only.', confirmLabel: proposals.length ? 'Refresh preview' : 'Build preview', onYes: () => q.run(() => actions.backfillPreview()) })}>{proposals.length ? 'Refresh preview' : 'Build preview'}</Button> : null}
-            {isAdmin && proposals.length ? <Button size="sm" loading={q.pending} onClick={() => c.open({ title: 'Apply the HS backfill', text: `Apply the previewed HS codes to ${proposals.length} products?`, confirmLabel: `Apply to ${proposals.length} products`, onYes: () => q.run(() => actions.backfillApply()) })}>Apply to {proposals.length} products</Button> : null}
+            {canEdit ? <Button size="sm" variant="secondary" intent="utility" appearance="outline" iconStart={FileCog} loading={q.pending} onClick={() => c.open({ intent: 'utility', title: proposals.length ? 'Refresh preview' : 'Build preview', text: 'Classify every product without an HS code (rules first, then AI for the rest)? Results are a preview only.', confirmLabel: proposals.length ? 'Refresh preview' : 'Build preview', onYes: () => q.run(() => actions.backfillPreview()) })}>{proposals.length ? 'Refresh preview' : 'Build preview'}</Button> : null}
+            {isAdmin && proposals.length ? <Button size="sm" intent="success" appearance="solid" iconStart={CircleCheck} loading={q.pending} onClick={() => c.open({ intent: 'success', title: 'Apply the HS backfill', text: `Apply the previewed HS codes to ${proposals.length} products?`, confirmLabel: `Apply to ${proposals.length} products`, onYes: () => q.run(() => actions.backfillApply()) })}>Apply to {proposals.length} products</Button> : null}
           </span>
         }
       >
@@ -140,9 +140,9 @@ function ChangeDrawer({ t, actions, onClose, onDone }: { t: HsType; actions: HsA
     <Drawer open onClose={onClose} width={460} data-testid="hs-change-drawer" title={`Change heading · ${t.name}`} description={`Current heading ${t.heading ?? 'none'} · ${t.total} products`}
       footer={
         <div className="flex gap-2">
-          <Button variant="secondary" disabled={!valid || pending} disabledReason={!valid ? 'The heading must be exactly 4 digits (e.g. 8414).' : undefined} loading={pending} onClick={() => start(async () => setRows(await actions.preview(t.id, h)))}>Preview</Button>
-          {rows ? <Button loading={q.pending} disabled={q.msg?.ok} onClick={() => q.run(() => actions.change(t.id, h))} data-testid="hs-apply">Apply to {rows.length}</Button> : null}
-          <Button variant="ghost" onClick={onClose}>Close</Button>
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={ScanEye} disabled={!valid || pending} disabledReason={!valid ? 'The heading must be exactly 4 digits (e.g. 8414).' : undefined} loading={pending} onClick={() => start(async () => setRows(await actions.preview(t.id, h)))}>Preview</Button>
+          {rows ? <Button intent="success" appearance="solid" iconStart={CircleCheck} loading={q.pending} disabled={q.msg?.ok} onClick={() => q.run(() => actions.change(t.id, h))} data-testid="hs-apply">Apply to {rows.length}</Button> : null}
+          <Button variant="ghost" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button>
         </div>
       }>
       <div className="flex flex-col gap-3">

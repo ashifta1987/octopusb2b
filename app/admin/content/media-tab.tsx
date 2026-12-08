@@ -3,6 +3,7 @@ import { Card } from '@/components/ui';
 import { ActionForm } from '@/components/admin/client';
 import { createClient } from '@/lib/supabase/server';
 import { saveSiteMedia } from './media-actions';
+import { Save } from 'lucide-react';
 
 const publicUrl = (path: string) => `${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '')}/storage/v1/object/public/site-media/${path}`;
 
@@ -31,7 +32,7 @@ export async function MediaTab({ editable }: { editable: boolean }) {
                   </div>
                 </div>
                 {editable ? (
-                  <ActionForm action={saveSiteMedia} className="mt-3 grid gap-2" submitLabel="Save picture" submitClass="btn btn-primary btn-sm">
+                  <ActionForm action={saveSiteMedia} className="mt-3 grid gap-2" submitLabel="Save picture" submitClass="btn btn-primary btn-sm" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save}>
                     <input type="hidden" name="key" value={m.key as string} />
                     <label className="label !mb-0" htmlFor={`alt-${m.key}`}>Alt text</label>
                     <input id={`alt-${m.key}`} name="alt" defaultValue={m.alt as string} className="input" placeholder="What the picture shows" />

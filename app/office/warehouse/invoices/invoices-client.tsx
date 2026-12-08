@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { Eye } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsBadge, DsButton, DsCard, DsEmptyState, DsTableCard } from '@/components/dropship-ui';
 import { fmtDate, usd } from '@/lib/format';
 import {
@@ -146,8 +148,8 @@ export function InvoicesClient({ board, preview, previewError, month, canIssue }
             <td className="font-semibold">{usd(c.total_cents)}</td>
             <td>{c.unbilled_count > 0 ? <DsBadge tone="warn">{c.unbilled_count} line{c.unbilled_count === 1 ? '' : 's'}</DsBadge> : '—'}</td>
             <td>{c.invoice ? <span className="whitespace-nowrap"><span className="mono">{c.invoice.number}</span> · {docStatus(c.invoice.status).label}</span> : 'Not issued'}</td>
-            <td><Link href={`/office/warehouse/invoices?month=${ym}&org=${c.org_id}`} className="ds-btn ds-btn-secondary" data-testid={`wh-inv-open-${c.org_id}`}>
-              Open<span className="sr-only"> {c.name}</span></Link></td>
+            <td><Link href={`/office/warehouse/invoices?month=${ym}&org=${c.org_id}`} className={actionClass('secondary', 'soft', 'sm')} data-testid={`wh-inv-open-${c.org_id}`}>
+              <Eye className="act-i" aria-hidden="true" />Open<span className="sr-only"> {c.name}</span></Link></td>
           </tr>
         ))}
       </DsTableCard>

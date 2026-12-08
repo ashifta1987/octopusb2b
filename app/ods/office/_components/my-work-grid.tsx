@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Eye, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { FilterPills } from '@octopus/ui/components/filter-pills';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
@@ -94,7 +95,7 @@ export function MyWorkGridPage({
     {
       id: 'open', header: 'Action', sortable: false, width: 170,
       cell: (r) => (
-        <Button href={r.href} size="sm" variant={r.primary ? 'primary' : 'secondary'}>
+        <Button href={r.href} size="sm" variant={r.primary ? 'primary' : 'secondary'} intent={r.primary ? 'verify' : 'secondary'} appearance="soft" iconStart={r.primary ? ShieldCheck : Eye}>
           {r.cta}
           <span className="sr-only"> · {r.ref}</span>
         </Button>

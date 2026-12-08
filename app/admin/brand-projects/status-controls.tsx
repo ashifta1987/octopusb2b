@@ -3,6 +3,8 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { setBrandProjectStatus } from './actions';
 import type { BrandMove } from '@/lib/brand-projects';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleX, RotateCcw, Save } from 'lucide-react';
 
 /** Status controls on Admin › Brand projects › MB-… (bug 2, 8 Nov 2026). Close asks for an internal reason. */
 export function BrandStatusControls({ id, moves, paid, isAdmin }: { id: string; moves: BrandMove[]; paid: boolean; isAdmin: boolean }) {
@@ -42,7 +44,11 @@ export function BrandStatusControls({ id, moves, paid, isAdmin }: { id: string; 
         </div>
       )}
       {move?.disabled && <p className="text-sm text-bad">{move.disabled}</p>}
-      <button type="submit" className="btn btn-primary" disabled={!move || !!move.disabled || busy}>{busy ? 'Saving…' : move?.reopen ? 'Reopen' : move?.to === 'closed' ? 'Close project' : 'Update status'}</button>
+      {/* intent follows the chosen move (same branches as the label): reopen = edit, close = destructive, other moves = success */}
+      <button type="submit" className={actionClass(move?.reopen ? 'edit' : move?.to === 'closed' ? 'destructive' : 'success', 'solid')} disabled={!move || !!move.disabled || busy}>
+        {move?.reopen ? <RotateCcw className="act-i" aria-hidden="true" /> : move?.to === 'closed' ? <CircleX className="act-i" aria-hidden="true" /> : <Save className="act-i" aria-hidden="true" />}
+        {busy ? 'Saving…' : move?.reopen ? 'Reopen' : move?.to === 'closed' ? 'Close project' : 'Update status'}
+      </button>
       {msg && <p role="status" className={`text-sm ${msg.tone === 'ok' ? 'text-ok' : msg.tone === 'warn' ? 'text-warn font-semibold' : 'text-bad'}`} data-testid="status-msg">{msg.text}</p>}
     </form>
   );

@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Freight pallet build + dispatch (Part B). Reuses HeldResults pattern.
 import { useState } from 'react';
+import { CircleCheck, CircleMinus, CirclePlus, Plus, Printer, RotateCcw, Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
@@ -83,7 +84,7 @@ function PalletCard({ p, canVoid, onPrint }: { p: FreightPallet; canVoid: boolea
               <Input value={order} placeholder="WO-000123" autoComplete="off" onChange={(e) => setOrder(e.target.value.toUpperCase())} />
             </Field>
           </div>
-          <Button type="submit" size="sm" disabled={pending} data-testid={`wh-pallet-add-${p.code}`}>
+          <Button type="submit" intent="create" appearance="solid" iconStart={Plus} size="sm" disabled={pending} data-testid={`wh-pallet-add-${p.code}`}>
             Add order
           </Button>
         </form>
@@ -112,7 +113,7 @@ function PalletCard({ p, canVoid, onPrint }: { p: FreightPallet; canVoid: boolea
                   <td>{o.ship_country}</td>
                   {p.status === 'open' ? (
                     <td>
-                      <Button variant="link" size="sm" disabled={pending} onClick={() => run(() => freightRemoveAction(p.id, o.order_id))}>
+                      <Button variant="link" intent="destructive" appearance="soft" iconStart={CircleMinus} size="sm" disabled={pending} onClick={() => run(() => freightRemoveAction(p.id, o.order_id))}>
                         Take off<span className="sr-only"> {o.order_code}</span>
                       </Button>
                     </td>
@@ -147,6 +148,9 @@ function PalletCard({ p, canVoid, onPrint }: { p: FreightPallet; canVoid: boolea
             </Field>
           </div>
           <Button
+            intent="success"
+            appearance="solid"
+            iconStart={CircleCheck}
             size="sm"
             disabled={pending || !f.grossKg || !f.heightCm}
             disabledReason={!f.grossKg || !f.heightCm ? 'Weigh and measure the pallet' : undefined}
@@ -168,6 +172,9 @@ function PalletCard({ p, canVoid, onPrint }: { p: FreightPallet; canVoid: boolea
             </div>
             <Button
               variant="secondary"
+              intent="utility"
+              appearance="outline"
+              iconStart={Printer}
               size="sm"
               disabled={!(Number(copies) >= 1 && Number(copies) <= 20)}
               data-testid={`wh-pallet-print-${p.code}`}
@@ -188,6 +195,9 @@ function PalletCard({ p, canVoid, onPrint }: { p: FreightPallet; canVoid: boolea
               </Field>
             </div>
             <Button
+              intent="success"
+              appearance="solid"
+              iconStart={Truck}
               size="sm"
               disabled={pending || !fw.forwarder.trim()}
               disabledReason={fw.forwarder.trim() ? undefined : 'Enter the forwarder'}
@@ -211,7 +221,7 @@ function PalletCard({ p, canVoid, onPrint }: { p: FreightPallet; canVoid: boolea
                     <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
                   </Field>
                 </div>
-                <Button variant="secondary" size="sm" disabled={pending || !reason.trim()} onClick={() => run(() => freightReopenAction(p.id, reason))}>
+                <Button variant="secondary" intent="edit" appearance="outline" iconStart={RotateCcw} size="sm" disabled={pending || !reason.trim()} onClick={() => run(() => freightReopenAction(p.id, reason))}>
                   Reopen
                 </Button>
               </div>
@@ -282,7 +292,7 @@ export function Freight({ board, warehouseNames, cities }: {
                     <Input value={dest} maxLength={160} placeholder="e.g. Amazon FBA DTM2, Germany" onChange={(e) => setDest(e.target.value)} />
                   </Field>
                 </div>
-                <Button type="submit" size="sm" disabled={pending || !dest.trim()} data-testid="wh-freight-create">
+                <Button type="submit" intent="create" appearance="solid" iconStart={CirclePlus} size="sm" disabled={pending || !dest.trim()} data-testid="wh-freight-create">
                   New pallet
                 </Button>
                 <div className="w-full"><MsgLine msg={msg} testId="wh-freight-msg" /></div>

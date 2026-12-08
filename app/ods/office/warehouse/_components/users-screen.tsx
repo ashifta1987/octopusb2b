@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Users and roles screen (Part B).
 import { useState, useTransition } from 'react';
+import { CirclePause, Plus, RotateCcw, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -114,7 +115,7 @@ export function UsersScreen({ rows, capabilities, warehouses, manageable, me, is
                       <td>
                         {can ? (
                           r.suspended_at ? (
-                            <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(restoreAction(r.user_id, r.warehouse_code))}>
+                            <Button variant="secondary" intent="success" appearance="soft" iconStart={RotateCcw} size="sm" disabled={pending} onClick={() => run(restoreAction(r.user_id, r.warehouse_code))}>
                               Restore
                             </Button>
                           ) : suspending === key ? (
@@ -131,17 +132,23 @@ export function UsersScreen({ rows, capabilities, warehouses, manageable, me, is
                               <Button
                                 type="submit"
                                 variant="danger"
+                                intent="warning"
+                                appearance="solid"
+                                iconStart={CirclePause}
                                 size="sm"
                                 disabled={pending || !reason.trim()}
                                 disabledReason={!reason.trim() ? 'Enter a reason' : undefined}
                               >
                                 Suspend
                               </Button>
-                              <Button variant="link" size="sm" onClick={() => setSuspending(null)}>Cancel</Button>
+                              <Button variant="link" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={() => setSuspending(null)}>Cancel</Button>
                             </form>
                           ) : (
                             <Button
                               variant="secondary"
+                              intent="warning"
+                              appearance="soft"
+                              iconStart={CirclePause}
                               size="sm"
                               disabled={pending}
                               onClick={() => {
@@ -194,7 +201,7 @@ export function UsersScreen({ rows, capabilities, warehouses, manageable, me, is
                 ))}
               </Select>
             </Field>
-            <Button type="submit" size="sm" disabled={pending} data-testid="wh-add-submit">
+            <Button type="submit" intent="create" appearance="solid" iconStart={Plus} size="sm" disabled={pending} data-testid="wh-add-submit">
               Add person
             </Button>
           </form>

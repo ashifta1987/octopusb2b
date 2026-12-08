@@ -2,12 +2,13 @@
 // ODS T9 · Dropship invoicing screen (Part A Dropship staff).
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Download, Search, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
-import { buttonClass } from '@octopus/ui/styles';
 import type { InvoicesPage } from '@/lib/dropship-ds14';
 import { fmtDay, usd } from '@/lib/dropship-ds14-shared';
 import { DsPanel, DsScrollRegion, DsStatus, InlineNotice, KeyValueList, SalesPageHead } from './ds-ods-ui';
@@ -44,9 +45,10 @@ export function InvoicingScreen({
         actions={
           <a
             href={`/office/dropship/invoicing/csv?${qs(filters)}`}
-            className={buttonClass('secondary', 'sm')}
+            className={actionClass('utility', 'solid', 'sm')}
             data-testid="invoicing-csv"
           >
+            <Download className="act-i" aria-hidden="true" />
             Download CSV
           </a>
         }
@@ -112,9 +114,12 @@ export function InvoicingScreen({
             <Input value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm">Filter</Button>
+            <Button type="submit" intent="secondary" appearance="outline" iconStart={Search} size="sm">Filter</Button>
             <Button
               variant="secondary"
+              intent="secondary"
+              appearance="ghost"
+              iconStart={X}
               size="sm"
               onClick={() => {
                 setF({ type: '', q: '', from: '', to: '', status: '' });

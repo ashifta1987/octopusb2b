@@ -1,6 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { suggestProductId } from '@/lib/import/product-id';
+import { actionClass } from '@octopus/ui/actions';
+import { Copy, Download } from 'lucide-react';
 
 type SupplierOpt = { id: string; code: string | null; legal_name: string | null; external_id: string | null };
 
@@ -34,9 +36,9 @@ export function TemplateCard({ suppliers }: { suppliers: SupplierOpt[] }) {
           </select>
         </label>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" name="kind" value="blank" className="btn btn-ghost">Blank template</button>
-          <button type="submit" name="kind" value="prefilled" className="btn btn-primary" disabled={!supplier}
-            title={supplier ? undefined : 'Choose a supplier first'}>Template pre-filled with existing products</button>
+          <button type="submit" name="kind" value="blank" className={actionClass('utility', 'outline')}><Download className="act-i" aria-hidden="true" />Blank template</button>
+          <button type="submit" name="kind" value="prefilled" className={actionClass('utility', 'solid')} disabled={!supplier}
+            title={supplier ? undefined : 'Choose a supplier first'}><Download className="act-i" aria-hidden="true" />Template pre-filled with existing products</button>
         </div>
         <p className="text-sm text-muted">
           Save the workbook as .xlsx. Put image files in a separate .zip (any folder structure). Filenames must match the Image file column exactly, including case.
@@ -56,10 +58,10 @@ export function TemplateCard({ suppliers }: { suppliers: SupplierOpt[] }) {
         {ids.length > 0 && (
           <>
             <pre className="mono max-h-40 overflow-auto rounded bg-gray-50 p-2 text-xs" data-testid="generated-ids">{ids.map((r) => r.id || `(needs supplier id) ${r.model}`).join('\n')}</pre>
-            <button type="button" className="btn btn-ghost" onClick={async () => {
+            <button type="button" className={actionClass('utility', 'outline')} onClick={async () => {
               await navigator.clipboard.writeText(ids.map((r) => r.id).join('\n'));
               setCopied(true); setTimeout(() => setCopied(false), 1500);
-            }}>{copied ? 'Copied' : 'Copy Product Ids'}</button>
+            }}><Copy className="act-i" aria-hidden="true" />{copied ? 'Copied' : 'Copy Product Ids'}</button>
           </>
         )}
       </div>

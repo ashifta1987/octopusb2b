@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { forbidden, notFound } from 'next/navigation';
 import { checkSupplierAccess } from '@/lib/distributor/access';
 import { getSession } from '@/lib/auth';
+import { FileInput } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { PageHeader } from '@/components/ui';
 import { ProductEditor } from '@/components/backoffice/product-editor';
 
@@ -22,7 +24,7 @@ async function NewProductContent({ searchParams }: { searchParams: Promise<{ sup
       <PageHeader
         eyebrow={<nav aria-label="Breadcrumb" className="text-sm text-muted"><Link href="/distributor/products">Products</Link> / New product</nav>}
         title="Create product"
-        actions={<Link href="/distributor/products/import" className="btn btn-ghost">Many products? Use Excel</Link>}
+        actions={<Link href="/distributor/products/import" className={actionClass('utility', 'outline')}><FileInput className="act-i" aria-hidden="true" />Many products? Use Excel</Link>}
       />
       <ProductEditor session={s} productId={null} presetSupplier={supplier} />
     </>

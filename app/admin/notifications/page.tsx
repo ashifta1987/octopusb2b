@@ -1,3 +1,5 @@
+import { CircleCheck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
@@ -32,7 +34,7 @@ async function StaffNotifications() {
   return (
     <div className="max-w-[860px]">
       <PageHeader title="Notifications" subtitle="New brand projects, assignments and system alerts addressed to you."
-        actions={unread > 0 ? <form action={markNotificationsRead}><input type="hidden" name="seen" value={String(data[0].created_at)} /><button type="submit" className="btn btn-ghost min-h-11">Mark all as read</button></form> : undefined} />
+        actions={unread > 0 ? <form action={markNotificationsRead}><input type="hidden" name="seen" value={String(data[0].created_at)} /><button type="submit" className={`${actionClass('success', 'outline')} min-h-11`}><CircleCheck className="act-i" aria-hidden="true" />Mark all as read</button></form> : undefined} />
       <Card>
         {data.length === 0 ? <EmptyState title="No notifications" body="Alerts addressed to you appear here." /> : (
           <ul>

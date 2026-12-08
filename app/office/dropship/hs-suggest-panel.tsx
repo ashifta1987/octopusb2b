@@ -3,6 +3,8 @@
 // distinguishing question; no duty per candidate since migration 308). "Use this code" fills the HS field only. The attestation tick stays a separate,
 // untouched human action — this component has no access to it.
 import { useState, useTransition } from 'react';
+import { CircleCheck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsIcon } from '@/components/dropship-ui';
 import { acceptHsSuggestionAction, suggestHsCodesAction, type SuggestInput, type SuggestResult } from './hs-suggest-actions';
 
@@ -39,7 +41,7 @@ export function HsSuggestPanel({ canEdit, getInput, onUse }: {
 
   return (
     <div className="space-y-3" data-testid="hs-suggest">
-      <button type="button" className="ds-btn ds-btn-secondary" onClick={suggest} disabled={!canEdit || pending} data-testid="hs-suggest-btn">
+      <button type="button" className={actionClass('utility', 'outline')} onClick={suggest} disabled={!canEdit || pending} data-testid="hs-suggest-btn">
         <DsIcon name="search" size={16} />
         {pending && !res ? 'Looking up codes…' : 'Suggest codes'}
       </button>
@@ -63,7 +65,8 @@ export function HsSuggestPanel({ canEdit, getInput, onUse }: {
                   {c.question ? (
                     <div className="rounded-[8px] bg-warn-bg px-2 py-1 text-warn" data-testid="hs-question"><strong>Check: </strong>{c.question}</div>
                   ) : null}
-                  <button type="button" className="ds-btn ds-btn-secondary w-full" onClick={() => use(i)} disabled={!canEdit || pending} data-testid="hs-use-code">
+                  <button type="button" className={`${actionClass('success', 'soft', 'sm')} w-full`} onClick={() => use(i)} disabled={!canEdit || pending} data-testid="hs-use-code">
+                    <CircleCheck className="act-i" aria-hidden="true" />
                     Use this code
                   </button>
                 </li>

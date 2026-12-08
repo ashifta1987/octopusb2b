@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleCheck, CirclePause, Merge, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Field } from '@octopus/ui/components/field';
@@ -114,7 +114,7 @@ export function CatalogScreen({ state, categories, tags, canEdit, actions, divis
             {canEdit ? (
               <div className="flex items-end gap-2">
                 <Field label="New top-level category"><Input value={newTop} onChange={(e) => setNewTop(e.target.value)} placeholder="Name" /></Field>
-                <Button size="sm" iconStart={Plus} disabled={!newTop.trim() || q.pending} disabledReason={!newTop.trim() ? 'Type a name first.' : undefined} onClick={() => { const n = newTop.trim(); setNewTop(''); q.run(() => actions.createCategory(null, n)); }}>Add</Button>
+                <Button size="sm" intent="create" appearance="solid" iconStart={Plus} disabled={!newTop.trim() || q.pending} disabledReason={!newTop.trim() ? 'Type a name first.' : undefined} onClick={() => { const n = newTop.trim(); setNewTop(''); q.run(() => actions.createCategory(null, n)); }}>Add</Button>
               </div>
             ) : null}
           </div>
@@ -131,7 +131,7 @@ export function CatalogScreen({ state, categories, tags, canEdit, actions, divis
             pathLabel={(id) => t.pathOf(id).map((p) => p.name).join(' › ')}
             onSave={(f) => q.run(() => actions.updateCategory(sel.id, f))}
             onMove={(d) => q.run(() => actions.moveCategory(sel.id, d))}
-            onActive={(a) => (a ? q.run(() => actions.setCategoryActive(sel.id, a)) : c.open({ title: `Hide ${sel.name}`, text: `Hide “${sel.name}” from menus and filters?`, confirmLabel: 'Hide', onYes: () => q.run(() => actions.setCategoryActive(sel.id, false)) }))}
+            onActive={(a) => (a ? q.run(() => actions.setCategoryActive(sel.id, a)) : c.open({ intent: 'warning', title: `Hide ${sel.name}`, text: `Hide “${sel.name}” from menus and filters?`, confirmLabel: 'Hide', onYes: () => q.run(() => actions.setCategoryActive(sel.id, false)) }))}
             onAddChild={(n) => { q.run(() => actions.createCategory(sel.id, n)); setOpen((s) => new Set(s).add(sel.id)); }}
             onMerge={(to) => c.open({ title: 'Merge category', text: `Merge “${sel.name}” into “${t.pathOf(to).map((p) => p.name).join(' › ')}”? All ${t.totals.get(sel.id) ?? 0} products move and “${sel.name}” is deactivated.`, confirmLabel: 'Merge', destructive: true, onYes: () => { q.run(() => actions.mergeCategory(sel.id, to)); setSelected(to); } })}
           />
@@ -165,19 +165,19 @@ function CategoryDetail({ cat, path, total, canEdit, pending, targets, pathLabel
         <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} disabled={!canEdit} /></Field>
         <Field label="URL slug" readOnly><Input value={[...path.slice(0, -1).map((p) => p.slug), slugify(name)].join('/')} readOnly className="font-mono" /></Field>
         <Field label="Default HS code"><Input value={hs} onChange={(e) => setHs(e.target.value)} disabled={!canEdit} placeholder="e.g. 7318.15" className="font-mono" /></Field>
-        <div className="flex items-end">{canEdit ? <Button onClick={() => onSave({ name, hs_code: hs || null })} loading={pending}>Save changes</Button> : null}</div>
+        <div className="flex items-end">{canEdit ? <Button intent="success" appearance="solid" iconStart={Save} onClick={() => onSave({ name, hs_code: hs || null })} loading={pending}>Save changes</Button> : null}</div>
       </div>
       {canEdit ? (
         <>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-ods-line pt-3">
-            <Button size="sm" variant="secondary" iconStart={ArrowUp} disabled={pending} onClick={() => onMove('up')}>Move up</Button>
-            <Button size="sm" variant="secondary" iconStart={ArrowDown} disabled={pending} onClick={() => onMove('down')}>Move down</Button>
-            <Button size="sm" variant="secondary" disabled={pending} onClick={() => onActive(!cat.active)}>{cat.active ? 'Hide (deactivate)' : 'Show (activate)'}</Button>
+            <Button size="sm" variant="secondary" intent="edit" appearance="outline" iconStart={ArrowUp} disabled={pending} onClick={() => onMove('up')}>Move up</Button>
+            <Button size="sm" variant="secondary" intent="edit" appearance="outline" iconStart={ArrowDown} disabled={pending} onClick={() => onMove('down')}>Move down</Button>
+            <Button size="sm" variant="secondary" intent={cat.active ? 'warning' : 'success'} appearance="outline" iconStart={cat.active ? CirclePause : CircleCheck} disabled={pending} onClick={() => onActive(!cat.active)}>{cat.active ? 'Hide (deactivate)' : 'Show (activate)'}</Button>
           </div>
           {cat.level < 4 ? (
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <Field label={`New subcategory (level ${cat.level + 1})`}><Input value={child} onChange={(e) => setChild(e.target.value)} placeholder="e.g. Hex bolts" /></Field>
-              <Button iconStart={Plus} disabled={pending || !child.trim()} disabledReason={!child.trim() ? 'Type a name first.' : undefined} onClick={() => { onAddChild(child.trim()); setChild(''); }}>Add subcategory</Button>
+              <Button intent="create" appearance="outline" iconStart={Plus} disabled={pending || !child.trim()} disabledReason={!child.trim() ? 'Type a name first.' : undefined} onClick={() => { onAddChild(child.trim()); setChild(''); }}>Add subcategory</Button>
             </div>
           ) : <Note tone="warning">This is level 4, the deepest level. Add products here, not subcategories.</Note>}
           <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -187,7 +187,7 @@ function CategoryDetail({ cat, path, total, canEdit, pending, targets, pathLabel
                 {targets.map((x) => <option key={x.id} value={x.id}>{pathLabel(x.id)}</option>)}
               </Select>
             </Field>
-            <Button variant="secondary" disabled={pending || !mergeTo} disabledReason={!mergeTo ? 'Choose a category first.' : undefined} onClick={() => onMerge(mergeTo)}>Merge</Button>
+            <Button variant="secondary" intent="destructive" appearance="outline" iconStart={Merge} disabled={pending || !mergeTo} disabledReason={!mergeTo ? 'Choose a category first.' : undefined} onClick={() => onMerge(mergeTo)}>Merge</Button>
           </div>
         </>
       ) : null}
@@ -208,7 +208,7 @@ function TagsCard({ tags, byKind, canEdit, pending, onAdd, onSave, onDelete }: {
         <div className="mb-3 flex flex-wrap items-end gap-2 rounded-ods-control bg-ods-canvas p-3">
           <Field label="New tag"><Input value={n} onChange={(e) => setN(e.target.value)} placeholder="e.g. Marine grade" /></Field>
           <Field label="Group"><Select value={k} onChange={(e) => setK(e.target.value)}>{TAG_KINDS.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</Select></Field>
-          <Button disabled={pending || !n.trim()} disabledReason={!n.trim() ? 'Type a name first.' : undefined} onClick={() => { onAdd(n.trim(), k); setN(''); }}>Add tag</Button>
+          <Button intent="create" appearance="solid" iconStart={Plus} disabled={pending || !n.trim()} disabledReason={!n.trim() ? 'Type a name first.' : undefined} onClick={() => { onAdd(n.trim(), k); setN(''); }}>Add tag</Button>
         </div>
       ) : null}
       <div className="grid gap-3 ods-tablet:grid-cols-2 ods-desktop:grid-cols-3">
@@ -221,16 +221,16 @@ function TagsCard({ tags, byKind, canEdit, pending, onAdd, onSave, onDelete }: {
                   <li key={tg.id} className="flex flex-wrap items-center gap-1.5">
                     <Input aria-label="Tag name" value={en} onChange={(e) => setEn(e.target.value)} className="min-w-0 flex-1" />
                     <Select aria-label="Tag group" value={ek} onChange={(e) => setEk(e.target.value)}>{TAG_KINDS.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</Select>
-                    <Button size="sm" disabled={pending} onClick={() => { onSave(tg.id, en, ek); setEdit(null); }}>Save</Button>
-                    <Button size="sm" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button>
+                    <Button size="sm" intent="success" appearance="soft" iconStart={Save} disabled={pending} onClick={() => { onSave(tg.id, en, ek); setEdit(null); }}>Save</Button>
+                    <Button size="sm" variant="ghost" intent="secondary" appearance="soft" iconStart={X} onClick={() => setEdit(null)}>Cancel</Button>
                   </li>
                 ) : (
                   <li key={tg.id} className="flex items-center gap-2">
                     <PillView p={{ label: `${tg.name} · ${tg.products}`, tone: 'info' }} />
                     {canEdit ? (
                       <>
-                        <Button size="sm" variant="link" onClick={() => { setEdit(tg.id); setEn(tg.name); setEk(tg.kind); }}>Edit<span className="sr-only"> tag {tg.name}</span></Button>
-                        <Button size="sm" variant="link" className="text-ods-danger" onClick={() => onDelete(tg)}>Delete<span className="sr-only"> tag {tg.name}</span></Button>
+                        <Button size="sm" variant="link" intent="edit" appearance="soft" iconStart={Pencil} onClick={() => { setEdit(tg.id); setEn(tg.name); setEk(tg.kind); }}>Edit<span className="sr-only"> tag {tg.name}</span></Button>
+                        <Button size="sm" variant="link" intent="destructive" appearance="soft" iconStart={Trash2} onClick={() => onDelete(tg)}>Delete<span className="sr-only"> tag {tg.name}</span></Button>
                       </>
                     ) : null}
                   </li>

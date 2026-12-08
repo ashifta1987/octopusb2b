@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Pencil } from 'lucide-react';
+import { CircleCheck, CirclePause, Pencil, Save, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -93,7 +93,7 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
       width: 150,
       sortable: false,
       accessor: () => '',
-      cell: (t) => (t.status === 'pending' && perms.canApproveTopups ? <Button size="sm" iconStart={CheckCircle2} onClick={() => setTopup(t.id)} data-testid="confirm-topup">Confirm match</Button> : null),
+      cell: (t) => (t.status === 'pending' && perms.canApproveTopups ? <Button size="sm" intent="success" appearance="soft" iconStart={CircleCheck} onClick={() => setTopup(t.id)} data-testid="confirm-topup">Confirm match</Button> : null),
     },
   ];
 
@@ -110,7 +110,7 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
           <h2 className="m-0 text-ods-h3 font-bold text-ods-navy">Wallet system <StatusPill tone={d?.walletOn ? 'success' : 'neutral'}>{d?.walletOn ? 'On' : 'Off'}</StatusPill></h2>
           <p className="m-0 text-ods-small text-ods-slate">{d?.walletOn ? 'Customers can top up, pay for services from their wallet, get refunds to it and withdraw.' : 'Wallet is OFF — services are paid by card / invoice and the customer Wallet page shows a notice.'}</p>
         </div>
-        <Button variant="secondary" onClick={() => setSwitchAsk(true)} disabled={!perms.isAdmin || !d} disabledReason={!perms.isAdmin ? 'Only an Admin can switch the wallet on or off.' : undefined}>
+        <Button variant="secondary" intent={d?.walletOn ? 'warning' : 'success'} appearance="outline" iconStart={d?.walletOn ? CirclePause : CircleCheck} onClick={() => setSwitchAsk(true)} disabled={!perms.isAdmin || !d} disabledReason={!perms.isAdmin ? 'Only an Admin can switch the wallet on or off.' : undefined}>
           {d?.walletOn ? 'Switch wallet off' : 'Switch wallet on'}
         </Button>
       </section>
@@ -157,7 +157,7 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
                       Wallets may go below zero down to the credit limit. Default: <b className="text-ods-text">{fmtMinor(Number(d?.creditDefault.amount_minor ?? 0), d?.creditDefault.currency ?? d?.platformCurrency)}</b>
                       {d?.creditDefault.verified_only !== false ? ' (KYC-verified only)' : ''} · credit used now <b className="text-ods-text">{fmtMinor(d?.creditUsedMinor ?? 0, d?.platformCurrency)}</b>
                     </p>
-                    <Button variant="secondary" iconStart={Pencil} onClick={() => setCreditOpen(true)} disabled={!perms.isAdmin} disabledReason={!perms.isAdmin ? 'Admin only.' : undefined} data-testid="edit-credit">Edit limits</Button>
+                    <Button variant="secondary" intent="edit" appearance="outline" iconStart={Pencil} onClick={() => setCreditOpen(true)} disabled={!perms.isAdmin} disabledReason={!perms.isAdmin ? 'Admin only.' : undefined} data-testid="edit-credit">Edit limits</Button>
                   </div>
                   {d?.creditDefault.currency && d.creditDefault.currency !== d.platformCurrency ? <Note tone="warning">The default is in {d.creditDefault.currency} but the platform bills in {d.platformCurrency}, so it does not apply. Save it in {d.platformCurrency}.</Note> : null}
                   <OctopusDataGrid<CreditRow> label="Wallet credit" data-testid="wallet-credit-grid" rows={d?.credit ?? []} columns={creditCols} getRowId={(r) => r.org_id} error={d?.credit === null ? 'We couldn’t load the credit facility. Try again.' : undefined} emptyTitle="No customers yet" headingLevel={2} searchPlaceholder="Search customer" pagination />
@@ -192,7 +192,7 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
         />
       )}
 
-      <Modal open={switchAsk} onClose={() => setSwitchAsk(false)} title={d?.walletOn ? 'Switch the wallet off?' : 'Switch the wallet on?'} description={d?.walletOn ? 'Customers will pay by card / invoice; the Wallet page shows a notice.' : 'Customers can top up, pay from the wallet, get refunds to it and withdraw.'} confirmLabel={d?.walletOn ? 'Switch off' : 'Switch on'} destructive={!!d?.walletOn}
+      <Modal open={switchAsk} onClose={() => setSwitchAsk(false)} title={d?.walletOn ? 'Switch the wallet off?' : 'Switch the wallet on?'} description={d?.walletOn ? 'Customers will pay by card / invoice; the Wallet page shows a notice.' : 'Customers can top up, pay from the wallet, get refunds to it and withdraw.'} confirmLabel={d?.walletOn ? 'Switch off' : 'Switch on'} confirmIntent={d?.walletOn ? 'warning' : 'success'} destructive={!!d?.walletOn}
         onConfirm={() => { setSwitchAsk(false); sw.run(() => actions.setWallet('wallet_enabled', !d?.walletOn), d?.walletOn ? 'Wallet switched off' : 'Wallet switched on'); }} />
       {creditOpen && d ? <CreditDrawer d={d} onClose={() => setCreditOpen(false)} actions={actions} onDone={done} /> : null}
       {topupRow ? <TopupDrawer key={topupRow.id} t={topupRow} approvalLimitMinor={approvalLimitMinor} onClose={() => setTopup(null)} confirm={actions.confirmTopup} onDone={done} initialOutcome={initialTopup?.outcome ?? null} /> : null}
@@ -220,7 +220,7 @@ function SettingsForm({ d, disabled, onSave, pending }: { d: WalletData | null; 
           </Field>
         ))}
       </div>
-      {!disabled ? <div><Button onClick={save} loading={pending}>Save settings</Button></div> : null}
+      {!disabled ? <div><Button intent="success" appearance="solid" iconStart={Save} onClick={save} loading={pending}>Save settings</Button></div> : null}
     </div>
   );
 }
@@ -248,7 +248,7 @@ function CreditDrawer({ d, onClose, actions, onDone }: { d: WalletData; onClose:
           </div>
           <label className="inline-flex items-center gap-2 text-ods-small"><input type="checkbox" className="size-4" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> Only KYC-verified customers get the default</label>
           <div>
-            <Button size="sm" loading={a.pending} onClick={() => { const fd = new FormData(); fd.set('amount', defAmount); fd.set('currency', defCur); if (verified) fd.set('verified_only', 'on'); a.run(() => actions.saveCreditDefault(null, fd), 'Default credit limit saved'); }}>Save default</Button>
+            <Button size="sm" intent="success" appearance="solid" iconStart={Save} loading={a.pending} onClick={() => { const fd = new FormData(); fd.set('amount', defAmount); fd.set('currency', defCur); if (verified) fd.set('verified_only', 'on'); a.run(() => actions.saveCreditDefault(null, fd), 'Default credit limit saved'); }}>Save default</Button>
           </div>
           <RunMsg msg={a.msg} />
         </section>
@@ -264,7 +264,7 @@ function CreditDrawer({ d, onClose, actions, onDone }: { d: WalletData; onClose:
           ) : null}
           <Field label="Note (optional)"><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. approved by director" /></Field>
           <div>
-            <Button size="sm" loading={b.pending} disabled={!org} disabledReason={!org ? 'Choose a customer.' : undefined}
+            <Button size="sm" intent="success" appearance="solid" iconStart={Save} loading={b.pending} disabled={!org} disabledReason={!org ? 'Choose a customer.' : undefined}
               onClick={() => { const fd = new FormData(); fd.set('org_id', org); fd.set('amount', amount); fd.set('currency', cur); fd.set('note', note); if (useDefault) fd.set('use_default', 'on'); b.run(() => actions.saveCustomerCredit(null, fd), 'Customer credit limit saved'); }}>
               Save customer limit
             </Button>
@@ -284,10 +284,10 @@ function TopupDrawer({ t, approvalLimitMinor, onClose, confirm, onDone, initialO
     <Drawer open onClose={onClose} width={460} data-testid="topup-drawer" title="Confirm top-up" description={`${t.org_name} · ${human(t.method)}`}
       footer={
         <div className="flex gap-2">
-          <Button iconStart={CheckCircle2} loading={pending} disabled={outcome?.kind === 'saved'} onClick={() => start(async () => { const r = await confirm(t.id); setOutcome(r); if (r.kind === 'step-up') window.location.assign(r.redirect); if (r.kind === 'saved') onDone(); })} data-testid="confirm-topup-save">
+          <Button intent="success" appearance="solid" iconStart={CircleCheck} loading={pending} disabled={outcome?.kind === 'saved'} onClick={() => start(async () => { const r = await confirm(t.id); setOutcome(r); if (r.kind === 'step-up') window.location.assign(r.redirect); if (r.kind === 'saved') onDone(); })} data-testid="confirm-topup-save">
             Confirm match
           </Button>
-          <Button variant="secondary" onClick={onClose}>{outcome?.kind === 'saved' ? 'Close' : 'Cancel'}</Button>
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>{outcome?.kind === 'saved' ? 'Close' : 'Cancel'}</Button>
         </div>
       }>
       <div className="flex flex-col gap-4">

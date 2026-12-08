@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import { ExternalLink, FileText, Save, X } from 'lucide-react';
 import { Button, IconButton, Kbd } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -276,13 +276,13 @@ function DrawerBody({ row, onClose, canRecord, approvalLimitMinor, onSave, loadA
       }
       dirty={dirty}
       onSave={tab === 'record' ? save : undefined}
-      actions={<IconButton icon={ExternalLink} label="Open in a tab" tooltipSide="bottom" onClick={() => onOpenInTab(row)} />}
+      actions={<IconButton icon={ExternalLink} label="Open in a tab" intent="secondary" tooltipSide="bottom" onClick={() => onOpenInTab(row)} />}
       footer={
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={save} loading={pending} loadingText="Saving…" disabled={!recordable || saved} disabledReason={!recordable ? (reason ?? undefined) : saved ? 'This payment is saved.' : undefined} data-testid="save-payment">
+          <Button intent="success" appearance="solid" iconStart={Save} onClick={save} loading={pending} loadingText="Saving…" disabled={!recordable || saved} disabledReason={!recordable ? (reason ?? undefined) : saved ? 'This payment is saved.' : undefined} data-testid="save-payment">
             Save payment
           </Button>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>
             {saved ? 'Close' : 'Cancel'}
           </Button>
           <span className="ms-auto hidden items-center gap-1 text-ods-small text-ods-slate ods-tablet:inline-flex">

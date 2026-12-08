@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import type { LucideIcon } from 'lucide-react';
+import type { ActionAppearance, ActionIntent } from '@octopus/ui/actions';
 import { Button, type ButtonProps } from '@octopus/ui/components/button';
 import { Modal } from '@octopus/ui/components/modal';
 import { Switch } from '@octopus/ui/components/checkbox';
@@ -29,7 +31,7 @@ function Feedback({ r, className }: { r: ActionResult | null; className?: string
 
 /** Button → confirm (or reason) in a Modal → today's action. `reason` = the reject flow (required text). */
 export function ConfirmRun({
-  action, children, confirmTitle, confirmText, confirmLabel = 'Confirm', reason, variant = 'secondary', destructive, testId, refresh = true,
+  action, children, confirmTitle, confirmText, confirmLabel = 'Confirm', reason, variant = 'secondary', intent, appearance = 'soft', icon, destructive, testId, refresh = true,
 }: {
   action: (reason?: string) => Promise<ActionResult>;
   children: ReactNode;
@@ -39,6 +41,10 @@ export function ConfirmRun({
   /** Ask for a reason (label); empty is not allowed. */
   reason?: string;
   variant?: ButtonProps['variant'];
+  /** Back office: semantic colour (overrides `variant`). Row actions default to the soft appearance. */
+  intent?: ActionIntent;
+  appearance?: ActionAppearance;
+  icon?: LucideIcon;
   destructive?: boolean;
   testId?: string;
   refresh?: boolean;
@@ -51,7 +57,7 @@ export function ConfirmRun({
   const [pending, start] = useTransition();
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <Button size="sm" variant={variant} onClick={() => { setText(''); setErr(null); setOpen(true); }} loading={pending} data-testid={testId}>
+      <Button size="sm" variant={variant} intent={intent} appearance={appearance} iconStart={icon} onClick={() => { setText(''); setErr(null); setOpen(true); }} loading={pending} data-testid={testId}>
         {children}
       </Button>
       <Feedback r={msg} className="max-w-[240px]" />
@@ -61,6 +67,7 @@ export function ConfirmRun({
         title={confirmTitle}
         description={confirmText}
         confirmLabel={confirmLabel}
+        confirmIntent={intent}
         destructive={destructive}
         loading={pending}
         onConfirm={() => {
@@ -91,7 +98,7 @@ export function ConfirmRun({
 
 /** Form → (optional confirm Modal) → today's form action (useActionState), reset on success, feedback after the button. */
 export function ActionFormOds({
-  action, children, submitLabel, confirm, className, resetOnSuccess, testId, hideSubmit, submitVariant,
+  action, children, submitLabel, confirm, className, resetOnSuccess, testId, hideSubmit, submitVariant, submitIntent, submitAppearance = 'solid', submitIcon,
 }: {
   action: (prev: ActionResult | null, fd: FormData) => Promise<ActionResult>;
   children: ReactNode;
@@ -103,6 +110,10 @@ export function ActionFormOds({
   /** Read-only viewers: no submit button (today's hideSubmit). */
   hideSubmit?: boolean;
   submitVariant?: ButtonProps['variant'];
+  /** Back office: what the submit does (e.g. 'success' for Save, 'create' for Send). Overrides `submitVariant`. */
+  submitIntent?: ActionIntent;
+  submitAppearance?: ActionAppearance;
+  submitIcon?: LucideIcon;
 }) {
   const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, fd: FormData) => {
     const r = await action(prev, fd);
@@ -134,7 +145,7 @@ export function ActionFormOds({
       {children}
       {hideSubmit ? null : (
         <div className="col-span-full mt-1 flex flex-wrap items-center gap-3">
-          <Button type="submit" variant={submitVariant} loading={pending} loadingText="Saving">{submitLabel}</Button>
+          <Button type="submit" variant={submitVariant} intent={submitIntent} appearance={submitAppearance} iconStart={submitIcon} loading={pending} loadingText="Saving">{submitLabel}</Button>
           <Feedback r={state} />
         </div>
       )}
@@ -145,6 +156,7 @@ export function ActionFormOds({
           title={submitLabel}
           description={confirm}
           confirmLabel={submitLabel}
+          confirmIntent={submitIntent}
           onConfirm={() => {
             setAsk(false);
             okRef.current = true;
@@ -182,6 +194,7 @@ export function SettingSwitch({ label, description, checked, disabled, onToggle,
         onClose={() => setAsk(null)}
         title={`${ask ? 'Turn ON' : 'Turn OFF'}: ${label}?`}
         confirmLabel={ask ? 'Turn on' : 'Turn off'}
+        confirmIntent={ask ? 'success' : 'warning'}
         loading={pending}
         onConfirm={() => {
           const v = !!ask;

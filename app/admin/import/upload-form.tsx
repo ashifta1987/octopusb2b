@@ -3,6 +3,8 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { createImportUploads, stageImportRun } from './actions';
+import { actionClass } from '@octopus/ui/actions';
+import { Upload } from 'lucide-react';
 
 /** Step 1 of the bulk-import wizard: name, price validity, XLSX + optional image ZIP → private Storage → parse. */
 export function ImportUploadForm({ defaultValidFrom }: { defaultValidFrom: string }) {
@@ -63,7 +65,7 @@ export function ImportUploadForm({ defaultValidFrom }: { defaultValidFrom: strin
         <p className="text-xs text-muted mt-1">Valid-to is set from the default validity in settings.</p>
       </div>
       <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-        <button className="btn btn-primary" disabled={pending}>{pending ? 'Working…' : 'Upload and preview'}</button>
+        <button className={actionClass('create', 'solid')} disabled={pending}><Upload className="act-i" aria-hidden="true" />{pending ? 'Working…' : 'Upload and preview'}</button>
         {step && <span role="status" className="text-sm text-muted">{step}</span>}
         {err && <span role="alert" className="text-sm text-bad">{err}</span>}
       </div>

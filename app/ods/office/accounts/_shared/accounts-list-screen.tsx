@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, Save } from 'lucide-react';
+import { Download, Save, X } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -304,11 +304,11 @@ export function AccountsListScreen<T>(p: AccountsListScreenProps<T>) {
             ) : null}
           </select>
         </label>
-        <Button variant="ghost" size="sm" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
+        <Button variant="ghost" intent="success" appearance="ghost" size="sm" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
           Save view
         </Button>
         {filtersOn ? (
-          <Button variant="link" size="sm" onClick={clearFilters}>
+          <Button variant="link" intent="secondary" appearance="ghost" size="sm" iconStart={X} onClick={clearFilters}>
             Clear filters
           </Button>
         ) : null}

@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { CircleCheck, CircleX, Eye, Send, ShieldCheck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { notFound } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
@@ -71,7 +73,7 @@ export default async function KycDetail({ params }: { params: Promise<{ id: stri
                       <div className="font-semibold">{humanize(d.doc_type)}</div>
                       <div className="text-sm text-muted truncate">{d.file_name ?? d.storage_path} · {fmtDate(d.created_at)}</div>
                     </div>
-                    {d.url ? <a className="btn btn-ghost btn-sm" href={d.url} target="_blank" rel="noopener noreferrer">Open</a> : !docsUnlocked ? <span className="text-sm text-muted">🔒 Locked</span> : <span className="text-sm text-bad">Unavailable</span>}
+                    {d.url ? <a className={actionClass('secondary', 'soft', 'sm')} href={d.url} target="_blank" rel="noopener noreferrer"><Eye className="act-i" aria-hidden="true" />Open</a> : !docsUnlocked ? <span className="text-sm text-muted">🔒 Locked</span> : <span className="text-sm text-bad">Unavailable</span>}
                   </li>
                 ))}
               </ul>
@@ -87,10 +89,10 @@ export default async function KycDetail({ params }: { params: Promise<{ id: stri
                 : closed ? <p className="text-sm text-muted">This submission is {k.status}. The customer can submit again if needed.</p>
                   : (
                     <div className="flex flex-wrap gap-2">
-                      {k.status === 'submitted' && <RunButton action={reviewKyc.bind(null, k.id, 'in_review', {})}>Start review</RunButton>}
-                      <KycReviewButton action={reviewKyc.bind(null, k.id, 'more_info')} label="Request more info" title="Request more information" messageRequired={kycMessageRequired('more_info')} requiredText={kycMessageRequiredText('more_info')} confirmLabel="Request information" messagePlaceholder="What does the customer need to provide?" />
-                      <KycReviewButton action={reviewKyc.bind(null, k.id, 'rejected')} label="Reject" title="Reject KYC" messageRequired={kycMessageRequired('rejected')} requiredText={kycMessageRequiredText('rejected')} messagePlaceholder="Why was the verification rejected? What can the customer do next?" className="btn btn-ghost btn-sm text-bad" danger confirmLabel="Reject" />
-                      <KycReviewButton action={reviewKyc.bind(null, k.id, 'verified')} label="Approve" title="Approve KYC" className="btn btn-sm bg-ok text-white" confirmLabel="Approve & verify" />
+                      {k.status === 'submitted' && <RunButton action={reviewKyc.bind(null, k.id, 'in_review', {})} className={actionClass('verify', 'outline', 'sm')}><ShieldCheck className="act-i" aria-hidden="true" />Start review</RunButton>}
+                      <KycReviewButton action={reviewKyc.bind(null, k.id, 'more_info')} label={<><Send className="act-i" aria-hidden="true" />Request more info</>} title="Request more information" messageRequired={kycMessageRequired('more_info')} requiredText={kycMessageRequiredText('more_info')} className={actionClass('warning', 'outline', 'sm')} confirmIntent="warning" confirmIcon="send" confirmLabel="Request information" messagePlaceholder="What does the customer need to provide?" />
+                      <KycReviewButton action={reviewKyc.bind(null, k.id, 'rejected')} label={<><CircleX className="act-i" aria-hidden="true" />Reject</>} title="Reject KYC" messageRequired={kycMessageRequired('rejected')} requiredText={kycMessageRequiredText('rejected')} messagePlaceholder="Why was the verification rejected? What can the customer do next?" className={actionClass('destructive', 'outline', 'sm')} danger confirmIcon="reject" confirmLabel="Reject" />
+                      <KycReviewButton action={reviewKyc.bind(null, k.id, 'verified')} label={<><CircleCheck className="act-i" aria-hidden="true" />Approve</>} title="Approve KYC" className={actionClass('success', 'solid', 'sm')} confirmIcon="approve" confirmLabel="Approve & verify" />
                     </div>
                   )}
               <p className="text-xs text-muted">Approval unlocks live API keys and wallet withdrawals for this customer. Every decision is written to the audit log.</p>

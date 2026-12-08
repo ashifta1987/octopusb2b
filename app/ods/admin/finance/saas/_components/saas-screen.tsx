@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import { CircleCheck, CircleMinus, CircleX, Plus, Save, Send, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -110,9 +110,9 @@ export function SaasScreen({ state, data, error, actions, initialTab, initialOve
             {iProposed ? <Note tone="warning" testId="second-approver-needed"><b>Second approver needed.</b> You proposed this change; a different company-wide Finance user or admin must approve it.</Note> : null}
             <Field label="Note (needed to reject)"><Textarea value={decision} onChange={(e) => setDecision(e.target.value)} rows={2} disabled={!can || iProposed} /></Field>
             <div className="flex flex-wrap gap-2">
-              <Button loading={sw.pending} disabled={!!dec.approve} disabledReason={dec.approve ?? undefined} onClick={() => sw.run(() => adapt(actions.decideSwitch(true, decision)), 'Change approved.')} data-testid="saas-approve">Approve</Button>
-              <Button variant="secondary" loading={sw.pending} disabled={!!dec.reject} disabledReason={dec.reject ?? undefined} onClick={() => sw.run(() => adapt(actions.decideSwitch(false, decision)), 'Change rejected.')}>Reject</Button>
-              {iProposed ? <Button variant="link" onClick={() => sw.run(() => adapt(actions.withdrawSwitch()), 'Proposal withdrawn.')}>Withdraw</Button> : null}
+              <Button intent="success" appearance="solid" iconStart={CircleCheck} loading={sw.pending} disabled={!!dec.approve} disabledReason={dec.approve ?? undefined} onClick={() => sw.run(() => adapt(actions.decideSwitch(true, decision)), 'Change approved.')} data-testid="saas-approve">Approve</Button>
+              <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CircleX} loading={sw.pending} disabled={!!dec.reject} disabledReason={dec.reject ?? undefined} onClick={() => sw.run(() => adapt(actions.decideSwitch(false, decision)), 'Change rejected.')}>Reject</Button>
+              {iProposed ? <Button variant="link" intent="destructive" appearance="outline" iconStart={X} onClick={() => sw.run(() => adapt(actions.withdrawSwitch()), 'Proposal withdrawn.')}>Withdraw</Button> : null}
             </div>
           </div>
         ) : (
@@ -128,6 +128,9 @@ export function SaasScreen({ state, data, error, actions, initialTab, initialOve
             {enable && mode === 'date' ? <Field label="Date"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={!can} /></Field> : null}
             <Field label="Reason"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} disabled={!can} /></Field>
             <Button
+              intent="create"
+              appearance="solid"
+              iconStart={Send}
               loading={sw.pending}
               disabled={!can || reason.trim().length < 3 || (enable && mode === 'date' && !date)}
               disabledReason={noFinance ?? (reason.trim().length < 3 ? 'Enter the reason first.' : enable && mode === 'date' && !date ? 'Choose the date.' : undefined)}
@@ -170,7 +173,7 @@ export function SaasScreen({ state, data, error, actions, initialTab, initialOve
 
   const plans = d ? (
     <div className="flex flex-col gap-3">
-      <div className="flex justify-end"><Button variant="secondary" iconStart={Plus} onClick={() => setPlanOpen(true)} disabled={!can} disabledReason={noFinance ?? undefined}>Propose plan</Button></div>
+      <div className="flex justify-end"><Button variant="secondary" intent="create" appearance="solid" iconStart={Plus} onClick={() => setPlanOpen(true)} disabled={!can} disabledReason={noFinance ?? undefined}>Propose plan</Button></div>
       <OctopusDataGrid<Plan> label="Plans" data-testid="saas-plans-grid" rows={d.plans} columns={planCols} getRowId={(p) => p.code} emptyTitle="No plans yet" emptyDescription="Plan prices and limits stay unset until the owner confirms them; until then merchants see “Free while plan fees are off”." headingLevel={2} />
       {d.plan_changes.map((c) => {
         const mine = c.proposed_by === d.me;
@@ -181,8 +184,8 @@ export function SaasScreen({ state, data, error, actions, initialTab, initialOve
             <span className="text-ods-small">Proposed by {c.proposed_by_name ?? 'a Finance user'} on {fmt(c.proposed_at)}. Reason: {c.reason}</span>
             <Field label="Note (needed to reject)"><Input value={n} onChange={(e) => setPlanNotes({ ...planNotes, [c.id]: e.target.value })} disabled={!can || mine} /></Field>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" loading={pl.pending} disabled={!can || mine} disabledReason={mine ? 'You proposed this change; a second person must approve.' : noFinance ?? undefined} onClick={() => pl.run(() => adapt(actions.decidePlan(c.id, true, n)), 'Plan approved.')}>Approve</Button>
-              <Button size="sm" variant="secondary" loading={pl.pending} disabled={!can || (!mine && n.trim().length < 3)} disabledReason={!mine && n.trim().length < 3 ? 'Write a note first.' : undefined} onClick={() => pl.run(() => adapt(actions.decidePlan(c.id, false, n)), mine ? 'Proposal withdrawn.' : 'Plan change rejected.')}>{mine ? 'Withdraw' : 'Reject'}</Button>
+              <Button size="sm" intent="success" appearance="soft" iconStart={CircleCheck} loading={pl.pending} disabled={!can || mine} disabledReason={mine ? 'You proposed this change; a second person must approve.' : noFinance ?? undefined} onClick={() => pl.run(() => adapt(actions.decidePlan(c.id, true, n)), 'Plan approved.')}>Approve</Button>
+              <Button size="sm" variant="secondary" intent="destructive" appearance="soft" iconStart={mine ? X : CircleX} loading={pl.pending} disabled={!can || (!mine && n.trim().length < 3)} disabledReason={!mine && n.trim().length < 3 ? 'Write a note first.' : undefined} onClick={() => pl.run(() => adapt(actions.decidePlan(c.id, false, n)), mine ? 'Proposal withdrawn.' : 'Plan change rejected.')}>{mine ? 'Withdraw' : 'Reject'}</Button>
             </div>
           </div>
         );
@@ -260,9 +263,9 @@ function OverrideDrawer({ m, can, onClose, actions, onDone }: { m: Merchant; can
     <Drawer open onClose={onClose} width={460} data-testid="override-drawer" title={m.name} description={`${PLAN_STATUS_LABEL[m.status] ?? m.status} · ${overrideText(m)}`}
       footer={
         <div className="flex flex-wrap gap-2">
-          <Button loading={q.pending} disabled={!can || short} disabledReason={!can ? 'Only company-wide Finance approvers and admins can change plan fees.' : short ? 'Enter the reason.' : undefined} onClick={() => q.run(() => adapt(actions.setOverride(m.org_id, kind, kind === 'extra_trial' ? Number(days) : null, reason)), 'Override saved.')}>Save override</Button>
-          {m.override ? <Button variant="secondary" disabled={!can || short} disabledReason={short ? 'Enter the reason.' : undefined} onClick={() => q.run(() => adapt(actions.removeOverride(m.org_id, reason)), 'Override removed.')}>Remove override</Button> : null}
-          <Button variant="ghost" onClick={onClose}>Close</Button>
+          <Button intent="success" appearance="solid" iconStart={Save} loading={q.pending} disabled={!can || short} disabledReason={!can ? 'Only company-wide Finance approvers and admins can change plan fees.' : short ? 'Enter the reason.' : undefined} onClick={() => q.run(() => adapt(actions.setOverride(m.org_id, kind, kind === 'extra_trial' ? Number(days) : null, reason)), 'Override saved.')}>Save override</Button>
+          {m.override ? <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CircleMinus} disabled={!can || short} disabledReason={short ? 'Enter the reason.' : undefined} onClick={() => q.run(() => adapt(actions.removeOverride(m.org_id, reason)), 'Override removed.')}>Remove override</Button> : null}
+          <Button variant="ghost" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button>
         </div>
       }
     >
@@ -302,7 +305,7 @@ function PlanDrawer({ onClose, actions, onDone }: { onClose: () => void; actions
     );
   return (
     <Drawer open onClose={onClose} width={460} data-testid="plan-drawer" title="Propose plan" description="Plans, prices and limits need a second approver." onSave={blocked ? undefined : save}
-      footer={<div className="flex gap-2"><Button onClick={save} loading={q.pending} disabled={!!blocked || q.msg?.ok} disabledReason={blocked ?? undefined}>Propose plan</Button><Button variant="secondary" onClick={onClose}>Close</Button></div>}>
+      footer={<div className="flex gap-2"><Button intent="create" appearance="solid" iconStart={Send} onClick={save} loading={q.pending} disabled={!!blocked || q.msg?.ok} disabledReason={blocked ?? undefined}>Propose plan</Button><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button></div>}>
       <div className="flex flex-col gap-3">
         <Field label="Plan code" hint="e.g. growth"><Input value={p.code} onChange={(e) => setP({ ...p, code: e.target.value })} /></Field>
         <Field label="Plan name"><Input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></Field>

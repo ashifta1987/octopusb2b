@@ -8,6 +8,8 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, CircleX, Eye, Send, ShieldCheck, type LucideIcon } from 'lucide-react';
+import type { ActionIntent } from '@octopus/ui/actions';
 import { ActivityFeed } from '@octopus/ui/components/timeline';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
@@ -95,7 +97,7 @@ function DocumentsPanel({ docs, state, stepUpHref }: { docs: KycDocVM[]; state: 
             <InlineNotice tone="warning" role="status" testId="kyc-docs-locked">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1">KYC documents need a fresh 2-step code (yours is older than 10 minutes).</span>
-                <Button size="sm" href={stepUpHref}>Re-enter your code to view documents</Button>
+                <Button size="sm" intent="verify" appearance="solid" iconStart={ShieldCheck} href={stepUpHref}>Re-enter your code to view documents</Button>
               </span>
             </InlineNotice>
           ) : null}
@@ -107,7 +109,7 @@ function DocumentsPanel({ docs, state, stepUpHref }: { docs: KycDocVM[]; state: 
                   <div className="truncate text-ods-small text-ods-slate">{d.fileName} · {formatDate(d.uploadedAt)}</div>
                 </div>
                 {d.url ? (
-                  <Button variant="secondary" size="sm" href={d.url} target="_blank" aria-label={`Open ${DOC_LABEL(d.type)} (new tab, link valid 60 seconds)`}>Open</Button>
+                  <Button variant="secondary" intent="secondary" appearance="soft" iconStart={Eye} size="sm" href={d.url} target="_blank" aria-label={`Open ${DOC_LABEL(d.type)} (new tab, link valid 60 seconds)`}>Open</Button>
                 ) : state === 'locked' ? (
                   <span className="text-ods-small text-ods-slate">Locked</span>
                 ) : (
@@ -121,6 +123,13 @@ function DocumentsPanel({ docs, state, stepUpHref }: { docs: KycDocVM[]; state: 
     </Panel>
   );
 }
+
+/** Semantic look of the decision submit (styling only): verify = success, ask for more info = warning, reject = destructive. */
+const DECISION_LOOK: Record<KycDecision, { intent: ActionIntent; icon: LucideIcon }> = {
+  verified: { intent: 'success', icon: CircleCheck },
+  more_info: { intent: 'warning', icon: Send },
+  rejected: { intent: 'destructive', icon: CircleX },
+};
 
 function DecisionPanel(p: KycReviewProps) {
   const router = useRouter();
@@ -163,7 +172,7 @@ function DecisionPanel(p: KycReviewProps) {
           <>
             {d.canStartReview ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" loading={pending} onClick={() => p.startReview && run(p.startReview, 'Review started')} data-testid="kyc-start-review">Start review</Button>
+                <Button variant="secondary" intent="verify" appearance="outline" iconStart={ShieldCheck} size="sm" loading={pending} onClick={() => p.startReview && run(p.startReview, 'Review started')} data-testid="kyc-start-review">Start review</Button>
                 <span className="text-ods-small text-ods-slate">Marks it In review so colleagues know you have it.</span>
               </div>
             ) : null}
@@ -182,7 +191,7 @@ function DecisionPanel(p: KycReviewProps) {
               <Textarea rows={2} maxLength={2000} value={internalNote} onChange={(e) => setInternalNote(e.target.value)} />
             </Field>
             {err && !(required && !customerMessage.trim()) ? <InlineNotice tone="danger" role="alert">{err}</InlineNotice> : null}
-            <Button variant={choice === 'rejected' ? 'danger' : 'primary'} loading={pending} onClick={submit} fullWidth data-testid="kyc-submit">
+            <Button variant={choice === 'rejected' ? 'danger' : 'primary'} intent={DECISION_LOOK[choice].intent} appearance="solid" iconStart={DECISION_LOOK[choice].icon} loading={pending} onClick={submit} fullWidth data-testid="kyc-submit">
               {KYC_DECISION_LABEL[choice]}
             </Button>
           </>
@@ -197,6 +206,7 @@ function DecisionPanel(p: KycReviewProps) {
         description={choice === 'verified' ? `${p.title} becomes Verified: live API keys and wallet withdrawals unlock.` : 'The customer sees your message and can submit again.'}
         destructive={choice === 'rejected'}
         confirmLabel={KYC_DECISION_CONFIRM[choice]}
+        confirmIntent={DECISION_LOOK[choice].intent}
         loading={pending}
         onConfirm={() => run(() => p.decide(choice, { customerMessage: customerMessage.trim(), internalNote: internalNote.trim() }), choice === 'verified' ? 'Company verified' : 'Verification rejected', reset)}
       />

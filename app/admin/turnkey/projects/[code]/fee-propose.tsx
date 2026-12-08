@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Ban, Save, Send } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { money } from '@/lib/format';
 import { TK_PHASES, TK_PHASE_SERVICE, feeNeedsApproval, fromPrice, isGatedPhase, usdToCents, type TkStageCode } from '@/lib/turnkey/format';
 import { proposeFeeAction, withdrawFeeAction } from '../actions';
@@ -78,7 +80,7 @@ export function FeeProposeForm({ projectId, code, defaultStage, services }: { pr
             : 'Active at once: within 2× the starting fee. The client can pay it straight away.'}
         </p>
       )}
-      <div><button type="submit" className="btn btn-primary btn-sm min-h-11" disabled={pending || !valid} data-testid="tk-fee-propose">{needs ? 'Send for approval' : 'Set fee'}</button></div>
+      <div><button type="submit" className={`${actionClass(needs ? 'create' : 'success', 'solid', 'sm')} min-h-11`} disabled={pending || !valid} data-testid="tk-fee-propose">{needs ? <Send className="act-i" aria-hidden="true" /> : <Save className="act-i" aria-hidden="true" />}{needs ? 'Send for approval' : 'Set fee'}</button></div>
     </form>
   );
 }
@@ -89,8 +91,9 @@ export function FeeWithdrawButton({ feeId, code }: { feeId: string; code: string
   const [err, setErr] = useState<string | null>(null);
   return (
     <span className="inline-flex flex-col gap-1">
-      <button type="button" className="btn btn-ghost btn-sm min-h-11" disabled={pending} data-testid={`tk-fee-withdraw-${feeId}`}
+      <button type="button" className={`${actionClass('destructive', 'soft', 'sm')} min-h-11`} disabled={pending} data-testid={`tk-fee-withdraw-${feeId}`}
         onClick={() => start(async () => { const r = await withdrawFeeAction(feeId, code); if (r.ok) router.refresh(); else setErr(r.error ?? 'Something went wrong.'); })}>
+        <Ban className="act-i" aria-hidden="true" />
         Withdraw
       </button>
       {err && <span role="alert" className="text-[13px] text-bad">{err}</span>}

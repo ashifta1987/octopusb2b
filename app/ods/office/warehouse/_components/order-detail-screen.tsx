@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Order Detail screen (Part B).
 import { useState } from 'react';
+import { ArrowRight, CircleCheck, CircleX, Eye, RefreshCw } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
@@ -79,19 +80,22 @@ export function OrderDetailScreen({ detail: d }: { detail: OrderDetail }) {
 
         <div className="mt-4 flex flex-wrap gap-2">
           {d.can_pick && ['allocated', 'picking'].includes(o.status) ? (
-            <Button href={`/office/warehouse/pick?order=${o.code}`} size="sm" data-testid="wh-order-go-pick">Pick this order</Button>
+            <Button href={`/office/warehouse/pick?order=${o.code}`} intent="create" appearance="solid" iconStart={ArrowRight} size="sm" data-testid="wh-order-go-pick">Pick this order</Button>
           ) : null}
           {d.can_pack && ['picked', 'packing'].includes(o.status) ? (
-            <Button href={`/office/warehouse/pack?order=${o.code}`} size="sm" data-testid="wh-order-go-pack">Pack this order</Button>
+            <Button href={`/office/warehouse/pack?order=${o.code}`} intent="create" appearance="solid" iconStart={ArrowRight} size="sm" data-testid="wh-order-go-pack">Pack this order</Button>
           ) : null}
           {['packed', 'labelled', 'shipped'].includes(o.status) ? (
-            <Button href={`/office/warehouse/evidence/${o.code}`} variant="secondary" size="sm" data-testid="wh-order-go-evidence">
+            <Button href={`/office/warehouse/evidence/${o.code}`} variant="secondary" intent="secondary" appearance="outline" iconStart={Eye} size="sm" data-testid="wh-order-go-evidence">
               Packing evidence
             </Button>
           ) : null}
           {o.status === 'new' ? (
             <Button
               variant="secondary"
+              intent="utility"
+              appearance="outline"
+              iconStart={RefreshCw}
               size="sm"
               disabled={act.pending}
               onClick={() => act.run(() => retryAllocationAction(o.id, o.code))}
@@ -123,6 +127,9 @@ export function OrderDetailScreen({ detail: d }: { detail: OrderDetail }) {
             </Field>
             <Button
               type="submit"
+              intent="success"
+              appearance="solid"
+              iconStart={CircleCheck}
               size="sm"
               disabled={act.pending || !reason.trim()}
               disabledReason={!reason.trim() ? 'Enter the resolution' : undefined}
@@ -147,7 +154,7 @@ export function OrderDetailScreen({ detail: d }: { detail: OrderDetail }) {
                 <Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={300} />
               </Field>
             </div>
-            <Button type="submit" variant="danger" size="sm" disabled={act.pending || !cancelReason.trim()}>
+            <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={CircleX} size="sm" disabled={act.pending || !cancelReason.trim()}>
               Cancel order
             </Button>
           </form>
@@ -212,7 +219,7 @@ export function OrderDetailScreen({ detail: d }: { detail: OrderDetail }) {
                     <Input value={unlockReason} onChange={(e) => setUnlockReason(e.target.value)} maxLength={300} />
                   </Field>
                 </div>
-                <Button type="submit" variant="secondary" size="sm" disabled={act.pending || !unlockReason.trim()} data-testid="wh-unlock-submit">
+                <Button type="submit" variant="secondary" intent="success" appearance="solid" iconStart={CircleCheck} size="sm" disabled={act.pending || !unlockReason.trim()} data-testid="wh-unlock-submit">
                   Unlock override
                 </Button>
               </form>

@@ -17,6 +17,7 @@ import { B2B_SHIPMENTS_PATH, isUuid } from '@/lib/warehouse-retire';
 import { getDivisionScope } from '@/lib/divisions/scope';
 import { priceTrial, createShipment, releaseShipmentBl } from '@/app/office/actions';
 import { StatusPill } from '@octopus/ui/components/status-pill';
+import { Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Skeleton } from '@octopus/ui/components/states';
 import { applyShippingAccess, b2bShippingAccess, b2bView, carrierStatusText, type ReadyRow, type ShipEvent, type ShipmentRow } from './_lib/shipping-core';
@@ -137,7 +138,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const actions = (
     <>
       {carrierStatus ? <span data-testid="carrier-connection-badge"><StatusPill tone="neutral">{`YunExpress · ${carrierStatus}`}</StatusPill></span> : null}
-      {whMember ? <Button variant="secondary" size="sm" href="/office/shipping/dispatch">Dispatch and freight</Button> : null}
+      {whMember ? <Button variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={Truck} href="/office/shipping/dispatch">Dispatch and freight</Button> : null}
     </>
   );
 

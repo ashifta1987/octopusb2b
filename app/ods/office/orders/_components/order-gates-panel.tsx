@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CheckCircle2, FileText, Lock, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleCheck, FileText, Lock, Save, Send, Upload } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Field } from '@octopus/ui/components/field';
@@ -184,6 +184,9 @@ export function OfficeOrderGatesPanel({
                   </Select>
                   <Button
                     size="sm"
+                    intent="success"
+                    appearance="solid"
+                    iconStart={CircleCheck}
                     loading={pending}
                     disabled={resolution.trim().length < 3}
                     onClick={() =>
@@ -208,7 +211,7 @@ export function OfficeOrderGatesPanel({
             <div>
               <b>Draft QC report ready:</b> <span className="font-mono">{gates.qcDraft.number}</span> ({gates.qcDraft.result})
             </div>
-            <Button size="sm" loading={pending} onClick={() => run(() => actions.issueQcReport!(orderId, gates.qcDraft!.id))} data-testid="issue-qc-btn">
+            <Button size="sm" intent="create" appearance="solid" iconStart={Send} loading={pending} onClick={() => run(() => actions.issueQcReport!(orderId, gates.qcDraft!.id))} data-testid="issue-qc-btn">
               Issue to buyer &amp; start {gates.inspectionWindowDays}d window
             </Button>
           </div>
@@ -247,7 +250,7 @@ export function OfficeOrderGatesPanel({
                 Issue immediately to buyer (starts {gates.inspectionWindowDays}-day inspection window)
               </label>
               <div>
-                <Button size="sm" loading={pending} disabled={summary.trim().length < 3 && !file} onClick={submitQc} data-testid="save-qc-btn">
+                <Button size="sm" intent="success" appearance="solid" iconStart={Save} loading={pending} disabled={summary.trim().length < 3 && !file} onClick={submitQc} data-testid="save-qc-btn">
                   {issueNow ? 'Upload & issue QC report' : 'Save QC report draft'}
                 </Button>
               </div>
@@ -300,6 +303,9 @@ export function OfficeOrderGatesPanel({
                         </Field>
                         <Button
                           size="sm"
+                          intent="success"
+                          appearance="solid"
+                          iconStart={CircleCheck}
                           loading={pending}
                           onClick={() => run(() => actions.releaseBl!(sh.id, { releaseState: 'released', blNumber: blNum, reason: blReason, orderId }))}
                           data-testid="release-bl-btn"
@@ -309,6 +315,9 @@ export function OfficeOrderGatesPanel({
                         <Button
                           size="sm"
                           variant="secondary"
+                          intent="success"
+                          appearance="outline"
+                          iconStart={Send}
                           loading={pending}
                           onClick={() => run(() => actions.releaseBl!(sh.id, { releaseState: 'telex_released', blNumber: blNum, reason: blReason, orderId }))}
                           data-testid="telex-release-bl-btn"
@@ -318,6 +327,9 @@ export function OfficeOrderGatesPanel({
                         <Button
                           size="sm"
                           variant="secondary"
+                          intent="success"
+                          appearance="outline"
+                          iconStart={CircleCheck}
                           loading={pending}
                           onClick={() => run(() => actions.releaseBl!(sh.id, { releaseState: 'surrendered', blNumber: blNum, reason: blReason, orderId }))}
                           data-testid="surrender-bl-btn"

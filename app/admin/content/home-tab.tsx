@@ -3,6 +3,7 @@ import { Card, Table, StatusBadge } from '@/components/ui';
 import { ActionForm, RunButton } from '@/components/admin/client';
 import { fmtDate } from '@/lib/format';
 import { saveBanner, deleteBanner, saveHomeSettings } from './home-actions';
+import { Plus, Save, Trash2 } from 'lucide-react';
 
 const FEATURES: [string, string][] = [['rfq', 'RFQ'], ['pool', 'Group buy'], ['turnkey', 'Turnkey Projects'], ['dropship', 'Dropshipping'], ['3pl', '3PL & global shipping'],
   ['qc', 'QC inspection'], ['certification', 'Certification'], ['wallet', 'Wallet & escrow'], ['assistant', 'AI account manager'], ['api', 'API & integrations']];
@@ -31,7 +32,7 @@ export async function HomeTab({ editable, isAdmin }: { editable: boolean; isAdmi
     return `${imp} views · ${clk} clicks${imp ? ` · ${((clk / imp) * 100).toFixed(1)} % CTR` : ''}`;
   };
   const bannerForm = (b?: Banner) => (
-    <ActionForm action={saveBanner} submitLabel={b ? 'Save banner' : 'Add banner'} hideSubmit={!editable} resetOnSuccess={!b} className="grid gap-3 sm:grid-cols-2">
+    <ActionForm action={saveBanner} submitLabel={b ? 'Save banner' : 'Add banner'} submitIntent={b ? 'success' : 'create'} submitIcon={b ? Save : Plus} hideSubmit={!editable} resetOnSuccess={!b} className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={b?.id ?? ''} />
       <label className="block text-sm"><span className="label">Eyebrow pills (“New · Turnkey Projects”)</span><input name="eyebrow" defaultValue={b?.eyebrow ?? ''} className="input" disabled={!editable} /></label>
       <label className="block text-sm"><span className="label">Title</span><input name="title" defaultValue={b?.title ?? ''} className="input" disabled={!editable} /></label>
@@ -61,7 +62,7 @@ export async function HomeTab({ editable, isAdmin }: { editable: boolean; isAdmi
                 <div className="text-sm text-muted">{stat((e) => e.banner_id === b.id)} (30 days){b.ends_at ? ` · ends ${fmtDate(b.ends_at)}` : ''}</div>
               </div>
               {bannerForm(b)}
-              {editable && <div className="mt-2"><RunButton action={deleteBanner.bind(null, b.id)} confirm={`Delete “${b.title}”?`} className="btn btn-ghost btn-sm text-bad">Delete</RunButton></div>}
+              {editable && <div className="mt-2"><RunButton action={deleteBanner.bind(null, b.id)} confirm={`Delete “${b.title}”?`} intent="destructive" icon={Trash2}>Delete</RunButton></div>}
             </div>
           ))}
           {editable && <div className="border border-dashed border-line-strong rounded-[12px] p-4"><div className="font-semibold mb-3">New banner</div>{bannerForm()}</div>}
@@ -80,7 +81,7 @@ export async function HomeTab({ editable, isAdmin }: { editable: boolean; isAdmi
       </Card>
 
       <Card title="Home switches" action={!isAdmin ? <span className="text-sm text-muted">Admin only</span> : undefined}>
-        <ActionForm action={saveHomeSettings} className="px-6 pb-6 space-y-4" submitLabel="Save home settings" hideSubmit={!editable || !isAdmin}>
+        <ActionForm action={saveHomeSettings} className="px-6 pb-6 space-y-4" submitLabel="Save home settings" submitIntent="success" submitIcon={Save} hideSubmit={!editable || !isAdmin}>
           <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="announcement_enabled" defaultChecked={st['home.announcement_enabled'] !== false} disabled={!isAdmin} /> Show the announcement bar</label>
           <label className="block text-sm"><span className="label">Announcement — “text|link text|link” ({'{turnkey}'} = number of projects)</span>
             <input name="announcement" defaultValue={(ann?.value as string) ?? ''} className="input" disabled={!isAdmin} /></label>

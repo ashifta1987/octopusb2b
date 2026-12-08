@@ -1,5 +1,8 @@
 'use client';
 import { useState } from 'react';
+import { CircleMinus, Plus, Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
+import { cn } from '@/lib/cn';
 import { ActionForm } from '@/components/admin/client';
 
 type R = { ok: true; message?: string } | { ok: false; error: string; redirect?: string };
@@ -15,7 +18,7 @@ export function TopicsEditor({ initial, action, disabled }: { initial: string[];
     setInput('');
   };
   return (
-    <ActionForm action={action} submitLabel="Save topics" hideSubmit={disabled}>
+    <ActionForm action={action} submitLabel="Save topics" submitIntent="success" submitIcon={Save} hideSubmit={disabled}>
       <input type="hidden" name="topics" value={JSON.stringify(topics)} />
       <ul className="flex flex-wrap gap-2" aria-label="Sensitive topics">
         {topics.length === 0 && <li className="text-sm text-muted">No topics — add at least one.</li>}
@@ -33,7 +36,7 @@ export function TopicsEditor({ initial, action, disabled }: { initial: string[];
           <label htmlFor="topic-add" className="sr-only">New topic</label>
           <input id="topic-add" className="input" value={input} maxLength={40} placeholder="e.g. chargeback"
             onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-          <button type="button" className="btn btn-ghost" onClick={add} disabled={!input.trim()}>Add</button>
+          <button type="button" className={actionClass('create', 'outline')} onClick={add} disabled={!input.trim()}><Plus className="act-i" aria-hidden="true" />Add</button>
         </div>
       )}
     </ActionForm>
@@ -49,7 +52,7 @@ export function CountryMapEditor({ initial, teams, action, disabled }: { initial
   const [next, setNext] = useState(rows.length);
   const upd = (key: number, patch: Partial<Row>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   return (
-    <ActionForm action={action} submitLabel="Save team map" hideSubmit={disabled}>
+    <ActionForm action={action} submitLabel="Save team map" submitIntent="success" submitIcon={Save} hideSubmit={disabled}>
       <input type="hidden" name="rows" value={JSON.stringify(rows.map(({ country, team }) => ({ country, team })))} />
       <datalist id="team-names">{teams.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="grid grid-cols-[110px_1fr_40px] gap-2 items-end">
@@ -70,11 +73,11 @@ export function CountryMapEditor({ initial, teams, action, disabled }: { initial
               <label htmlFor={`tm-${r.key}`} className="sr-only">Team row {i + 1}</label>
               <input id={`tm-${r.key}`} className="input" list="team-names" value={r.team} placeholder="Sourcing EU" onChange={(e) => upd(r.key, { team: e.target.value })} disabled={disabled} />
             </span>
-            {!disabled ? <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove row ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>×</button> : <span />}
+            {!disabled ? <button type="button" className={actionClass('destructive', 'ghost', 'icon')} aria-label={`Remove row ${i + 1}`} title={`Remove row ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}><CircleMinus className="act-i" aria-hidden="true" /></button> : <span />}
           </div>
         ))}
       </div>
-      {!disabled && <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={() => { setRows([...rows, { key: next, country: '', team: '' }]); setNext(next + 1); }}>+ Add country</button>}
+      {!disabled && <button type="button" className={cn(actionClass('create', 'outline', 'sm'), 'mt-3')} onClick={() => { setRows([...rows, { key: next, country: '', team: '' }]); setNext(next + 1); }}><Plus className="act-i" aria-hidden="true" />Add country</button>}
       <p className="text-xs text-muted mt-2">Team names must match the staff profile team (Staff &amp; roles). Unmapped countries use the default team.</p>
     </ActionForm>
   );

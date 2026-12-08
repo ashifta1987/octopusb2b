@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { Download } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import {
   DsBadge,
   DsButton,
@@ -325,7 +327,7 @@ function Importer({ cards, onDone, seed }: { cards: RateCard[]; onDone: (m: Msg)
           </DsNotice>
           <div className="flex flex-wrap gap-2 items-start">
             <DsButton testId="rate-send-approval" disabled={pending || Boolean(sendReason)} disabledReason={sendReason} onClick={() => save(true)}>Send for approval</DsButton>
-            {invalid.length > 0 && <a className="ds-btn ds-btn-secondary" href={errorsCsv} download="rate-card-errors.csv" data-testid="rate-download-errors">Download errors</a>}
+            {invalid.length > 0 && <a className={actionClass('utility', 'outline')} href={errorsCsv} download="rate-card-errors.csv" data-testid="rate-download-errors"><Download className="act-i" aria-hidden="true" />Download errors</a>}
             <DsButton variant="secondary" disabled={pending || keep.length === 0} disabledReason={keep.length === 0 ? 'Every row has an error' : undefined}
               testId="rate-save-draft" onClick={() => save(false)}>Save as draft</DsButton>
             <DsButton variant="link" onClick={() => { setPreview(null); setStep(draft.source === 'csv' ? 2 : 1); }}>Back</DsButton>

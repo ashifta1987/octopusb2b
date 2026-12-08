@@ -1,5 +1,7 @@
 'use client';
 import { ActionForm, type ActionResult } from './action-form';
+import { actionClass } from '@octopus/ui/actions';
+import { Send } from 'lucide-react';
 import { INCOTERMS } from './product-schema';
 import { CURRENCY_PREFIX, asCurrency } from '@/lib/format';
 
@@ -14,7 +16,7 @@ export function QuoteForm({ action, suppliers, defaultQty, defaultIncoterm, unit
   const id = (k: string) => `${idPrefix}-${k}`;
   const cur = asCurrency(currency);
   return (
-    <ActionForm action={action} submitLabel="Send quote" resetOnSuccess confirm={`Send this quote to the buyer? Prices are in ${cur}.`}>
+    <ActionForm action={action} submitLabel={<><Send className="act-i" aria-hidden="true" />Send quote</>} submitClass={actionClass('create', 'solid')} resetOnSuccess confirm={`Send this quote to the buyer? Prices are in ${cur}.`}>
       <p className="text-sm text-muted mb-3">Prices in <b className="text-ink">{cur}</b> ({CURRENCY_PREFIX[cur]}) — the platform currency. The quote locks this currency and the current approved rate.</p>
       <div className="grid sm:grid-cols-3 gap-3">
         <div className="sm:col-span-3">

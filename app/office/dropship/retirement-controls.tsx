@@ -4,6 +4,8 @@
 // when the product has history), and — whenever the product holds stock — the retirement runbook as a checklist.
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
+import { Archive, CirclePause, Play, RotateCcw, Trash2 } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { ArchiveDialog } from './archive-dialog';
 import { deleteProductAction, retirementStatusAction, setProductPausedAction, unarchiveProductAction, type RetirementStatus } from './retirement-actions';
 
@@ -42,24 +44,25 @@ export function RetirementControls({ productId, status, canEdit, onStatus }: {
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
           {status === 'active' ? (
-            <button type="button" className="ds-btn ds-btn-secondary" disabled={pending} data-testid="pause-btn"
-              onClick={() => run(() => setProductPausedAction(productId, true), () => 'Paused — hidden from merchants, no new orders. Stock untouched.')}>Pause</button>
+            <button type="button" className={actionClass('warning', 'outline')} disabled={pending} data-testid="pause-btn"
+              onClick={() => run(() => setProductPausedAction(productId, true), () => 'Paused — hidden from merchants, no new orders. Stock untouched.')}><CirclePause className="act-i" aria-hidden="true" />Pause</button>
           ) : null}
           {status === 'paused' ? (
-            <button type="button" className="ds-btn ds-btn-secondary" disabled={pending} data-testid="resume-btn"
-              onClick={() => run(() => setProductPausedAction(productId, false), () => 'Back on sale.')}>Resume selling</button>
+            <button type="button" className={actionClass('success', 'outline')} disabled={pending} data-testid="resume-btn"
+              onClick={() => run(() => setProductPausedAction(productId, false), () => 'Back on sale.')}><Play className="act-i" aria-hidden="true" />Resume selling</button>
           ) : null}
           {status !== 'archived' ? (
-            <button type="button" className="ds-btn ds-btn-danger" disabled={pending} onClick={() => setDialog(true)} data-testid="archive-btn">Archive…</button>
+            <button type="button" className={actionClass('warning', 'outline')} disabled={pending} onClick={() => setDialog(true)} data-testid="archive-btn"><Archive className="act-i" aria-hidden="true" />Archive…</button>
           ) : (
-            <button type="button" className="ds-btn ds-btn-secondary" disabled={pending} data-testid="unarchive-btn"
+            <button type="button" className={actionClass('edit', 'outline')} disabled={pending} data-testid="unarchive-btn"
               onClick={() => run(() => unarchiveProductAction(productId), (r) => {
                 const b = (r.blockers as string[]) ?? [];
                 return b.length ? `Back to draft. Before it can be published again: ${b.join(' · ')}` : 'Back to draft. The publish checklist passes — publish it when ready.';
-              })}>Unarchive</button>
+              })}><RotateCcw className="act-i" aria-hidden="true" />Unarchive</button>
           )}
-          <button type="button" className="ds-btn ds-btn-secondary" disabled={pending || Boolean(deleteWhy) || !info} title={deleteWhy} data-testid="delete-btn"
+          <button type="button" className={actionClass('destructive', 'outline')} disabled={pending || Boolean(deleteWhy) || !info} title={deleteWhy} data-testid="delete-btn"
             onClick={() => { if (window.confirm('Delete this product permanently? This cannot be undone.')) run(() => deleteProductAction(productId).then((r) => { if (r.ok) router.push('/office/dropship'); return r; }), () => 'Deleted.'); }}>
+            <Trash2 className="act-i" aria-hidden="true" />
             Delete
           </button>
         </div>

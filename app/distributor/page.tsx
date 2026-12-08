@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { CirclePlus, Eye, FileInput, Plus } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { getSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { portalProducts } from '@/components/backoffice/hidden-columns';
@@ -44,8 +46,8 @@ export default async function DistributorHome() {
         title="Suppliers"
         subtitle="The suppliers you manage. Create and upload their products, answer RFQs for them, and switch each supplier's access on or off."
         actions={<>
-          <Link href="/distributor/products/import" className="btn btn-ghost">Bulk upload (Excel)</Link>
-          <Link href="/distributor/products/new" className="btn btn-primary">Create product</Link>
+          <Link href="/distributor/products/import" className={actionClass('utility', 'outline')}><FileInput className="act-i" aria-hidden="true" />Bulk upload (Excel)</Link>
+          <Link href="/distributor/products/new" className={actionClass('create', 'solid')}><CirclePlus className="act-i" aria-hidden="true" />Create product</Link>
         </>}
       />
 
@@ -118,8 +120,8 @@ export default async function DistributorHome() {
                       ))}
                       <td className="td">
                         <div className="flex gap-2 justify-end">
-                          <Link className="btn btn-ghost btn-sm" href={`/distributor/products/new?supplier=${sup.id}`}>+ Product</Link>
-                          <Link className="btn btn-ghost btn-sm" href={`/distributor/products?supplier=${encodeURIComponent(sup.code)}`} data-testid={`products-${sup.code}`}>Products</Link>
+                          <Link className={actionClass('create', 'soft', 'sm')} href={`/distributor/products/new?supplier=${sup.id}`}><Plus className="act-i" aria-hidden="true" />Product</Link>
+                          <Link className={actionClass('secondary', 'soft', 'sm')} href={`/distributor/products?supplier=${encodeURIComponent(sup.code)}`} data-testid={`products-${sup.code}`}><Eye className="act-i" aria-hidden="true" />Products</Link>
                         </div>
                       </td>
                     </tr>

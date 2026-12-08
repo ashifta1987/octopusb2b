@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { ArrowRight, CircleX, CreditCard, Truck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { notFound } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -206,9 +208,9 @@ async function OfficeOrderContent({ params }: { params: Promise<{ id: string }> 
               {!canEdit ? <p className="text-sm text-muted">View only.</p> : !next.length && o.status !== 'ready_to_ship' ? <p className="text-sm text-muted">No further moves from {humanize(o.status)}.</p> : (
                 <div className="flex flex-wrap gap-2">
                   {next.map((to) => ['cancelled', 'disputed'].includes(to)
-                    ? <ReasonButton key={to} action={transitionOrder.bind(null, o.id, to)} label={humanize(to)} title={`${humanize(to)} ${o.code}`} className="btn btn-ghost btn-sm text-bad" danger confirmLabel={humanize(to)} />
-                    : <ReasonButton key={to} action={transitionOrder.bind(null, o.id, to)} label={`→ ${humanize(to)}`} title={`Move ${o.code} to ${humanize(to)}`} placeholder="Note for the order timeline (optional)" required={false} className="btn btn-primary btn-sm" confirmLabel="Move" />)}
-                  {o.status === 'ready_to_ship' && <Link href={`/office/shipping/b2b-shipments?order=${o.id}`} className="btn btn-primary btn-sm">Create shipment →</Link>}
+                    ? <ReasonButton key={to} action={transitionOrder.bind(null, o.id, to)} label={<><CircleX className="act-i" aria-hidden="true" />{humanize(to)}</>} title={`${humanize(to)} ${o.code}`} className={actionClass('destructive', 'outline', 'sm')} danger confirmLabel={humanize(to)} />
+                    : <ReasonButton key={to} action={transitionOrder.bind(null, o.id, to)} label={<><ArrowRight className="act-i" aria-hidden="true" />{humanize(to)}</>} title={`Move ${o.code} to ${humanize(to)}`} placeholder="Note for the order timeline (optional)" required={false} className={actionClass('success', 'outline', 'sm')} confirmLabel="Move" />)}
+                  {o.status === 'ready_to_ship' && <Link href={`/office/shipping/b2b-shipments?order=${o.id}`} className={actionClass('create', 'solid', 'sm')}><Truck className="act-i" aria-hidden="true" />Create shipment</Link>}
                 </div>
               )}
               <p className="text-xs text-muted mt-3">Moves follow the order state machine; payment steps advance automatically when Finance matches money.</p>
@@ -219,7 +221,7 @@ async function OfficeOrderContent({ params }: { params: Promise<{ id: string }> 
               {!canPay ? <p className="text-sm text-muted">Only Finance can record payments.</p> : outstanding <= 0 ? <p className="text-sm text-ok">Fully paid.</p> : (
                 <>
                 {payFresh === false && <div className="mb-3"><StepUpCallout path={`/office/orders/${o.id}`} text="Recording a payment needs a fresh 2FA code (yours is older than 10 minutes)." /></div>}
-                <PaymentForm action={recordPaymentStepUp.bind(null, o.id)} submitLabel="Record payment" resetOnSuccess confirm={`Record this payment in ${o.currency}? It posts to the ledger and cannot be edited.`}>
+                <PaymentForm action={recordPaymentStepUp.bind(null, o.id)} submitLabel="Record payment" submitIntent="success" submitIcon={CreditCard} resetOnSuccess confirm={`Record this payment in ${o.currency}? It posts to the ledger and cannot be edited.`}>
                   <div className="space-y-3">
                     <div>
                       <label htmlFor="rp-amt" className="label">Amount ({o.currency})</label>

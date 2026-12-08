@@ -2,6 +2,7 @@
 // ODS T9 · Supplier submissions approval screen.
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, CircleX, RotateCcw, Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -251,11 +252,11 @@ export function ApprovalsScreen({
                   <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
                 </Field>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => decide('approve')} loading={pending} data-testid="approval-approve">
+                  <Button size="sm" intent="success" appearance="solid" iconStart={CircleCheck} onClick={() => decide('approve')} loading={pending} data-testid="approval-approve">
                     Approve and add to catalog
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={() => decide('changes')} loading={pending}>Ask for changes</Button>
-                  <Button variant="danger" size="sm" onClick={() => decide('reject')} loading={pending}>Reject</Button>
+                  <Button variant="secondary" intent="warning" appearance="outline" iconStart={RotateCcw} size="sm" onClick={() => decide('changes')} loading={pending}>Ask for changes</Button>
+                  <Button variant="danger" intent="destructive" appearance="outline" iconStart={CircleX} size="sm" onClick={() => decide('reject')} loading={pending}>Reject</Button>
                 </div>
               </div>
             ) : null}
@@ -281,7 +282,7 @@ export function ApprovalsScreen({
             <Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} disabled={!canEdit} />
           </Field>
           <div>
-            <Button variant="secondary" size="sm" onClick={saveRules} loading={pending} disabled={!canEdit} disabledReason={!canEdit ? 'Editing needs Dropship division access' : undefined}>
+            <Button variant="secondary" intent="success" appearance="solid" iconStart={Save} size="sm" onClick={saveRules} loading={pending} disabled={!canEdit} disabledReason={!canEdit ? 'Editing needs Dropship division access' : undefined}>
               Save rules
             </Button>
           </div>

@@ -9,6 +9,7 @@ import { fmtDate, humanize, productStatusView } from '@/lib/format';
 import type { StagingBatch } from '@/lib/import/types';
 import type { ImportDiff } from '@/lib/import/core';
 import { commitImportRun, discardImportRun, submitImportRun } from '../actions';
+import { CircleCheck, CloudUpload, Trash2 } from 'lucide-react';
 
 export const metadata = { title: 'Import preview' };
 
@@ -133,7 +134,7 @@ export default async function ImportRunPage({ params }: { params: Promise<{ id: 
         {committed && can(s, 'products', 'edit') && (
           <div className="px-6 pb-4 flex flex-wrap items-center gap-3">
             <span className="text-sm text-muted">{statusOf.size - drafts} of {statusOf.size} products are in moderation or live.</span>
-            {drafts > 0 && <RunButton className="btn btn-dark btn-sm" confirm={`Submit ${drafts} draft products of this import for moderation?`} action={submitImportRun.bind(null, id)}>Submit {drafts} for moderation</RunButton>}
+            {drafts > 0 && <RunButton intent="publish" appearance="solid" icon={CloudUpload} confirm={`Submit ${drafts} draft products of this import for moderation?`} action={submitImportRun.bind(null, id)}>Submit {drafts} for moderation</RunButton>}
           </div>
         )}
         <Table head={['Product Id', 'Model / name', 'Sheet', 'Status', 'Supplier prices (cost)', 'Review']}>
@@ -154,9 +155,9 @@ export default async function ImportRunPage({ params }: { params: Promise<{ id: 
 
       {!committed && run.status === 'previewed' && can(s, 'products', 'edit') && (
         <div className="flex flex-wrap items-start gap-3 mb-10">
-          {errors.length === 0 && <RunButton className="btn btn-primary" confirm={`Commit "${run.name}"? This writes ${diff.products.create} new / ${diff.products.update} updated products and ${diff.prices.create} new prices in one transaction. New products are drafts.`}
+          {errors.length === 0 && <RunButton intent="success" appearance="solid" size="md" icon={CircleCheck} confirm={`Commit "${run.name}"? This writes ${diff.products.create} new / ${diff.products.update} updated products and ${diff.prices.create} new prices in one transaction. New products are drafts.`}
             action={commitImportRun.bind(null, id)}>Commit import</RunButton>}
-          <RunButton className="btn btn-ghost" confirm="Discard this preview? Nothing has been written." action={discardImportRun.bind(null, id)}>Discard</RunButton>
+          <RunButton intent="destructive" appearance="outline" size="md" icon={Trash2} confirm="Discard this preview? Nothing has been written." action={discardImportRun.bind(null, id)}>Discard</RunButton>
         </div>
       )}
     </>

@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { Download } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsCard, DsSkeleton, DsTableCard } from '@/components/dropship-ui';
 import { nowMs } from '@/components/admin/server';
 import { requireWarehouseStaff } from '@/lib/warehouse';
@@ -78,7 +80,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ from?: string
               <option value="">All clients</option>
               {(r?.clients ?? []).map((c) => <option key={c.org_id} value={c.org_id}>{c.name}</option>)}
             </select></label>
-          <button type="submit" className="ds-btn ds-btn-primary">Show</button>
+          <button type="submit" className={actionClass('secondary', 'solid')}>Show</button>
           <span className="flex flex-wrap gap-2">
             {PRESETS.map(([k, l]) => <Link key={k} href={`/office/warehouse/reports?preset=${k}${org ? `&org=${org}` : ''}`} className="ds-btn ds-btn-secondary">{l}</Link>)}
           </span>
@@ -110,7 +112,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ from?: string
             </div>
           </DsCard>
           <DsTableCard testId="wh-rep-table" title="By client and warehouse" icon="users" minWidth={900}
-            actions={<a href={csv} className="ds-btn ds-btn-secondary" download data-testid="wh-rep-csv">Download CSV</a>}
+            actions={<a href={csv} className={actionClass('utility', 'outline', 'sm')} download data-testid="wh-rep-csv"><Download className="act-i" aria-hidden="true" />Download CSV</a>}
             headers={['Client', 'Warehouse', 'Orders shipped', 'Order to handoff (median)', 'Within target', 'Dock to shelf (median)', 'Within target', 'Exceptions']}>
             {r.rows.length === 0 ? (
               <tr><td colSpan={8} className="text-center text-muted" data-testid="wh-rep-empty">Nothing shipped, received or raised in this period.</td></tr>

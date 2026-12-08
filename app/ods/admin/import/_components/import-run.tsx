@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Send, Trash2 } from 'lucide-react';
+import { CircleCheck, Send, Trash2 } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
@@ -84,9 +84,9 @@ export function ImportRunScreen({ state, data, canEdit, actions, fixture }: Impo
         subtitle={<>Supplier prices valid {fmt(batch.valid_from)} → {batch.valid_to ? fmt(batch.valid_to) : 'open'} · started {fmt(data.created_at)} · <PillView p={importRunPill(data.status)} testId="run-status" /></>}
         actions={
           <>
-            {can.commit ? <Button iconStart={CheckCircle2} loading={q.pending} onClick={() => c.open({ title: `Commit "${data.name}"`, text: `This writes ${diff.products.create} new / ${diff.products.update} updated products and ${diff.prices.create} new prices in one transaction. New products are drafts.`, confirmLabel: 'Commit import', onYes: () => q.run(() => actions.commit(data.id), 'Committed') })} data-testid="commit-import">Commit import</Button> : null}
-            {can.discard ? <Button variant="secondary" iconStart={Trash2} onClick={() => c.open({ title: 'Discard this preview?', text: 'Nothing has been written.', confirmLabel: 'Discard', destructive: true, onYes: () => q.run(() => actions.discard(data.id), 'Preview discarded') })}>Discard</Button> : null}
-            {can.submit ? <Button iconStart={Send} loading={q.pending} onClick={() => c.open({ title: 'Submit for moderation', text: `Submit ${data.drafts} draft products of this import for moderation?`, confirmLabel: `Submit ${data.drafts}`, onYes: () => q.run(() => actions.submit(data.id), 'Submitted for moderation') })}>Submit {data.drafts} for moderation</Button> : null}
+            {can.commit ? <Button intent="success" appearance="solid" iconStart={CircleCheck} loading={q.pending} onClick={() => c.open({ intent: 'success', title: `Commit "${data.name}"`, text: `This writes ${diff.products.create} new / ${diff.products.update} updated products and ${diff.prices.create} new prices in one transaction. New products are drafts.`, confirmLabel: 'Commit import', onYes: () => q.run(() => actions.commit(data.id), 'Committed') })} data-testid="commit-import">Commit import</Button> : null}
+            {can.discard ? <Button variant="secondary" intent="destructive" appearance="outline" iconStart={Trash2} onClick={() => c.open({ intent: 'destructive', title: 'Discard this preview?', text: 'Nothing has been written.', confirmLabel: 'Discard', destructive: true, onYes: () => q.run(() => actions.discard(data.id), 'Preview discarded') })}>Discard</Button> : null}
+            {can.submit ? <Button intent="publish" appearance="solid" iconStart={Send} loading={q.pending} onClick={() => c.open({ intent: 'publish', title: 'Submit for moderation', text: `Submit ${data.drafts} draft products of this import for moderation?`, confirmLabel: `Submit ${data.drafts}`, onYes: () => q.run(() => actions.submit(data.id), 'Submitted for moderation') })}>Submit {data.drafts} for moderation</Button> : null}
           </>
         }
       />

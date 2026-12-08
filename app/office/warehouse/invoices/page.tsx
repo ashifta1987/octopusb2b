@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsPageHeader, DsSkeleton } from '@/components/dropship-ui';
 import { nowMs } from '@/components/admin/server';
 import { createClient } from '@/lib/supabase/server';
@@ -39,7 +40,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ month?: strin
                 {options.map((m) => <option key={m} value={m.slice(0, 7)}>{monthLabel(m)}</option>)}
               </select>
             </label>
-            <button type="submit" className="ds-btn ds-btn-secondary">Show</button>
+            <button type="submit" className={actionClass('secondary', 'outline')}>Show</button>
           </form>
         } />
       <InvoicesClient board={boardRes.data as InvoiceBoard} preview={org && !previewRes.error ? (previewRes.data as InvoicePreview) : null}

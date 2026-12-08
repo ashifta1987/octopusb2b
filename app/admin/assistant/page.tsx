@@ -11,6 +11,8 @@ import { CountryMapEditor, TopicsEditor } from '@/components/admin/assistant/edi
 import { ReassignButton } from '@/components/admin/assistant/reassign-form';
 import { WEEKDAYS, estimateCost } from '@/components/admin/assistant/settings-schema';
 import { fmtDate, humanize } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { Save, X } from 'lucide-react';
 import { saveCountryMap, saveOfficeHours, saveRules, saveTopics, setAssistantEnabled } from './actions';
 
 export const metadata = { title: 'Assistant' };
@@ -106,7 +108,7 @@ export default async function AdminAssistantPage({ searchParams }: { searchParam
 
       <div className="grid gap-6 lg:grid-cols-2 mb-8">
         <Card title="Rules">
-          <ActionForm action={saveRules} submitLabel="Save rules" hideSubmit={readOnly}>
+          <ActionForm action={saveRules} submitLabel="Save rules" submitIntent="success" submitIcon={Save} hideSubmit={readOnly}>
             <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-2">
               <Field label="Confidence threshold (0–1)" htmlFor="r-thr" hint="Escalate after 3 bot turns in a row below this.">
                 <input id="r-thr" name="confidence_threshold" type="number" min={0} max={1} step={0.01} defaultValue={settings.threshold} className="input" required />
@@ -135,7 +137,7 @@ export default async function AdminAssistantPage({ searchParams }: { searchParam
         </Card>
 
         <Card title="Office hours">
-          <ActionForm action={saveOfficeHours} submitLabel="Save office hours" hideSubmit={readOnly}>
+          <ActionForm action={saveOfficeHours} submitLabel="Save office hours" submitIntent="success" submitIcon={Save} hideSubmit={readOnly}>
             <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-3">
               <Field label="Timezone" htmlFor="oh-tz" className="sm:col-span-3">
                 <select id="oh-tz" name="timezone" defaultValue={settings.officeHours.timezone} className="input">
@@ -194,8 +196,8 @@ export default async function AdminAssistantPage({ searchParams }: { searchParam
               <label htmlFor="aq" className="label">Filter</label>
               <input id="aq" name="aq" defaultValue={aq} className="input" placeholder="Customer, buyer code, manager, team" />
             </div>
-            <button type="submit" className="btn btn-dark">Filter</button>
-            {aq && <Link href={`/admin/assistant?range=${days}`} className="btn btn-ghost">Clear</Link>}
+            <button type="submit" className={actionClass('secondary', 'outline')}>Filter</button>
+            {aq && <Link href={`/admin/assistant?range=${days}`} className={actionClass('secondary', 'ghost')}><X className="act-i" aria-hidden="true" />Clear</Link>}
           </form>
         </div>
         <div className="card overflow-hidden">

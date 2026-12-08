@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Dropship shipping rates, CSV price-list import, approval & test quote (StaffRateCards.html).
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { ArrowLeft, ArrowRight, CircleCheck, CirclePause, CirclePlus, CircleX, Download, FileInput, FilePenLine, Pencil, Play, Send, ShieldCheck, Trash2, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -265,6 +266,9 @@ function Importer({ cards, onDone, seed, fixture = false }: { cards: RateCard[];
           <div>
             <Button
               size="sm"
+              intent="create"
+              appearance="solid"
+              iconStart={ArrowRight}
               disabled={!text.trim()}
               disabledReason={!text.trim() ? 'Choose a file or paste the CSV' : undefined}
               data-testid="rate-next-map"
@@ -299,12 +303,15 @@ function Importer({ cards, onDone, seed, fixture = false }: { cards: RateCard[];
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setStep(1)}>Back</Button>
+            <Button variant="secondary" intent="secondary" appearance="outline" iconStart={ArrowLeft} size="sm" onClick={() => setStep(1)}>Back</Button>
             {(() => {
               const missing = FIELDS.filter((f) => f.required && !map[f.key]).map((f) => f.label);
               return (
                 <Button
                   size="sm"
+                  intent="create"
+                  appearance="solid"
+                  iconStart={ArrowRight}
                   data-testid="rate-next-check"
                   disabled={pending || missing.length > 0}
                   disabledReason={missing.length ? `Map: ${missing.join(', ')}` : undefined}
@@ -394,18 +401,19 @@ function Importer({ cards, onDone, seed, fixture = false }: { cards: RateCard[];
             {invalid.length > 0 ? 'Rows with errors are left out. Download the error list to send back to the carrier.' : 'Paid orders keep the card they were quoted with.'}
           </InlineNotice>
           <div className="flex flex-wrap items-start gap-2">
-            <Button size="sm" data-testid="rate-send-approval" disabled={pending || Boolean(sendReason)} disabledReason={sendReason} onClick={() => save(true)}>
+            <Button size="sm" intent="create" appearance="solid" iconStart={Send} data-testid="rate-send-approval" disabled={pending || Boolean(sendReason)} disabledReason={sendReason} onClick={() => save(true)}>
               Send for approval
             </Button>
             {invalid.length > 0 ? (
-              <a className={buttonClass('secondary', 'sm')} href={errorsCsv} download="rate-card-errors.csv" data-testid="rate-download-errors">
+              <a className={buttonClass('secondary', 'sm', false, 'utility', 'outline')} href={errorsCsv} download="rate-card-errors.csv" data-testid="rate-download-errors">
+                <Download className="act-i" aria-hidden="true" />
                 Download errors
               </a>
             ) : null}
-            <Button variant="secondary" size="sm" disabled={pending || keep.length === 0} disabledReason={keep.length === 0 ? 'Every row has an error' : undefined} data-testid="rate-save-draft" onClick={() => save(false)}>
+            <Button variant="secondary" intent="secondary" appearance="outline" iconStart={FilePenLine} size="sm" disabled={pending || keep.length === 0} disabledReason={keep.length === 0 ? 'Every row has an error' : undefined} data-testid="rate-save-draft" onClick={() => save(false)}>
               Save as draft
             </Button>
-            <Button variant="link" size="sm" onClick={() => { setPreview(null); setStep(draft.source === 'csv' ? 2 : 1); }}>Back</Button>
+            <Button variant="link" intent="secondary" appearance="outline" iconStart={ArrowLeft} size="sm" onClick={() => { setPreview(null); setStep(draft.source === 'csv' ? 2 : 1); }}>Back</Button>
           </div>
         </div>
       ) : null}
@@ -414,7 +422,7 @@ function Importer({ cards, onDone, seed, fixture = false }: { cards: RateCard[];
         <div className="grid gap-2">
           <p className="m-0 text-ods-body">Done. Nothing changes until a second person approves it under &ldquo;Waiting for approval&rdquo;.</p>
           <div>
-            <Button variant="secondary" size="sm" onClick={() => { setStep(1); setText(''); setPreview(null); setDraft(null); setFileName(null); }}>
+            <Button variant="secondary" intent="utility" appearance="outline" iconStart={FileInput} size="sm" onClick={() => { setStep(1); setText(''); setPreview(null); setDraft(null); setFileName(null); }}>
               Import another price list
             </Button>
           </div>
@@ -469,7 +477,7 @@ function NewCardForm({ onCheck }: { onCheck: (d: Draft) => void }) {
         <Checkbox label="Powder" name="powder" />
       </fieldset>
       <div className="ods-tablet:col-span-4">
-        <Button type="submit" size="sm" data-testid="new-rate-card-check">Check</Button>
+        <Button type="submit" intent="verify" appearance="solid" iconStart={ShieldCheck} size="sm" data-testid="new-rate-card-check">Check</Button>
       </div>
     </form>
   );
@@ -547,7 +555,7 @@ function TestQuote({ countries, fixture = false, cards }: { countries: string[];
         <Field label="W (cm)"><Input name="w" inputMode="decimal" /></Field>
         <Field label="H (cm)"><Input name="h" inputMode="decimal" /></Field>
         <div className="col-span-2 ods-tablet:col-span-6">
-          <Button type="submit" variant="secondary" size="sm" disabled={pending || countries.length === 0} disabledReason={countries.length === 0 ? 'Publish a rate card first' : undefined} data-testid="test-quote-run">
+          <Button type="submit" variant="secondary" intent="utility" appearance="solid" iconStart={Play} size="sm" disabled={pending || countries.length === 0} disabledReason={countries.length === 0 ? 'Publish a rate card first' : undefined} data-testid="test-quote-run">
             Quote
           </Button>
         </div>
@@ -638,8 +646,8 @@ export function RatesScreen({ cards, imports, access, fixture = false }: { cards
         actions={
           access.canEditRates ? (
             <>
-              <Button variant="secondary" size="sm" href="#import">Import price list</Button>
-              <Button size="sm" href="#new-card">New rate card</Button>
+              <Button variant="secondary" intent="utility" appearance="outline" iconStart={FileInput} size="sm" href="#import">Import price list</Button>
+              <Button intent="create" appearance="solid" iconStart={CirclePlus} size="sm" href="#new-card">New rate card</Button>
             </>
           ) : undefined
         }
@@ -729,13 +737,13 @@ export function RatesScreen({ cards, imports, access, fixture = false }: { cards
                                   <Field label="Reason" required className="min-w-[160px]">
                                     <Input value={deactReason} onChange={(e) => setDeactReason(e.target.value)} autoFocus />
                                   </Field>
-                                  <Button type="submit" variant="danger" size="sm" disabled={pending || !deactReason.trim()} disabledReason={!deactReason.trim() ? 'Enter a reason' : undefined}>
+                                  <Button type="submit" variant="danger" intent="warning" appearance="soft" iconStart={CirclePause} size="sm" disabled={pending || !deactReason.trim()} disabledReason={!deactReason.trim() ? 'Enter a reason' : undefined}>
                                     Deactivate
                                   </Button>
-                                  <Button variant="link" size="sm" onClick={() => setDeactId(null)}>Cancel</Button>
+                                  <Button variant="link" intent="secondary" appearance="soft" iconStart={X} size="sm" onClick={() => setDeactId(null)}>Cancel</Button>
                                 </form>
                               ) : (
-                                <Button variant="secondary" size="sm" onClick={() => { setDeactId(c.id); setDeactReason(''); }} data-testid={`deactivate-${c.id}`}>
+                                <Button variant="secondary" intent="warning" appearance="soft" iconStart={CirclePause} size="sm" onClick={() => { setDeactId(c.id); setDeactReason(''); }} data-testid={`deactivate-${c.id}`}>
                                   Deactivate
                                 </Button>
                               )
@@ -819,15 +827,18 @@ export function RatesScreen({ cards, imports, access, fixture = false }: { cards
                             <Field label="Why is it rejected?" required className="min-w-[180px]">
                               <Input value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} autoFocus />
                             </Field>
-                            <Button type="submit" variant="danger" size="sm" disabled={pending || !rejectReason.trim()} disabledReason={!rejectReason.trim() ? 'Enter a reason' : undefined}>
+                            <Button type="submit" variant="danger" intent="destructive" appearance="soft" iconStart={CircleX} size="sm" disabled={pending || !rejectReason.trim()} disabledReason={!rejectReason.trim() ? 'Enter a reason' : undefined}>
                               Reject
                             </Button>
-                            <Button variant="link" size="sm" onClick={() => setRejectId(null)}>Cancel</Button>
+                            <Button variant="link" intent="secondary" appearance="soft" iconStart={X} size="sm" onClick={() => setRejectId(null)}>Cancel</Button>
                           </form>
                         ) : (
                           <div className="flex flex-wrap items-start gap-2">
                             <Button
                               size="sm"
+                              intent="success"
+                              appearance="soft"
+                              iconStart={CircleCheck}
                               disabled={pending || mine}
                               disabledReason={mine ? 'You can\u2019t approve a change you proposed.' : undefined}
                               data-testid={`rate-approve-${w.id}`}
@@ -835,7 +846,7 @@ export function RatesScreen({ cards, imports, access, fixture = false }: { cards
                             >
                               Approve
                             </Button>
-                            <Button variant="secondary" size="sm" disabled={pending} data-testid={`rate-reject-${w.id}`} onClick={() => { setRejectId(w.id); setRejectReason(''); }}>
+                            <Button variant="secondary" intent="destructive" appearance="soft" iconStart={CircleX} size="sm" disabled={pending} data-testid={`rate-reject-${w.id}`} onClick={() => { setRejectId(w.id); setRejectReason(''); }}>
                               Reject
                             </Button>
                           </div>
@@ -859,6 +870,9 @@ export function RatesScreen({ cards, imports, access, fixture = false }: { cards
                     <span className="flex gap-2">
                       <Button
                         variant="secondary"
+                        intent="edit"
+                        appearance="soft"
+                        iconStart={Pencil}
                         size="sm"
                         onClick={() => {
                           const raws = d.rows.map((r) => ({
@@ -888,7 +902,7 @@ export function RatesScreen({ cards, imports, access, fixture = false }: { cards
                       >
                         Open
                       </Button>
-                      <Button variant="link" size="sm" disabled={pending} onClick={() => act(deleteRateDraftAction(d.id))}>Delete draft</Button>
+                      <Button variant="link" intent="destructive" appearance="soft" iconStart={Trash2} size="sm" disabled={pending} onClick={() => act(deleteRateDraftAction(d.id))}>Delete draft</Button>
                     </span>
                   </div>
                 ))}

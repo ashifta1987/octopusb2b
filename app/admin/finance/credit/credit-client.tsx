@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { money, fmtDate } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleCheck, CircleX, Download, FileCog, Send } from 'lucide-react';
 import {
   decideCreditTermsAction,
   generateDropshipStatementAction,
@@ -207,8 +209,9 @@ export function CreditTermsClient({
               type="submit"
               disabled={pending}
               data-testid="propose-credit-submit-btn"
-              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-40"
+              className={`${actionClass('create', 'solid')} w-full`}
             >
+              <Send className="act-i" aria-hidden="true" />
               Propose credit limit
             </button>
           </div>
@@ -283,8 +286,9 @@ export function CreditTermsClient({
                                 disabled={pending || isSelf}
                                 title={isSelf ? 'Proposer cannot approve their own proposal' : 'Approve credit limit'}
                                 data-testid={`approve-credit-btn-${t.id}`}
-                                className="rounded bg-emerald-800 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"
+                                className={actionClass('success', 'soft', 'sm')}
                               >
+                                <CircleCheck className="act-i" aria-hidden="true" />
                                 {isSelf ? 'Awaiting 2nd approver' : 'Approve'}
                               </button>
                             </form>
@@ -294,8 +298,9 @@ export function CreditTermsClient({
                               <button
                                 type="submit"
                                 disabled={pending || isSelf}
-                                className="rounded border border-line bg-canvas px-2.5 py-1 text-xs text-ink disabled:opacity-40"
+                                className={actionClass('destructive', 'soft', 'sm')}
                               >
+                                <CircleX className="act-i" aria-hidden="true" />
                                 Reject
                               </button>
                             </form>
@@ -340,8 +345,9 @@ export function CreditTermsClient({
             type="submit"
             disabled={pending}
             data-testid="generate-ds-statement-btn"
-            className="rounded-lg border border-ink bg-surface px-4 py-2 text-xs font-semibold text-ink hover:bg-canvas"
+            className={actionClass('utility', 'solid')}
           >
+            <FileCog className="act-i" aria-hidden="true" />
             Generate weekly Dropshipping statement
           </button>
         </form>
@@ -382,8 +388,9 @@ export function CreditTermsClient({
                         href={`/api/documents/${st.id}/pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded border border-line bg-canvas px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface"
+                        className={actionClass('utility', 'soft', 'sm')}
                       >
+                        <Download className="act-i" aria-hidden="true" />
                         PDF
                       </a>
                     </td>

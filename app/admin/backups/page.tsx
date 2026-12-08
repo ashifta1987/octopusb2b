@@ -7,6 +7,8 @@ import { BackupNowButton, BackupProgress, MaintenanceControl } from '@/component
 import { StatusCards, BackupsTable, RestoreCard, RestoreList, ExportsCard, SettingsCard } from '@/components/admin/backups/sections';
 import { nextCronRun, chinaDay, chinaTime, type BackupRow, type RestoreRow, type CheckRow, type ExportRow, type BackupSettings, type MaintenanceMode } from '@/components/admin/backups/shared';
 import { StepUpNote } from '@/components/admin/step-up';
+import { actionClass } from '@octopus/ui/actions';
+import { FileOutput } from 'lucide-react';
 
 export const metadata = { title: 'Backup & restore' };
 
@@ -90,7 +92,7 @@ export default async function BackupsPage({ searchParams }: { searchParams: Prom
         subtitle="Every night the database and all files are copied, encrypted, to off-site storage. Back up now, download a backup, restore all data or only selected records, and export data for accounting."
         actions={
           <div className="flex flex-wrap gap-3 items-start">
-            <a href="#exports" className="btn btn-ghost">Export data</a>
+            <a href="#exports" className={actionClass('utility', 'outline')}><FileOutput className="act-i" aria-hidden="true" />Export data</a>
             <BackupNowButton allowed={can(s, 'backups', 'backup')} />
           </div>
         }

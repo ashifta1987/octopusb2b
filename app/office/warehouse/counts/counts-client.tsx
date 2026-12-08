@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { RotateCcw } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { DsBadge, DsButton, DsCard, DsEmptyState, DsInput, DsSelect, DsTextarea } from '@/components/dropship-ui';
@@ -108,7 +110,7 @@ export function CountsClient({ board }: { board: CountsBoard }) {
                     {r.pass1 && <> · count 1: {r.pass1.good} good, {r.pass1.damaged} damaged by {r.pass1.by === board.me ? 'you' : r.pass1.by_name ?? 'staff'}</>}
                   </div>
                 </div>
-                <Link href={`/office/warehouse/receive/${r.asn_code}`} className="ds-btn ds-btn-secondary">Recount</Link>
+                <Link href={`/office/warehouse/receive/${r.asn_code}`} className={actionClass('edit', 'soft', 'sm')}><RotateCcw className="act-i" aria-hidden="true" />Recount</Link>
               </li>
             ))}
           </ul>

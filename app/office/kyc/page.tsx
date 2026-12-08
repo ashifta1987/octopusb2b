@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ShieldCheck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Card, PageHeader, StatusBadge, Table, EmptyState } from '@/components/ui';
@@ -37,7 +39,7 @@ export default async function KycList({ searchParams }: { searchParams: Promise<
                 <td className="td text-sm">{(k.kyc_documents as unknown[] | null)?.length ?? 0}</td>
                 <td className="td text-sm">{fmtDate(k.submitted_at, true)}</td>
                 <td className="td"><StatusBadge status={k.status} /></td>
-                <td className="td text-right"><Link className="btn btn-ghost btn-sm" href={`/office/kyc/${k.id}`}>Review</Link></td>
+                <td className="td text-right"><Link className={actionClass('verify', 'soft', 'sm')} href={`/office/kyc/${k.id}`}><ShieldCheck className="act-i" aria-hidden="true" />Review</Link></td>
               </tr>
             );
           })}
@@ -75,7 +77,7 @@ async function SupplierApplications({ canView }: { canView: boolean }) {
                   <td className="td text-sm">{(a.categories as string[]).join(', ')}</td>
                   <td className="td text-sm">{fmtDate(a.created_at, true)}</td>
                   <td className="td"><StatusBadge status={a.status} /></td>
-                  <td className="td text-right"><Link className="btn btn-ghost btn-sm" href={`/office/kyc/supplier/${a.id}`}>Review</Link></td>
+                  <td className="td text-right"><Link className={actionClass('verify', 'soft', 'sm')} href={`/office/kyc/supplier/${a.id}`}><ShieldCheck className="act-i" aria-hidden="true" />Review</Link></td>
                 </tr>
               ))}
             </Table>

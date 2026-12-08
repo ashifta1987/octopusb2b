@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Client rates and quote calculator screen (Part B).
 import { useMemo, useState, useTransition } from 'react';
+import { CircleCheck, CircleX, Send, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
@@ -173,17 +174,23 @@ export function RatesScreen({ versions, plans, warehouses, canPropose, isAdmin, 
                         <Button
                           type="submit"
                           variant="danger"
+                          intent="destructive"
+                          appearance="solid"
+                          iconStart={CircleX}
                           size="sm"
                           disabled={pending || !reason.trim()}
                           disabledReason={!reason.trim() ? 'Enter a reason' : undefined}
                         >
                           Reject
                         </Button>
-                        <Button variant="link" size="sm" onClick={() => setRejecting(null)}>Cancel</Button>
+                        <Button variant="link" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={() => setRejecting(null)}>Cancel</Button>
                       </form>
                     ) : (
                       <div className="mt-2 flex flex-wrap items-start gap-2">
                         <Button
+                          intent="success"
+                          appearance="soft"
+                          iconStart={CircleCheck}
                           size="sm"
                           disabled={pending || mine}
                           disabledReason={mine ? 'You can’t approve rates you proposed.' : undefined}
@@ -194,6 +201,9 @@ export function RatesScreen({ versions, plans, warehouses, canPropose, isAdmin, 
                         </Button>
                         <Button
                           variant="secondary"
+                          intent="destructive"
+                          appearance="soft"
+                          iconStart={CircleX}
                           size="sm"
                           disabled={pending}
                           onClick={() => {
@@ -272,7 +282,7 @@ export function RatesScreen({ versions, plans, warehouses, canPropose, isAdmin, 
               </Field>
             </div>
             <div className="md:col-span-3">
-              <Button type="submit" size="sm" disabled={pending} data-testid="wh-rates-propose-submit">Propose</Button>
+              <Button type="submit" intent="create" appearance="solid" iconStart={Send} size="sm" disabled={pending} data-testid="wh-rates-propose-submit">Propose</Button>
             </div>
           </form>
         </WhPanel>

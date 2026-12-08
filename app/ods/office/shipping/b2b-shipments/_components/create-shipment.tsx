@@ -6,6 +6,7 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, Play, Printer, Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
@@ -134,8 +135,8 @@ export function CreateShipment(p: CreateShipmentProps) {
               <p className="m-0">Waybill <span className="font-mono font-semibold">{done.trackingNo}</span> · order marked shipped.</p>
               {orderBl ? <p className="m-0 text-ods-small text-ods-slate">Bill of Lading issued as <b>Order BL (To order)</b> · release held until balance clears.</p> : null}
               <div className="flex flex-wrap gap-2">
-                <Button href={done.labelUrl} target="_blank">Print label (10 × 15 cm)</Button>
-                <Button variant="secondary" href={p.backHref}>Back to queue</Button>
+                <Button intent="utility" appearance="solid" iconStart={Printer} href={done.labelUrl} target="_blank">Print label (10 × 15 cm)</Button>
+                <Button variant="secondary" intent="secondary" appearance="outline" iconStart={ArrowLeft} href={p.backHref}>Back to queue</Button>
               </div>
             </div>
           </Panel>
@@ -161,7 +162,7 @@ export function CreateShipment(p: CreateShipmentProps) {
                     <Field label="BL number" optional hint="Can also be entered at BL release"><Input value={blNumber} onChange={(e) => setBlNumber(e.target.value)} placeholder="e.g. OOLU202611001" className="font-mono" data-testid="create-bl-number" /></Field>
                   </div>
                 ) : null}
-                <div><Button variant="secondary" loading={pending && !rates} disabled={!(w > 0) || !!gateError} onClick={trial} data-testid="b2b-get-rates">Get YunExpress rates</Button></div>
+                <div><Button variant="secondary" intent="utility" appearance="outline" iconStart={Play} loading={pending && !rates} disabled={!(w > 0) || !!gateError} onClick={trial} data-testid="b2b-get-rates">Get YunExpress rates</Button></div>
               </div>
             </Panel>
             <Panel title="3 · Choose a YunExpress service" headingLevel={2} actions={<span className="text-ods-small text-ods-slate">Price trial · {p.from.country} → {p.to.country}</span>}>
@@ -175,7 +176,7 @@ export function CreateShipment(p: CreateShipmentProps) {
                 {err ? <InlineNotice tone="danger" role="alert">{err}</InlineNotice> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ods-line pt-3">
                   <span className="text-ods-small text-ods-slate">Shipping cost is billed to: <b className="text-ods-navy">{billedTo(p.incoterm)}</b></span>
-                  <Button disabled={!rate || !!gateError} loading={pending && !!rates} onClick={() => setConfirm(true)} data-testid="b2b-create-shipment">Create shipment and print label</Button>
+                  <Button intent="create" appearance="solid" iconStart={Truck} disabled={!rate || !!gateError} loading={pending && !!rates} onClick={() => setConfirm(true)} data-testid="b2b-create-shipment">Create shipment and print label</Button>
                 </div>
               </div>
             </Panel>
@@ -192,6 +193,7 @@ export function CreateShipment(p: CreateShipmentProps) {
         title={`Create the shipment for ${p.orderCode}?`}
         description={rate ? `YunExpress “${rate.service}” at ${money(rate.priceCents, RATE_CURRENCY)}. The order will be marked shipped.` : undefined}
         confirmLabel="Create shipment"
+        confirmIntent="create"
         loading={pending}
         onConfirm={create}
       />

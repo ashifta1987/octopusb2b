@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/server';
 import { hiddenColumnsByIds } from '@/components/backoffice/hidden-columns';
 import { bulkArchiveDropshipProducts, type PublishChecklistResult } from './actions';
 import { DsIcon } from '@/components/dropship-ui';
+import { actionClass } from '@octopus/ui/actions';
+import { Archive, FileInput, Plus, X } from 'lucide-react';
 import {
   CatalogReviewDrawer,
   type DropshipOrgOption,
@@ -509,18 +511,18 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
           <div className="flex flex-wrap gap-2.5">
             <Link
               href="/office/dropship/import"
-              className="ds-btn ds-btn-secondary"
+              className={actionClass('utility', 'outline')}
               data-testid="csv-import-link"
             >
-              <DsIcon name="upload" size={16} />
+              <FileInput className="act-i" aria-hidden="true" />
               Import products
             </Link>
             <Link
               href="/office/dropship/new"
-              className="ds-btn ds-btn-primary"
+              className={actionClass('create', 'solid')}
               data-testid="add-product-link"
             >
-              <DsIcon name="plus" size={16} />
+              <Plus className="act-i" aria-hidden="true" />
               Add product
             </Link>
           </div>
@@ -615,11 +617,12 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
           </div>
         )}
         <div className="flex gap-2">
-          <button type="submit" className="ds-btn ds-btn-primary">
+          <button type="submit" className={actionClass('secondary', 'solid')}>
             Filter
           </button>
           {(sp.q || statusFilter || supplierFilter || viewChip) && (
-            <Link href="/office/dropship" className="ds-btn ds-btn-secondary">
+            <Link href="/office/dropship" className={actionClass('secondary', 'outline')}>
+              <X className="act-i" aria-hidden="true" />
               Clear
             </Link>
           )}
@@ -635,9 +638,10 @@ async function StaffDropshipList({ searchParams }: { searchParams: Promise<SP> }
           {staff.canEdit && rows.length > 0 && (
             <button
               type="submit"
-              className="ds-btn ds-btn-secondary !min-h-[36px] !px-3 !text-[13px]"
+              className={actionClass('warning', 'outline', 'sm')}
               data-testid="bulk-archive-btn"
             >
+              <Archive className="act-i" aria-hidden="true" />
               Archive selected
             </button>
           )}

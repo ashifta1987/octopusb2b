@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Eye } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Card, Notice, PageHeader, StatusBadge, Timeline } from '@/components/ui';
@@ -226,7 +228,7 @@ export default async function TurnkeyClientProjectStaffPage({ params }: { params
                             <div className="text-[13px] text-muted">{v.file_name} · {fileSize(v.size_bytes)} · {v.uploaded_by_name ?? 'Former team member'} · {fmtDate(v.shared_at, true)}</div>
                           </div>
                           <div className="flex items-center gap-3">
-                            {url && <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm min-h-11">Open<span className="sr-only"> version {v.version}</span></a>}
+                            {url && <a href={url} target="_blank" rel="noopener noreferrer" className={`${actionClass('secondary', 'soft', 'sm')} min-h-11`}><Eye className="act-i" aria-hidden="true" />Open<span className="sr-only"> version {v.version}</span></a>}
                             <StatusBadge status={v.status} label={ds.label} tone={ds.tone} />
                           </div>
                         </div>
@@ -467,7 +469,7 @@ export default async function TurnkeyClientProjectStaffPage({ params }: { params
                             <li key={d.id} className="border border-line rounded-[10px] p-3 flex flex-col gap-2" data-testid={`tk-staff-doc-${d.kind}`}>
                               <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
                                 <span><span className="font-semibold">{docKindLabel(d.kind)}</span>{d.title !== docKindLabel(d.kind) ? ` · ${d.title}` : ''} <span className="text-muted">· {d.file_name} · {fileSize(d.size_bytes)} · {d.uploaded_by_name ?? 'Former team member'}</span></span>
-                                <span className="flex items-center gap-2">{d.url && <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm min-h-11">Open<span className="sr-only"> {d.title}</span></a>}<StatusBadge status={d.status} label={ds.label} tone={ds.tone} /></span>
+                                <span className="flex items-center gap-2">{d.url && <a href={d.url} target="_blank" rel="noopener noreferrer" className={`${actionClass('secondary', 'soft', 'sm')} min-h-11`}><Eye className="act-i" aria-hidden="true" />Open<span className="sr-only"> {d.title}</span></a>}<StatusBadge status={d.status} label={ds.label} tone={ds.tone} /></span>
                               </div>
                               {d.withdraw_reason && <p className="m-0 text-[12.5px] text-muted">Withdrawn {fmtDate(d.withdrawn_at, true)}: {d.withdraw_reason}</p>}
                               {docEditor && d.status !== 'withdrawn' && <DocumentActions documentId={d.id} code={p.code} status={d.status} testId={tid} />}
@@ -563,7 +565,7 @@ export default async function TurnkeyClientProjectStaffPage({ params }: { params
                     <li key={d.id} className="border border-line rounded-[10px] p-3 flex flex-col gap-2" data-testid={`tk-staff-doc-${d.kind}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
                         <span><span className="font-semibold">{docKindLabel(d.kind)}</span>{d.title !== docKindLabel(d.kind) ? ` · ${d.title}` : ''} <span className="text-muted">· {d.file_name} · {fileSize(d.size_bytes)} · {d.uploaded_by_name ?? 'Former team member'}</span></span>
-                        <span className="flex items-center gap-2">{d.url && <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm min-h-11">Open<span className="sr-only"> {d.title}</span></a>}<StatusBadge status={d.status} label={ds.label} tone={ds.tone} /></span>
+                        <span className="flex items-center gap-2">{d.url && <a href={d.url} target="_blank" rel="noopener noreferrer" className={`${actionClass('secondary', 'soft', 'sm')} min-h-11`}><Eye className="act-i" aria-hidden="true" />Open<span className="sr-only"> {d.title}</span></a>}<StatusBadge status={d.status} label={ds.label} tone={ds.tone} /></span>
                       </div>
                       {d.withdraw_reason && <p className="m-0 text-[12.5px] text-muted">Withdrawn {fmtDate(d.withdrawn_at, true)}: {d.withdraw_reason}</p>}
                       {docEditor && d.status !== 'withdrawn' && <DocumentActions documentId={d.id} code={p.code} status={d.status} testId={tid} />}

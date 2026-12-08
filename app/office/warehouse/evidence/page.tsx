@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { actionClass } from '@octopus/ui/actions';
 import { DsBadge, DsCard, DsEmptyState, DsSkeleton, DsTableCard } from '@/components/dropship-ui';
 import { requireWarehouseStaff } from '@/lib/warehouse';
 import { createClient } from '@/lib/supabase/server';
@@ -29,7 +30,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ q?: string }>
           <label className="flex flex-col"><span className="ds-label">Order number</span>
             <input name="q" defaultValue={q} placeholder="WO-000123 or client ref" className="ds-input min-h-[44px]" autoComplete="off" />
           </label>
-          <button type="submit" className="ds-btn ds-btn-secondary min-h-[44px]">Find</button>
+          <button type="submit" className={`${actionClass('secondary', 'outline')} min-h-[44px]`}>Find</button>
         </form>
       </DsCard>
       {board.orders.length === 0 ? (

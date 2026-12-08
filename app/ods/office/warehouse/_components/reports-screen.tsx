@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Reports targets and retention settings panel (Part B).
 import { useState } from 'react';
+import { Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
@@ -57,7 +58,7 @@ function Row({ r }: { r: RetentionRow }) {
             <Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} placeholder="Keep" />
           </Field>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-            <Button type="submit" variant="secondary" size="sm" loading={save.pending} disabled={save.pending} data-testid={`wh-set-save-${id}`}>
+            <Button type="submit" variant="secondary" intent="success" appearance="solid" iconStart={Save} size="sm" loading={save.pending} disabled={save.pending} data-testid={`wh-set-save-${id}`}>
               Save targets and retention
             </Button>
             <MsgLine msg={save.msg} testId={`wh-set-msg-${id}`} />

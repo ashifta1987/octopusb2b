@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { FileInput, ScanEye } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { importTurnkeyCatalogueAction, type TkPreviewRow } from './actions';
 
 const HEADER = 'project_id,title,category,summary,image,image_alt,floor_area_m2,from_usd,sort';
@@ -48,7 +50,7 @@ export function ImportClient() {
         <textarea className="input mt-1 w-full min-h-[110px] mono text-[12px]" value={text} onChange={(e) => { setText(e.target.value); setPreview(null); }} placeholder={`${HEADER}\n${EXAMPLE}`} data-testid="tk-import-text" />
       </label>
       <div className="flex flex-wrap gap-2 mt-3">
-        <button type="button" className="btn btn-ghost min-h-11" disabled={pending || !text.trim()} data-testid="tk-import-preview" onClick={() => start(async () => {
+        <button type="button" className={`${actionClass('secondary', 'outline')} min-h-11`} disabled={pending || !text.trim()} data-testid="tk-import-preview" onClick={() => start(async () => {
           const g = parseCsv(text);
           if (g.length < 2) { setMsg({ ok: false, text: 'Paste the header row and at least one project.' }); return; }
           const head = g[0].map((h) => h.trim().toLowerCase());
@@ -57,15 +59,15 @@ export function ImportClient() {
           const res = await importTurnkeyCatalogueAction(rs, false, []);
           if (!res.ok) { setMsg({ ok: false, text: res.error ?? 'Preview failed.' }); return; }
           setRows(rs); setPreview(res.rows ?? []); setTicked(new Set()); setMsg(null);
-        })}>Preview</button>
+        })}><ScanEye className="act-i" aria-hidden="true" />Preview</button>
         {preview && (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-primary min-h-11" disabled={pending || Boolean(blocked)} aria-describedby={blocked ? 'tk-import-why' : undefined} data-testid="tk-import-apply"
+            <button type="button" className={`${actionClass('utility', 'solid')} min-h-11`} disabled={pending || Boolean(blocked)} aria-describedby={blocked ? 'tk-import-why' : undefined} data-testid="tk-import-apply"
               onClick={() => start(async () => {
                 const res = await importTurnkeyCatalogueAction(rows, true, [...ticked]);
                 setMsg({ ok: res.ok, text: res.ok ? res.message ?? 'Imported.' : res.error ?? 'Import failed.' });
                 if (res.ok) { setPreview(null); setText(''); }
-              })}>Import</button>
+              })}><FileInput className="act-i" aria-hidden="true" />Import</button>
             {blocked && <span id="tk-import-why" className="text-[13px] text-muted">{blocked}</span>}
           </span>
         )}

@@ -8,6 +8,8 @@ import { Field } from '@/components/admin/ui';
 import { ActionForm } from '@/components/admin/client';
 import { DIVISION_LOGOS } from '@/lib/divisions/shared';
 import { saveDivision } from './actions';
+import { actionClass } from '@octopus/ui/actions';
+import { Eye, Save } from 'lucide-react';
 
 export const metadata = { title: 'Divisions' };
 
@@ -31,12 +33,12 @@ async function DivisionsContent() {
     <>
       <PageHeader eyebrow={<span className="eyebrow">Admin · Company</span>} title="Divisions"
         subtitle="Six divisions of one legal company. The code is fixed (it is in invoice numbers and reports); name, order, logo and status can be changed."
-        actions={<Link href="/admin/staff#divisions" className="btn btn-ghost">People in divisions</Link>} />
+        actions={<Link href="/admin/staff#divisions" className={actionClass('secondary', 'outline')}><Eye className="act-i" aria-hidden="true" />People in divisions</Link>} />
       <div className="grid gap-4 lg:grid-cols-2">
         {(divs ?? []).map((d) => (
           <Card key={d.code} title={<span className="flex items-center gap-2"><span className="mono text-xs px-2 py-0.5 rounded bg-pearl">{d.code}</span>{d.name}</span>}
             action={<StatusBadge status={d.status} tone={d.status === 'active' ? 'green' : 'gray'} label={d.status === 'active' ? 'Active' : 'Inactive'} />}>
-            <ActionForm action={saveDivision} className="px-6 pb-6 grid gap-4 sm:grid-cols-[1fr_110px]" submitLabel="Save"
+            <ActionForm action={saveDivision} className="px-6 pb-6 grid gap-4 sm:grid-cols-[1fr_110px]" submitLabel="Save" submitIntent="success" submitIcon={Save}
               confirm={`Save ${d.name}? You may be asked for your 2FA code.`}>
               <input type="hidden" name="code" value={d.code} />
               <Field label="Name" htmlFor={`dv-name-${d.code}`}><input id={`dv-name-${d.code}`} name="name" defaultValue={d.name} className="input" required minLength={2} maxLength={60} /></Field>

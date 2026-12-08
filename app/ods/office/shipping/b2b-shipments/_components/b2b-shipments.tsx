@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ActivityFeed } from '@octopus/ui/components/timeline';
+import { CircleCheck, Printer, Send, Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { FilterPills } from '@octopus/ui/components/filter-pills';
@@ -144,7 +145,7 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
     { id: 'value', header: 'Value', accessor: (r) => r.totalCents, numeric: true, width: 130, cell: (r) => money(r.totalCents, r.currency) },
     { id: 'incoterm', header: 'Incoterm', accessor: (r) => r.incoterm ?? '', width: 100, cell: (r) => r.incoterm ?? '—' },
     { id: 'since', header: 'Ready since', accessor: (r) => r.readySince, width: 130, cell: (r) => formatDate(r.readySince) },
-    ...(a.canEdit ? [{ id: 'create', header: 'Action', accessor: () => '', width: 160, sortable: false, cell: (r: ReadyRow) => <Button size="sm" href={createHref(r.id)}>Create shipment</Button> }] : []),
+    ...(a.canEdit ? [{ id: 'create', header: 'Action', accessor: () => '', width: 160, sortable: false, cell: (r: ReadyRow) => <Button size="sm" intent="create" appearance="soft" iconStart={Truck} href={createHref(r.id)}>Create shipment</Button> }] : []),
   ];
 
   const tabs = [
@@ -239,7 +240,7 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
           title={`Shipment ${open.code}`}
           description={`Waybill ${open.trackingNo ?? '—'}`}
           data-testid="b2b-shipment-drawer"
-          footer={open.labelUrl ? <div className="flex justify-end"><Button size="sm" href={open.labelUrl} target="_blank">Print label (10 × 15 cm)</Button></div> : undefined}
+          footer={open.labelUrl ? <div className="flex justify-end"><Button size="sm" intent="utility" appearance="solid" iconStart={Printer} href={open.labelUrl} target="_blank">Print label (10 × 15 cm)</Button></div> : undefined}
         >
           <div className="grid gap-3">
             <div className="flex items-center gap-2"><StatusPill status={shipmentStatusName(open.status)} /><span className="text-ods-small text-ods-slate">{humanStatus(open.status)}</span></div>
@@ -265,9 +266,9 @@ export function B2bShipments({ access: a, view, shipments, ready, whMember, base
                       <Input value={blNum} onChange={(e) => setBlNum(e.target.value)} placeholder="OOLU202611001" className="font-mono" data-testid="drawer-bl-number" />
                     </Field>
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" loading={pending} onClick={() => triggerReleaseBl(open, 'released')} data-testid="drawer-release-bl-btn">Release BL</Button>
-                      <Button size="sm" variant="secondary" loading={pending} onClick={() => triggerReleaseBl(open, 'telex_released')} data-testid="drawer-telex-bl-btn">Telex release</Button>
-                      <Button size="sm" variant="secondary" loading={pending} onClick={() => triggerReleaseBl(open, 'surrendered')} data-testid="drawer-surrender-bl-btn">Surrender</Button>
+                      <Button size="sm" intent="success" appearance="solid" iconStart={CircleCheck} loading={pending} onClick={() => triggerReleaseBl(open, 'released')} data-testid="drawer-release-bl-btn">Release BL</Button>
+                      <Button size="sm" variant="secondary" intent="success" appearance="outline" iconStart={Send} loading={pending} onClick={() => triggerReleaseBl(open, 'telex_released')} data-testid="drawer-telex-bl-btn">Telex release</Button>
+                      <Button size="sm" variant="secondary" intent="success" appearance="outline" iconStart={CircleCheck} loading={pending} onClick={() => triggerReleaseBl(open, 'surrendered')} data-testid="drawer-surrender-bl-btn">Surrender</Button>
                     </div>
                   </div>
                 ) : null}

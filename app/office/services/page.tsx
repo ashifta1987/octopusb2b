@@ -8,6 +8,8 @@ import { one } from '@/components/backoffice/server-utils';
 import { fmtDate, humanize } from '@/lib/format';
 import { transitionService } from '../actions';
 import { getDivisionScope } from '@/lib/divisions/scope';
+import { actionClass, type ActionIntent } from '@octopus/ui/actions';
+import { CircleCheck, CircleX, CreditCard, Play, RotateCcw, type LucideIcon } from 'lucide-react';
 
 export const metadata = { title: 'Service requests' };
 
@@ -15,6 +17,11 @@ export const metadata = { title: 'Service requests' };
 const NEXT: Record<string, string[]> = {
   requested: ['paid', 'rejected'], paid: ['accepted', 'rejected'], accepted: ['in_progress'], in_progress: ['report_ready', 'completed'],
   report_ready: ['completed'], rejected: ['refunded'],
+};
+// Button look per target status of transition_service_request() (refund reverses money = destructive)
+const TRANSITION_UI: Record<string, { intent: ActionIntent; icon: LucideIcon }> = {
+  paid: { intent: 'success', icon: CreditCard }, accepted: { intent: 'success', icon: CircleCheck }, in_progress: { intent: 'success', icon: Play },
+  report_ready: { intent: 'success', icon: CircleCheck }, completed: { intent: 'success', icon: CircleCheck }, refunded: { intent: 'destructive', icon: RotateCcw },
 };
 const FILTERS: Record<string, string[]> = {
   open: ['requested', 'paid', 'accepted', 'in_progress', 'report_ready'], done: ['completed'], rejected: ['rejected', 'refunded'],
@@ -44,7 +51,7 @@ async function OfficeServicesContent({ searchParams }: { searchParams: Promise<{
           <option value="">All types</option>
           {(services ?? []).map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
         </select>
-        <button className="btn btn-ghost btn-sm">Apply</button>
+        <button className={actionClass('secondary', 'outline', 'sm')}>Apply</button>
       </form>
       <Card>
         <Table head={['Ref', 'Type', 'Customer', 'Details', 'Fee', 'Created', 'Status', 'Actions']} empty={<EmptyState title="No service requests here" />}>
@@ -65,9 +72,9 @@ async function OfficeServicesContent({ searchParams }: { searchParams: Promise<{
                   {canEdit ? (
                     <div className="flex flex-wrap gap-2">
                       {(NEXT[r.status] ?? []).map((to) => to === 'rejected'
-                        ? <ReasonButton key={to} action={transitionService.bind(null, r.id, to)} label="Reject" title={`Reject ${r.code}`} placeholder={r.paid_via === 'wallet' ? 'Reason (fee is refunded to the wallet)' : 'Reason'} className="btn btn-ghost btn-sm text-bad" danger confirmLabel="Reject" />
-                        : <RunButton key={to} className={to === 'completed' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} action={transitionService.bind(null, r.id, to, '')}
-                          confirm={to === 'paid' ? `Mark ${r.code} as paid (invoice settled)?` : to === 'refunded' ? `Mark ${r.code} as refunded?` : undefined}>{humanize(to)}</RunButton>)}
+                        ? <ReasonButton key={to} action={transitionService.bind(null, r.id, to)} label={<><CircleX className="act-i" aria-hidden="true" />Reject</>} title={`Reject ${r.code}`} placeholder={r.paid_via === 'wallet' ? 'Reason (fee is refunded to the wallet)' : 'Reason'} className={actionClass('destructive', 'soft', 'sm')} danger confirmLabel="Reject" />
+                        : <RunButton key={to} className={actionClass(TRANSITION_UI[to]?.intent ?? 'success', 'soft', 'sm')} action={transitionService.bind(null, r.id, to, '')}
+                          confirm={to === 'paid' ? `Mark ${r.code} as paid (invoice settled)?` : to === 'refunded' ? `Mark ${r.code} as refunded?` : undefined}>{(() => { const I = TRANSITION_UI[to]?.icon; return I ? <I className="act-i" aria-hidden="true" /> : null; })()}{humanize(to)}</RunButton>)}
                       {!(NEXT[r.status] ?? []).length && <span className="text-xs text-muted">No actions</span>}
                     </div>
                   ) : <span className="text-xs text-muted">View only</span>}

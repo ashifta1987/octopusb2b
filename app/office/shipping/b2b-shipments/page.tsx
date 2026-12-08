@@ -4,7 +4,7 @@ import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { withSuppliers } from '@/components/backoffice/hidden-columns';
 import { getCarrier } from '@/lib/adapters';
-import { DsBadge, DsCard, DsLinkButton, DsNotice, DsPageHeader, DsSkeleton, DsTableCard, type DsBadgeTone } from '@/components/dropship-ui';
+import { DsBadge, DsCard, DsNotice, DsPageHeader, DsSkeleton, DsTableCard, type DsBadgeTone } from '@/components/dropship-ui';
 import { ShipmentCreator } from '@/components/backoffice/shipment-creator';
 import { ClassicBlReleaseControl } from '@/components/backoffice/bl-release-control';
 import { one } from '@/components/backoffice/server-utils';
@@ -14,6 +14,8 @@ import { isStaging } from '@/lib/core/account';
 import { isWarehouseMember } from '@/lib/warehouse-retire-server';
 import { B2B_SHIPMENTS_PATH, b2bShippingAccess, isUuid, packFallback } from '@/lib/warehouse-retire';
 import { getDivisionScope } from '@/lib/divisions/scope';
+import { actionClass } from '@octopus/ui/actions';
+import { CirclePlus, Download, Truck } from 'lucide-react';
 import { priceTrial, createShipment, releaseShipmentBl } from '@/app/office/actions';
 
 export const metadata = { title: 'B2B shipments · Warehouse' };
@@ -151,7 +153,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
             : 'Read-only tracking of B2B shipments: status, waybill number and tracking events.'}
         actions={<>
           {carrierStatus && <span className="ds-badge ds-badge-neutral" data-testid="carrier-connection-badge"><b>YunExpress</b>&nbsp;· {carrierStatus}</span>}
-          {whMember && <DsLinkButton href="/office/shipping/dispatch" variant="secondary" icon="truck">Dispatch and freight</DsLinkButton>}
+          {whMember && <Link href="/office/shipping/dispatch" className={actionClass('secondary', 'outline')}><Truck className="act-i" aria-hidden="true" />Dispatch and freight</Link>}
         </>}
       />
 
@@ -200,7 +202,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
                 <td className="font-mono text-[13px]">{money(o.total_cents, o.currency)}</td>
                 <td className="text-[13px]">{o.incoterm ?? '—'}</td>
                 <td className="text-[13px]">{fmtDate(o.updated_at)}</td>
-                {a.canEdit && <td className="text-right"><DsLinkButton href={`${B2B_SHIPMENTS_PATH}?order=${o.id}`} variant="primary">Create shipment</DsLinkButton></td>}
+                {a.canEdit && <td className="text-right"><Link href={`${B2B_SHIPMENTS_PATH}?order=${o.id}`} className={actionClass('create', 'soft', 'sm')}><CirclePlus className="act-i" aria-hidden="true" />Create shipment</Link></td>}
               </tr>
             );
           })}
@@ -251,7 +253,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ order?: strin
               )}
             </td>
             <td><DsBadge tone={tone(x.status)}>{humanize(x.status)}</DsBadge></td>
-            {a.canDownloadLabels && <td className="text-right">{x.label_url && <a href={x.label_url} target="_blank" rel="noopener" className="ds-btn ds-btn-secondary">Label</a>}</td>}
+            {a.canDownloadLabels && <td className="text-right">{x.label_url && <a href={x.label_url} target="_blank" rel="noopener" className={actionClass('utility', 'soft', 'sm')}><Download className="act-i" aria-hidden="true" />Label</a>}</td>}
           </tr>
         ))}
       </DsTableCard>

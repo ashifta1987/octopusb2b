@@ -2,6 +2,7 @@
 // ODS T9 · Sales partners screen (Part A Dropship staff).
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { Ban, CircleCheck, CirclePause, Plus, Save, Send } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -124,6 +125,9 @@ export function PartnersScreen({ data }: { data: PartnersPage }) {
                             {p.status !== 'active' ? (
                               <Button
                                 variant="secondary"
+                                intent="success"
+                                appearance="soft"
+                                iconStart={CircleCheck}
                                 size="sm"
                                 loading={pending}
                                 aria-label={`Activate ${p.name}`}
@@ -135,6 +139,9 @@ export function PartnersScreen({ data }: { data: PartnersPage }) {
                             {p.status === 'active' ? (
                               <Button
                                 variant="secondary"
+                                intent="warning"
+                                appearance="soft"
+                                iconStart={CirclePause}
                                 size="sm"
                                 loading={pending}
                                 aria-label={`Pause ${p.name}`}
@@ -145,6 +152,9 @@ export function PartnersScreen({ data }: { data: PartnersPage }) {
                             ) : null}
                             <Button
                               variant="danger"
+                              intent="destructive"
+                              appearance="soft"
+                              iconStart={Ban}
                               size="sm"
                               loading={pending}
                               aria-label={`End ${p.name}`}
@@ -225,7 +235,7 @@ export function PartnersScreen({ data }: { data: PartnersPage }) {
                 <Textarea rows={2} value={inv.note} onChange={(e) => setInv({ ...inv, note: e.target.value })} />
               </Field>
               <div>
-                <Button type="submit" loading={pending}>Invite partner</Button>
+                <Button type="submit" intent="create" appearance="solid" iconStart={Send} loading={pending}>Invite partner</Button>
               </div>
             </form>
             <p className="mt-3 mb-0 text-ods-small text-ods-slate">
@@ -256,6 +266,9 @@ export function PartnersScreen({ data }: { data: PartnersPage }) {
                 </Field>
                 <div>
                   <Button
+                    intent="create"
+                    appearance="solid"
+                    iconStart={Plus}
                     loading={pending}
                     onClick={() =>
                       start(async () =>
@@ -317,6 +330,9 @@ export function PartnersScreen({ data }: { data: PartnersPage }) {
             </Field>
             <div>
               <Button
+                intent="success"
+                appearance="solid"
+                iconStart={Save}
                 loading={pending}
                 onClick={() => start(async () => done(await saveRuleAction(rulePartner || null, rule), 'Rule saved.'))}
               >

@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Bins admin screen (Part B floor — comfortable density layout).
 import { useMemo, useState } from 'react';
+import { Archive, Ban, CircleCheck, CirclePlus, Plus, RotateCcw } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -103,7 +104,7 @@ function RangeForm({ places }: { places: Place[] }) {
           : 'Enter a rack, rows and bins to see the codes.'}
       </p>
       <div>
-        <Button type="submit" disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-bin-range-submit">
+        <Button type="submit" intent="create" appearance="solid" iconStart={CirclePlus} disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-bin-range-submit">
           Create bins
         </Button>
       </div>
@@ -151,6 +152,9 @@ function SingleForm({ places }: { places: Place[] }) {
         <Button
           type="submit"
           variant="secondary"
+          intent="create"
+          appearance="solid"
+          iconStart={Plus}
           disabled={pending || Boolean(why)}
           disabledReason={code ? why : undefined}
           data-testid="wh-bin-single-submit"
@@ -182,13 +186,16 @@ function BinItem({ b, can, whName }: { b: BinAdminRow; can: boolean; whName: str
         <div className="flex flex-wrap items-center gap-2">
           <WhStatus tone={tone}>{label}</WhStatus>
           {can && b.status === 'active' ? (
-            <Button variant="link" size="sm" onClick={() => setBlocking((v) => !v)} aria-expanded={blocking} data-testid="wh-bin-block-toggle">
+            <Button variant="link" intent="destructive" appearance="soft" iconStart={Ban} size="sm" onClick={() => setBlocking((v) => !v)} aria-expanded={blocking} data-testid="wh-bin-block-toggle">
               Block
             </Button>
           ) : null}
           {can && b.status !== 'active' ? (
             <Button
               variant="link"
+              intent="success"
+              appearance="soft"
+              iconStart={b.status === 'blocked' ? CircleCheck : RotateCcw}
               size="sm"
               disabled={pending}
               onClick={() => run(() => setBinStatusAction(b.id, 'active', ''))}
@@ -200,6 +207,9 @@ function BinItem({ b, can, whName }: { b: BinAdminRow; can: boolean; whName: str
           {can && b.status !== 'archived' ? (
             <Button
               variant="link"
+              intent="warning"
+              appearance="soft"
+              iconStart={Archive}
               size="sm"
               disabled={pending || Boolean(b.units)}
               disabledReason={b.units ? 'Empty the bin first' : undefined}
@@ -228,7 +238,7 @@ function BinItem({ b, can, whName }: { b: BinAdminRow; can: boolean; whName: str
               <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
             </Field>
           </div>
-          <Button type="submit" variant="danger" disabled={pending || !reason.trim()} data-testid="wh-bin-block">
+          <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={Ban} disabled={pending || !reason.trim()} data-testid="wh-bin-block">
             Block bin
           </Button>
         </form>

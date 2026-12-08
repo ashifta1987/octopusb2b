@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { Lock, UserPlus } from 'lucide-react';
+import { CirclePlus, Lock, Pencil, Plus, Save, Send, UserPlus } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -94,7 +94,7 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
           <p className="m-0 mt-0.5 text-ods-small text-ods-slate">Invite your team and decide exactly what each role can see and do.</p>
           <p className="m-0 mt-1 inline-flex items-center gap-1 text-ods-small text-ods-slate"><Icon icon={Lock} size="xs" />Sensitive actions ask for your 2FA code again if it is older than {data.security.step_up_minutes} minutes.</p>
         </div>
-        {p.canCreate ? <Button href="#invite" iconStart={UserPlus}>Invite staff member</Button> : null}
+        {p.canCreate ? <Button href="#invite" intent="create" appearance="solid" iconStart={UserPlus}>Invite staff member</Button> : null}
       </div>
       {data.secError ? <p role="status" className="m-0 rounded-ods-control bg-ods-warning-tint px-3 py-2 text-ods-small">2FA and session details are unavailable: {data.secError}</p> : null}
 
@@ -132,7 +132,7 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
                   {t.companyWide ? <StatusPill tone="info">All divisions (company-wide)</StatusPill> : null}
                   {t.divisions.map((d) => <StatusPill key={d.code} tone="neutral">{d.name} · {d.role}</StatusPill>)}
                   {!t.companyWide && !t.divisions.length ? <span className="text-ods-small text-ods-slate">No division yet: sees no division work</span> : null}
-                  {p.canEdit ? <Button size="sm" variant="ghost" onClick={() => setUserId(t.id)}>Edit<span className="sr-only"> divisions for {t.name}</span></Button> : null}
+                  {p.canEdit ? <Button size="sm" variant="ghost" intent="edit" appearance="soft" iconStart={Pencil} onClick={() => setUserId(t.id)}>Edit<span className="sr-only"> divisions for {t.name}</span></Button> : null}
                 </span>
               </li>
             ))}
@@ -157,7 +157,7 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
         {role ? (
           <Panel title={`Permissions · ${role.name}`} testId="staff-permissions">
             <p className="m-0 mb-2 text-ods-small text-ods-slate">{role.code === 'admin' ? 'Admin always has every permission (implicit).' : 'Tick what this role can do in each area.'}</p>
-            <ActionFormOds key={role.code} action={actions.savePermissions} submitLabel="Save permissions" hideSubmit={!p.canEdit || role.code === 'admin'} confirm={`Save the permission matrix for ${role.name}?`}>
+            <ActionFormOds key={role.code} action={actions.savePermissions} submitLabel="Save permissions" submitIntent="success" submitIcon={Save} hideSubmit={!p.canEdit || role.code === 'admin'} confirm={`Save the permission matrix for ${role.name}?`}>
               <input type="hidden" name="role" value={role.code} />
               <div className="-mx-ods-pad-card overflow-x-auto" tabIndex={0} role="region" aria-label="Permission matrix">
                 <table className="w-full border-collapse text-ods-table">
@@ -200,7 +200,7 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
         {p.canCreate ? (
           <div id="invite" className="scroll-mt-24">
             <Panel title="Invite staff member" testId="staff-invite">
-              <ActionFormOds action={actions.inviteStaff} submitLabel="Send invitation" resetOnSuccess confirm="Send this invitation? The person gets an email with a link to set a password (valid 24 hours)." className="grid gap-3 ods-tablet:grid-cols-2">
+              <ActionFormOds action={actions.inviteStaff} submitLabel="Send invitation" submitIntent="create" submitIcon={Send} resetOnSuccess confirm="Send this invitation? The person gets an email with a link to set a password (valid 24 hours)." className="grid gap-3 ods-tablet:grid-cols-2">
                 <F id="inv-name" label="Full name"><input id="inv-name" name="full_name" className={inputCls} required autoComplete="off" /></F>
                 <F id="inv-email" label="Work email"><input id="inv-email" name="email" type="email" className={inputCls} required autoComplete="off" placeholder="name@octopusb2b.com" /></F>
                 <F id="inv-office" label="Office" hint="e.g. Shenzhen office" wide>
@@ -219,7 +219,7 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
                 <details className="mt-3 border-t border-ods-line pt-3">
                   <summary className="cursor-pointer text-ods-small font-semibold text-ods-slate">Advanced: create without email</summary>
                   <p className="m-0 mt-2 text-ods-small text-ods-slate">Only for environments where email sending is not set up. You must share the temporary password securely; the person still sets up 2FA at first sign-in.</p>
-                  <ActionFormOds action={actions.createStaffWithoutEmail} submitLabel="Create account" submitVariant="secondary" resetOnSuccess confirm="Create this staff account with a temporary password (no invitation email)?" className="mt-2 grid gap-3 ods-tablet:grid-cols-2">
+                  <ActionFormOds action={actions.createStaffWithoutEmail} submitLabel="Create account" submitVariant="secondary" submitIntent="create" submitAppearance="outline" submitIcon={CirclePlus} resetOnSuccess confirm="Create this staff account with a temporary password (no invitation email)?" className="mt-2 grid gap-3 ods-tablet:grid-cols-2">
                     <F id="adv-name" label="Full name"><input id="adv-name" name="full_name" className={inputCls} required autoComplete="off" /></F>
                     <F id="adv-email" label="Work email"><input id="adv-email" name="email" type="email" className={inputCls} required autoComplete="off" /></F>
                     <F id="adv-office" label="Office"><input id="adv-office" name="office" className={inputCls} list="inv-offices" maxLength={120} /></F>
@@ -249,7 +249,7 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
                 </ul>
               )}
               {p.canSuppliersEdit ? (
-                <ActionFormOds action={actions.assignSupplier} submitLabel="Assign" className="mt-3 grid gap-3 border-t border-ods-line pt-3 ods-tablet:grid-cols-2">
+                <ActionFormOds action={actions.assignSupplier} submitLabel="Assign" submitIntent="create" submitIcon={Plus} className="mt-3 grid gap-3 border-t border-ods-line pt-3 ods-tablet:grid-cols-2">
                   <F id="as-d" label="Distributor">
                     <select id="as-d" name="distributor_id" className={inputCls} required defaultValue=""><option value="" disabled>Select…</option>{data.distributors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
                   </F>
@@ -312,7 +312,7 @@ function EditBody({ t, data, actions }: { t: StaffMember; data: StaffData; actio
 
       <section aria-labelledby="ed-roles">
         <h3 id="ed-roles" className="m-0 mb-1 text-ods-body font-bold">Roles</h3>
-        <ActionFormOds action={actions.setUserRoles} submitLabel="Save roles" hideSubmit={!p.canEdit} confirm="Update this person's roles? You may be asked for your 2FA code.">
+        <ActionFormOds action={actions.setUserRoles} submitLabel="Save roles" submitIntent="success" submitIcon={Save} hideSubmit={!p.canEdit} confirm="Update this person's roles? You may be asked for your 2FA code.">
           <input type="hidden" name="user_id" value={t.id} />
           <fieldset className="m-0 grid gap-2 border-0 p-0">
             <legend className="sr-only">Roles</legend>
@@ -365,7 +365,7 @@ function EditBody({ t, data, actions }: { t: StaffMember; data: StaffData; actio
           {!t.companyWide && !t.divisions.length ? <span className="text-ods-small text-ods-slate">No division yet: sees no division work</span> : null}
         </div>
         {p.canEdit && t.active ? (
-          <ActionFormOds action={actions.addToDivisions} submitLabel="Add to divisions" submitVariant="secondary" confirm="Add this person to the ticked divisions? You may be asked for your 2FA code." className="mt-2 grid gap-2">
+          <ActionFormOds action={actions.addToDivisions} submitLabel="Add to divisions" submitVariant="secondary" submitIntent="create" submitAppearance="outline" submitIcon={Plus} confirm="Add this person to the ticked divisions? You may be asked for your 2FA code." className="mt-2 grid gap-2">
             <input type="hidden" name="user_id" value={t.id} />
             <fieldset className="m-0 border-0 p-0">
               <legend className="mb-1 text-ods-label font-semibold text-ods-navy">Divisions (tick one or more)</legend>

@@ -12,6 +12,8 @@ import { CurrencyTotals, sumByCurrency, perCurrencyText, rateLabel } from '@/com
 import { monthLabel } from '@/components/admin/server';
 import { confirmTopup, recordPayment, decideApproval, requestApproval } from './actions';
 import { StepUpNote } from '@/components/admin/step-up';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleCheck, CircleX, CreditCard, Download, FileOutput, Pencil, Send } from 'lucide-react';
 
 export const metadata = { title: 'Finance & revenue' };
 
@@ -113,12 +115,12 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
             <select id="month" name="month" defaultValue={month} className="input w-auto">
               {monthOpts.map((m) => <option key={m} value={m}>{monthLabel(m + '-01')}</option>)}
             </select>
-            <button className="btn btn-ghost" type="submit">Show</button>
+            <button className={actionClass('secondary', 'outline')} type="submit">Show</button>
             {can(s, 'finance', 'export') && (
               <>
-                <a className="btn btn-ghost" href={`/admin/finance/export?type=revenue`}>Revenue CSV</a>
-                <a className="btn btn-ghost" href={`/admin/finance/export?type=journals&month=${month}`}>Journals CSV</a>
-                <a className="btn btn-ghost" href={`/admin/finance/export?type=payments&month=${month}`}>Payments CSV</a>
+                <a className={actionClass('utility', 'outline')} href={`/admin/finance/export?type=revenue`}><FileOutput className="act-i" aria-hidden="true" />Revenue CSV</a>
+                <a className={actionClass('utility', 'outline')} href={`/admin/finance/export?type=journals&month=${month}`}><FileOutput className="act-i" aria-hidden="true" />Journals CSV</a>
+                <a className={actionClass('utility', 'outline')} href={`/admin/finance/export?type=payments&month=${month}`}><FileOutput className="act-i" aria-hidden="true" />Payments CSV</a>
               </>
             )}
           </form>
@@ -160,7 +162,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
               <div className="flex justify-between py-2.5"><dt>Supplier payouts</dt><dd className="font-semibold">Finance → Admin over limit</dd></div>
               <div className="flex justify-between py-2.5"><dt>Wallet top-ups</dt><dd className="font-semibold">Wallet approve permission</dd></div>
             </dl>
-            {s.isAdmin && <Link href="/admin/wallet#settings" className="btn btn-ghost btn-sm mt-3">Edit limit</Link>}
+            {s.isAdmin && <Link href="/admin/wallet#settings" className={`${actionClass('edit', 'outline', 'sm')} mt-3`}><Pencil className="act-i" aria-hidden="true" />Edit limit</Link>}
             <div className="mt-5">
               <h3 className="font-semibold mb-2">Journal balance check · per currency</h3>
               {check.error ? <Notice tone="amber">Ledger check unavailable.</Notice> : ledgerRows.length === 0 ? <Notice tone="blue">No ledger entries yet.</Notice> : (
@@ -194,8 +196,8 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
                 <td className="td">
                   {can(s, 'finance', 'approve') && (
                     <span className="flex gap-2">
-                      <RunButton className="btn btn-primary btn-sm" confirm={`Approve ${humanize(a.kind)} of ${money(Number(a.amount_cents), a.currency)}? Money will move.`} action={decideApproval.bind(null, a.id, true)}>Approve</RunButton>
-                      <RunButton className="btn btn-ghost btn-sm" prompt="Reason for rejecting:" action={decideApproval.bind(null, a.id, false)}>Reject</RunButton>
+                      <RunButton intent="success" icon={CircleCheck} confirm={`Approve ${humanize(a.kind)} of ${money(Number(a.amount_cents), a.currency)}? Money will move.`} action={decideApproval.bind(null, a.id, true)}>Approve</RunButton>
+                      <RunButton intent="destructive" icon={CircleX} prompt="Reason for rejecting:" action={decideApproval.bind(null, a.id, false)}>Reject</RunButton>
                     </span>
                   )}
                 </td>
@@ -221,7 +223,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
       <div className="grid gap-6 lg:grid-cols-2 mb-6">
         {can(s, 'finance', 'create') && (
           <Card title="New approval request">
-            <ActionForm action={requestApproval} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Send for approval" resetOnSuccess>
+            <ActionForm action={requestApproval} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Send for approval" submitIntent="create" submitIcon={Send} resetOnSuccess>
               <Field label="Type" htmlFor="fa-kind">
                 <select id="fa-kind" name="kind" className="input" required defaultValue="refund">
                   <option value="refund">Refund (to wallet)</option><option value="credit_note">Credit note</option>
@@ -245,7 +247,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
         )}
         {can(s, 'finance', 'approve') && (
           <Card title="Record order payment">
-            <ActionForm action={recordPayment} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Record payment" confirm="Record this payment? It posts to the ledger and may advance the order." resetOnSuccess>
+            <ActionForm action={recordPayment} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Record payment" submitIntent="success" submitIcon={CreditCard} confirm="Record this payment? It posts to the ledger and may advance the order." resetOnSuccess>
               <Field label="Order" htmlFor="rp-order" className="sm:col-span-2">
                 <select id="rp-order" name="order_id" className="input" required defaultValue="">
                   <option value="" disabled>Select an order with a balance…</option>
@@ -272,7 +274,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
                 <td className="td font-semibold">{orgName.get(t.org_id) ?? '—'}</td>
                 <td className="td mono text-sm">{t.reference ?? <span className="text-warn">no reference</span>}<div className="text-xs text-muted">{humanize(t.method)}</div></td>
                 <td className="td mono font-semibold text-ok">+{money(Number(t.amount_cents), t.currency)}</td>
-                <td className="td">{can(s, 'wallet', 'approve') && <RunButton className="btn btn-primary btn-sm" confirm={`Confirm ${money(Number(t.amount_cents), t.currency)} received and credit the ${t.currency} wallet?`} action={confirmTopup.bind(null, t.id)}>Confirm</RunButton>}</td>
+                <td className="td">{can(s, 'wallet', 'approve') && <RunButton intent="success" icon={CircleCheck} confirm={`Confirm ${money(Number(t.amount_cents), t.currency)} received and credit the ${t.currency} wallet?`} action={confirmTopup.bind(null, t.id)}>Confirm</RunButton>}</td>
               </tr>
             ))}
           </Table>
@@ -305,7 +307,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
             ))}
           </Table>
         </Card>
-        <Card title="Finance activity log" action={can(s, 'finance', 'export') && <a className="btn btn-ghost btn-sm" href="/admin/finance/export?type=journals">Download (CSV)</a>}>
+        <Card title="Finance activity log" action={can(s, 'finance', 'export') && <a className={actionClass('utility', 'outline', 'sm')} href="/admin/finance/export?type=journals"><Download className="act-i" aria-hidden="true" />Download (CSV)</a>}>
           {(journals.data ?? []).length === 0 ? <EmptyState title="No journals yet" /> : (
             <ul className="px-6 pb-5">
               {(journals.data ?? []).map((j) => (

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { TK_PHASES, earlierPhases, isGatedPhase, nextPhase, tkPhase } from '@/lib/turnkey/format';
 import { moveStageAction, setStageDueAction, setStatusAction } from '../actions';
 
@@ -58,7 +60,7 @@ export function ProjectControls({ projectId, code, stage, status, dues, nextFee,
           <form onSubmit={submit(() => run(() => moveStageAction(projectId, code, next.code, fwdNote), () => setFwdNote('')))} className="flex flex-col gap-2">
             <label className="label" htmlFor="tk-fwd-note">Message to the client (optional)</label>
             <input id="tk-fwd-note" className="input min-h-11" value={fwdNote} onChange={(e) => setFwdNote(e.target.value)} maxLength={1000} />
-            <div><button type="submit" className="btn btn-primary btn-sm" disabled={pending} data-testid="tk-move-next">Move to {next.n}. {next.name}</button></div>
+            <div><button type="submit" className={actionClass('create', 'solid', 'sm')} disabled={pending} data-testid="tk-move-next"><ArrowRight className="act-i" aria-hidden="true" />Move to {next.n}. {next.name}</button></div>
             {finish && (
               <p className={`m-0 text-[12.5px] ${finish.done ? 'text-ok' : 'text-warn'}`} data-testid="tk-move-finish">{finish.text}</p>
             )}
@@ -88,7 +90,7 @@ export function ProjectControls({ projectId, code, stage, status, dues, nextFee,
                 <input id="tk-back-why" className="input min-h-11" value={backWhy} onChange={(e) => setBackWhy(e.target.value)} maxLength={1000} />
               </div>
             </div>
-            <div><button type="submit" className="btn btn-ghost btn-sm" disabled={pending || !backTo || !backWhy.trim()} data-testid="tk-move-back">Move back</button></div>
+            <div><button type="submit" className={actionClass('warning', 'outline', 'sm')} disabled={pending || !backTo || !backWhy.trim()} data-testid="tk-move-back"><ArrowLeft className="act-i" aria-hidden="true" />Move back</button></div>
           </form>
         )}
       </section>
@@ -109,7 +111,7 @@ export function ProjectControls({ projectId, code, stage, status, dues, nextFee,
               <input id="tk-status-why" className="input min-h-11" value={statusWhy} onChange={(e) => setStatusWhy(e.target.value)} maxLength={500} />
             </div>
           </div>
-          <div><button type="submit" className="btn btn-ghost btn-sm" disabled={pending || !newStatus || (needsWhy && !statusWhy.trim())} data-testid="tk-status-save">Save status</button></div>
+          <div><button type="submit" className={actionClass('success', 'outline', 'sm')} disabled={pending || !newStatus || (needsWhy && !statusWhy.trim())} data-testid="tk-status-save"><Save className="act-i" aria-hidden="true" />Save status</button></div>
         </form>
       </section>}
 
@@ -126,7 +128,8 @@ export function ProjectControls({ projectId, code, stage, status, dues, nextFee,
             <label className="label" htmlFor="tk-due">Target date</label>
             <input id="tk-due" type="date" className="input min-h-11" value={due} onChange={(e) => setDue(e.target.value)} />
           </div>
-          <div><button type="submit" className="btn btn-ghost btn-sm" disabled={pending || (due || null) === (dues[dueStage] ?? null)} data-testid="tk-due-save">
+          <div><button type="submit" className={actionClass('success', 'outline', 'sm')} disabled={pending || (due || null) === (dues[dueStage] ?? null)} data-testid="tk-due-save">
+            <Save className="act-i" aria-hidden="true" />
             {due ? `Save date for ${tkPhase(dueStage)?.name}` : 'Remove date'}
           </button></div>
         </form>

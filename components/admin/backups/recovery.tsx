@@ -1,6 +1,8 @@
 'use client';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { RotateCcw } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { cn } from '@/lib/cn';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import { StatusBadge } from '@/components/ui';
@@ -101,7 +103,7 @@ export function RecoveryCompare({ table, rows, restorable, canRestore, reasonDis
         <label htmlFor="rr-reason" className="label">Reason (shown in the audit log)</label>
         <input id="rr-reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} disabled={!enabled} placeholder="e.g. Product deleted by mistake on Oct 31" maxLength={500} />
         <div className="mt-4 flex flex-wrap gap-3 items-center">
-          <button type="button" className="btn btn-primary" disabled={!enabled || !picked.length || pending} onClick={() => {
+          <button type="button" className={actionClass('success', 'solid')} disabled={!enabled || !picked.length || pending} onClick={() => {
             if (!reason.trim()) { setMsg({ ok: false, text: 'Please write a reason (shown in the audit log).' }); return; }
             if (!window.confirm(`Restore ${picked.length} row${picked.length === 1 ? '' : 's'} into ${table}? Live values for these rows are replaced by the backup copy.`)) return;
             setMsg(null);
@@ -115,7 +117,7 @@ export function RecoveryCompare({ table, rows, restorable, canRestore, reasonDis
               setPicked([]); setReason('');
               router.refresh();
             });
-          }}>{pending ? 'Restoring…' : `Restore selected${picked.length ? ` (${picked.length})` : ''}`}</button>
+          }}><RotateCcw className="act-i" aria-hidden="true" />{pending ? 'Restoring…' : `Restore selected${picked.length ? ` (${picked.length})` : ''}`}</button>
           {!canRestore && <span className="text-sm text-muted">You need the “approve restore” permission.</span>}
         </div>
         {msg && <p role={msg.ok ? 'status' : 'alert'} className={cn('text-sm mt-2', msg.ok ? 'text-ok font-semibold' : 'text-bad')}>{msg.ok ? '✓ ' : ''}{msg.text}</p>}

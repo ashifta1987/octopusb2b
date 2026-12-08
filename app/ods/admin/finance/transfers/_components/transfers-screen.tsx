@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, FileInput, Paperclip, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleCheck, CircleX, CreditCard, Paperclip, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -97,7 +97,7 @@ export function TransfersScreen({ state, pending, decided, canRecordProforma, ap
         title="Bank transfers"
         subtitle="Check each transfer on the bank statement. Enter the amount that actually arrived and the bank reference, then confirm; or reject it with a reason the customer sees. No automatic matching."
         actions={
-          <Button variant="secondary" iconStart={FileInput} onClick={() => setProforma(true)} disabled={!canRecordProforma} disabledReason={!canRecordProforma ? 'Only Finance (approve) can record proforma payments.' : undefined} data-testid="open-proforma">
+          <Button variant="secondary" intent="create" appearance="solid" iconStart={CreditCard} onClick={() => setProforma(true)} disabled={!canRecordProforma} disabledReason={!canRecordProforma ? 'Only Finance (approve) can record proforma payments.' : undefined} data-testid="open-proforma">
             Proforma paid by transfer
           </Button>
         }
@@ -220,9 +220,9 @@ function ConfirmDrawer({ row, approvalLimitMinor, onClose, actions, onDone, init
         dirty={!savedOrDone && bankRef !== ''}
         footer={
           <div className="flex flex-wrap gap-2">
-            <Button iconStart={CheckCircle2} onClick={confirm} loading={pending} loadingText="Saving…" disabled={!!savedOrDone} disabledReason={savedOrDone ? 'Done — close the drawer.' : undefined} data-testid="confirm-transfer">Confirm and credit</Button>
-            <Button variant="secondary" iconStart={XCircle} className="text-ods-danger" onClick={() => setRejectOpen(true)} disabled={!!savedOrDone}>Reject</Button>
-            <Button variant="ghost" onClick={onClose}>{savedOrDone ? 'Close' : 'Cancel'}</Button>
+            <Button intent="success" appearance="solid" iconStart={CircleCheck} onClick={confirm} loading={pending} loadingText="Saving…" disabled={!!savedOrDone} disabledReason={savedOrDone ? 'Done — close the drawer.' : undefined} data-testid="confirm-transfer">Confirm and credit</Button>
+            <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CircleX} onClick={() => setRejectOpen(true)} disabled={!!savedOrDone}>Reject</Button>
+            <Button variant="ghost" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>{savedOrDone ? 'Close' : 'Cancel'}</Button>
           </div>
         }
       >
@@ -271,6 +271,7 @@ function ConfirmDrawer({ row, approvalLimitMinor, onClose, actions, onDone, init
         description="The customer sees this reason."
         destructive
         confirmLabel="Reject transfer"
+        confirmIntent="destructive"
         loading={rj.pending}
         onConfirm={() => {
           if (!rejectWhy.trim()) return;
@@ -316,8 +317,8 @@ function ProformaDrawer({ onClose, actions, onDone, approvalLimitMinor }: { onCl
       onSave={save}
       footer={
         <div className="flex flex-wrap gap-2">
-          <Button onClick={save} loading={pending} disabled={outcome?.kind === 'saved'} data-testid="proforma-save">Record payment</Button>
-          <Button variant="secondary" onClick={onClose}>{outcome?.kind === 'saved' ? 'Close' : 'Cancel'}</Button>
+          <Button intent="success" appearance="solid" iconStart={CreditCard} onClick={save} loading={pending} disabled={outcome?.kind === 'saved'} data-testid="proforma-save">Record payment</Button>
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>{outcome?.kind === 'saved' ? 'Close' : 'Cancel'}</Button>
         </div>
       }
     >

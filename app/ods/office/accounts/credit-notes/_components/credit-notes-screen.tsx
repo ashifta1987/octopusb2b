@@ -126,7 +126,7 @@ export function CreditNotesScreen({ basePath = CREDIT_NOTES_PATH, extraParams, q
                 <StatusPill status={row.status} />
               </span>
             }
-            actions={<IconButton icon={ExternalLink} label="Open in a tab" tooltipSide="bottom" onClick={() => ctx.openTab(`${CREDIT_NOTES_PATH}?open=${row.id}`, row.number)} />}
+            actions={<IconButton icon={ExternalLink} label="Open in a tab" intent="secondary" tooltipSide="bottom" onClick={() => ctx.openTab(`${CREDIT_NOTES_PATH}?open=${row.id}`, row.number)} />}
           >
             <dl className="m-0">
               <DetailRow k="Customer">{row.customer}</DetailRow>

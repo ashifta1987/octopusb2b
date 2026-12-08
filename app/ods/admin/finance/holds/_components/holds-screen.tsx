@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, ExternalLink, Wallet, XCircle } from 'lucide-react';
+import { CircleCheck, CircleX, ExternalLink, Play, Wallet, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -123,10 +123,10 @@ export function HoldsScreen({ state, rows, approvals, meId, thresholdCents, acti
                   <span className="min-w-0 flex-1 truncate text-ods-slate">{h ? `${h.org_name} · ` : ''}{a.reason}</span>
                   {self ? <span className="text-ods-small text-ods-warning">You proposed this — a second Finance officer must decide.</span> : null}
                   <span className="flex gap-2">
-                    <Button size="sm" iconStart={CheckCircle2} disabled={self || q.pending} disabledReason={self ? 'The proposer cannot approve their own request.' : undefined} onClick={() => decide(a, true)}>
+                    <Button size="sm" intent="success" appearance="soft" iconStart={CircleCheck} disabled={self || q.pending} disabledReason={self ? 'The proposer cannot approve their own request.' : undefined} onClick={() => decide(a, true)}>
                       Approve &amp; execute
                     </Button>
-                    <Button size="sm" variant="secondary" iconStart={XCircle} disabled={self || q.pending} disabledReason={self ? 'The proposer cannot decide their own request.' : undefined} onClick={() => decide(a, false)}>
+                    <Button size="sm" variant="secondary" intent="destructive" appearance="soft" iconStart={CircleX} disabled={self || q.pending} disabledReason={self ? 'The proposer cannot decide their own request.' : undefined} onClick={() => decide(a, false)}>
                       Reject
                     </Button>
                   </span>
@@ -229,10 +229,10 @@ function HoldDrawer({ row, thresholdCents, onClose, actions, onDone }: { row: Ho
       footer={
         isOpen ? (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={execute} loading={q.pending} loadingText="Saving…" disabled={!!amountBad || !!notice?.ok} disabledReason={amountBad ?? (notice?.ok ? 'Done — close the drawer.' : undefined)} data-testid="hold-execute">
+            <Button intent={action === 'refund' ? 'destructive' : 'success'} appearance="solid" iconStart={Play} onClick={execute} loading={q.pending} loadingText="Saving…" disabled={!!amountBad || !!notice?.ok} disabledReason={amountBad ?? (notice?.ok ? 'Done — close the drawer.' : undefined)} data-testid="hold-execute">
               Execute
             </Button>
-            <Button variant="secondary" onClick={onClose}>{notice?.ok ? 'Close' : 'Cancel'}</Button>
+            <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>{notice?.ok ? 'Close' : 'Cancel'}</Button>
           </div>
         ) : undefined
       }

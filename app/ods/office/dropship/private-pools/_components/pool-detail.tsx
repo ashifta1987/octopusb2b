@@ -2,6 +2,8 @@
 // 298 · Staff detail of one private stock pool (/office/dropship/private-pools/[id]).
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Archive, CircleCheck, CircleX, Plus, Save, Send, type LucideIcon } from 'lucide-react';
+import type { ActionAppearance, ActionIntent } from '@octopus/ui/actions';
 import { Button } from '@octopus/ui/components/button';
 import { Panel } from '@octopus/ui/components/card';
 import { Field } from '@octopus/ui/components/field';
@@ -40,6 +42,13 @@ const TRANSITIONS: Record<string, { to: 'in_production' | 'closing' | 'closed'; 
   stocked: [{ to: 'closing', label: 'Start closing', variant: 'secondary' }],
   closing: [{ to: 'closed', label: 'Close', variant: 'danger' }],
   closed: [],
+};
+
+/** Semantic look per target status (styling only): mark in production = success, start closing = warning, close = destructive. */
+const TRANSITION_LOOK: Record<'in_production' | 'closing' | 'closed', { intent: ActionIntent; appearance: ActionAppearance; icon: LucideIcon }> = {
+  in_production: { intent: 'success', appearance: 'solid', icon: CircleCheck },
+  closing: { intent: 'warning', appearance: 'outline', icon: Archive },
+  closed: { intent: 'destructive', appearance: 'outline', icon: CircleX },
 };
 
 export function PoolDetail({ data: d, canEdit }: { data: PoolDetailData; canEdit: boolean }) {
@@ -149,7 +158,7 @@ export function PoolDetail({ data: d, canEdit }: { data: PoolDetailData; canEdit
                   <Textarea name="note" rows={2} maxLength={2000} defaultValue={d.quoteNote ?? ''} />
                 </Field>
                 <div>
-                  <Button type="submit" loading={pending} disabled={total == null} disabledReason={total == null ? 'Enter the unit cost and quantity' : undefined} data-testid="pool-quote-submit">
+                  <Button type="submit" intent={st === 'quoted' ? 'success' : 'create'} appearance="solid" iconStart={st === 'quoted' ? Save : Send} loading={pending} disabled={total == null} disabledReason={total == null ? 'Enter the unit cost and quantity' : undefined} data-testid="pool-quote-submit">
                     {st === 'quoted' ? 'Update quote' : 'Send quote'}
                   </Button>
                 </div>
@@ -215,7 +224,7 @@ export function PoolDetail({ data: d, canEdit }: { data: PoolDetailData; canEdit
                         ))}
                       </Select>
                     </Field>
-                    <Button type="submit" size="sm" loading={pending} disabled={!variant || variant === d.variantId} disabledReason={!variant ? 'Choose a variant' : undefined}>
+                    <Button type="submit" size="sm" intent={d.variantId ? 'success' : 'create'} appearance="solid" iconStart={d.variantId ? Save : Plus} loading={pending} disabled={!variant || variant === d.variantId} disabledReason={!variant ? 'Choose a variant' : undefined}>
                       {d.variantId ? 'Change link' : 'Link product'}
                     </Button>
                   </form>
@@ -306,6 +315,9 @@ export function PoolDetail({ data: d, canEdit }: { data: PoolDetailData; canEdit
                     key={t.to}
                     size="sm"
                     variant={t.variant}
+                    intent={TRANSITION_LOOK[t.to].intent}
+                    appearance={TRANSITION_LOOK[t.to].appearance}
+                    iconStart={TRANSITION_LOOK[t.to].icon}
                     loading={pending}
                     data-testid={`pool-status-${t.to}`}
                     onClick={() => start(async () => say(setStatusMsg)(await setPoolStatusAction(d.id, t.to)))}

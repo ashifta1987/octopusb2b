@@ -127,7 +127,7 @@ export function LedgerScreen({ basePath = LEDGER_PATH, extraParams, query, resul
             data-testid="record-drawer"
             title={row.journalNumber}
             description="Ledger journal"
-            actions={<IconButton icon={ExternalLink} label="Open in a tab" tooltipSide="bottom" onClick={() => ctx.openTab(`${LEDGER_PATH}?open=j-${row.journalId}`, row.journalNumber)} />}
+            actions={<IconButton icon={ExternalLink} label="Open in a tab" intent="secondary" tooltipSide="bottom" onClick={() => ctx.openTab(`${LEDGER_PATH}?open=j-${row.journalId}`, row.journalNumber)} />}
           >
             {!row.id.startsWith('j-') ? (
               <dl className="m-0 mb-3">

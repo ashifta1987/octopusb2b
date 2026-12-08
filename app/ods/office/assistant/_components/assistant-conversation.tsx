@@ -9,6 +9,8 @@
  */
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, Hand, RefreshCw, Save, Search, Send, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { Field } from '@octopus/ui/components/field';
@@ -97,8 +99,8 @@ export function AssistantConversation(p: AssistantConversationProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ods-line px-3 py-2">
           <p className="m-0 text-ods-small text-ods-slate">Status: <b className="text-ods-navy">{conversationStatusText(p.status)}</b></p>
           <div className="flex flex-wrap gap-2">
-            {a.takeOver ? <Button size="sm" variant="secondary" disabled={pending} onClick={() => setTakeOverOpen(true)} data-testid="assistant-take-over">Take over</Button> : null}
-            {a.resolve ? <Button size="sm" variant="secondary" disabled={pending} onClick={() => { setOutcome(''); setResolveOpen(true); }} data-testid="assistant-resolve">Resolve / hand back to Octo</Button> : null}
+            {a.takeOver ? <Button size="sm" variant="secondary" intent="edit" appearance="outline" iconStart={Hand} disabled={pending} onClick={() => setTakeOverOpen(true)} data-testid="assistant-take-over">Take over</Button> : null}
+            {a.resolve ? <Button size="sm" variant="secondary" intent="success" appearance="outline" iconStart={CircleCheck} disabled={pending} onClick={() => { setOutcome(''); setResolveOpen(true); }} data-testid="assistant-resolve">Resolve / hand back to Octo</Button> : null}
           </div>
         </div>
         <ol ref={listRef} className="m-0 grid max-h-[60vh] min-h-64 list-none content-start gap-2 overflow-y-auto px-3 py-3" aria-label="Messages" tabIndex={0}>
@@ -140,7 +142,7 @@ export function AssistantConversation(p: AssistantConversationProps) {
               </Field>
               <div className="flex flex-wrap items-center gap-3">
                 <Checkbox label="Internal note" checked={internal} onCheckedChange={setInternal} />
-                <Button size="sm" variant={internal ? 'secondary' : 'primary'} loading={pending} disabled={!draft.trim()} onClick={send} data-testid="assistant-send">{internal ? 'Save note' : 'Send reply'}</Button>
+                <Button size="sm" variant={internal ? 'secondary' : 'primary'} intent={internal ? 'success' : 'create'} appearance="solid" iconStart={internal ? Save : Send} loading={pending} disabled={!draft.trim()} onClick={send} data-testid="assistant-send">{internal ? 'Save note' : 'Send reply'}</Button>
                 <span className="text-ods-small text-ods-slate">Ctrl/⌘ + Enter to send</span>
               </div>
             </div>
@@ -165,11 +167,11 @@ export function AssistantConversation(p: AssistantConversationProps) {
                       <span className="line-clamp-4 block whitespace-pre-line text-ods-small text-ods-text">{f.text}</span>
                     </button>
                     {(f.kind === 'quotes' || f.kind === 'wallet') && f.ref ? (
-                      <button type="button" className="min-h-6 px-2.5 pb-1.5 text-[11px] text-ods-slate underline" disabled={pending}
+                      <button type="button" className={`${actionClass('utility', 'ghost', 'sm')} mx-1 mb-1`} disabled={pending}
                         onClick={() => start(async () => {
                           const r = await p.refresh(f.kind as 'quotes' | 'wallet', f.ref!);
                           if (r.ok && r.fact) setFacts((prev) => prev.map((x) => (x.key === f.key ? { ...x, title: r.fact!.title, text: r.fact!.text } : x)));
-                        })}>Refresh</button>
+                        })}><RefreshCw className="act-i" aria-hidden="true" />Refresh</button>
                     ) : null}
                   </li>
                 ))}
@@ -188,19 +190,19 @@ export function AssistantConversation(p: AssistantConversationProps) {
               <Field label="Look up shipment" error={lookupErr ?? undefined}>
                 <Input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Tracking no. or ORD-…" />
               </Field>
-              <Button type="submit" size="sm" variant="secondary" disabled={pending || !lookup.trim()}>Find</Button>
+              <Button type="submit" size="sm" variant="secondary" intent="secondary" appearance="outline" iconStart={Search} disabled={pending || !lookup.trim()}>Find</Button>
             </form>
           </div>
         </Panel>
       </aside>
 
-      <Modal open={takeOverOpen} onClose={() => setTakeOverOpen(false)} title="Take over this conversation?" description="Octo stops answering until you hand it back." confirmLabel="Take over" loading={pending}
+      <Modal open={takeOverOpen} onClose={() => setTakeOverOpen(false)} title="Take over this conversation?" description="Octo stops answering until you hand it back." confirmLabel="Take over" confirmIntent="edit" loading={pending}
         onConfirm={() => run(() => p.takeOver(p.sessionId), () => setTakeOverOpen(false))} />
       <Modal open={resolveOpen} onClose={() => setResolveOpen(false)} size="md" title="Resolve this handoff"
         footer={(
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => setResolveOpen(false)} disabled={pending}>Cancel</Button>
-            <Button loading={pending} disabled={!outcome.trim()} onClick={() => run(() => p.resolve(p.sessionId, outcome, closeSession === 'close'), () => setResolveOpen(false))}>
+            <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={() => setResolveOpen(false)} disabled={pending}>Cancel</Button>
+            <Button intent="success" appearance="solid" iconStart={CircleCheck} loading={pending} disabled={!outcome.trim()} onClick={() => run(() => p.resolve(p.sessionId, outcome, closeSession === 'close'), () => setResolveOpen(false))}>
               {closeSession === 'close' ? 'Resolve & close' : 'Resolve & hand back'}
             </Button>
           </div>

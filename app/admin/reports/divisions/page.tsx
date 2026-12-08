@@ -1,3 +1,5 @@
+import { Eye } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireStaff } from '@/lib/auth';
@@ -77,8 +79,8 @@ async function DivisionReport({ searchParams }: { searchParams: Promise<{ months
               <option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="all">All time</option>
             </select>
             {isStaging() && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="test" value="1" defaultChecked={includeTest} className="w-5 h-5" /> Include test data (staging)</label>}
-            <button className="btn btn-ghost" type="submit">Apply</button>
-            <Link className="btn btn-ghost" href="/admin/reports">Platform overview</Link>
+            <button className={actionClass('secondary', 'outline')} type="submit">Apply</button>
+            <Link className={actionClass('secondary', 'outline')} href="/admin/reports"><Eye className="act-i" aria-hidden="true" />Platform overview</Link>
           </form>
         } />
       {!scope.all && <div className="mb-4"><Notice>Showing {scope.division.name} only (header switcher). Choose &quot;All divisions&quot; for the company total and advertising.</Notice></div>}

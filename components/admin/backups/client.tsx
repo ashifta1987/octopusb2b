@@ -2,6 +2,8 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { CircleCheck, CirclePause, CirclePlus, ArrowLeft, Download, FileCog, FileOutput, Play, RefreshCw, Save, Send, ShieldCheck, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { cn } from '@/lib/cn';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import { errorCode, errorText, EXPORT_GROUPS, PARTIAL_MODULES } from './shared';
@@ -52,7 +54,7 @@ export function BackupNowButton({ allowed }: { allowed: boolean }) {
   return (
     <span className="inline-flex flex-col items-end">
       <button
-        type="button" className="btn btn-primary" disabled={!allowed || pending}
+        type="button" className={actionClass('utility', 'solid')} disabled={!allowed || pending}
         title={allowed ? undefined : 'You need the "back up" permission'}
         onClick={() => {
           const note = window.prompt('Back up now — optional note (e.g. "Before publishing new Terms")', '');
@@ -68,7 +70,7 @@ export function BackupNowButton({ allowed }: { allowed: boolean }) {
           });
         }}
       >
-        {pending ? 'Starting…' : 'Back up now'}
+        <Play className="act-i" aria-hidden="true" />{pending ? 'Starting…' : 'Back up now'}
       </button>
       {err && <span role="alert" className="text-xs text-bad mt-1 max-w-[260px] text-right">{err}</span>}
     </span>
@@ -168,7 +170,7 @@ export function DownloadBackupButton({ id, disabled }: { id: string; disabled?: 
   return (
     <span className="inline-flex flex-col items-start">
       <button
-        type="button" className="btn btn-ghost btn-sm" disabled={disabled || pending}
+        type="button" className={actionClass('utility', 'soft', 'sm')} disabled={disabled || pending}
         onClick={() => start(async () => {
           setErr(null);
           const r = await callApi(`/api/backups/${id}/download`, 'GET');
@@ -177,7 +179,7 @@ export function DownloadBackupButton({ id, disabled }: { id: string; disabled?: 
           setErr(errorText(r.error));
         })}
       >
-        {pending ? '…' : 'Download'}
+        <Download className="act-i" aria-hidden="true" />{pending ? '…' : 'Download'}
       </button>
       {err && <span role="alert" className="text-xs text-bad mt-1 max-w-[200px] whitespace-normal">{err}</span>}
     </span>
@@ -275,8 +277,8 @@ export function RestoreForm({ backupId, backupCode, initialType, canRequest }: {
         <input id="rs-reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Rebuild staging for the November release test" maxLength={500} />
       </fieldset>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-dark" disabled={!canRequest || pending} onClick={submit}>{pending ? 'Starting…' : 'Create request & verify'}</button>
-        <a href="/admin/backups#backups" className="btn btn-ghost">Choose another backup</a>
+        <button type="button" className={actionClass('create', 'solid')} disabled={!canRequest || pending} onClick={submit}><CirclePlus className="act-i" aria-hidden="true" />{pending ? 'Starting…' : 'Create request & verify'}</button>
+        <a href="/admin/backups#backups" className={actionClass('secondary', 'outline')}><ArrowLeft className="act-i" aria-hidden="true" />Choose another backup</a>
       </div>
       {!canRequest && <p className="text-sm text-muted mt-2">You need the “request restore” permission.</p>}
       <Msg error={err} />
@@ -302,26 +304,26 @@ export function RestoreActions({ id, status, canApprove, isRequester, canCancel,
     <div>
       <div className="flex flex-wrap justify-end gap-3">
         {open && canCancel && (
-          <button type="button" className="btn btn-danger" disabled={pending} onClick={() => {
+          <button type="button" className={actionClass('destructive', 'outline')} disabled={pending} onClick={() => {
             const reason = window.prompt('Cancel this restore request? Optional reason:', '');
             if (reason == null) return;
             setErr(null); setOk(null);
             start(async () => { const r = await cancelRestore(id, reason); if (r.ok) { setOk(r.message ?? 'Cancelled'); router.refresh(); } else setErr(r.error); });
-          }}>Cancel request</button>
+          }}><X className="act-i" aria-hidden="true" />Cancel request</button>
         )}
         {status === 'pending_approval' && canRemind && (
-          <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => start(async () => {
+          <button type="button" className={actionClass('create', 'outline')} disabled={pending} onClick={() => start(async () => {
             setErr(null); setOk(null);
             const r = await sendApproverReminder(id);
             if (r.ok) setOk(r.message ?? 'Reminder sent'); else setErr(r.error);
-          })}>Send reminder to approver</button>
+          })}><Send className="act-i" aria-hidden="true" />Send reminder to approver</button>
         )}
         {status === 'approved' && (canApprove || isRequester) && (
-          <button type="button" className="btn btn-primary" disabled={pending} onClick={() => { if (window.confirm('Start the approved restore now?')) run(); }}>Run now</button>
+          <button type="button" className={actionClass('utility', 'solid')} disabled={pending} onClick={() => { if (window.confirm('Start the approved restore now?')) run(); }}><Play className="act-i" aria-hidden="true" />Run now</button>
         )}
         {open && status !== 'approved' && (
           <button
-            type="button" className="btn btn-primary" disabled={!approvable || pending}
+            type="button" className={actionClass('success', 'solid')} disabled={!approvable || pending}
             title={isRequester ? 'The requester cannot approve (maker–checker)' : approveBlockedReason ?? (status !== 'pending_approval' ? 'Available after verification passes' : undefined)}
             onClick={() => {
               if (!window.confirm('Approve and run this restore? You will be asked for 2FA if your session is not verified.')) return;
@@ -335,7 +337,7 @@ export function RestoreActions({ id, status, canApprove, isRequester, canCancel,
                 run();
               });
             }}
-          >{pending ? 'Working…' : 'Approve & run'}</button>
+          ><CircleCheck className="act-i" aria-hidden="true" />{pending ? 'Working…' : 'Approve & run'}</button>
         )}
       </div>
       <div className="text-right"><Msg error={err} ok={okMsg} /></div>
@@ -398,7 +400,7 @@ export function ExportForm({ defaultFrom, defaultTo, allowed }: { defaultFrom: s
           <input type="checkbox" className="w-[18px] h-[18px] accent-coral" checked={email} onChange={(e) => setEmail(e.target.checked)} />
           Email me the download link
         </label>
-        <button type="submit" className="btn btn-dark mt-4">{pending ? 'Creating…' : 'Create export'}</button>
+        <button type="submit" className={cn(actionClass('utility', 'solid'), 'mt-4')}><FileOutput className="act-i" aria-hidden="true" />{pending ? 'Creating…' : 'Create export'}</button>
       </fieldset>
       {!allowed && <p className="text-sm text-muted mt-2">You need the “export” permission.</p>}
       <Msg error={err} ok={okMsg} />
@@ -413,12 +415,12 @@ export function ExportDownload({ id, status }: { id: string; status: string }) {
   if (status === 'queued' || status === 'failed') {
     return (
       <span className="inline-flex flex-col items-end">
-        <button type="button" className="text-coral-text font-semibold text-sm" disabled={pending} onClick={() => start(async () => {
+        <button type="button" className={actionClass('utility', 'soft', 'sm')} disabled={pending} onClick={() => start(async () => {
           setErr(null);
           const r = await callApi(`/api/exports/${id}/run`);
           if (!r.ok) setErr(errorText(r.error));
           router.refresh();
-        })}>{pending ? 'Building…' : status === 'failed' ? 'Retry' : 'Build now'}</button>
+        })}>{status === 'failed' ? <RefreshCw className="act-i" aria-hidden="true" /> : <FileCog className="act-i" aria-hidden="true" />}{pending ? 'Building…' : status === 'failed' ? 'Retry' : 'Build now'}</button>
         {err && <span role="alert" className="text-xs text-bad max-w-[200px] text-right">{err}</span>}
       </span>
     );
@@ -426,13 +428,13 @@ export function ExportDownload({ id, status }: { id: string; status: string }) {
   if (status !== 'ready') return <span className="text-sm text-muted">{status === 'running' ? 'Building…' : 'Expired'}</span>;
   return (
     <span className="inline-flex flex-col items-end">
-      <button type="button" className="text-coral-text font-semibold text-sm" disabled={pending} onClick={() => start(async () => {
+      <button type="button" className={actionClass('utility', 'soft', 'sm')} disabled={pending} onClick={() => start(async () => {
         setErr(null);
         const r = await callApi(`/api/exports/${id}/download`, 'GET');
         const urls = Array.isArray(r.urls) ? (r.urls as string[]) : typeof r.url === 'string' ? [r.url] : [];
         if (r.ok && urls.length) urls.forEach((u) => window.open(u, '_blank', 'noopener'));
         else setErr(errorText(r.error ?? 'NOT_AVAILABLE'));
-      })}>{pending ? '…' : 'Download'}</button>
+      })}><Download className="act-i" aria-hidden="true" />{pending ? '…' : 'Download'}</button>
       {err && <span role="alert" className="text-xs text-bad max-w-[200px] text-right">{err}</span>}
     </span>
   );
@@ -446,11 +448,11 @@ export function OffsiteTestButton({ allowed }: { allowed: boolean }) {
   const router = useRouter();
   return (
     <span className="inline-flex flex-col items-start">
-      <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" disabled={!allowed || pending} onClick={() => start(async () => {
+      <button type="button" className={cn(actionClass('verify', 'soft', 'sm'), 'min-h-[44px]')} disabled={!allowed || pending} onClick={() => start(async () => {
         const r = await callApi('/api/backups/offsite/test');
         setMsg(r.ok ? { ok: true, text: 'Connected' } : { ok: false, text: errorText(r.error) });
         router.refresh();
-      })}>{pending ? 'Testing…' : 'Test'}</button>
+      })}><ShieldCheck className="act-i" aria-hidden="true" />{pending ? 'Testing…' : 'Test'}</button>
       {msg && <span role={msg.ok ? 'status' : 'alert'} className={cn('text-xs mt-1 max-w-[220px]', msg.ok ? 'text-ok' : 'text-bad')}>{msg.text}</span>}
     </span>
   );
@@ -483,9 +485,9 @@ export function MaintenanceControl({ enabled, message, retryAfter, allowed }: { 
         <input id="mm-retry" type="number" min={1} max={1440} className="input !w-32" value={retry} onChange={(e) => setRetry(e.target.value)} />
         <div className="mt-4 flex flex-wrap gap-3 items-center">
           {enabled
-            ? <button type="button" className="btn btn-primary" onClick={() => go(false)}>Turn maintenance OFF</button>
-            : <button type="button" className="btn btn-danger" onClick={() => go(true)}>Turn maintenance ON</button>}
-          {enabled && <button type="button" className="btn btn-ghost" onClick={() => go(true)}>Update notice</button>}
+            ? <button type="button" className={actionClass('success', 'solid')} onClick={() => go(false)}><CircleCheck className="act-i" aria-hidden="true" />Turn maintenance OFF</button>
+            : <button type="button" className={actionClass('warning', 'solid')} onClick={() => go(true)}><CirclePause className="act-i" aria-hidden="true" />Turn maintenance ON</button>}
+          {enabled && <button type="button" className={actionClass('success', 'outline')} onClick={() => go(true)}><Save className="act-i" aria-hidden="true" />Update notice</button>}
         </div>
       </fieldset>
       {!allowed && <p className="text-sm text-muted mt-2">Only an Admin can change maintenance mode.</p>}

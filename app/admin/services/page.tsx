@@ -1,3 +1,5 @@
+import { CircleCheck, CirclePause, CirclePlus, Plus, Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
@@ -69,7 +71,7 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
       <PageHeader
         title="Services & charges"
         subtitle="Every paid or free service in one place. Change a price here and it updates on the product page, Request Center and checkout. Prices are kept per currency (USD and CNY); a missing CNY price is converted from USD at the approved rate and marked “converted”. Changes apply to new requests only."
-        actions={editable && <Link href="/admin/services?new=1" className="btn btn-primary">+ Add new service</Link>}
+        actions={editable && <Link href="/admin/services?new=1" className={actionClass('create', 'solid')}><Plus className="act-i" aria-hidden="true" />Add new service</Link>}
       />
       {!editable && (
         <div className="mb-6">
@@ -116,7 +118,7 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
 
         {isNew ? (
           <Card title="New service">
-            <ActionForm action={createService} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Create service">
+            <ActionForm action={createService} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Create service" submitIntent="create" submitIcon={CirclePlus}>
               <Field label="Code" htmlFor="ns-code" hint="Lowercase, e.g. factory_audit. Used by RPCs; cannot be changed."><input id="ns-code" name="code" className="input mono" required pattern="[a-z0-9_]{2,32}" /></Field>
               <Field label="Service name" htmlFor="ns-name"><input id="ns-name" name="name" className="input" required /></Field>
               <Field label="Unit / pricing model" htmlFor="ns-unit"><input id="ns-unit" name="unit" className="input" placeholder="per request" required /></Field>
@@ -132,7 +134,7 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
                 <div className="mono text-xs text-muted uppercase tracking-wider">Editing · {selected.code}</div>
                 <h2 className="text-2xl font-semibold mt-1">{selected.name}</h2>
               </div>
-              <ActionForm key={selected.code} action={updateService} className="px-6 pb-6 pt-4 grid gap-4 sm:grid-cols-2" submitLabel="Save service" hideSubmit={!editable}>
+              <ActionForm key={selected.code} action={updateService} className="px-6 pb-6 pt-4 grid gap-4 sm:grid-cols-2" submitLabel="Save service" submitIntent="success" submitIcon={Save} hideSubmit={!editable}>
                 <input type="hidden" name="code" value={selected.code} />
                 <Field label="Service name" htmlFor="s-name"><input id="s-name" name="name" className="input" defaultValue={selected.name} required disabled={!editable} /></Field>
                 <Field label="Unit / pricing model" htmlFor="s-unit"><input id="s-unit" name="unit" className="input" defaultValue={selected.unit} required disabled={!editable} /></Field>
@@ -145,7 +147,7 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
               </ActionForm>
               {editable && (
                 <div className="px-6 pb-5 -mt-2">
-                  <RunButton action={setServiceActive.bind(null, selected.code, !selected.active)} confirm={`${selected.active ? 'Deactivate' : 'Activate'} ${selected.name}?`} className={selected.active ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}>
+                  <RunButton action={setServiceActive.bind(null, selected.code, !selected.active)} confirm={`${selected.active ? 'Deactivate' : 'Activate'} ${selected.name}?`} intent={selected.active ? 'warning' : 'success'} icon={selected.active ? CirclePause : CircleCheck}>
                     {selected.active ? 'Deactivate service' : 'Activate service'}
                   </RunButton>
                 </div>
@@ -166,7 +168,7 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
                 })}
               </div>
               {canEditPrice(selected.code) && (
-                <ActionForm key={'p' + selected.code} action={addPrice} className="px-6 pb-4 grid gap-4 sm:grid-cols-[120px_1fr_1fr_auto] items-end" submitLabel="Set price" confirm="Change this price? It applies to new requests from the effective date." resetOnSuccess inline>
+                <ActionForm key={'p' + selected.code} action={addPrice} className="px-6 pb-4 grid gap-4 sm:grid-cols-[120px_1fr_1fr_auto] items-end" submitLabel="Set price" submitIntent="success" submitIcon={Save} confirm="Change this price? It applies to new requests from the effective date." resetOnSuccess inline>
                   <input type="hidden" name="code" value={selected.code} />
                   <Field label="Currency" htmlFor="pr-cur">
                     <select id="pr-cur" name="currency" className="input" defaultValue={ctx.currency}>
@@ -203,6 +205,8 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
           action={saveDropshipMarginSettings}
           className="px-6 py-4 grid gap-4 sm:grid-cols-3 items-start"
           submitLabel="Save Dropshipping settings"
+          submitIntent="success"
+          submitIcon={Save}
         >
           <Field label="Default minimum margin (%)" htmlFor="ds-min-margin" hint="e.g. 15 for 15%">
             <input
@@ -253,6 +257,8 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ c
           <ActionForm
             action={setDropshipV2Ui}
             submitLabel="Save UI switch"
+            submitIntent="success"
+            submitIcon={Save}
             hideSubmit={!editable}
             inline
           >

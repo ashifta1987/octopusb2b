@@ -1,5 +1,6 @@
 // ODS T9 · Warehouse OS Bins route in the ODS Back Office frame (Part B comfortable floor).
 import { Suspense } from 'react';
+import { ArrowLeft, Printer } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Skeleton } from '@octopus/ui/components/states';
 import { createClient } from '@/lib/supabase/server';
@@ -40,8 +41,8 @@ async function Content() {
         subtitle={`${access.current ? access.current.name : 'All warehouses'} · every bin is rack-row-bin (A-01-03) and has its own location label.`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button href="/office/warehouse/labels?kind=bin" variant="secondary" size="sm">Bin labels</Button>
-            <Button href="/office/warehouse/putaway" variant="secondary" size="sm">Putaway</Button>
+            <Button href="/office/warehouse/labels?kind=bin" variant="secondary" size="sm" intent="utility" appearance="outline" iconStart={Printer}>Bin labels</Button>
+            <Button href="/office/warehouse/putaway" variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={ArrowLeft}>Putaway</Button>
           </div>
         }
       />

@@ -2,6 +2,7 @@
 // ODS T9 · Dropship order problems, returns & re-weigh disputes (StaffQueue.html).
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, CirclePlus, CircleX, CreditCard, Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -114,6 +115,9 @@ function CaseDetail({
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
+                intent="success"
+                appearance="solid"
+                iconStart={CircleCheck}
                 loading={pending}
                 disabled={pending || !c.approval.can_approve}
                 disabledReason={!c.approval.can_approve ? 'Only a different person with Finance approval rights can approve.' : undefined}
@@ -122,7 +126,7 @@ function CaseDetail({
               >
                 {`Approve ${usd(c.approval.amount_cents)}`}
               </Button>
-              <Button variant="danger" size="sm" disabled={pending || !c.approval.can_approve} onClick={() => act(approveRefundAction(c.id, false, note))} data-testid="reject-refund">
+              <Button variant="danger" intent="destructive" appearance="outline" iconStart={CircleX} size="sm" disabled={pending || !c.approval.can_approve} onClick={() => act(approveRefundAction(c.id, false, note))} data-testid="reject-refund">
                 Reject
               </Button>
             </div>
@@ -136,7 +140,7 @@ function CaseDetail({
                 <Field label="Carrier claim no." className="min-w-[220px]">
                   <Input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={64} />
                 </Field>
-                <Button variant="secondary" size="sm" disabled={pending || !ref.trim() || !board.can_edit} disabledReason={editDisabled} onClick={() => act(carrierClaimAction(c.id, ref))} data-testid="carrier-claim">
+                <Button variant="secondary" intent="success" appearance="outline" iconStart={CircleCheck} size="sm" disabled={pending || !ref.trim() || !board.can_edit} disabledReason={editDisabled} onClick={() => act(carrierClaimAction(c.id, ref))} data-testid="carrier-claim">
                   Claim opened with the carrier
                 </Button>
               </div>
@@ -146,7 +150,7 @@ function CaseDetail({
                 <Field label="Return tracking / carrier reference" className="min-w-[240px]">
                   <Input value={carrierRef} onChange={(e) => setCarrierRef(e.target.value)} maxLength={64} />
                 </Field>
-                <Button variant="secondary" size="sm" disabled={pending} onClick={() => act(receiveReturnAction(c.id, carrierRef))} data-testid="receive-return">
+                <Button variant="secondary" intent="success" appearance="outline" iconStart={CircleCheck} size="sm" disabled={pending} onClick={() => act(receiveReturnAction(c.id, carrierRef))} data-testid="receive-return">
                   Parcel arrived: register at the warehouse
                 </Button>
                 <span className="text-ods-small text-ods-slate">Warehouse staff with the returns role.</span>
@@ -157,7 +161,7 @@ function CaseDetail({
             </Field>
             {c.kind !== 'return' ? (
               <div>
-                <Button size="sm" loading={pending} disabled={pending || !board.can_edit} disabledReason={editDisabled} onClick={() => act(reshipAction(c.id, msg))} data-testid="reship-now">
+                <Button size="sm" intent="create" appearance="solid" iconStart={Truck} loading={pending} disabled={pending || !board.can_edit} disabledReason={editDisabled} onClick={() => act(reshipAction(c.id, msg))} data-testid="reship-now">
                   Reship now
                 </Button>
               </div>
@@ -173,11 +177,11 @@ function CaseDetail({
                   <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
                 </Field>
                 {c.kind === 'return' ? (
-                  <Button variant="secondary" size="sm" disabled={pending || cents === null || !board.can_edit} disabledReason={editDisabled} onClick={() => act(settleReturnAction(c.id, cents ?? 0, msg))} data-testid="settle-return">
+                  <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CreditCard} size="sm" disabled={pending || cents === null || !board.can_edit} disabledReason={editDisabled} onClick={() => act(settleReturnAction(c.id, cents ?? 0, msg))} data-testid="settle-return">
                     {cents ? `Settle and refund ${usd(cents)}` : 'Settle without refund'}
                   </Button>
                 ) : (
-                  <Button variant="secondary" size="sm" disabled={pending || !cents || !board.can_edit} disabledReason={editDisabled} onClick={() => act(refundAction(c.id, cents ?? 0, msg))} data-testid="refund-wallet">
+                  <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CreditCard} size="sm" disabled={pending || !cents || !board.can_edit} disabledReason={editDisabled} onClick={() => act(refundAction(c.id, cents ?? 0, msg))} data-testid="refund-wallet">
                     {`Refund ${usd(cents ?? 0)} to wallet`}
                   </Button>
                 )}
@@ -187,6 +191,9 @@ function CaseDetail({
             <div>
               <Button
                 variant="danger"
+                intent="destructive"
+                appearance="outline"
+                iconStart={CircleX}
                 size="sm"
                 disabled={pending || msg.trim().length < 5 || !board.can_edit}
                 disabledReason={msg.trim().length < 5 ? 'Write the reason for the merchant first.' : editDisabled}
@@ -359,6 +366,9 @@ export function ProblemsScreen({
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button
                         size="sm"
+                        intent="create"
+                        appearance="soft"
+                        iconStart={CirclePlus}
                         disabled={pending || r.tolerance_unknown || !board.can_edit}
                         disabledReason={r.tolerance_unknown ? 'Tolerance not set (owner input).' : undefined}
                         onClick={() => act(reweighDecideAction(r.store_order_id, 'charge'))}
@@ -366,7 +376,7 @@ export function ProblemsScreen({
                       >
                         Create adjustment
                       </Button>
-                      <Button variant="secondary" size="sm" disabled={pending || !board.can_edit} onClick={() => act(reweighDecideAction(r.store_order_id, 'absorb'))} data-testid={`reweigh-absorb-${r.order_number}`}>
+                      <Button variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} size="sm" disabled={pending || !board.can_edit} onClick={() => act(reweighDecideAction(r.store_order_id, 'absorb'))} data-testid={`reweigh-absorb-${r.order_number}`}>
                         Absorb
                       </Button>
                     </div>
@@ -389,10 +399,10 @@ export function ProblemsScreen({
                       <Textarea value={answers[r.id] ?? ''} onChange={(e) => setAnswers((a) => ({ ...a, [r.id]: e.target.value }))} rows={2} maxLength={600} />
                     </Field>
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" disabled={pending || (answers[r.id] ?? '').trim().length < 5 || !board.can_edit} onClick={() => act(reweighDisputeDecideAction(r.id, true, answers[r.id] ?? ''))}>
+                      <Button size="sm" intent="destructive" appearance="soft" iconStart={CreditCard} disabled={pending || (answers[r.id] ?? '').trim().length < 5 || !board.can_edit} onClick={() => act(reweighDisputeDecideAction(r.id, true, answers[r.id] ?? ''))}>
                         {`Refund ${usd(r.amount_cents)}`}
                       </Button>
-                      <Button variant="danger" size="sm" disabled={pending || (answers[r.id] ?? '').trim().length < 5 || !board.can_edit} onClick={() => act(reweighDisputeDecideAction(r.id, false, answers[r.id] ?? ''))}>
+                      <Button variant="danger" intent="destructive" appearance="soft" iconStart={CircleX} size="sm" disabled={pending || (answers[r.id] ?? '').trim().length < 5 || !board.can_edit} onClick={() => act(reweighDisputeDecideAction(r.id, false, answers[r.id] ?? ''))}>
                         Reject with reason
                       </Button>
                     </div>

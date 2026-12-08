@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Eye, Play, RefreshCw } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -95,8 +96,8 @@ export function ReceivablesView({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" onClick={() => run('overdue')} loading={pending} data-testid="run-overdue-reminders-btn">Run Pay-later reminders &amp; overdue check</Button>
-        <Button variant="secondary" onClick={() => run('reconcile')} loading={pending} data-testid="run-reconciliation-btn">Run provider reconciliation</Button>
+        <Button variant="primary" intent="utility" appearance="solid" iconStart={Play} onClick={() => run('overdue')} loading={pending} data-testid="run-overdue-reminders-btn">Run Pay-later reminders &amp; overdue check</Button>
+        <Button variant="secondary" intent="utility" appearance="outline" iconStart={RefreshCw} onClick={() => run('reconcile')} loading={pending} data-testid="run-reconciliation-btn">Run provider reconciliation</Button>
         <span className="text-ods-small text-ods-slate">Reminders go out at −3, 0, +3, +7 and +14 days.</span>
       </div>
 
@@ -155,7 +156,7 @@ export function ReceivablesView({
         description={drill ? `${drill.invoices.length} open invoice${drill.invoices.length === 1 ? '' : 's'} · oldest ${drill.oldestDays > 0 ? `${drill.oldestDays} days overdue` : 'not yet due'}` : null}
         width={460}
         data-testid="receivables-drawer"
-        actions={drill?.orgId && canSeeCustomers ? <Button href={`/admin/customers/${drill.orgId}`} variant="secondary" size="sm">Customer record</Button> : undefined}
+        actions={drill?.orgId && canSeeCustomers ? <Button href={`/admin/customers/${drill.orgId}`} variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={Eye}>Customer record</Button> : undefined}
       >
         {drill ? (
           <div className="flex flex-col gap-4">

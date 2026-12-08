@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { CircleCheck, CircleMinus, CloudUpload, FileCog, FilePenLine, Plus, Upload, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsIcon } from '@/components/dropship-ui';
 import {
   saveDropshipProduct,
@@ -662,19 +664,20 @@ export function DropshipProductForm({
               type="button"
               disabled={pending}
               onClick={() => submitWithStatus('draft')}
-              className="ds-btn ds-btn-secondary"
+              className={actionClass('secondary', 'outline')}
               data-testid="save-draft-btn"
             >
-              <DsIcon name="check" size={16} />
+              <FilePenLine className="act-i" aria-hidden="true" />
               {pending ? 'Saving…' : 'Save draft'}
             </button>
             <button
               type="button"
               disabled={pending || !liveChecklist.ready}
               onClick={() => submitWithStatus('active')}
-              className="ds-btn ds-btn-primary"
+              className={actionClass('publish', 'solid')}
               data-testid="publish-btn"
             >
+              <CloudUpload className="act-i" aria-hidden="true" />
               {pending ? 'Publishing…' : 'Publish'}
             </button>
           </div>
@@ -870,10 +873,12 @@ export function DropshipProductForm({
                   ))}
                 </ul>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="ds-btn ds-btn-primary" onClick={applyProposal} disabled={pending} data-testid="sourcing-diff-apply">
+                  <button type="button" className={actionClass('success', 'solid')} onClick={applyProposal} disabled={pending} data-testid="sourcing-diff-apply">
+                    <CircleCheck className="act-i" aria-hidden="true" />
                     Replace ticked fields
                   </button>
-                  <button type="button" className="ds-btn ds-btn-secondary" onClick={() => setProposal(null)} data-testid="sourcing-diff-keep">
+                  <button type="button" className={actionClass('secondary', 'outline')} onClick={() => setProposal(null)} data-testid="sourcing-diff-keep">
+                    <X className="act-i" aria-hidden="true" />
                     Keep mine
                   </button>
                 </div>
@@ -1045,14 +1050,14 @@ export function DropshipProductForm({
               </div>
               <div className="flex flex-wrap gap-2">
               {canEdit && initial.id && linkedSpId && (
-                <button type="button" className="ds-btn ds-btn-secondary" onClick={addFromSourcing} disabled={pending} data-testid="add-images-from-sourcing">
-                  <DsIcon name="image" size={16} />
+                <button type="button" className={actionClass('create', 'outline')} onClick={addFromSourcing} disabled={pending} data-testid="add-images-from-sourcing">
+                  <Plus className="act-i" aria-hidden="true" />
                   Add images from Sourcing
                 </button>
               )}
               {canEdit && images.length < 10 && (
-                <label className="ds-btn ds-btn-secondary cursor-pointer">
-                  <DsIcon name="upload" size={16} />
+                <label className={`${actionClass('create', 'outline')} cursor-pointer`}>
+                  <Upload className="act-i" aria-hidden="true" />
                   {uploading ? 'Processing…' : 'Upload image'}
                   <input
                     type="file"
@@ -1121,8 +1126,9 @@ export function DropshipProductForm({
                                 setImages((prev) => prev.filter((_, i) => i !== idx));
                                 setFlaggedImages((prev) => prev.filter((u) => u !== url));
                               }}
-                              className="text-bad font-semibold hover:underline"
+                              className={actionClass('destructive', 'soft', 'sm')}
                             >
+                              <CircleMinus className="act-i" aria-hidden="true" />
                               Remove
                             </button>
                           </div>
@@ -1411,10 +1417,10 @@ export function DropshipProductForm({
                       },
                     ])
                   }
-                  className="ds-btn ds-btn-secondary !min-h-[38px]"
+                  className={actionClass('create', 'outline')}
                   data-testid="add-variant-btn"
                 >
-                  <DsIcon name="plus" size={16} />
+                  <Plus className="act-i" aria-hidden="true" />
                   Add variant
                 </button>
               )}
@@ -1550,8 +1556,9 @@ export function DropshipProductForm({
                                 onClick={() =>
                                   setVariants((prev) => prev.filter((_, i) => i !== idx))
                                 }
-                                className="text-bad text-[12.5px] font-semibold hover:underline"
+                                className={actionClass('destructive', 'soft', 'sm')}
                               >
+                                <CircleMinus className="act-i" aria-hidden="true" />
                                 Remove
                               </button>
                             </td>
@@ -1597,10 +1604,10 @@ export function DropshipProductForm({
                       },
                     ])
                   }
-                  className="ds-btn ds-btn-secondary !min-h-[38px]"
+                  className={actionClass('create', 'outline')}
                   data-testid="add-route-btn"
                 >
-                  <DsIcon name="plus" size={16} />
+                  <Plus className="act-i" aria-hidden="true" />
                   Add route
                 </button>
               )}
@@ -1867,8 +1874,9 @@ export function DropshipProductForm({
                                 <button
                                   type="button"
                                   onClick={() => prefillRouteFromRateCard(idx)}
-                                  className="text-coral-text text-[12px] font-semibold hover:underline"
+                                  className={actionClass('utility', 'soft', 'sm')}
                                 >
+                                  <FileCog className="act-i" aria-hidden="true" />
                                   Pre-fill
                                 </button>
                               )}
@@ -1877,8 +1885,9 @@ export function DropshipProductForm({
                                 onClick={() =>
                                   setRoutes((prev) => prev.filter((_, i) => i !== idx))
                                 }
-                                className="text-bad text-[12px] font-semibold hover:underline"
+                                className={actionClass('destructive', 'soft', 'sm')}
                               >
+                                <CircleMinus className="act-i" aria-hidden="true" />
                                 Remove
                               </button>
                             </td>
@@ -1919,10 +1928,10 @@ export function DropshipProductForm({
                       },
                     ])
                   }
-                  className="ds-btn ds-btn-secondary !min-h-[38px]"
+                  className={actionClass('create', 'outline')}
                   data-testid="add-price-tier-btn"
                 >
-                  <DsIcon name="plus" size={16} />
+                  <Plus className="act-i" aria-hidden="true" />
                   Add tier
                 </button>
               )}
@@ -1998,8 +2007,9 @@ export function DropshipProductForm({
                               onClick={() =>
                                 setPriceTiers((prev) => prev.filter((_, i) => i !== idx))
                               }
-                              className="text-bad text-[12.5px] font-semibold hover:underline"
+                              className={actionClass('destructive', 'soft', 'sm')}
                             >
+                              <CircleMinus className="act-i" aria-hidden="true" />
                               Remove
                             </button>
                           </td>

@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
+import { FileCog, Printer } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsBadge, DsButton, DsCard, DsCheckbox, DsChip, DsEmptyState, DsInput, DsSelect } from '@/components/dropship-ui';
 import { Barcode128 } from '@/components/warehouse/barcode';
 import { fmtWh, itemText } from '@/lib/warehouse-inbound';
@@ -207,15 +209,15 @@ function ParcelLabels({ labels, urls, filter, setFilter, whName }: {
               <DsBadge tone={SHIPMENT_STATUS[l.status][1]}>{SHIPMENT_STATUS[l.status][0]}</DsBadge>
               {l.printed > 0 && <DsBadge tone="neutral">Printed {l.printed}×</DsBadge>}
               {urls[l.label_path] ? (
-                <a href={urls[l.label_path]} target="_blank" rel="noreferrer" className="ds-btn ds-btn-secondary ml-auto" onClick={() => { void logParcelPrintAction(l.id); }}
+                <a href={urls[l.label_path]} target="_blank" rel="noreferrer" className={`${actionClass('utility', 'soft', 'sm')} ml-auto`} onClick={() => { void logParcelPrintAction(l.id); }}
                   data-testid={`wh-parcel-label-print-${l.tracking_no}`}>
-                  {l.printed > 0 ? 'Reprint' : 'Print'}<span className="sr-only"> label {l.tracking_no} (opens the PDF)</span>
+                  <Printer className="act-i" aria-hidden="true" />{l.printed > 0 ? 'Reprint' : 'Print'}<span className="sr-only"> label {l.tracking_no} (opens the PDF)</span>
                 </a>
               ) : <span className="ml-auto text-[12.5px] text-muted">PDF not available</span>}
               {/* CONN S4: the customs invoice for a cross-border parcel (the server says when none is needed) */}
               {l.status !== 'voided' && (
-                <a href={`/api/labels/commercial-invoice/${l.id}`} target="_blank" rel="noreferrer" className="ds-btn ds-btn-secondary" data-testid={`wh-parcel-ci-${l.tracking_no}`}>
-                  Commercial invoice<span className="sr-only"> for {l.tracking_no} (opens the PDF)</span>
+                <a href={`/api/labels/commercial-invoice/${l.id}`} target="_blank" rel="noreferrer" className={actionClass('utility', 'soft', 'sm')} data-testid={`wh-parcel-ci-${l.tracking_no}`}>
+                  <FileCog className="act-i" aria-hidden="true" />Commercial invoice<span className="sr-only"> for {l.tracking_no} (opens the PDF)</span>
                 </a>
               )}
             </li>

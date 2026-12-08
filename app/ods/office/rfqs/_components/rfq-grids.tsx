@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { FilePlus2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -116,11 +116,11 @@ export function QuotesPanel({ quotes, drawer, initialOpen }: { quotes: QuoteRowV
       <div className="flex flex-wrap items-center gap-2">
         <p className="m-0 flex-1 text-ods-small text-ods-slate">Buyers see only “Verified factory · China (region)”. Quote validity comes from the quote_validity_days setting.</p>
         {drawer.gate.ok ? (
-          <Button variant="primary" size="sm" iconStart={FilePlus2} onClick={() => setOpen(true)}>
+          <Button variant="primary" size="sm" intent="create" appearance="solid" iconStart={Plus} onClick={() => setOpen(true)}>
             Add a quote
           </Button>
         ) : (
-          <Button variant="secondary" size="sm" iconStart={FilePlus2} disabled disabledReason={drawer.gate.reason}>
+          <Button variant="secondary" size="sm" intent="create" appearance="outline" iconStart={Plus} disabled disabledReason={drawer.gate.reason}>
             Add a quote
           </Button>
         )}

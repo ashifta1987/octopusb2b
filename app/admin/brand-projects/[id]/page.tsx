@@ -8,6 +8,8 @@ import { Loading } from '@/components/admin/ui';
 import { fmtDate, COUNTRY_NAMES } from '@/lib/format';
 import { BRAND_METHOD, BRAND_PACK, BRAND_STATUS_LABEL, BRAND_TONE, brandDestination, brandMoves, type BrandRow } from '@/lib/brand-projects';
 import { BrandStatusControls } from '../status-controls';
+import { actionClass } from '@octopus/ui/actions';
+import { Eye } from 'lucide-react';
 
 export const metadata = { title: 'Brand project' };
 
@@ -60,7 +62,7 @@ async function BrandProject({ params }: { params: Promise<{ id: string }> }) {
                   {r.logo_paths.map((path) => {
                     const name = path.split('/').pop()!.replace(/^[0-9a-f-]{36}-/, '');
                     const url = signed.get(path);
-                    return <li key={path}>{url ? <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm" data-testid="logo-link">{name}</a> : <span className="text-sm text-muted">{name} (file missing)</span>}</li>;
+                    return <li key={path}>{url ? <a href={url} target="_blank" rel="noopener noreferrer" className={actionClass('secondary', 'soft', 'sm')} data-testid="logo-link"><Eye className="act-i" aria-hidden="true" />{name}</a> : <span className="text-sm text-muted">{name} (file missing)</span>}</li>;
                   })}
                 </ul>
               )}

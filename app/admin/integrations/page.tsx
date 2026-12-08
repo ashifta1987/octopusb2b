@@ -7,6 +7,7 @@ import { fmtDate, humanize } from '@/lib/format';
 import { Field } from '@/components/admin/ui';
 import { PostmanSyncButton } from '@/components/admin/postman';
 import { saveIntegrationMode, testConnection, retryOutbox, savePostmanConfig } from './actions';
+import { RefreshCw, Save, ShieldCheck } from 'lucide-react';
 
 export const metadata = { title: 'Integrations' };
 
@@ -96,7 +97,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               {i.kind === 'carrier' ? (
                 <a className="text-sm text-coral-text font-semibold" href="/office/shipping/carriers">Mode and credentials: Shipping › Carriers →</a>
               ) : edit ? (
-                <ActionForm action={saveIntegrationMode} className="flex items-end gap-2" submitLabel="Set" submitClass="btn btn-ghost btn-sm" inline confirm={`Change the mode of ${i.name}? Live mode uses real credentials and real money / shipments.`}>
+                <ActionForm action={saveIntegrationMode} className="flex items-end gap-2" submitLabel="Set" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save} inline confirm={`Change the mode of ${i.name}? Live mode uses real credentials and real money / shipments.`}>
                   <input type="hidden" name="code" value={i.code} />
                   <label className="sr-only" htmlFor={`mode-${i.code}`}>Mode</label>
                   <select id={`mode-${i.code}`} name="mode" defaultValue={i.mode} className="input min-h-9 py-1 w-auto text-sm">
@@ -104,7 +105,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
                   </select>
                 </ActionForm>
               ) : <span />}
-              {edit && <RunButton className="btn btn-ghost btn-sm" action={testConnection.bind(null, i.code)}>Test connection</RunButton>}
+              {edit && <RunButton intent="verify" icon={ShieldCheck} action={testConnection.bind(null, i.code)}>Test connection</RunButton>}
             </div>
           </section>
         ))}
@@ -126,7 +127,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             </span>
           </div>
 
-          <ActionForm action={savePostmanConfig} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" submitLabel="Save IDs" hideSubmit={!edit}>
+          <ActionForm action={savePostmanConfig} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" submitLabel="Save IDs" submitIntent="success" submitIcon={Save} hideSubmit={!edit}>
             <Field label="Workspace ID" htmlFor="pm-ws"><input id="pm-ws" name="workspace_id" className="input mono" defaultValue={pmCfg.workspace_id ?? ''} placeholder="not set" disabled={!edit} /></Field>
             <Field label="Collection ID · public v1" htmlFor="pm-pub"><input id="pm-pub" name="public_v1" className="input mono" defaultValue={pmCfg.collection_ids?.public_v1 ?? ''} placeholder="not set" disabled={!edit} /></Field>
             <Field label="Collection ID · supplier v1" htmlFor="pm-sup"><input id="pm-sup" name="supplier_v1" className="input mono" defaultValue={pmCfg.collection_ids?.supplier_v1 ?? ''} placeholder="not set" disabled={!edit} /></Field>
@@ -182,7 +183,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               <td className="td"><StatusBadge status={e.status} tone={e.status === 'dead' || e.status === 'failed' ? 'red' : e.status === 'done' ? 'green' : undefined} /></td>
               <td className="td mono">{e.attempts}</td>
               <td className="td text-sm text-bad max-w-[320px] truncate" title={e.last_error ?? ''}>{e.last_error ?? '—'}</td>
-              <td className="td text-right">{edit && (e.status === 'failed' || e.status === 'dead') && <RunButton className="btn btn-primary btn-sm" confirm={`Retry ${e.event_type}? Attempts reset to 0.`} action={retryOutbox.bind(null, e.id)}>Retry</RunButton>}</td>
+              <td className="td text-right">{edit && (e.status === 'failed' || e.status === 'dead') && <RunButton intent="utility" icon={RefreshCw} confirm={`Retry ${e.event_type}? Attempts reset to 0.`} action={retryOutbox.bind(null, e.id)}>Retry</RunButton>}</td>
             </tr>
           ))}
         </Table>

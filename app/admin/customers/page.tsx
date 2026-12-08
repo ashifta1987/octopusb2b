@@ -5,6 +5,7 @@ import { EmptyState, PageHeader, StatusBadge, Table } from '@/components/ui';
 import { CountryTag } from '@/components/admin/ui';
 import { loadAssistantSettings } from '@/components/admin/assistant/data';
 import { COUNTRY_NAMES, fmtDate, humanize } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
 
 export const metadata = { title: 'Customers' };
 
@@ -55,8 +56,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <label className="inline-flex items-center gap-2 text-sm font-semibold h-11">
           <input type="checkbox" name="vip" value="1" defaultChecked={vip === '1'} /> VIP only
         </label>
-        <button type="submit" className="btn btn-dark">Filter</button>
-        {(q || kyc !== 'all' || vip) && <Link href="/admin/customers" className="btn btn-ghost">Clear</Link>}
+        <button type="submit" className={actionClass('secondary', 'solid')}>Filter</button>
+        {(q || kyc !== 'all' || vip) && <Link href="/admin/customers" className={actionClass('secondary', 'ghost')}>Clear</Link>}
       </form>
 
       <div className="card overflow-hidden">

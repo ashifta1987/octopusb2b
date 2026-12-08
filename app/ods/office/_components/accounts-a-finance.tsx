@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Download, Lock } from 'lucide-react';
+import { CircleCheck, CircleX, CreditCard, Download, Lock, Pencil, Send } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Icon } from '@octopus/ui/icon';
@@ -82,12 +82,12 @@ export function FinanceOverview({
           <Select id="fin-month" name="month" defaultValue={data.month} className="w-40">
             {data.months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </Select>
-          <Button type="submit" variant="secondary">Show</Button>
+          <Button type="submit" variant="secondary" intent="secondary" appearance="outline">Show</Button>
           {perms.canExport ? (
             <>
-              <Button href="/admin/finance/export?type=revenue" variant="ghost" iconStart={Download}>Revenue CSV</Button>
-              <Button href={`/admin/finance/export?type=journals&month=${data.month}`} variant="ghost" iconStart={Download}>Journals CSV</Button>
-              <Button href={`/admin/finance/export?type=payments&month=${data.month}`} variant="ghost" iconStart={Download}>Payments CSV</Button>
+              <Button href="/admin/finance/export?type=revenue" variant="ghost" intent="utility" appearance="ghost" iconStart={Download}>Revenue CSV</Button>
+              <Button href={`/admin/finance/export?type=journals&month=${data.month}`} variant="ghost" intent="utility" appearance="ghost" iconStart={Download}>Journals CSV</Button>
+              <Button href={`/admin/finance/export?type=payments&month=${data.month}`} variant="ghost" intent="utility" appearance="ghost" iconStart={Download}>Payments CSV</Button>
             </>
           ) : null}
         </form>
@@ -139,7 +139,7 @@ export function FinanceOverview({
             <div className="flex justify-between gap-3 py-1.5"><dt>Supplier payouts</dt><dd className="m-0 font-semibold">Finance → Admin over limit</dd></div>
             <div className="flex justify-between gap-3 py-1.5"><dt>Wallet top-ups</dt><dd className="m-0 font-semibold">Wallet approve permission</dd></div>
           </dl>
-          {perms.isAdmin ? <Button href="/admin/wallet#settings" variant="link" size="sm">Edit limit</Button> : null}
+          {perms.isAdmin ? <Button href="/admin/wallet#settings" variant="link" size="sm" intent="edit" appearance="ghost" iconStart={Pencil}>Edit limit</Button> : null}
           <h3 className="m-0 mt-3 text-ods-body font-bold">Journal balance check · per currency</h3>
           {data.ledger.error ? <p className="m-0 mt-1 rounded-ods-control bg-ods-warning-tint px-3 py-2 text-ods-small">Ledger check unavailable.</p> : data.ledger.rows.length === 0 ? (
             <p className="m-0 mt-1 rounded-ods-control bg-ods-info-tint px-3 py-2 text-ods-small">No ledger entries yet.</p>
@@ -177,8 +177,8 @@ export function FinanceOverview({
                     <td className="px-3 py-2">
                       {perms.canApprove ? (
                         <span className="flex gap-2">
-                          <ConfirmRun action={() => actions.decide(a.id, true)} variant="primary" confirmTitle={`Approve ${a.label} of ${moneyText(a.amountMinor, a.currency)}?`} confirmText="Money will move." confirmLabel="Approve" testId="approve-btn">Approve</ConfirmRun>
-                          <ConfirmRun action={(r) => actions.decide(a.id, false, r)} confirmTitle={`Reject ${a.label}?`} reason="Reason for rejecting" confirmLabel="Reject" destructive testId="reject-btn">Reject</ConfirmRun>
+                          <ConfirmRun action={() => actions.decide(a.id, true)} variant="primary" intent="success" icon={CircleCheck} confirmTitle={`Approve ${a.label} of ${moneyText(a.amountMinor, a.currency)}?`} confirmText="Money will move." confirmLabel="Approve" testId="approve-btn">Approve</ConfirmRun>
+                          <ConfirmRun action={(r) => actions.decide(a.id, false, r)} intent="destructive" icon={CircleX} confirmTitle={`Reject ${a.label}?`} reason="Reason for rejecting" confirmLabel="Reject" destructive testId="reject-btn">Reject</ConfirmRun>
                         </span>
                       ) : null}
                     </td>
@@ -208,7 +208,7 @@ export function FinanceOverview({
         <div className="grid min-w-0 grid-cols-1 items-start gap-ods-gap ods-desktop:grid-cols-2">
           {perms.canCreate ? (
             <Panel title="New approval request" testId="finance-request-form">
-              <ActionFormOds action={actions.requestApproval} submitLabel="Send for approval" resetOnSuccess className="grid gap-3 ods-tablet:grid-cols-2">
+              <ActionFormOds action={actions.requestApproval} submitLabel="Send for approval" submitIntent="create" submitIcon={Send} resetOnSuccess className="grid gap-3 ods-tablet:grid-cols-2">
                 <F id="fa-kind" label="Type">
                   <select id="fa-kind" name="kind" className={inputCls} required defaultValue="refund">
                     <option value="refund">Refund (to wallet)</option><option value="credit_note">Credit note</option>
@@ -236,7 +236,7 @@ export function FinanceOverview({
           ) : null}
           {perms.canApprove ? (
             <Panel title="Record order payment" testId="finance-record-payment">
-              <ActionFormOds action={actions.recordPayment} submitLabel="Record payment" confirm="Record this payment? It posts to the ledger and may advance the order." resetOnSuccess className="grid gap-3 ods-tablet:grid-cols-2">
+              <ActionFormOds action={actions.recordPayment} submitLabel="Record payment" submitIntent="success" submitIcon={CreditCard} confirm="Record this payment? It posts to the ledger and may advance the order." resetOnSuccess className="grid gap-3 ods-tablet:grid-cols-2">
                 <F id="rp-order" label="Order" wide>
                   <select id="rp-order" name="order_id" className={inputCls} required defaultValue="">
                     <option value="" disabled>Select an order with a balance…</option>
@@ -315,7 +315,7 @@ export function FinanceOverview({
             </ul>
           )}
         </Panel>
-        <Panel title="Finance activity log" testId="finance-journals" actions={perms.canExport ? <Button href="/admin/finance/export?type=journals" variant="link" size="sm">Download (CSV)</Button> : undefined}>
+        <Panel title="Finance activity log" testId="finance-journals" actions={perms.canExport ? <Button href="/admin/finance/export?type=journals" variant="link" size="sm" intent="utility" appearance="ghost" iconStart={Download}>Download (CSV)</Button> : undefined}>
           {data.journals.length === 0 ? <EmptyState title="No journals yet" /> : (
             <ul className="m-0 flex list-none flex-col divide-y divide-ods-line p-0">
               {data.journals.map((j) => (

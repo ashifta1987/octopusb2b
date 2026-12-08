@@ -1,10 +1,11 @@
 'use client';
 // ODS T9 · Warehouse OS Dispatch and freight screen (Part B).
 import { useState } from 'react';
+import { ArrowLeft, Ban, FileCog, Printer, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
-import { buttonClass } from '@octopus/ui/styles';
+import { actionClass } from '@octopus/ui/actions';
 import { confirmLabelAction, createLabelAction, logLabelPrintAction, voidLabelAction } from '@/app/office/warehouse/w4-actions';
 import { fmtWh } from '@/lib/warehouse-inbound';
 import { DG_LABEL } from '@/lib/warehouse-orders';
@@ -58,18 +59,19 @@ function ParcelRow({ o, p, url, canLabel, canVoid, pending, run, collection }: {
               href={url}
               target="_blank"
               rel="noreferrer"
-              className={buttonClass('secondary', 'sm')}
+              className={actionClass('utility', 'soft', 'sm')}
               data-testid={`wh-label-print-${id}`}
               onClick={() => {
                 void logLabelPrintAction(l.id);
               }}
             >
+              <Printer className="act-i" aria-hidden="true" />
               {l.printed > 0 ? 'Reprint label' : 'Print label'}
               <span className="sr-only"> for {o.code} parcel {p.seq} (opens the PDF)</span>
             </a>
           ) : null}
           {canVoid && !voiding ? (
-            <Button variant="link" size="sm" onClick={() => setVoiding(true)}>
+            <Button variant="link" intent="destructive" appearance="soft" iconStart={Ban} size="sm" onClick={() => setVoiding(true)}>
               Void label<span className="sr-only"> {l.tracking_no}</span>
             </Button>
           ) : null}
@@ -82,6 +84,9 @@ function ParcelRow({ o, p, url, canLabel, canVoid, pending, run, collection }: {
               </div>
               <Button
                 variant="danger"
+                intent="destructive"
+                appearance="solid"
+                iconStart={Ban}
                 size="sm"
                 disabled={pending || !reason.trim()}
                 onClick={() =>
@@ -93,17 +98,17 @@ function ParcelRow({ o, p, url, canLabel, canVoid, pending, run, collection }: {
               >
                 Void
               </Button>
-              <Button variant="link" size="sm" onClick={() => setVoiding(false)}>Keep it</Button>
+              <Button variant="link" intent="secondary" appearance="outline" iconStart={ArrowLeft} size="sm" onClick={() => setVoiding(false)}>Keep it</Button>
             </span>
           ) : null}
           {l.rule_reason ? <span className="basis-full text-ods-small text-ods-slate">Why this service: {l.rule_reason}</span> : null}
         </>
       ) : collection ? (
-        <Button size="sm" disabled disabledReason={COLLECTION_NO_LABEL_REASON} data-testid={`wh-label-make-${id}`}>
+        <Button intent="utility" appearance="soft" iconStart={FileCog} size="sm" disabled disabledReason={COLLECTION_NO_LABEL_REASON} data-testid={`wh-label-make-${id}`}>
           Make label<span className="sr-only"> for {o.code} parcel {p.seq}</span>
         </Button>
       ) : canLabel ? (
-        <Button size="sm" disabled={pending} data-testid={`wh-label-make-${id}`} onClick={() => run(() => createLabelAction(p.id))}>
+        <Button intent="utility" appearance="soft" iconStart={FileCog} size="sm" disabled={pending} data-testid={`wh-label-make-${id}`} onClick={() => run(() => createLabelAction(p.id))}>
           Make label<span className="sr-only"> for {o.code} parcel {p.seq}</span>
         </Button>
       ) : (
@@ -227,7 +232,7 @@ function LabelCheck({ board }: { board: DispatchBoard }) {
               <Input value={scan} autoComplete="off" onChange={(e) => setScan(e.target.value)} />
             </Field>
           </div>
-          <Button type="submit" size="sm" disabled={pending} data-testid="wh-label-check-submit">
+          <Button type="submit" intent="verify" appearance="solid" iconStart={ShieldCheck} size="sm" disabled={pending} data-testid="wh-label-check-submit">
             Check label
           </Button>
         </form>

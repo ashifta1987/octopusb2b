@@ -38,8 +38,8 @@ async function Content({ searchParams }: { searchParams: Promise<{ status?: stri
         subtitle={`${access.current ? access.current.name : 'All warehouses'} · client orders and Octopus Dropship orders, from received to packed.`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button href="/office/warehouse/pick" variant="secondary" size="sm" data-testid="wh-go-pick">Picking</Button>
-            <Button href="/office/warehouse/pack" variant="secondary" size="sm" data-testid="wh-go-pack">Packing station</Button>
+            <Button href="/office/warehouse/pick" variant="secondary" intent="secondary" appearance="outline" size="sm" data-testid="wh-go-pick">Picking</Button>
+            <Button href="/office/warehouse/pack" variant="secondary" intent="secondary" appearance="outline" size="sm" data-testid="wh-go-pack">Packing station</Button>
           </div>
         }
       />
@@ -76,7 +76,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ status?: stri
             />
           </label>
           <div>
-            <Button type="submit" variant="secondary" size="sm" data-testid="wh-orders-filter">Show</Button>
+            <Button type="submit" variant="secondary" intent="secondary" appearance="outline" size="sm" data-testid="wh-orders-filter">Show</Button>
           </div>
         </form>
       </WhPanel>

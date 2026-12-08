@@ -2,6 +2,7 @@
 // ODS T9 · Warehouse OS Exceptions queue screen (Part B). Reuses HeldResults pattern.
 import Link from 'next/link';
 import { useState } from 'react';
+import { CircleCheck, Send, UserCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -69,7 +70,7 @@ function Resolve({
             </Select>
           </Field>
         </div>
-        <Button type="submit" variant="secondary" size="sm" disabled={asg.pending} data-testid={`wh-exc-assign-${e.code}`}>
+        <Button type="submit" variant="secondary" intent="success" appearance="outline" iconStart={UserCheck} size="sm" disabled={asg.pending} data-testid={`wh-exc-assign-${e.code}`}>
           Assign
         </Button>
         <div className="w-full"><MsgLine msg={asg.msg} testId={`wh-exc-assign-msg-${e.code}`} /></div>
@@ -108,6 +109,9 @@ function Resolve({
         <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
           <Button
             type="submit"
+            intent="success"
+            appearance="solid"
+            iconStart={CircleCheck}
             size="sm"
             disabled={res.pending || text.trim().length < 3 || adminOnly}
             disabledReason={
@@ -229,7 +233,7 @@ function Raise({ board }: { board: ExceptionsBoard }) {
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
-          <Button type="submit" variant="secondary" size="sm" disabled={pending || f.title.trim().length < 3} data-testid="wh-exc-raise-submit">
+          <Button type="submit" variant="secondary" intent="create" appearance="solid" iconStart={Send} size="sm" disabled={pending || f.title.trim().length < 3} data-testid="wh-exc-raise-submit">
             Report
           </Button>
           <span className="text-ods-small text-ods-slate">

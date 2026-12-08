@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { actionClass } from '@octopus/ui/actions';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Card, PageHeader, StatusBadge, Table } from '@/components/ui';
@@ -90,7 +91,7 @@ export default async function TurnkeyClientProjectsPage({ searchParams }: { sear
           <label className="label" htmlFor="tk-f-q">Search</label>
           <input id="tk-f-q" name="q" defaultValue={q} placeholder="TKP-00012 or project name" className="input min-h-11" />
         </div>
-        <button type="submit" className="btn btn-ghost">Filter</button>
+        <button type="submit" className={actionClass('secondary', 'outline')}>Filter</button>
       </form>
       <Card>
         <Table head={['Project', 'Client', 'Phase', 'Status', 'Account manager', 'Updated']}>

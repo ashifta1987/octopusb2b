@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { DsPageHeader, DsSkeleton } from '@/components/dropship-ui';
 import { requireFeesRatesDutyStaff } from '@/lib/dropship-staff';
 import { createClient } from '@/lib/supabase/server';
+import { actionClass } from '@octopus/ui/actions';
+import { CirclePlus, FileInput } from 'lucide-react';
 import { RatesClient, type RateCard, type RateImport } from './rates-client';
 
 export const metadata = { title: 'Shipping rates · Back office' };
@@ -38,8 +40,8 @@ async function Guarded() {
         icon="truck"
         actions={access.canEditRates ? (
           <>
-            <a href="#import" className="ds-btn ds-btn-secondary">Import price list</a>
-            <a href="#new-card" className="ds-btn ds-btn-primary">New rate card</a>
+            <a href="#import" className={actionClass('utility', 'outline')}><FileInput className="act-i" aria-hidden="true" />Import price list</a>
+            <a href="#new-card" className={actionClass('create', 'solid')}><CirclePlus className="act-i" aria-hidden="true" />New rate card</a>
           </>
         ) : undefined}
       />

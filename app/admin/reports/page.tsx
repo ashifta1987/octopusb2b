@@ -1,3 +1,5 @@
+import { CirclePlus, Eye, FileOutput, Pencil, Plus } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -131,7 +133,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
           <p className="text-[15px] text-coral-text">
             Demo data cleared on <strong>{fmtDate(wipe!.at!)}</strong>{wipe!.by_name ? <> by <strong>{wipe!.by_name}</strong></> : null}. Add your first supplier to get started.
           </p>
-          {can(s, 'suppliers', 'create') && <Link href="/admin/suppliers?new=1" className="btn btn-primary">Create first supplier</Link>}
+          {can(s, 'suppliers', 'create') && <Link href="/admin/suppliers?new=1" className={actionClass('create', 'solid')}><CirclePlus className="act-i" aria-hidden="true" />Create first supplier</Link>}
         </section>
       )}
       <PageHeader
@@ -143,9 +145,9 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
             <select id="months" name="months" defaultValue={String(months)} className="input w-auto">
               <option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option>
             </select>
-            <button className="btn btn-ghost" type="submit">Apply</button>
-            <Link className="btn btn-ghost" href="/admin/reports/divisions">By division</Link>
-            {can(s, 'finance', 'export') && <a className="btn btn-ghost" href="/admin/finance/export?type=revenue">Export CSV</a>}
+            <button className={actionClass('secondary', 'outline')} type="submit">Apply</button>
+            <Link className={actionClass('secondary', 'outline')} href="/admin/reports/divisions"><Eye className="act-i" aria-hidden="true" />By division</Link>
+            {can(s, 'finance', 'export') && <a className={actionClass('utility', 'outline')} href="/admin/finance/export?type=revenue"><FileOutput className="act-i" aria-hidden="true" />Export CSV</a>}
           </form>
         }
       />
@@ -235,13 +237,13 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
             })}
           </Table>
         </Card>
-        <Card title="Staff and roles" action={can(s, 'staff', 'create') && <Link href="/admin/staff" className="btn btn-primary btn-sm">Add staff</Link>}>
+        <Card title="Staff and roles" action={can(s, 'staff', 'create') && <Link href="/admin/staff" className={actionClass('create', 'solid', 'sm')}><Plus className="act-i" aria-hidden="true" />Add staff</Link>}>
           <Table head={['Name', 'Role', '']} empty={<EmptyState title={can(s, 'staff', 'view') ? 'No staff yet' : 'Staff list needs the Staff & roles permission'} />}>
             {[...staffByUser.entries()].slice(0, 6).map(([uid, roles]) => (
               <tr key={uid}>
                 <td className="td font-semibold">{name.get(uid) ?? '—'}</td>
                 <td className="td"><span className="flex flex-wrap gap-1">{roles.map((r) => <StatusBadge key={r} status={r} tone="blue" />)}</span></td>
-                <td className="td text-right"><Link href={`/admin/staff?user=${uid}`} className="btn btn-ghost btn-sm">Edit</Link></td>
+                <td className="td text-right"><Link href={`/admin/staff?user=${uid}`} className={actionClass('edit', 'soft', 'sm')}><Pencil className="act-i" aria-hidden="true" />Edit</Link></td>
               </tr>
             ))}
           </Table>

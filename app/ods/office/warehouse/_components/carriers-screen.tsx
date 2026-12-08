@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Carriers and rules screen (Part B). Reuses HeldResults pattern.
 import { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, CircleCheck, CircleMinus, CirclePause, CircleX, FileInput, Plus, RefreshCw, Save, Send, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { Field } from '@octopus/ui/components/field';
@@ -109,7 +110,7 @@ function ImportServices({ a }: { a: CarrierAccount }) {
       <div className="mt-2 flex flex-col gap-3">
         {list === null ? (
           <div>
-            <Button variant="secondary" size="sm" disabled={pending} data-testid={`wh-import-load-${a.id}`}
+            <Button variant="secondary" intent="utility" appearance="soft" iconStart={RefreshCw} size="sm" disabled={pending} data-testid={`wh-import-load-${a.id}`}
               onClick={() => run(() => listCarrierProductsAction(a.id), (r) => { setList((r.data as CarrierProduct[]) ?? []); setPicked(new Set()); })}>
               Load the carrier’s services
             </Button>
@@ -142,7 +143,7 @@ function ImportServices({ a }: { a: CarrierAccount }) {
             </p>
             <div className="flex flex-wrap items-end gap-3">
               <LimitFields v={lim} set={setLim} idp={`wh-import-${a.id}`} />
-              <Button size="sm" disabled={pending || picked.size === 0} disabledReason={picked.size === 0 ? 'Tick at least one service' : undefined}
+              <Button intent="utility" appearance="solid" iconStart={FileInput} size="sm" disabled={pending || picked.size === 0} disabledReason={picked.size === 0 ? 'Tick at least one service' : undefined}
                 data-testid={`wh-import-submit-${a.id}`}
                 onClick={() => run(() => importCarrierServicesAction({
                   accountId: a.id,
@@ -173,7 +174,7 @@ function EditService({ a, x }: { a: CarrierAccount; x: CarrierAccount['services'
       </summary>
       <div className="mt-2 flex flex-wrap items-end gap-3">
         <LimitFields v={v} set={setV} idp={`wh-svc-edit-${x.id}`} />
-        <Button size="sm" disabled={pending} onClick={() => run(() => saveCarrierServiceAction({
+        <Button intent="success" appearance="solid" iconStart={Save} size="sm" disabled={pending} onClick={() => run(() => saveCarrierServiceAction({
           accountId: a.id, id: x.id, code: x.code, name: x.name, level: v.level, maxWeightG: v.max,
           battery: v.battery, liquid: v.liquid, magnet: v.magnet, active: x.active,
         }))}>
@@ -220,7 +221,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
         ) : null}
         {a.mode === 'sandbox' && !staging ? <WhStatus tone="danger">Sandbox does not work here</WhStatus> : null}
         {canManage ? (
-          <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(() => testCarrierAccountAction(a.id))} data-testid={`wh-account-test-${a.id}`}>
+          <Button variant="secondary" intent="verify" appearance="soft" iconStart={ShieldCheck} size="sm" disabled={pending} onClick={() => run(() => testCarrierAccountAction(a.id))} data-testid={`wh-account-test-${a.id}`}>
             Test connection<span className="sr-only"> {a.name}</span>
           </Button>
         ) : null}
@@ -266,6 +267,9 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
                     <td>
                       <Button
                         variant="link"
+                        intent={x.active ? 'warning' : 'success'}
+                        appearance="soft"
+                        iconStart={x.active ? CirclePause : CircleCheck}
                         size="sm"
                         disabled={pending}
                         onClick={() =>
@@ -359,6 +363,9 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
             <Checkbox label="Takes magnets" checked={s.magnet} onCheckedChange={(v) => setS({ ...s, magnet: v })} />
             <Button
               type="submit"
+              intent="create"
+              appearance="solid"
+              iconStart={Plus}
               size="sm"
               disabled={pending || Boolean(why)}
               disabledReason={s.code || s.name ? why : undefined}
@@ -372,7 +379,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
 
       {canManage ? (
         <div>
-          <Button variant="link" size="sm" onClick={toggle} disabled={pending}>
+          <Button variant="link" intent={a.active ? 'warning' : 'success'} appearance="soft" iconStart={a.active ? CirclePause : CircleCheck} size="sm" onClick={toggle} disabled={pending}>
             {a.active ? 'Switch this account off' : 'Switch this account on'}
           </Button>
         </div>
@@ -467,6 +474,9 @@ function Accounts({ st, staging, credentials }: {
           </div>
           <Button
             type="submit"
+            intent="create"
+            appearance="solid"
+            iconStart={Plus}
             size="sm"
             disabled={pending || Boolean(why)}
             disabledReason={f.name ? why : undefined}
@@ -625,6 +635,9 @@ function Pending({ v, me, canDecide, wh }: { v: RuleVersion; me: string; canDeci
       {canDecide ? (
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <Button
+            intent="success"
+            appearance="solid"
+            iconStart={CircleCheck}
             size="sm"
             disabled={pending || mine}
             disabledReason={mine ? 'You proposed these rules; a different admin approves them.' : undefined}
@@ -640,6 +653,9 @@ function Pending({ v, me, canDecide, wh }: { v: RuleVersion; me: string; canDeci
           </div>
           <Button
             variant="secondary"
+            intent="destructive"
+            appearance="outline"
+            iconStart={CircleX}
             size="sm"
             disabled={pending || !reason.trim()}
             data-testid={`wh-rules-reject-${wh}`}
@@ -755,13 +771,13 @@ function Propose({ st, services, staging }: { st: CarrierStation; services: Serv
               </Field>
             </div>
             <div className="flex gap-1">
-              <Button variant="secondary" size="sm" disabled={i === 0} onClick={() => move(i, -1)}>
+              <Button variant="secondary" intent="secondary" appearance="soft" iconStart={ArrowUp} size="sm" disabled={i === 0} onClick={() => move(i, -1)}>
                 Up<span className="sr-only"> rule {i + 1}</span>
               </Button>
-              <Button variant="secondary" size="sm" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
+              <Button variant="secondary" intent="secondary" appearance="soft" iconStart={ArrowDown} size="sm" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
                 Down<span className="sr-only"> rule {i + 1}</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
+              <Button variant="secondary" intent="destructive" appearance="soft" iconStart={CircleMinus} size="sm" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
                 Remove<span className="sr-only"> rule {i + 1}</span>
               </Button>
             </div>
@@ -777,6 +793,9 @@ function Propose({ st, services, staging }: { st: CarrierStation; services: Serv
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <Button
           variant="secondary"
+          intent="create"
+          appearance="outline"
+          iconStart={Plus}
           size="sm"
           disabled={rows.length >= 50}
           data-testid={`wh-rule-add-${wh}`}
@@ -806,6 +825,9 @@ function Propose({ st, services, staging }: { st: CarrierStation; services: Serv
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button
+          intent="create"
+          appearance="solid"
+          iconStart={Send}
           size="sm"
           disabled={pending || Boolean(why)}
           disabledReason={why}

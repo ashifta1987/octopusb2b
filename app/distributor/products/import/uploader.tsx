@@ -1,6 +1,8 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { Upload } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { createZipUpload, validateImport } from './actions';
 
 /** Step 2 + 3 of the bulk upload: the workbook and (optional) images .zip → private Storage → validate. */
@@ -44,7 +46,7 @@ export function ImportUploader({ supplier = null }: { supplier?: string | null }
       </label>
       {step && <p role="status" className="text-sm text-coral-text font-semibold">{step}</p>}
       {err && <p role="alert" className="text-sm text-bad">{err}</p>}
-      <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? 'Working…' : 'Upload and check'}</button>
+      <button type="submit" className={actionClass('create', 'solid')} disabled={pending}><Upload className="act-i" aria-hidden="true" />{pending ? 'Working…' : 'Upload and check'}</button>
     </form>
   );
 }

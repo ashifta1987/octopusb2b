@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { Download } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { Card, PageHeader, Table, EmptyState, Notice } from '@/components/ui';
@@ -14,8 +16,8 @@ const PERIODS: [string, string][] = [['1', 'This month'], ['3', '3 months'], ['6
 /** CSV download of one report for the chosen period (same database function as the table). */
 function Csv({ report, label, months }: { report: string; label: string; months: string }) {
   return (
-    <a href={`/admin/turnkey/reports/export?report=${report}&months=${months}`} className="btn btn-ghost btn-sm min-h-11 inline-flex items-center" data-testid={`tk-csv-${report}`} download>
-      Download CSV<span className="sr-only"> of {label}</span>
+    <a href={`/admin/turnkey/reports/export?report=${report}&months=${months}`} className={`${actionClass('utility', 'outline', 'sm')} min-h-11`} data-testid={`tk-csv-${report}`} download>
+      <Download className="act-i" aria-hidden="true" />Download CSV<span className="sr-only"> of {label}</span>
     </a>
   );
 }

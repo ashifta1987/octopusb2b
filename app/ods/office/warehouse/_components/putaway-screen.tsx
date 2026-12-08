@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Putaway and pallets screen (Part B floor — comfortable density layout).
 import { useMemo, useState } from 'react';
+import { ArrowRight, CircleCheck, CirclePlus } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -134,7 +135,7 @@ function PutawayForm({ board, lotId, setLotId, canAt }: {
         </p>
       ) : null}
       <div>
-        <Button type="submit" disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-putaway-submit">
+        <Button type="submit" intent="success" appearance="solid" iconStart={CircleCheck} disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-putaway-submit">
           Put away
         </Button>
       </div>
@@ -199,7 +200,7 @@ function NewPallet({ board, current, warehouseNames }: {
         </Field>
       </div>
       <div>
-        <Button type="submit" variant="secondary" disabled={pending || !wh} data-testid="wh-pallet-create">
+        <Button type="submit" variant="secondary" intent="create" appearance="solid" iconStart={CirclePlus} disabled={pending || !wh} data-testid="wh-pallet-create">
           New pallet
         </Button>
       </div>
@@ -259,7 +260,7 @@ function PalletItem({ p, can, warehouseNames }: { p: PalletRow; can: boolean; wa
               <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
             </Field>
           </div>
-          <Button type="submit" variant="secondary" disabled={pending || !to || !reason.trim()} data-testid="wh-pallet-move">
+          <Button type="submit" variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} disabled={pending || !to || !reason.trim()} data-testid="wh-pallet-move">
             Move pallet
           </Button>
         </form>
@@ -346,7 +347,7 @@ function MoveStock({ contents, canAt }: { contents: BinContent[]; canAt: (wh: st
         </div>
       </div>
       <div>
-        <Button type="submit" variant="secondary" disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-move-submit">
+        <Button type="submit" variant="secondary" intent="success" appearance="solid" iconStart={CircleCheck} disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-move-submit">
           Move stock
         </Button>
       </div>
@@ -411,7 +412,7 @@ export function PutawayScreen({ board, warehouseNames, current }: {
                           </div>
                         </div>
                         {canAt(l.warehouse_code) ? (
-                          <Button variant="secondary" size="sm" onClick={() => setLotId(l.lot_id)} aria-label={`Put away ${l.lot_code}`}>
+                          <Button variant="secondary" intent="create" appearance="soft" iconStart={ArrowRight} size="sm" onClick={() => setLotId(l.lot_id)} aria-label={`Put away ${l.lot_code}`}>
                             Put away
                           </Button>
                         ) : null}
@@ -462,7 +463,7 @@ export function PutawayScreen({ board, warehouseNames, current }: {
             <EmptyState
               title="No bins yet"
               description="Create bins (rack, row and bin) before putting stock away."
-              action={<Button href="/office/warehouse/putaway/bins">Create bins</Button>}
+              action={<Button href="/office/warehouse/putaway/bins" intent="create" appearance="solid" size="lg" iconStart={CirclePlus}>Create bins</Button>}
               headingLevel={3}
             />
           </div>

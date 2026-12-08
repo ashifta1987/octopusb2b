@@ -1,5 +1,6 @@
 'use client';
 // ODS T9 · Warehouse OS Orders board (Part B).
+import { FileInput, RefreshCw } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { importDropshipAction, retryAllocationAction } from '@/app/office/warehouse/order-actions';
@@ -54,6 +55,9 @@ export function OrdersScreen({ board }: { board: OrdersBoard }) {
                   </span>
                   <Button
                     variant="secondary"
+                    intent="utility"
+                    appearance="soft"
+                    iconStart={FileInput}
                     size="sm"
                     disabled={pending}
                     className="ml-auto"
@@ -127,6 +131,9 @@ export function OrdersScreen({ board }: { board: OrdersBoard }) {
                         {o.status === 'new' ? (
                           <Button
                             variant="link"
+                            intent="utility"
+                            appearance="soft"
+                            iconStart={RefreshCw}
                             size="sm"
                             disabled={t.pending}
                             onClick={() => t.run(() => retryAllocationAction(o.id, o.code))}

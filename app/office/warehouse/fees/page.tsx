@@ -1,4 +1,6 @@
 import { Suspense } from 'react';
+import { Pencil } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsPageHeader, DsSkeleton } from '@/components/dropship-ui';
 import { requireFeesRatesDutyStaff } from '@/lib/dropship-staff';
 import { createClient } from '@/lib/supabase/server';
@@ -32,7 +34,7 @@ async function Guarded() {
         title="Fees and plans"
         subtitle="Fees merchants pay, internal charges between divisions, and plan limits. Changes are versioned and need a second approver."
         icon="percent"
-        actions={access.canProposeFee ? <a href="#propose" className="ds-btn ds-btn-primary">Propose changes</a> : undefined}
+        actions={access.canProposeFee ? <a href="#propose" className={actionClass('edit', 'solid')}><Pencil className="act-i" aria-hidden="true" />Propose changes</a> : undefined}
       />
       <MarkupCard page={{ ...markup, pct: markup.pct == null ? null : Number(markup.pct) }} />
       <FeesClient

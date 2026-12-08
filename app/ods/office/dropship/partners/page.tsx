@@ -1,6 +1,8 @@
 // ODS T9 · Sales partners route in the ODS Back Office frame.
 import { Suspense } from 'react';
-import { Button } from '@octopus/ui/components/button';
+import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Skeleton } from '@octopus/ui/components/states';
 import { requireDropshipV2Staff } from '@/lib/dropship-staff';
 import { rpcMessage } from '@/lib/dropship-ds6';
@@ -27,7 +29,7 @@ async function Guarded() {
           <strong className="text-ods-navy">Sales partners could not be loaded.</strong> {error}
         </InlineNotice>
         <div>
-          <Button variant="secondary" href="/office/dropship/partners">Try again</Button>
+          <Link className={actionClass('utility', 'solid')} href="/office/dropship/partners"><RefreshCw className="act-i" aria-hidden="true" />Try again</Link>
         </div>
       </div>
     );

@@ -2,6 +2,7 @@
 // ODS T9 · Dropship product documents screen (Part A Dropship staff).
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleX, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -122,7 +123,7 @@ export function DocsScreen({
               </Field>
             </div>
             <div>
-              <Button type="submit" loading={pending}>Upload</Button>
+              <Button type="submit" intent="create" appearance="solid" iconStart={Upload} loading={pending}>Upload</Button>
             </div>
           </form>
         </DsPanel>
@@ -150,9 +151,12 @@ export function DocsScreen({
             </Select>
           </Field>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <Button type="submit" size="sm">Filter</Button>
+            <Button type="submit" intent="secondary" appearance="outline" iconStart={Search} size="sm">Filter</Button>
             <Button
               variant="secondary"
+              intent="secondary"
+              appearance="ghost"
+              iconStart={X}
               size="sm"
               onClick={() => {
                 setSearch('');
@@ -236,6 +240,9 @@ export function DocsScreen({
                           <div className="flex flex-wrap items-end gap-2">
                             <Button
                               variant="secondary"
+                              intent="verify"
+                              appearance="soft"
+                              iconStart={ShieldCheck}
                               size="sm"
                               disabled={d.status === 'verified'}
                               loading={pending}
@@ -255,6 +262,9 @@ export function DocsScreen({
                             </div>
                             <Button
                               variant="danger"
+                              intent="destructive"
+                              appearance="soft"
+                              iconStart={CircleX}
                               size="sm"
                               loading={pending}
                               aria-label={`Reject ${d.title}`}

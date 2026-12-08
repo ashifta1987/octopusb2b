@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Printer } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsBadge, DsButton, DsCard, DsInput } from '@/components/dropship-ui';
 import { fmtWh } from '@/lib/warehouse-inbound';
 import { DG_LABEL } from '@/lib/warehouse-orders';
@@ -101,9 +103,9 @@ function ParcelRow({ o, p, url, canLabel, canVoid, pending, run }: {
           {l.sandbox && <DsBadge tone="warn">Sandbox</DsBadge>}
           <DsBadge tone={SHIPMENT_STATUS[l.status][1]}>{SHIPMENT_STATUS[l.status][0]}</DsBadge>
           {url && (
-            <a href={url} target="_blank" rel="noreferrer" className="ds-btn ds-btn-secondary" data-testid={`wh-label-print-${id}`}
+            <a href={url} target="_blank" rel="noreferrer" className={actionClass('utility', 'soft', 'sm')} data-testid={`wh-label-print-${id}`}
               onClick={() => { void logLabelPrintAction(l.id); }}>
-              {l.printed > 0 ? 'Reprint label' : 'Print label'}<span className="sr-only"> for {o.code} parcel {p.seq} (opens the PDF)</span>
+              <Printer className="act-i" aria-hidden="true" />{l.printed > 0 ? 'Reprint label' : 'Print label'}<span className="sr-only"> for {o.code} parcel {p.seq} (opens the PDF)</span>
             </a>
           )}
           {canVoid && !voiding && <DsButton variant="link" onClick={() => setVoiding(true)}>Void label<span className="sr-only"> {l.tracking_no}</span></DsButton>}

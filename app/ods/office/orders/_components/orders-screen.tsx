@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Copy, CreditCard, ExternalLink, FolderOpen, Save, Users } from 'lucide-react';
+import { Copy, CreditCard, ExternalLink, FolderOpen, Save, Users, X } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -390,11 +390,11 @@ export function OrdersScreen({ basePath = ORDERS_PATH, extraParams, query, resul
             ) : null}
           </select>
         </label>
-        <Button variant="ghost" size="sm" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
+        <Button variant="ghost" size="sm" intent="secondary" appearance="ghost" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
           Save view
         </Button>
         {filtersOn ? (
-          <Button variant="link" size="sm" onClick={clearFilters}>
+          <Button variant="link" size="sm" intent="secondary" appearance="ghost" iconStart={X} onClick={clearFilters}>
             Clear filters
           </Button>
         ) : null}
@@ -411,7 +411,7 @@ export function OrdersScreen({ basePath = ORDERS_PATH, extraParams, query, resul
         items={ORDER_TABS.map(([t, label]) => ({ id: t, label, count: counts[t], testId: `orders-tab-${t}`, panel: () => (t === query.tab ? <div className="pt-3">{grid}</div> : null) }))}
       />
 
-      <Modal open={saveOpen} onClose={() => setSaveOpen(false)} title="Save as view" description="Saves this tab, search, filters and sort as one of your views." confirmLabel="Save view" onConfirm={() => void doSaveView()}>
+      <Modal open={saveOpen} onClose={() => setSaveOpen(false)} title="Save as view" description="Saves this tab, search, filters and sort as one of your views." confirmLabel="Save view" confirmIntent="success" onConfirm={() => void doSaveView()}>
         <label className="flex flex-col gap-1 text-ods-label font-semibold text-ods-navy">
           View name
           <Input value={viewName} onChange={(e) => setViewName(e.target.value)} maxLength={60} placeholder="e.g. Sales · awaiting deposit" />

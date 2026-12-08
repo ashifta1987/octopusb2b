@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, FileText, Settings2, Users } from 'lucide-react';
+import { CircleCheck, CircleX, Download, ExternalLink, Eye, FileText, Save, Settings, Users } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -59,8 +60,6 @@ const totals = (list: Minor[]) =>
     <span className="text-ods-slate">—</span>
   );
 const when = (iso: string) => `${formatDate(iso)}, ${formatTime(iso)}`;
-const btn = 'inline-flex min-h-8 items-center rounded-ods-control border border-ods-line-strong bg-ods-surface px-2.5 text-ods-small font-semibold text-ods-navy hover:border-ods-navy disabled:opacity-60';
-const danger = 'inline-flex min-h-8 items-center rounded-ods-control border border-ods-danger bg-ods-surface px-2.5 text-ods-small font-semibold text-ods-danger hover:bg-ods-danger-tint disabled:opacity-60';
 
 function Fill({ p }: { p: Pick<PoolRowVM, 'filledQty' | 'targetQty' | 'pct' | 'unit'> }) {
   return (
@@ -195,7 +194,7 @@ export function PoolsScreen({ basePath = '/admin/pools', extraParams, query, res
               <ToggleSetting checked={rules.enabled} label="Group buying" disabled={!perms.isAdmin} showText onToggle={actions.togglePools} />
             </span>
           ) : null}
-          <Button variant="secondary" size="sm" iconStart={Settings2} onClick={() => setRulesOpen(true)} disabled={!rules} data-testid="pool-rules-button">
+          <Button variant="secondary" size="sm" intent="edit" appearance="outline" iconStart={Settings} onClick={() => setRulesOpen(true)} disabled={!rules} data-testid="pool-rules-button">
             Pool rules
           </Button>
         </div>
@@ -236,7 +235,7 @@ export function PoolsScreen({ basePath = '/admin/pools', extraParams, query, res
 
       {rules && rulesOpen ? (
         <Drawer open onClose={() => setRulesOpen(false)} width={460} title="Pool rules" description="Applies to new pools and pledges." data-testid="pool-rules-drawer">
-          <ActionForm action={actions.savePoolRules} submitLabel="Save rules">
+          <ActionForm action={actions.savePoolRules} submitLabel="Save rules" submitIntent="success" submitIcon={Save}>
             <fieldset disabled={!perms.isAdmin} className="grid gap-3 ods-tablet:grid-cols-2">
               {(
                 [
@@ -307,10 +306,10 @@ function PoolDrawer({ p, perms, actions, onClose, now, fx }: { p: PoolRowVM; per
         </dl>
 
         <div className="flex flex-wrap items-start gap-2" data-testid="pool-actions">
-          <a href={`/pool/${p.code}`} target="_blank" rel="noreferrer" className={btn}>Public page</a>
-          {p.poDocumentId ? <a href={`/api/documents/${p.poDocumentId}/pdf`} target="_blank" rel="noreferrer" className={btn}>PO</a> : null}
+          <a href={`/pool/${p.code}`} target="_blank" rel="noreferrer" className={actionClass('secondary', 'soft', 'sm')}><Eye className="act-i" aria-hidden="true" />Public page</a>
+          {p.poDocumentId ? <a href={`/api/documents/${p.poDocumentId}/pdf`} target="_blank" rel="noreferrer" className={actionClass('utility', 'soft', 'sm')}><Download className="act-i" aria-hidden="true" />PO</a> : null}
           {a.extend ? (
-            <ActionForm action={actions.extendPool} inline submitLabel="Extend" submitClass={btn} className="inline-flex items-center gap-1">
+            <ActionForm action={actions.extendPool} inline submitLabel="Extend" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save} className="inline-flex items-center gap-1">
               <input type="hidden" name="pool_id" value={p.id} />
               <label className="sr-only" htmlFor={`days-${p.id}`}>Extend by days</label>
               <input id={`days-${p.id}`} name="days" type="number" min={1} max={60} defaultValue={3} className="h-8 w-16 rounded-ods-control border border-ods-line-strong px-2 font-mono text-ods-small" />
@@ -319,14 +318,15 @@ function PoolDrawer({ p, perms, actions, onClose, now, fx }: { p: PoolRowVM; per
           {a.forceSettle ? (
             <RunButton
               action={actions.forceSettlePool.bind(null, p.id)}
-              className={btn}
+              intent="success"
+              icon={CircleCheck}
               confirm={`Force-settle ${p.code}? Unpaid card pledges lapse, the target drops to the paid quantity (${paidQty(pledgeLike).toLocaleString('en-US')} ${p.unit}) and every paid buyer gets a proforma invoice.`}
             >
               Force-settle
             </RunButton>
           ) : null}
           {a.cancel ? (
-            <RunButton action={actions.cancelPool.bind(null, p.id)} className={danger} prompt={`Cancel ${p.code} and refund every buyer to their wallet. Reason (shown in the pool timeline):`}>
+            <RunButton action={actions.cancelPool.bind(null, p.id)} intent="destructive" icon={CircleX} prompt={`Cancel ${p.code} and refund every buyer to their wallet. Reason (shown in the pool timeline):`}>
               Cancel &amp; refund
             </RunButton>
           ) : null}
@@ -356,14 +356,14 @@ function PoolDrawer({ p, perms, actions, onClose, now, fx }: { p: PoolRowVM; per
                   </div>
                   {x.orderId || pa.confirmDeposit || pa.markDefaulted ? (
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {x.orderId ? <a href={`/office/orders/${x.orderId}`} className={btn}>Order</a> : null}
+                      {x.orderId ? <a href={`/office/orders/${x.orderId}`} className={actionClass('secondary', 'soft', 'sm')}><Eye className="act-i" aria-hidden="true" />Order</a> : null}
                       {pa.confirmDeposit ? (
-                        <RunButton action={actions.confirmDeposit.bind(null, x.id)} className={btn} confirm={`Confirm that the ${fmtMoney(x.depositMinor, x.currency)} deposit was received by card / bank transfer?`}>
+                        <RunButton action={actions.confirmDeposit.bind(null, x.id)} intent="success" icon={CircleCheck} confirm={`Confirm that the ${fmtMoney(x.depositMinor, x.currency)} deposit was received by card / bank transfer?`}>
                           Confirm deposit
                         </RunButton>
                       ) : null}
                       {pa.markDefaulted ? (
-                        <RunButton action={actions.defaultPledge.bind(null, x.id)} className={danger} confirm={`Mark this pledge defaulted? The unpaid balance is reversed and the ${fmtMoney(x.depositMinor, x.currency)} deposit is forfeited to cover the shortfall.`}>
+                        <RunButton action={actions.defaultPledge.bind(null, x.id)} intent="destructive" icon={CircleX} confirm={`Mark this pledge defaulted? The unpaid balance is reversed and the ${fmtMoney(x.depositMinor, x.currency)} deposit is forfeited to cover the shortfall.`}>
                           Mark defaulted
                         </RunButton>
                       ) : null}

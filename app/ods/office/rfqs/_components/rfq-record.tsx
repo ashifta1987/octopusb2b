@@ -4,7 +4,8 @@
  * on its own. No supplier / cost data here — quotes (with the supplier column only for suppliers:view) are in rfq-grids.
  */
 import type { ReactNode } from 'react';
-import { ExternalLink, FilePlus2 } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Card } from '@octopus/ui/components/card';
 import { EmptyState, ErrorState } from '@octopus/ui/components/states';
@@ -13,7 +14,6 @@ import { StatusPill } from '@octopus/ui/components/status-pill';
 import { Stepper } from '@octopus/ui/components/stepper';
 import { Tabs, type TabItem } from '@octopus/ui/components/tabs';
 import { Timeline, type TimelineItem } from '@octopus/ui/components/timeline';
-import { buttonClass } from '@octopus/ui/styles';
 import { formatDate, formatNumber, formatTime } from '@octopus/ui/format';
 import { closedNote, currencyLabel, rfqSteps, type RecordTab } from '../_lib/rfq-core';
 import type { QuoteRowVM, RfqRecordVM, ThreadVM } from '../_lib/rfq-data';
@@ -80,13 +80,13 @@ export function RfqHeader({ r, canOpenCustomer, quoteHref, canAddQuote, quoteCou
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {r.order ? (
-            <a href={`/office/orders/${r.order.id}`} className={`${buttonClass('secondary')} gap-1.5`}>
-              <ExternalLink aria-hidden className="size-4" /> Order {r.order.code}
+            <a href={`/office/orders/${r.order.id}`} className={actionClass('secondary', 'outline')}>
+              <Eye className="act-i" aria-hidden="true" /> Order {r.order.code}
             </a>
           ) : null}
           {canAddQuote ? (
-            <a href={quoteHref} className={`${buttonClass('primary')} gap-1.5`} data-testid="rfq-add-quote">
-              <FilePlus2 aria-hidden className="size-4" /> Add a quote
+            <a href={quoteHref} className={actionClass('create', 'solid')} data-testid="rfq-add-quote">
+              <Plus className="act-i" aria-hidden="true" /> Add a quote
             </a>
           ) : null}
         </div>

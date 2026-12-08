@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Inbound stock notices screen (Part B).
 import { useState } from 'react';
+import { CirclePlus } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { ASN_STATUS, SOURCE_LABEL, fmtDay, fmtWh, loadText, type AsnRow } from '@/lib/warehouse-inbound';
@@ -52,7 +53,7 @@ export function InboundScreen({ asns, warehouseNames, canCreate = false }: { asn
                 ? 'Clients send notices from the Send stock tab of their portal. For our own stock, or a delivery a client told you about, create one here.'
                 : 'Clients send notices from the Send stock tab of their portal.'}
               action={canCreate ? (
-                <Button href="/office/warehouse/inbound/new" variant="secondary" data-testid="wh-inbound-empty-new">New stock notice</Button>
+                <Button href="/office/warehouse/inbound/new" variant="secondary" intent="create" appearance="solid" size="lg" iconStart={CirclePlus} data-testid="wh-inbound-empty-new">New stock notice</Button>
               ) : undefined}
               headingLevel={3}
             />

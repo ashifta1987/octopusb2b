@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Clients and applications screen (Part B).
 import { useState, useTransition } from 'react';
+import { CircleCheck, CircleX, Save, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -123,6 +124,9 @@ function Review({ a, plans, canManage, warehouseNames }: {
           <div className="mt-4 flex flex-wrap items-start gap-2">
             <Button
               variant="secondary"
+              intent="success"
+              appearance="outline"
+              iconStart={Save}
               size="sm"
               disabled={pending || !dirty}
               disabledReason={!dirty ? 'No changes' : undefined}
@@ -132,6 +136,9 @@ function Review({ a, plans, canManage, warehouseNames }: {
               Save checks
             </Button>
             <Button
+              intent="success"
+              appearance="solid"
+              iconStart={CircleCheck}
               size="sm"
               disabled={pending || Boolean(why)}
               disabledReason={why}
@@ -154,17 +161,23 @@ function Review({ a, plans, canManage, warehouseNames }: {
                 <Button
                   type="submit"
                   variant="danger"
+                  intent="destructive"
+                  appearance="solid"
+                  iconStart={CircleX}
                   size="sm"
                   disabled={pending || !reason.trim()}
                   disabledReason={!reason.trim() ? 'Enter a reason' : undefined}
                 >
                   Decline
                 </Button>
-                <Button variant="link" size="sm" onClick={() => setDeclining(false)}>Cancel</Button>
+                <Button variant="link" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={() => setDeclining(false)}>Cancel</Button>
               </form>
             ) : (
               <Button
                 variant="secondary"
+                intent="destructive"
+                appearance="outline"
+                iconStart={CircleX}
                 size="sm"
                 disabled={pending}
                 onClick={() => {

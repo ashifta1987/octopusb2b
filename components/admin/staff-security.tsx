@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Switch } from '@/components/client';
 import { ActionForm } from '@/components/admin/client';
+import { Save } from 'lucide-react';
 
 type R = { ok: true; message?: string } | { ok: false; error: string; redirect?: string };
 
@@ -29,7 +30,7 @@ export function StaffSecurityForm({ settings, action }: { settings: StaffSecurit
   const [ipOn, setIpOn] = useState(settings.ip_rule_enabled);
   const turningOff2fa = settings.enforce_aal2 && !enforce;
   return (
-    <ActionForm action={action} className="px-6 pb-6" submitLabel="Save security settings"
+    <ActionForm action={action} className="px-6 pb-6" submitLabel="Save security settings" submitIntent="success" submitIcon={Save}
       confirm={turningOff2fa ? 'Turn OFF required two-step verification for all staff? This weakens back-office security.' : 'Save the staff security settings?'}>
       <input type="hidden" name="enforce_aal2" value={enforce ? 'true' : 'false'} />
       <input type="hidden" name="ip_rule_enabled" value={ipOn ? 'true' : 'false'} />

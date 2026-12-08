@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { CircleCheck, Eye, MapPin, Save, Send } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { requireStaff, can } from '@/lib/auth';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { withHiddenColumns, withSuppliers } from '@/components/backoffice/hidden-columns';
@@ -101,7 +103,7 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
               <input type="hidden" name="f" value={f} />
               <label htmlFor="sd-p" className="sr-only">Priority</label>
               <select id="sd-p" name="p" defaultValue={prio ?? ''} className="input min-h-9 text-sm"><option value="">Any priority</option>{['urgent', 'high', 'normal', 'low'].map((x) => <option key={x} value={x}>{humanize(x)}</option>)}</select>
-              <button className="btn btn-ghost btn-sm">Filter</button>
+              <button className={actionClass('secondary', 'outline', 'sm')}>Filter</button>
             </form>
           </nav>
           {!tickets.length ? <EmptyState title="No tickets" body="Nothing in this view." /> : (
@@ -157,11 +159,11 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
                     {whCtx.order.external_ref ? <span className="text-muted"> (client ref {whCtx.order.external_ref})</span> : null} · {humanize(whCtx.order.status)} · {whCtx.order.warehouse_code}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {whCtx.order.packed && (
-                        <Link href={`/office/warehouse/evidence/${whCtx.order.code}`} className="btn btn-ghost btn-sm" data-testid="sd-warehouse-evidence">
-                          Packing record{whCtx.order.photos ? ` (${whCtx.order.photos} photo${whCtx.order.photos === 1 ? '' : 's'})` : ''}
+                        <Link href={`/office/warehouse/evidence/${whCtx.order.code}`} className={actionClass('secondary', 'outline', 'sm')} data-testid="sd-warehouse-evidence">
+                          <Eye className="act-i" aria-hidden="true" />Packing record{whCtx.order.photos ? ` (${whCtx.order.photos} photo${whCtx.order.photos === 1 ? '' : 's'})` : ''}
                         </Link>
                       )}
-                      {whCtx.order.tracking_token && <Link href={`/t/${whCtx.order.tracking_token}`} target="_blank" className="btn btn-ghost btn-sm">Tracking page</Link>}
+                      {whCtx.order.tracking_token && <Link href={`/t/${whCtx.order.tracking_token}`} target="_blank" className={actionClass('secondary', 'outline', 'sm')}><MapPin className="act-i" aria-hidden="true" />Tracking page</Link>}
                     </div>
                   </div>
                 ) : whCtx.asn ? (
@@ -209,18 +211,18 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
 
             {canEdit && (
               <section className="card p-6 grid md:grid-cols-3 gap-6">
-                <ActionForm action={ticketStatusForm.bind(null, t.id)} submitLabel="Update status" submitClass="btn btn-ghost btn-sm">
+                <ActionForm action={ticketStatusForm.bind(null, t.id)} submitLabel={<><Save className="act-i" aria-hidden="true" />Update status</>} submitClass={actionClass('success', 'solid', 'sm')}>
                   <label htmlFor="ts-s" className="label">Status</label>
                   <select id="ts-s" name="status" defaultValue={t.status} className="input">{['new', 'open', 'waiting_customer', 'waiting_internal', 'resolved', 'closed', 'reopened'].map((x) => <option key={x} value={x}>{humanize(x)}</option>)}</select>
                 </ActionForm>
-                <ActionForm action={ticketPriorityForm.bind(null, t.id)} submitLabel="Update priority" submitClass="btn btn-ghost btn-sm">
+                <ActionForm action={ticketPriorityForm.bind(null, t.id)} submitLabel={<><Save className="act-i" aria-hidden="true" />Update priority</>} submitClass={actionClass('success', 'solid', 'sm')}>
                   <label htmlFor="ts-p" className="label">Priority</label>
                   <select id="ts-p" name="priority" defaultValue={t.priority} className="input">{['urgent', 'high', 'normal', 'low'].map((x) => <option key={x} value={x}>{humanize(x)}</option>)}</select>
                 </ActionForm>
                 <div>
                   <span className="label">Assigned to</span>
                   <div className="input flex items-center bg-pearl">{name(t.assigned_to)}</div>
-                  {t.assigned_to !== s.userId && <div className="mt-3"><RunButton action={updateTicket.bind(null, t.id, { assign_to_me: true })}>Assign to me</RunButton></div>}
+                  {t.assigned_to !== s.userId && <div className="mt-3"><RunButton action={updateTicket.bind(null, t.id, { assign_to_me: true })} className={actionClass('success', 'outline', 'sm')}><CircleCheck className="act-i" aria-hidden="true" />Assign to me</RunButton></div>}
                 </div>
               </section>
             )}
@@ -229,7 +231,7 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
               <section className="card p-6">
                 <h3 className="text-lg font-semibold">Escalate to finance</h3>
                 <p className="text-sm text-muted">Refunds and credit notes go to Finance for approval (maker–checker: you cannot approve your own request; amounts over the limit need Admin).</p>
-                <ActionForm action={escalateToFinance.bind(null, t.id, t.org_id, t.order_id ?? null)} submitLabel="Send to finance" resetOnSuccess confirm="Send this refund / credit note request to Finance?">
+                <ActionForm action={escalateToFinance.bind(null, t.id, t.org_id, t.order_id ?? null)} submitLabel={<><Send className="act-i" aria-hidden="true" />Send to finance</>} submitClass={actionClass('create', 'solid')} resetOnSuccess confirm="Send this refund / credit note request to Finance?">
                   <div className="grid sm:grid-cols-[180px_160px_1fr] gap-3 mt-3">
                     <div>
                       <label htmlFor="es-k" className="label">Resolution</label>
@@ -252,7 +254,7 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
               <details className="card p-6">
                 <summary className="font-semibold cursor-pointer">Manage macros ({macros?.length ?? 0})</summary>
                 <ul className="mt-3 space-y-2 text-sm">{(macros ?? []).map((m) => <li key={m.id}><b>{m.title}</b> — <span className="text-muted">{m.body}</span></li>)}</ul>
-                <ActionForm action={saveMacro} submitLabel="Save macro" resetOnSuccess submitClass="btn btn-ghost btn-sm">
+                <ActionForm action={saveMacro} submitLabel={<><Save className="act-i" aria-hidden="true" />Save macro</>} resetOnSuccess submitClass={actionClass('success', 'solid', 'sm')}>
                   <div className="grid sm:grid-cols-[200px_1fr] gap-3 mt-4">
                     <div><label htmlFor="mc-t" className="label">Title</label><input id="mc-t" name="title" className="input" required /></div>
                     <div><label htmlFor="mc-b" className="label">Text</label><textarea id="mc-b" name="body" className="input min-h-16 py-2" required /></div>

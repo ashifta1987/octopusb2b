@@ -3,7 +3,8 @@
 import dynamic from 'next/dynamic';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CreditCard, ExternalLink, FileText, Truck } from 'lucide-react';
+import { ArrowRight, CircleX, CreditCard, ExternalLink, FileText, Truck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
@@ -181,13 +182,13 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
       ) : (
         <div className="flex flex-wrap gap-2">
           {moves.map((to) => (
-            <Button key={to} size="sm" variant={isDestructiveMove(to) ? 'secondary' : 'primary'} className={isDestructiveMove(to) ? 'text-ods-danger' : undefined} onClick={() => { setMove(to); setReason(''); setMoveErr(null); }}>
+            <Button key={to} size="sm" variant={isDestructiveMove(to) ? 'secondary' : 'primary'} intent={isDestructiveMove(to) ? 'destructive' : 'create'} appearance="outline" iconStart={isDestructiveMove(to) ? CircleX : ArrowRight} onClick={() => { setMove(to); setReason(''); setMoveErr(null); }}>
               {moveLabel(to)}
             </Button>
           ))}
           {o.status === 'ready_to_ship' ? (
-            <a href={SHIPMENT_HREF(o.id)} className="inline-flex h-ods-control items-center gap-1 rounded-ods-control bg-ods-navy px-3 text-ods-small font-semibold text-white no-underline">
-              <Truck aria-hidden className="size-4" /> Create shipment
+            <a href={SHIPMENT_HREF(o.id)} className={actionClass('create', 'solid', 'sm')}>
+              <Truck className="act-i" aria-hidden="true" /> Create shipment
             </a>
           ) : null}
         </div>
@@ -202,7 +203,7 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
       headingLevel={2}
       actions={
         perms.canPay ? (
-          <Button size="sm" iconStart={CreditCard} onClick={openPay} disabled={!!payBlock} disabledReason={payBlock ?? undefined} data-testid="open-record-payment">
+          <Button size="sm" intent="create" appearance="solid" iconStart={CreditCard} onClick={openPay} disabled={!!payBlock} disabledReason={payBlock ?? undefined} data-testid="open-record-payment">
             Record payment
           </Button>
         ) : null
@@ -394,13 +395,13 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {primary?.kind === 'pay' ? (
-            <Button iconStart={CreditCard} onClick={openPay} data-testid="order-primary">{primary.label}</Button>
+            <Button intent="create" appearance="solid" iconStart={CreditCard} onClick={openPay} data-testid="order-primary">{primary.label}</Button>
           ) : primary?.kind === 'ship' ? (
-            <a href={primary.href} data-testid="order-primary" className="inline-flex h-ods-control items-center gap-1.5 rounded-ods-control bg-ods-navy px-3 text-ods-body font-semibold text-white no-underline">
-              <Truck aria-hidden className="size-4" /> {primary.label}
+            <a href={primary.href} data-testid="order-primary" className={actionClass('create', 'solid')}>
+              <Truck className="act-i" aria-hidden="true" /> {primary.label}
             </a>
           ) : primary?.kind === 'move' ? (
-            <Button iconEnd={ArrowRight} onClick={() => { setMove(primary.to); setReason(''); setMoveErr(null); }} data-testid="order-primary">{primary.label}</Button>
+            <Button intent="create" appearance="solid" iconEnd={ArrowRight} onClick={() => { setMove(primary.to); setReason(''); setMoveErr(null); }} data-testid="order-primary">{primary.label}</Button>
           ) : null}
           {moveItems.length || perms.canPay ? (
             <MenuButton
@@ -477,6 +478,7 @@ export function OrderRecord({ data: o, perms, approvalLimitMinor, tab: tab0, act
         description={move && reasonRequired(move) ? 'This cannot be undone from here. The reason goes on the order timeline.' : 'The note goes on the order timeline.'}
         destructive={!!move && reasonRequired(move)}
         confirmLabel={move ? (reasonRequired(move) ? moveLabel(move) : 'Move') : 'Move'}
+        confirmIntent="create"
         onConfirm={runMove}
         loading={moving}
         loadingText="Saving…"

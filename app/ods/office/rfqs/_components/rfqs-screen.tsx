@@ -304,7 +304,7 @@ export function RfqsScreen({ basePath = RFQS_PATH, extraParams, query, result, p
             ) : null}
           </select>
         </label>
-        <Button variant="ghost" size="sm" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
+        <Button variant="ghost" size="sm" intent="secondary" appearance="ghost" iconStart={Save} onClick={() => setSaveOpen(true)} disabled={!!viewsOff} disabledReason={viewsOff ?? undefined}>
           Save view
         </Button>
       </div>

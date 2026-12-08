@@ -6,6 +6,8 @@ import { Card, PageHeader, EmptyState, StatusBadge, Table } from '@/components/u
 import { fmtDate } from '@/lib/format';
 import { ImportUploadForm } from './upload-form';
 import { TemplateCard } from './template-card';
+import { actionClass } from '@octopus/ui/actions';
+import { Eye } from 'lucide-react';
 
 export const metadata = { title: 'Bulk import' };
 
@@ -28,7 +30,7 @@ export default async function ImportPage() {
   return (
     <>
       <PageHeader title="Bulk import" subtitle="Load a supplier's products, tiered prices and photos from one workbook. You see every change before it is written; new products arrive as drafts."
-        actions={openReview ? <Link href="/admin/import/review" className="btn btn-ghost">Review queue ({openReview})</Link> : undefined} />
+        actions={openReview ? <Link href="/admin/import/review" className={actionClass('secondary', 'outline')}><Eye className="act-i" aria-hidden="true" />Review queue ({openReview})</Link> : undefined} />
       <Card title="Download template" className="mb-6">
         <TemplateCard suppliers={(suppliers ?? []) as { id: string; code: string | null; legal_name: string | null; external_id: string | null }[]} />
       </Card>

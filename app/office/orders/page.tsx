@@ -7,6 +7,8 @@ import { Card, PageHeader, StatusBadge, Table, EmptyState, Money } from '@/compo
 import { one } from '@/components/backoffice/server-utils';
 import { fmtDate, humanize } from '@/lib/format';
 import { getDivisionScope } from '@/lib/divisions/scope';
+import { actionClass } from '@octopus/ui/actions';
+import { Eye } from 'lucide-react';
 
 export const metadata = { title: 'Orders' };
 
@@ -38,7 +40,7 @@ async function OfficeOrdersContent({ searchParams }: { searchParams: Promise<{ f
         <input type="hidden" name="f" value={f} />
         <label htmlFor="o-q" className="sr-only">Search orders</label>
         <input id="o-q" name="q" defaultValue={q} placeholder="ORD-… or title" className="input w-56 min-h-9 text-sm ml-auto" />
-        <button className="btn btn-ghost btn-sm">Search</button>
+        <button className={actionClass('secondary', 'outline', 'sm')}>Search</button>
       </form>
       <Card>
         <Table head={['Order', 'Customer', 'Supplier', 'Total', 'Paid', 'Updated', 'Status', '']} empty={<EmptyState title="No orders here" />}>
@@ -53,7 +55,7 @@ async function OfficeOrdersContent({ searchParams }: { searchParams: Promise<{ f
                 <td className="td"><Money cents={o.paid_cents} currency={o.currency} /><div className="text-xs text-muted">{Math.round((o.paid_cents / Math.max(1, o.total_cents)) * 100)}%</div></td>
                 <td className="td text-sm">{fmtDate(o.updated_at)}</td>
                 <td className="td"><StatusBadge status={o.status} /></td>
-                <td className="td text-right"><Link href={`/office/orders/${o.id}`} className="btn btn-ghost btn-sm">Open</Link></td>
+                <td className="td text-right"><Link href={`/office/orders/${o.id}`} className={actionClass('secondary', 'soft', 'sm')}><Eye className="act-i" aria-hidden="true" />Open</Link></td>
               </tr>
             );
           })}

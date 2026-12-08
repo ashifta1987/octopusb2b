@@ -6,6 +6,8 @@ import { Card, PageHeader, StatusBadge, Table, EmptyState, Money } from '@/compo
 import { one } from '@/components/backoffice/server-utils';
 import { fmtDate, COUNTRY_NAMES } from '@/lib/format';
 import { getDivisionScope } from '@/lib/divisions/scope';
+import { actionClass } from '@octopus/ui/actions';
+import { Eye } from 'lucide-react';
 
 /** Request time (server components render per request after the session read). */
 const nowMs = () => Date.now();
@@ -46,7 +48,7 @@ async function OfficeRfqsContent({ searchParams }: { searchParams: Promise<{ f?:
                 <td className="td text-sm">{nq}</td>
                 <td className={`td text-sm ${ageH > 48 && nq === 0 && r.status !== 'accepted' ? 'text-bad font-semibold' : ''}`}>{ageH < 48 ? `${ageH} h` : `${Math.round(ageH / 24)} d`}<div className="text-xs text-muted font-normal">{fmtDate(r.created_at)}</div></td>
                 <td className="td"><StatusBadge status={r.status} /></td>
-                <td className="td text-right"><Link href={`/office/rfqs/${r.id}`} className="btn btn-ghost btn-sm">Open</Link></td>
+                <td className="td text-right"><Link href={`/office/rfqs/${r.id}`} className={actionClass('secondary', 'soft', 'sm')}><Eye className="act-i" aria-hidden="true" />Open</Link></td>
               </tr>
             );
           })}

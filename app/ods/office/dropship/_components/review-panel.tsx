@@ -2,6 +2,7 @@
 // ODS T9 · Dropship product HS & routes split review panel (StaffCatalog.html).
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CloudUpload, Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { Field } from '@octopus/ui/components/field';
@@ -199,11 +200,14 @@ export function CatalogReviewPanel({
 
             {canEdit ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" loading={pending} onClick={() => handleSave(false)} data-testid="drawer-save-btn">
+                <Button variant="secondary" intent="success" appearance="outline" iconStart={Save} size="sm" loading={pending} onClick={() => handleSave(false)} data-testid="drawer-save-btn">
                   Save review
                 </Button>
                 <Button
                   size="sm"
+                  intent="publish"
+                  appearance="solid"
+                  iconStart={CloudUpload}
                   loading={pending}
                   disabled={!checklist.ready}
                   disabledReason={!checklist.ready && checklist.blockers.length > 0 ? `Missing: ${checklist.blockers.join(' · ')}` : undefined}

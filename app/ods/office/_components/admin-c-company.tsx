@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Lock } from 'lucide-react';
+import { Lock, Save, Users } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Icon } from '@octopus/ui/icon';
@@ -37,14 +37,14 @@ export function DivisionsAdmin({ divisions, logos, save }: { divisions: Division
   return (
     <div className="flex min-w-0 flex-col gap-ods-gap" data-testid="divisions-page">
       <Head crumb="Admin › Company" title="Divisions" sub="Six divisions of one legal company. The code is fixed (it is in invoice numbers and reports); name, order, logo and status can be changed."
-        actions={<Button href="/admin/staff#divisions" variant="secondary">People in divisions</Button>} />
+        actions={<Button href="/admin/staff#divisions" variant="secondary" intent="secondary" appearance="outline" iconStart={Users}>People in divisions</Button>} />
       {divisions.length === 0 ? <EmptyState title="No divisions yet" headingLevel={2} /> : (
         <div className="grid min-w-0 grid-cols-1 items-start gap-ods-gap ods-desktop:grid-cols-2">
           {divisions.map((d) => (
             <Panel key={d.code} testId={`division-${d.code}`}
               title={<span className="flex items-center gap-2"><span className="rounded-ods-control bg-ods-canvas px-2 py-0.5 font-ods text-ods-small">{d.code}</span>{d.name}</span>}
               actions={<StatusPill tone={d.active ? 'success' : 'neutral'}>{d.active ? 'Active' : 'Inactive'}</StatusPill>}>
-              <ActionFormOds action={save} submitLabel="Save" confirm={`Save ${d.name}? You may be asked for your 2FA code.`} className="grid gap-3 ods-tablet:grid-cols-[minmax(0,1fr)_110px]">
+              <ActionFormOds action={save} submitLabel="Save" submitIntent="success" submitIcon={Save} confirm={`Save ${d.name}? You may be asked for your 2FA code.`} className="grid gap-3 ods-tablet:grid-cols-[minmax(0,1fr)_110px]">
                 <input type="hidden" name="code" value={d.code} />
                 <div className="flex flex-col gap-1"><label htmlFor={`dv-name-${d.code}`} className="text-ods-label font-semibold text-ods-navy">Name</label><input id={`dv-name-${d.code}`} name="name" defaultValue={d.name} className={inputCls} required minLength={2} maxLength={60} /></div>
                 <div className="flex flex-col gap-1"><label htmlFor={`dv-order-${d.code}`} className="text-ods-label font-semibold text-ods-navy">Order</label><input id={`dv-order-${d.code}`} name="sort_order" type="number" min={1} max={99} defaultValue={d.sortOrder} className={cx(inputCls, 'text-end')} required /></div>
@@ -80,7 +80,7 @@ export function CompanyAdmin({ data, saveCompany, saveRule }: { data: CompanyDat
       <Head crumb="Admin › Company" title="Company" sub="The default issuing legal entity behind all six divisions. It issues every new proforma and tax invoice and holds every customer wallet." />
       <div className="grid min-w-0 grid-cols-1 items-start gap-ods-gap ods-desktop:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Legal details" testId="company-legal" actions={<span className="text-ods-small text-ods-slate">Admin only · audited</span>}>
-          <ActionFormOds action={saveCompany} submitLabel="Save legal details" confirm="Save the legal company details? They print on every invoice. You may be asked for your 2FA code." className="grid gap-3 ods-tablet:grid-cols-2">
+          <ActionFormOds action={saveCompany} submitLabel="Save legal details" submitIntent="success" submitIcon={Save} confirm="Save the legal company details? They print on every invoice. You may be asked for your 2FA code." className="grid gap-3 ods-tablet:grid-cols-2">
             {(['legal_name', 'legal_name_ar', 'legal_name_cn', 'registration_no', 'tax_id'] as const).map((k) => (
               <div key={k} className="flex flex-col gap-1">
                 <label htmlFor={`co-${k}`} className="text-ods-label font-semibold text-ods-navy">{COMPANY_LABELS[k]}</label>
@@ -130,7 +130,7 @@ export function CompanyAdmin({ data, saveCompany, saveRule }: { data: CompanyDat
       </div>
 
       <Panel title="Tax invoices for service proformas" testId="company-invoicing-rule" actions={<span className="text-ods-small text-ods-slate">Admin only · audited</span>}>
-        <ActionFormOds action={saveRule} submitLabel="Save rule" confirm="Change when tax invoices are issued for service proformas? It applies to payments from now on. You may be asked for your 2FA code." className="grid gap-2">
+        <ActionFormOds action={saveRule} submitLabel="Save rule" submitIntent="success" submitIcon={Save} confirm="Change when tax invoices are issued for service proformas? It applies to payments from now on. You may be asked for your 2FA code." className="grid gap-2">
           <p className="m-0 text-ods-small text-ods-slate">Make My Brand, 3PL and other service proformas. Revenue counts from the tax invoice; until then payments show as Customer deposits in the reports.</p>
           <fieldset className="m-0 grid gap-2 border-0 p-0">
             <legend className="sr-only">When to issue the tax invoice</legend>

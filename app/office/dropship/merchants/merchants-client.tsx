@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Ban, CircleCheck, CirclePause, CircleX } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { COUNTRY_NAMES, fmtDate } from '@/lib/format';
 import {
   DsBadge,
@@ -223,8 +225,9 @@ export function StaffMerchantsClient({
                                 value="approve"
                                 disabled={pending}
                                 data-testid={`approve-request-${req.org_id}`}
-                                className="ds-btn text-[13px]"
+                                className={actionClass('success', 'soft', 'sm')}
                               >
+                                <CircleCheck className="act-i" aria-hidden="true" />
                                 Approve
                               </button>
                               <button
@@ -233,8 +236,9 @@ export function StaffMerchantsClient({
                                 value="reject"
                                 disabled={pending}
                                 data-testid={`reject-request-${req.org_id}`}
-                                className="ds-btn2 text-[13px]"
+                                className={actionClass('destructive', 'soft', 'sm')}
                               >
+                                <CircleX className="act-i" aria-hidden="true" />
                                 Reject
                               </button>
                             </form>
@@ -543,8 +547,9 @@ export function StaffMerchantsClient({
                           value="paused"
                           disabled={pending}
                           data-testid="pause-merchant-btn"
-                          className="ds-btn2 text-[13px]"
+                          className={actionClass('warning', 'outline')}
                         >
+                          <CirclePause className="act-i" aria-hidden="true" />
                           Pause
                         </button>
                       )}
@@ -555,8 +560,9 @@ export function StaffMerchantsClient({
                           value="off"
                           disabled={pending}
                           data-testid="close-merchant-btn"
-                          className="ds-btn2 text-[13px]"
+                          className={actionClass('destructive', 'outline')}
                         >
+                          <Ban className="act-i" aria-hidden="true" />
                           Close
                         </button>
                       )}
@@ -676,8 +682,9 @@ export function StaffMerchantsClient({
                           value="approved"
                           disabled={pending}
                           data-testid="approve-seller-profile-btn"
-                          className="ds-btn text-[13px]"
+                          className={actionClass('success', 'solid')}
                         >
+                          <CircleCheck className="act-i" aria-hidden="true" />
                           Approve profile
                         </button>
                         <button
@@ -686,8 +693,9 @@ export function StaffMerchantsClient({
                           value="rejected"
                           disabled={pending}
                           data-testid="reject-seller-profile-btn"
-                          className="ds-btn2 text-[13px]"
+                          className={actionClass('destructive', 'outline')}
                         >
+                          <CircleX className="act-i" aria-hidden="true" />
                           Reject profile
                         </button>
                       </div>

@@ -1,5 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
+import { Plus, Send } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { ActionForm, type ActionResult } from './action-form';
 
 const STATUSES = ['', 'open', 'waiting_customer', 'waiting_internal', 'resolved', 'closed'];
@@ -15,7 +17,7 @@ export function TicketReply({ action, macros }: { action: (fd: FormData) => Prom
     el.focus();
   };
   return (
-    <ActionForm action={action} resetOnSuccess submitLabel={internal ? 'Add internal note' : 'Send reply'} submitClass={internal ? 'btn btn-dark' : 'btn btn-primary'} onDone={() => setInternal(false)}>
+    <ActionForm action={action} resetOnSuccess submitLabel={internal ? <><Plus className="act-i" aria-hidden="true" />Add internal note</> : <><Send className="act-i" aria-hidden="true" />Send reply</>} submitClass={actionClass('create', 'solid')} onDone={() => setInternal(false)}>
       {macros.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <span className="text-sm text-muted">Quick replies:</span>

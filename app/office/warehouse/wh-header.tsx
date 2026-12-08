@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsPageHeader, type DsIconName } from '@/components/dropship-ui';
 import type { WarehouseAccess } from '@/lib/warehouse';
 import { setWarehouseScope } from './scope-actions';
@@ -25,7 +26,7 @@ export function WhHeader({ access, title, subtitle, icon, actions }: {
                   ))}
                 </select>
               </label>
-              <button type="submit" className="ds-btn ds-btn-secondary">Switch</button>
+              <button type="submit" className={actionClass('secondary', 'outline')}>Switch</button>
             </form>
           ) : (
             <span className="text-[13px] text-muted" data-testid="wh-single">{access.current?.name ?? access.warehouses[0]?.name}</span>

@@ -48,7 +48,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ month?: strin
                 ))}
               </select>
             </label>
-            <button type="submit" className={buttonClass('secondary', 'sm')}>Show</button>
+            <button type="submit" className={buttonClass('secondary', 'sm', false, 'secondary', 'outline')}>Show</button>
           </form>
         }
       />

@@ -1,5 +1,7 @@
 'use client';
 
+import { Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { useState, useTransition } from 'react';
 import { DROPSHIP_FEATURES, type DropshipFeatures } from '@/lib/dropship-features-shared';
 import { saveDropshipFeaturesAction } from './actions';
@@ -43,7 +45,7 @@ export function DropshipFeaturesClient({ initial, canEdit }: { initial: Dropship
       </fieldset>
       {canEdit && (
         <div className="flex items-center gap-3">
-          <button type="submit" className="btn btn-primary min-h-11" disabled={pending || !changed}>Save features</button>
+          <button type="submit" className={`${actionClass('success', 'solid')} min-h-11`} disabled={pending || !changed}><Save className="act-i" aria-hidden="true" />Save features</button>
           {!changed && <span className="text-[13px] text-black/70">No changes to save</span>}
         </div>
       )}

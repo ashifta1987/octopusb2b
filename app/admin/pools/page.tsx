@@ -1,3 +1,5 @@
+import { Ban, CircleCheck, Download, Eye, Pencil, Play, Save, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import Link from 'next/link';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -94,7 +96,7 @@ export default async function AdminPoolsPage({ searchParams }: { searchParams: S
       </div>
 
       <Card className="p-6 mb-6" title="Pool rules">
-        <ActionForm action={savePoolRules} submitLabel="Save rules">
+        <ActionForm action={savePoolRules} submitLabel="Save rules" submitIntent="success" submitIcon={Save}>
           <fieldset disabled={!s.isAdmin} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {([
               ['pool_deposit_pct', 'Deposit (%)', rules.depositPct, 'of the pledge value, held in escrow'],
@@ -147,21 +149,21 @@ export default async function AdminPoolsPage({ searchParams }: { searchParams: S
                 <td className="td"><StatusBadge status={p.status} label={p.status === 'locked' ? 'Waiting for balances' : undefined} /></td>
                 <td className="td">
                   <div className="flex flex-wrap gap-1.5 items-start">
-                    <Link href={href({ pool: open ? null : p.id })} scroll={false} className="btn btn-ghost btn-sm">{open ? 'Hide pledges' : `Pledges (${list.length})`}</Link>
-                    {p.po_document_id && <a href={`/api/documents/${p.po_document_id}/pdf`} className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">PO</a>}
+                    <Link href={href({ pool: open ? null : p.id })} scroll={false} className={actionClass('secondary', 'outline', 'sm')}><Eye className="act-i" aria-hidden="true" />{open ? 'Hide pledges' : `Pledges (${list.length})`}</Link>
+                    {p.po_document_id && <a href={`/api/documents/${p.po_document_id}/pdf`} className={actionClass('utility', 'soft', 'sm')} target="_blank" rel="noreferrer"><Download className="act-i" aria-hidden="true" />PO</a>}
                     {approve && p.status === 'open' && (
-                      <ActionForm action={extendPool} inline submitLabel="Extend" submitClass="btn btn-ghost btn-sm" className="inline-flex items-center gap-1">
+                      <ActionForm action={extendPool} inline submitLabel="Extend" submitIntent="edit" submitAppearance="soft" submitSize="sm" submitIcon={Pencil} className="inline-flex items-center gap-1">
                         <input type="hidden" name="pool_id" value={p.id} />
                         <label className="sr-only" htmlFor={`days-${p.id}`}>Extend by days</label>
                         <input id={`days-${p.id}`} name="days" type="number" min={1} max={60} defaultValue={3} className="input !min-h-9 !w-16 mono text-sm" />
                       </ActionForm>
                     )}
                     {s.isAdmin && p.status === 'open' && (
-                      <RunButton action={forceSettlePool.bind(null, p.id)} className="btn btn-ghost btn-sm"
+                      <RunButton action={forceSettlePool.bind(null, p.id)} intent="warning" icon={Play}
                         confirm={`Force-settle ${p.code}? Unpaid card pledges lapse, the target drops to the paid quantity (${list.filter((x) => x.status === 'paid').reduce((a, x) => a + x.qty, 0).toLocaleString('en-US')} ${unit}) and every paid buyer gets a proforma invoice.`}>Force-settle</RunButton>
                     )}
                     {approve && ['open', 'locked', 'confirmed'].includes(p.status) && (
-                      <RunButton action={cancelPool.bind(null, p.id)} className="btn btn-danger btn-sm" prompt={`Cancel ${p.code} and refund every buyer to their wallet. Reason (shown in the pool timeline):`}>Cancel &amp; refund</RunButton>
+                      <RunButton action={cancelPool.bind(null, p.id)} intent="destructive" icon={X} prompt={`Cancel ${p.code} and refund every buyer to their wallet. Reason (shown in the pool timeline):`}>Cancel &amp; refund</RunButton>
                     )}
                   </div>
                 </td>
@@ -186,12 +188,12 @@ export default async function AdminPoolsPage({ searchParams }: { searchParams: S
                               <td className="td text-sm text-muted">{fmtDate(x.joined_at)}</td>
                               <td className="td">
                                 <div className="flex flex-wrap gap-1.5 justify-end">
-                                  {x.order_id && <Link href={`/office/orders/${x.order_id}`} className="btn btn-ghost btn-sm">Order</Link>}
+                                  {x.order_id && <Link href={`/office/orders/${x.order_id}`} className={actionClass('secondary', 'soft', 'sm')}><Eye className="act-i" aria-hidden="true" />Order</Link>}
                                   {finance && x.status === 'pending' && p.status === 'open' && (
-                                    <RunButton action={confirmDeposit.bind(null, x.id)} confirm={`Confirm that the ${money(x.deposit_minor, x.currency)} deposit was received by card / bank transfer?`}>Confirm deposit</RunButton>
+                                    <RunButton action={confirmDeposit.bind(null, x.id)} intent="success" icon={CircleCheck} confirm={`Confirm that the ${money(x.deposit_minor, x.currency)} deposit was received by card / bank transfer?`}>Confirm deposit</RunButton>
                                   )}
                                   {edit && x.status === 'paid' && x.order_id && p.status === 'locked' && (
-                                    <RunButton action={defaultPledge.bind(null, x.id)} className="btn btn-danger btn-sm"
+                                    <RunButton action={defaultPledge.bind(null, x.id)} intent="destructive" icon={Ban}
                                       confirm={`Mark this pledge defaulted? The unpaid balance is reversed and the ${money(x.deposit_minor, x.currency)} deposit is forfeited to cover the shortfall.`}>Mark defaulted</RunButton>
                                   )}
                                 </div>

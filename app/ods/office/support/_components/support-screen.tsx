@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Copy, ExternalLink, FolderOpen, UserCheck } from 'lucide-react';
+import { ArrowLeft, CircleCheck, Copy, ExternalLink, FolderOpen, Save, Send, UserCheck } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
@@ -403,7 +403,7 @@ function TicketRecord({ t, macros, perms, actions, nowMs, onDone }: { t: TicketD
                       {REPLY_STATUSES.map((s) => <option key={s} value={s}>{s ? human(s) : 'Automatic'}</option>)}
                     </select>
                   </label>
-                  <Button className="ms-auto" variant={internal ? 'secondary' : 'primary'} onClick={sendReply} loading={pending} loadingText="Sending…" data-testid="send-reply">
+                  <Button className="ms-auto" variant={internal ? 'secondary' : 'primary'} intent="create" appearance="solid" iconStart={Send} onClick={sendReply} loading={pending} loadingText="Sending…" data-testid="send-reply">
                     {internal ? 'Add internal note' : 'Send reply'}
                   </Button>
                 </div>
@@ -426,7 +426,7 @@ function TicketRecord({ t, macros, perms, actions, nowMs, onDone }: { t: TicketD
                   {TICKET_STATUSES.map((s) => <option key={s} value={s}>{human(s)}</option>)}
                 </Select>
               </Field>
-              <Button size="sm" variant="secondary" disabled={status === t.status} disabledReason={status === t.status ? 'Choose a different status first.' : undefined} onClick={() => run(actions.setStatus(t.id, fd({ status })), setCtlMsg)}>
+              <Button size="sm" variant="secondary" intent="success" appearance="outline" iconStart={Save} disabled={status === t.status} disabledReason={status === t.status ? 'Choose a different status first.' : undefined} onClick={() => run(actions.setStatus(t.id, fd({ status })), setCtlMsg)}>
                 Update status
               </Button>
               <Field label="Priority">
@@ -434,17 +434,17 @@ function TicketRecord({ t, macros, perms, actions, nowMs, onDone }: { t: TicketD
                   {PRIORITIES.map((p) => <option key={p} value={p}>{human(p)}</option>)}
                 </Select>
               </Field>
-              <Button size="sm" variant="secondary" disabled={priority === t.priority} disabledReason={priority === t.priority ? 'Choose a different priority first.' : undefined} onClick={() => run(actions.setPriority(t.id, fd({ priority })), setCtlMsg)}>
+              <Button size="sm" variant="secondary" intent="success" appearance="outline" iconStart={Save} disabled={priority === t.priority} disabledReason={priority === t.priority ? 'Choose a different priority first.' : undefined} onClick={() => run(actions.setPriority(t.id, fd({ priority })), setCtlMsg)}>
                 Update priority
               </Button>
               <div className="text-ods-small text-ods-slate">Assigned to <b className="text-ods-text">{t.assignee ?? '—'}</b></div>
               {!t.assignedToMe ? (
-                <Button size="sm" variant="secondary" iconStart={UserCheck} onClick={() => run(actions.assignToMe(t.id), setCtlMsg)}>
+                <Button size="sm" variant="secondary" intent="success" appearance="outline" iconStart={UserCheck} onClick={() => run(actions.assignToMe(t.id), setCtlMsg)}>
                   Assign to me
                 </Button>
               ) : null}
               {t.status !== 'closed' ? (
-                <Button size="sm" variant="secondary" onClick={() => run(actions.setStatus(t.id, fd({ status: 'closed' })), setCtlMsg)} data-testid="close-ticket">
+                <Button size="sm" variant="secondary" intent="success" appearance="outline" iconStart={CircleCheck} onClick={() => run(actions.setStatus(t.id, fd({ status: 'closed' })), setCtlMsg)} data-testid="close-ticket">
                   Close ticket
                 </Button>
               ) : null}
@@ -493,7 +493,7 @@ function EscalateCard({ t, onRun, pending, msg }: { t: TicketDetail; onRun: (fd:
         <Field label="Reason" required>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 2 cartons crushed in transit, 400 pcs affected" />
         </Field>
-        <Button size="sm" onClick={submit} loading={pending} disabled={!amount || !reason.trim()} disabledReason={!amount || !reason.trim() ? 'Enter the amount and the reason.' : undefined}>
+        <Button size="sm" intent="create" appearance="solid" iconStart={Send} onClick={submit} loading={pending} disabled={!amount || !reason.trim()} disabledReason={!amount || !reason.trim() ? 'Enter the amount and the reason.' : undefined}>
           {confirm ? 'Confirm: send to Finance' : 'Send to Finance'}
         </Button>
         {confirm ? <p className="m-0 text-ods-small text-ods-warning">Send this refund / credit note request to Finance? Select the button again to confirm.</p> : null}
@@ -519,6 +519,9 @@ function MacrosCard({ macros, onSave, pending, msg }: { macros: Macro[]; onSave:
           <Button
             size="sm"
             variant="secondary"
+            intent="success"
+            appearance="solid"
+            iconStart={Save}
             loading={pending}
             onClick={() => {
               const f = new FormData();

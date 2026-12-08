@@ -3,6 +3,7 @@
 // quantity is created once, when the delivery is counted in (blind count), then put away.
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { CircleMinus, CirclePlus, Plus, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { DateInput } from '@octopus/ui/components/date-input';
 import { Field } from '@octopus/ui/components/field';
@@ -73,6 +74,9 @@ function ProductSearch({ orgId, ownerId, taken, onPick }: {
                 <Button
                   size="sm"
                   variant="secondary"
+                  intent="create"
+                  appearance="soft"
+                  iconStart={Plus}
                   disabled={used}
                   disabledReason={used ? 'Already on this notice' : undefined}
                   onClick={() => { onPick(h); setQ(''); setHits([]); }}
@@ -206,7 +210,7 @@ export function ReceiveStockForm({ warehouses, defaultWarehouse, owners, today }
                         />
                       </td>
                       <td>
-                        <Button variant="link" size="sm" onClick={() => setLines((xs) => xs.filter((x) => x.key !== l.key))}>Remove</Button>
+                        <Button variant="link" intent="destructive" appearance="soft" iconStart={CircleMinus} size="sm" onClick={() => setLines((xs) => xs.filter((x) => x.key !== l.key))}>Remove</Button>
                       </td>
                     </tr>
                   ))}
@@ -227,17 +231,17 @@ export function ReceiveStockForm({ warehouses, defaultWarehouse, owners, today }
               />
             ) : (
               <div>
-                <Button variant="secondary" onClick={() => setAdding(true)} data-testid="wh-new-add-line">+ Add line</Button>
+                <Button variant="secondary" intent="create" appearance="outline" iconStart={Plus} onClick={() => setAdding(true)} data-testid="wh-new-add-line">Add line</Button>
               </div>
             )}
           </div>
         </WhPanel>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending || Boolean(why)} disabledReason={why} loading={pending} data-testid="wh-new-submit">
+          <Button type="submit" intent="create" appearance="solid" iconStart={CirclePlus} disabled={pending || Boolean(why)} disabledReason={why} loading={pending} data-testid="wh-new-submit">
             Create stock notice
           </Button>
-          <Button variant="ghost" href="/office/warehouse/inbound">Cancel</Button>
+          <Button variant="ghost" intent="secondary" appearance="outline" iconStart={X} href="/office/warehouse/inbound">Cancel</Button>
         </div>
         <MsgLine msg={msg} testId="wh-new-msg" />
       </form>

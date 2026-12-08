@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleMinus, Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { setCoverAction, setManagerAction } from '../actions';
 
 type Res = { ok: boolean; message?: string; error?: string };
@@ -41,7 +43,7 @@ export function ManagerPanel({ projectId, code, managerId, coverId, coverFrom, c
               {candidates.map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name}</option>)}
             </select>
           </div>
-          <div><button type="submit" className="btn btn-ghost btn-sm min-h-11" disabled={pending || manager === (managerId ?? '')} data-testid="tk-am-save">Save</button></div>
+          <div><button type="submit" className={`${actionClass('success', 'solid', 'sm')} min-h-11`} disabled={pending || manager === (managerId ?? '')} data-testid="tk-am-save"><Save className="act-i" aria-hidden="true" />Save</button></div>
         </form>
       </section>
       <section aria-labelledby="tk-cover-h" className="flex flex-col gap-2">
@@ -68,10 +70,10 @@ export function ManagerPanel({ projectId, code, managerId, coverId, coverFrom, c
             </div>
             <p className="m-0 text-[12.5px] text-muted">During these days the client sees the cover as their contact, and the cover can open this project.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className="btn btn-ghost btn-sm min-h-11" data-testid="tk-cover-save"
-                disabled={pending || !cover || !from || !to || (cover === (coverId ?? '') && from === (coverFrom ?? '') && to === (coverTo ?? ''))}>Save cover</button>
-              {coverId && <button type="button" className="btn btn-ghost btn-sm min-h-11" disabled={pending} data-testid="tk-cover-remove"
-                onClick={() => run(() => setCoverAction(projectId, code, '', '', ''))}>Remove cover</button>}
+              <button type="submit" className={`${actionClass('success', 'solid', 'sm')} min-h-11`} data-testid="tk-cover-save"
+                disabled={pending || !cover || !from || !to || (cover === (coverId ?? '') && from === (coverFrom ?? '') && to === (coverTo ?? ''))}><Save className="act-i" aria-hidden="true" />Save cover</button>
+              {coverId && <button type="button" className={`${actionClass('destructive', 'outline', 'sm')} min-h-11`} disabled={pending} data-testid="tk-cover-remove"
+                onClick={() => run(() => setCoverAction(projectId, code, '', '', ''))}><CircleMinus className="act-i" aria-hidden="true" />Remove cover</button>}
             </div>
           </form>
         )}

@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Dropship fees, shipping markup and plans (StaffFees.html).
 import { useState, useTransition } from 'react';
+import { Ban, CircleCheck, CircleX, Plus, Send, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
@@ -78,11 +79,14 @@ function MarkupPanel({ page, fixture = false }: { page: MarkupPage; fixture?: bo
                 <Field label="Note (needed to reject)" className="min-w-[200px]">
                   <Input value={note} onChange={(e) => setNote(e.target.value)} />
                 </Field>
-                <Button size="sm" loading={pending} data-testid="markup-approve" onClick={() => run(() => decideMarkupAction(p.id, true, note), () => setNote(''))}>
+                <Button size="sm" intent="success" appearance="solid" iconStart={CircleCheck} loading={pending} data-testid="markup-approve" onClick={() => run(() => decideMarkupAction(p.id, true, note), () => setNote(''))}>
                   Approve
                 </Button>
                 <Button
                   variant="secondary"
+                  intent="destructive"
+                  appearance="outline"
+                  iconStart={CircleX}
                   size="sm"
                   loading={pending}
                   disabled={note.trim().length < 3}
@@ -99,7 +103,7 @@ function MarkupPanel({ page, fixture = false }: { page: MarkupPage; fixture?: bo
                 <p className="m-0 text-ods-small text-ods-slate" data-testid="markup-own-note">
                   You proposed this change. A different Finance approver or an admin must approve it.
                 </p>
-                <Button variant="link" size="sm" disabled={pending} data-testid="markup-withdraw" onClick={() => run(() => withdrawMarkupAction(p.id))}>
+                <Button variant="link" intent="destructive" appearance="outline" iconStart={Ban} size="sm" disabled={pending} data-testid="markup-withdraw" onClick={() => run(() => withdrawMarkupAction(p.id))}>
                   Withdraw
                 </Button>
               </div>
@@ -125,6 +129,9 @@ function MarkupPanel({ page, fixture = false }: { page: MarkupPage; fixture?: bo
             <div>
               <Button
                 type="submit"
+                intent="create"
+                appearance="solid"
+                iconStart={Send}
                 size="sm"
                 loading={pending}
                 disabled={!pct.trim() || reason.trim().length < 3}
@@ -229,7 +236,7 @@ export function FeesScreen({
         title="Fees and plans"
         subtitle="Fees merchants pay, internal charges between divisions, and plan limits. Changes are versioned and need a second approver."
         meta={access.readOnly ? <StatusPill tone="neutral">Read only</StatusPill> : undefined}
-        actions={access.canProposeFee ? <Button size="sm" href="#propose">Propose changes</Button> : undefined}
+        actions={access.canProposeFee ? <Button intent="create" appearance="solid" iconStart={Plus} size="sm" href="#propose">Propose changes</Button> : undefined}
       />
 
       <KpiStrip
@@ -325,15 +332,18 @@ export function FeesScreen({
                       <Field label="Why is it rejected?" required className="min-w-[200px]">
                         <Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
                       </Field>
-                      <Button type="submit" variant="danger" size="sm" disabled={pending || !reason.trim()} disabledReason={!reason.trim() ? 'Enter a reason' : undefined}>
+                      <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={CircleX} size="sm" disabled={pending || !reason.trim()} disabledReason={!reason.trim() ? 'Enter a reason' : undefined}>
                         Reject
                       </Button>
-                      <Button variant="link" size="sm" onClick={() => setRejectId(null)}>Cancel</Button>
+                      <Button variant="link" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={() => setRejectId(null)}>Cancel</Button>
                     </form>
                   ) : (
                     <div className="flex flex-wrap items-start gap-2">
                       {access.canApproveFee ? (
                         <Button
+                          intent="success"
+                          appearance="soft"
+                          iconStart={CircleCheck}
                           size="sm"
                           disabled={pending || mine}
                           disabledReason={mine ? 'You can\u2019t approve a change you proposed.' : undefined}
@@ -346,6 +356,9 @@ export function FeesScreen({
                       {(access.canApproveFee || access.canProposeFee) && !mine ? (
                         <Button
                           variant="secondary"
+                          intent="destructive"
+                          appearance="soft"
+                          iconStart={CircleX}
                           size="sm"
                           disabled={pending}
                           data-testid={`reject-fee-${w.version}`}
@@ -355,13 +368,13 @@ export function FeesScreen({
                         </Button>
                       ) : null}
                       {mine ? (
-                        <Button variant="secondary" size="sm" disabled={pending} data-testid={`withdraw-fee-${w.version}`}
+                        <Button variant="secondary" intent="destructive" appearance="soft" iconStart={Ban} size="sm" disabled={pending} data-testid={`withdraw-fee-${w.version}`}
                           onClick={() => run(withdrawFeeVersionAction(w.id))}>
                           Withdraw
                         </Button>
                       ) : null}
                       {mine && access.isOwner ? (
-                        <Button variant="secondary" size="sm" disabled={pending} data-testid={`owner-approve-fee-${w.version}`}
+                        <Button variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} size="sm" disabled={pending} data-testid={`owner-approve-fee-${w.version}`}
                           onClick={() => { setOverrideId(w.id); setOverrideReason(''); }}>
                           Approve as owner (no second approver available)
                         </Button>
@@ -390,11 +403,11 @@ export function FeesScreen({
                         <Input value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} maxLength={1000} autoFocus data-testid="owner-override-reason" />
                       </Field>
                       <div className="flex gap-2">
-                        <Button type="submit" size="sm" disabled={pending || overrideReason.trim().length < 10}
+                        <Button type="submit" intent="success" appearance="solid" iconStart={CircleCheck} size="sm" disabled={pending || overrideReason.trim().length < 10}
                           disabledReason={overrideReason.trim().length < 10 ? 'Write the reason (at least 10 characters)' : undefined} data-testid="owner-override-submit">
                           Approve as owner and activate
                         </Button>
-                        <Button variant="link" size="sm" onClick={() => setOverrideId(null)}>Cancel</Button>
+                        <Button variant="link" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={() => setOverrideId(null)}>Cancel</Button>
                       </div>
                     </form>
                   ) : null}
@@ -411,7 +424,7 @@ export function FeesScreen({
               <Field label={`Close ${picked.length} selected (yours are withdrawn, others are rejected)`} required className="min-w-[260px]">
                 <Input value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} placeholder="e.g. duplicate proposals from retries" data-testid="fee-bulk-reason" />
               </Field>
-              <Button type="submit" variant="danger" size="sm" disabled={pending || bulkReason.trim().length < 3} data-testid="fee-bulk-submit">Close selected</Button>
+              <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={CircleX} size="sm" disabled={pending || bulkReason.trim().length < 3} data-testid="fee-bulk-submit">Close selected</Button>
             </form>
           ) : null}
         </Panel>
@@ -472,7 +485,7 @@ export function FeesScreen({
                 </div>
               ) : null}
               <div className="ods-tablet:col-span-3">
-                <Button type="submit" size="sm" loading={pending} data-testid="propose-fee-submit">Propose changes</Button>
+                <Button type="submit" intent="create" appearance="solid" iconStart={Send} size="sm" loading={pending} data-testid="propose-fee-submit">Propose changes</Button>
               </div>
             </form>
           </Panel>

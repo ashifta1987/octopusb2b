@@ -9,6 +9,8 @@ import { supplierScope } from '@/lib/distributor/supplier-scope';
 import { RunButton } from '@/components/backoffice/action-form';
 import { transitionProduct } from './actions';
 import { productStatusView, fmtDate } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { Archive, ArrowLeft, ArrowRight, CirclePause, CloudUpload, Download, FileInput, Pencil, Play, Plus } from 'lucide-react';
 
 const STATUSES = ['draft', 'submitted', 'in_review', 'live', 'rejected', 'paused', 'archived'];
 
@@ -72,9 +74,9 @@ async function DistributorProductsContent({ searchParams }: { searchParams: Prom
           </Link>
         ) : undefined}
         actions={<>
-          <a href={`/distributor/products/import/export${supParam ? `?supplier=${encodeURIComponent(supParam)}` : ''}`} className="btn btn-ghost" data-testid="download-mine">Download my products</a>
-          <Link href={`/distributor/products/import${supParam ? `?supplier=${encodeURIComponent(supParam)}` : ''}`} className="btn btn-ghost">Bulk upload</Link>
-          <Link href={`/distributor/products/new${selected ? `?supplier=${selected.id}` : ''}`} className="btn btn-primary">+ Create product</Link>
+          <a href={`/distributor/products/import/export${supParam ? `?supplier=${encodeURIComponent(supParam)}` : ''}`} className={actionClass('utility', 'outline')} data-testid="download-mine"><Download className="act-i" aria-hidden="true" />Download my products</a>
+          <Link href={`/distributor/products/import${supParam ? `?supplier=${encodeURIComponent(supParam)}` : ''}`} className={actionClass('utility', 'outline')}><FileInput className="act-i" aria-hidden="true" />Bulk upload</Link>
+          <Link href={`/distributor/products/new${selected ? `?supplier=${selected.id}` : ''}`} className={actionClass('create', 'solid')}><Plus className="act-i" aria-hidden="true" />Create product</Link>
         </>} />
 
       <form className="card p-4 mb-4 flex flex-wrap gap-3 items-end" role="search">
@@ -103,14 +105,14 @@ async function DistributorProductsContent({ searchParams }: { searchParams: Prom
             {(catRows ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <button className="btn btn-dark">Filter</button>
-        <Link href={supParam ? `/distributor/products?supplier=${encodeURIComponent(supParam)}` : '/distributor/products'} className="btn btn-ghost">Reset</Link>
+        <button className={actionClass('secondary', 'solid')}>Filter</button>
+        <Link href={supParam ? `/distributor/products?supplier=${encodeURIComponent(supParam)}` : '/distributor/products'} className={actionClass('secondary', 'outline')}>Reset</Link>
       </form>
 
       <Card>
         <Table head={['Product', 'Product Id', 'Supplier', 'Category', 'From', 'MOQ', 'Status', 'Updated', '']}
           empty={<EmptyState title={ids.length ? 'No products match' : 'No suppliers assigned'} body={ids.length ? 'Try a different filter or create a product.' : 'Ask an Admin to assign suppliers to you.'}
-            action={ids.length ? <Link href="/distributor/products/new" className="btn btn-primary btn-sm">Create product</Link> : undefined} />}>
+            action={ids.length ? <Link href="/distributor/products/new" className={actionClass('create', 'solid', 'lg')}><Plus className="act-i" aria-hidden="true" />Create product</Link> : undefined} />}>
           {rows.map((p) => (
             <tr key={p.id}>
               <td className="td">
@@ -134,11 +136,11 @@ async function DistributorProductsContent({ searchParams }: { searchParams: Prom
               <td className="td text-sm text-muted">{fmtDate(p.updated_at)}</td>
               <td className="td">
                 <div className="flex flex-wrap gap-2 justify-end">
-                  <Link href={`/distributor/products/${p.id}/edit`} className="btn btn-ghost btn-sm">Edit</Link>
-                  {['draft', 'rejected'].includes(p.status) && <RunButton className="btn btn-primary btn-sm" action={transitionProduct.bind(null, p.id, 'submitted', undefined)}>Submit</RunButton>}
-                  {p.status === 'live' && <RunButton action={transitionProduct.bind(null, p.id, 'paused', undefined)} confirm="Pause this listing? Buyers will no longer see it.">Pause</RunButton>}
-                  {p.status === 'paused' && canApprove && <RunButton action={transitionProduct.bind(null, p.id, 'live', undefined)}>Resume</RunButton>}
-                  {['draft', 'live', 'paused'].includes(p.status) && <RunButton className="btn btn-ghost btn-sm text-bad" action={transitionProduct.bind(null, p.id, 'archived', undefined)} confirm="Archive this product? This cannot be undone from here.">Archive</RunButton>}
+                  <Link href={`/distributor/products/${p.id}/edit`} className={actionClass('edit', 'soft', 'sm')}><Pencil className="act-i" aria-hidden="true" />Edit</Link>
+                  {['draft', 'rejected'].includes(p.status) && <RunButton className={actionClass('publish', 'soft', 'sm')} action={transitionProduct.bind(null, p.id, 'submitted', undefined)}><CloudUpload className="act-i" aria-hidden="true" />Submit</RunButton>}
+                  {p.status === 'live' && <RunButton className={actionClass('warning', 'soft', 'sm')} action={transitionProduct.bind(null, p.id, 'paused', undefined)} confirm="Pause this listing? Buyers will no longer see it."><CirclePause className="act-i" aria-hidden="true" />Pause</RunButton>}
+                  {p.status === 'paused' && canApprove && <RunButton className={actionClass('success', 'soft', 'sm')} action={transitionProduct.bind(null, p.id, 'live', undefined)}><Play className="act-i" aria-hidden="true" />Resume</RunButton>}
+                  {['draft', 'live', 'paused'].includes(p.status) && <RunButton className={actionClass('warning', 'soft', 'sm')} action={transitionProduct.bind(null, p.id, 'archived', undefined)} confirm="Archive this product? This cannot be undone from here."><Archive className="act-i" aria-hidden="true" />Archive</RunButton>}
                 </div>
               </td>
             </tr>
@@ -148,8 +150,8 @@ async function DistributorProductsContent({ searchParams }: { searchParams: Prom
           <div className="flex justify-between items-center px-6 py-4 border-t border-line text-sm">
             <span className="text-muted" data-testid="product-count">{total} product{total === 1 ? '' : 's'}{selected ? ` · ${selected.code}` : ''} · page {page} of {Math.max(1, Math.ceil(total / size))}</span>
             <span className="flex gap-2">
-              {page > 1 && <Link className="btn btn-ghost btn-sm" href={qs({ page: String(page - 1) })}>Previous</Link>}
-              {page * size < total && <Link className="btn btn-ghost btn-sm" href={qs({ page: String(page + 1) })}>Next</Link>}
+              {page > 1 && <Link className={actionClass('secondary', 'outline', 'sm')} href={qs({ page: String(page - 1) })}><ArrowLeft className="act-i" aria-hidden="true" />Previous</Link>}
+              {page * size < total && <Link className={actionClass('secondary', 'outline', 'sm')} href={qs({ page: String(page + 1) })}>Next<ArrowRight className="act-i" aria-hidden="true" /></Link>}
             </span>
           </div>
         )}

@@ -8,6 +8,8 @@ import { money, fmtDate } from '@/lib/format';
 import { confirmTransfer, rejectTransfer } from '../../one-app-actions';
 import { ActionForm as AdminActionForm } from '@/components/admin/client';
 import { recordProformaTransfer } from './proforma-actions';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleCheck, CircleX, CreditCard, Eye } from 'lucide-react';
 import { TRANSFER_REASONS, OTHER_TEXT_MAX, transferReasonLabel } from '@/lib/core/transfer-reason';
 
 export const metadata = { title: 'Bank transfers' };
@@ -40,10 +42,10 @@ async function TransfersPageContent() {
                 <div>
                   <div className="font-semibold text-[16px]">{name(t.organizations)} <span className="mono text-sm text-muted">· {t.reference}</span></div>
                   <div className="text-[14px] text-muted">Claimed {money(Number(t.amount_cents), 'USD')} · sent {fmtDate(t.created_at as string, true)}{t.bank_ref ? ` · customer reference ${t.bank_ref}` : ''}</div>
-                  {slips[i] ? <a href={slips[i]!} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm mt-3 min-h-11">Open transfer slip</a> : <div className="text-sm text-bad mt-2">Slip not found</div>}
+                  {slips[i] ? <a href={slips[i]!} target="_blank" rel="noopener noreferrer" className={`${actionClass('secondary', 'outline', 'sm')} mt-3 min-h-11`}><Eye className="act-i" aria-hidden="true" />Open transfer slip</a> : <div className="text-sm text-bad mt-2">Slip not found</div>}
                 </div>
                 <div>
-                  <ActionForm action={confirmTransfer.bind(null, t.id as string)} submitLabel="Confirm and credit" submitClass="btn btn-primary min-h-11" className="grid gap-3 sm:grid-cols-2"
+                  <ActionForm action={confirmTransfer.bind(null, t.id as string)} submitLabel={<><CircleCheck className="act-i" aria-hidden="true" />Confirm and credit</>} submitClass={`${actionClass('success', 'solid')} min-h-11`} className="grid gap-3 sm:grid-cols-2"
                     confirm="Credit this customer's wallet with the amount received? This cannot be undone (a correction needs a separate adjustment).">
                     <div><label className="label" htmlFor={`rcv-${t.id}`}>Amount received (US$)</label><input id={`rcv-${t.id}`} name="received" inputMode="decimal" className="input" defaultValue={(Number(t.amount_cents) / 100).toFixed(2)} required /></div>
                     <div><label className="label" htmlFor={`ref-${t.id}`}>Bank statement reference</label><input id={`ref-${t.id}`} name="bank_ref" className="input" required /></div>
@@ -65,7 +67,7 @@ async function TransfersPageContent() {
                       <input id={`note-${t.id}`} name="note" className="input" placeholder="e.g. SCB fee, ticket number" />
                     </div>
                   </ActionForm>
-                  <div className="mt-2"><ReasonButton action={rejectTransfer.bind(null, t.id as string)} label="Reject" title="Reject transfer" placeholder="Reason the customer sees (e.g. not on the statement)" className="btn btn-ghost btn-sm text-bad min-h-11" danger confirmLabel="Reject" /></div>
+                  <div className="mt-2"><ReasonButton action={rejectTransfer.bind(null, t.id as string)} label={<><CircleX className="act-i" aria-hidden="true" />Reject</>} title="Reject transfer" placeholder="Reason the customer sees (e.g. not on the statement)" className={`${actionClass('destructive', 'outline', 'sm')} min-h-11`} danger confirmLabel="Reject" /></div>
                 </div>
               </li>
             ))}
@@ -74,7 +76,7 @@ async function TransfersPageContent() {
       </Card>
       <Card title="Bank transfer for a proforma" className="mt-6">
         <p className="px-6 -mt-1 text-sm text-muted">A customer paid a service proforma (Make My Brand, 3PL, …) by bank transfer. Enter what arrived; when the proforma is fully paid its tax invoice is issued automatically. Recording the same bank reference twice changes nothing.</p>
-        <AdminActionForm action={recordProformaTransfer} className="px-6 pb-6 pt-3 grid gap-3 sm:grid-cols-3" submitLabel="Record payment" resetOnSuccess
+        <AdminActionForm action={recordProformaTransfer} className="px-6 pb-6 pt-3 grid gap-3 sm:grid-cols-3" submitLabel="Record payment" submitIntent="success" submitIcon={CreditCard} resetOnSuccess
           confirm="Record this bank transfer against the proforma? You may be asked for your 2FA code.">
           <div><label className="label" htmlFor="pf-number">Proforma number</label><input id="pf-number" name="number" className="input mono" placeholder="PF-2026-000012" required /></div>
           <div><label className="label" htmlFor="pf-amount">Amount received</label><input id="pf-amount" name="amount" inputMode="decimal" className="input" required /></div>

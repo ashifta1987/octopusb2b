@@ -2,6 +2,7 @@
 // ODS T9 · Warehouse OS Multi-parcel packing screen (Part B floor — comfortable density layout).
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { CircleCheck, CircleMinus, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { Field } from '@octopus/ui/components/field';
@@ -160,7 +161,7 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                   />
                 </Field>
               </div>
-              <Button type="submit" disabled={scan.pending || !item} data-testid={`wh-p${p.seq}-scan-submit`} className="min-h-[48px]">
+              <Button type="submit" intent="create" appearance="solid" iconStart={Plus} disabled={scan.pending || !item} data-testid={`wh-p${p.seq}-scan-submit`} className="min-h-[48px]">
                 Scan
               </Button>
             </form>
@@ -178,6 +179,9 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                   {open ? (
                     <Button
                       variant="link"
+                      intent="destructive"
+                      appearance="soft"
+                      iconStart={CircleMinus}
                       size="sm"
                       disabled={misc.pending}
                       onClick={() => misc.run(() => parcelUnscanAction(p.id, code, i.line_id))}
@@ -221,6 +225,9 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                 <Button
                   type="submit"
                   variant="secondary"
+                  intent="success"
+                  appearance="soft"
+                  iconStart={CircleCheck}
                   disabled={box.pending || !boxId || boxId === p.box?.id}
                   data-testid={`wh-p${p.seq}-box-submit`}
                 >
@@ -281,6 +288,9 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
               <Button
                 type="submit"
                 variant="secondary"
+                intent="success"
+                appearance="soft"
+                iconStart={Save}
                 disabled={weigh.pending || !p.box || !g || benchMissing}
                 disabledReason={
                   benchMissing
@@ -341,7 +351,7 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                           <Input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} />
                         </Field>
                       </div>
-                      <Button type="submit" variant="secondary" disabled={misc.pending || !why.trim()}>
+                      <Button type="submit" variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} disabled={misc.pending || !why.trim()}>
                         Unlock
                       </Button>
                     </form>
@@ -386,6 +396,9 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                     <Button
                       type="submit"
                       variant="secondary"
+                      intent="success"
+                      appearance="soft"
+                      iconStart={CircleCheck}
                       disabled={ovr.pending || !sup || pin.length < 4 || reason.trim().length < 3}
                       data-testid={`wh-p${p.seq}-override-submit`}
                     >
@@ -410,7 +423,7 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                   <span className="text-ods-slate">{USE_SOURCE_LABEL[m.source] ?? m.source}</span>
                   {m.voided ? <WhStatus tone="neutral">Taken back</WhStatus> : null}
                   {open && m.source === 'manual' && !m.voided ? (
-                    <Button variant="link" size="sm" disabled={mats.pending} onClick={() => mats.run(() => voidMaterialAction(m.id, code, 'Not used'))}>
+                    <Button variant="link" intent="destructive" appearance="soft" iconStart={CircleMinus} size="sm" disabled={mats.pending} onClick={() => mats.run(() => voidMaterialAction(m.id, code, 'Not used'))}>
                       Take back
                     </Button>
                   ) : null}
@@ -441,7 +454,7 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                   <Input inputMode="numeric" value={mqty} onChange={(e) => setMqty(digits(e.target.value))} />
                 </Field>
               </div>
-              <Button type="submit" variant="secondary" disabled={mats.pending || !mat || !mqty}>
+              <Button type="submit" variant="secondary" intent="create" appearance="soft" iconStart={Plus} disabled={mats.pending || !mat || !mqty}>
                 Record
               </Button>
             </form>
@@ -462,6 +475,9 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
         {open ? (
           <div className="flex flex-wrap items-start gap-3">
             <Button
+              intent="success"
+              appearance="solid"
+              iconStart={CircleCheck}
               disabled={close.pending || Boolean(blocker)}
               disabledReason={blocker}
               className="min-h-[52px]"
@@ -471,7 +487,7 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
               Close parcel {p.seq}
             </Button>
             {last && p.items.length === 0 && p.evidence.length === 0 ? (
-              <Button variant="link" disabled={misc.pending} onClick={() => misc.run(() => parcelRemoveAction(p.id, code))} data-testid={`wh-p${p.seq}-remove`}>
+              <Button variant="link" intent="destructive" appearance="outline" iconStart={Trash2} disabled={misc.pending} onClick={() => misc.run(() => parcelRemoveAction(p.id, code))} data-testid={`wh-p${p.seq}-remove`}>
                 Remove this empty parcel
               </Button>
             ) : null}
@@ -495,7 +511,7 @@ function ParcelCard({ d, p, last }: { d: MultiParcel; p: Parcel; last: boolean }
                 <Input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} />
               </Field>
             </div>
-            <Button type="submit" variant="secondary" disabled={misc.pending || !why.trim()} data-testid={`wh-p${p.seq}-reopen-submit`}>
+            <Button type="submit" variant="secondary" intent="edit" appearance="soft" iconStart={RotateCcw} disabled={misc.pending || !why.trim()} data-testid={`wh-p${p.seq}-reopen-submit`}>
               Reopen
             </Button>
           </form>
@@ -584,6 +600,9 @@ function MultiParcelInner({ d }: { d: MultiParcel }) {
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button
               variant="secondary"
+              intent="create"
+              appearance="solid"
+              iconStart={Plus}
               disabled={add.pending || Boolean(o.override_locked_at)}
               onClick={() => add.run(() => addParcelAction(o.id, o.code))}
               data-testid="wh-multi-add"
@@ -605,6 +624,9 @@ function MultiParcelInner({ d }: { d: MultiParcel }) {
       {packing && d.parcels.length > 0 ? (
         <WhPanel testId="wh-multi-close">
           <Button
+            intent="success"
+            appearance="solid"
+            iconStart={CircleCheck}
             disabled={fin.pending || Boolean(blocker)}
             disabledReason={blocker}
             className="min-h-[52px]"

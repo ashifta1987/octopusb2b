@@ -1,5 +1,6 @@
 // ODS T9 · Warehouse OS Reports summary view (server/client-safe, Part B).
 import Link from 'next/link';
+import { Download } from 'lucide-react';
 import { Panel } from '@octopus/ui/components/card';
 import { buttonClass } from '@octopus/ui/styles';
 import { EXCEPTION_KIND_LABEL, fmtHours, withinShare, type Report, type RetentionRow, type TimeStat } from '@/lib/warehouse-w6';
@@ -105,7 +106,7 @@ export function WarehouseReportsView({
               ))}
             </select>
           </label>
-          <button type="submit" className={buttonClass('primary', 'sm')}>Show</button>
+          <button type="submit" className={buttonClass('primary', 'sm', false, 'secondary', 'outline')}>Show</button>
           <span className="flex flex-wrap gap-2">
             {PRESETS.map(([k, l]) => (
               <Link
@@ -171,7 +172,8 @@ export function WarehouseReportsView({
             bodyClassName="p-0"
             data-testid="wh-rep-table"
             actions={
-              <a href={csv} className={buttonClass('secondary', 'sm')} download data-testid="wh-rep-csv">
+              <a href={csv} className={buttonClass('secondary', 'sm', false, 'utility', 'outline')} download data-testid="wh-rep-csv">
+                <Download className="act-i" aria-hidden="true" />
                 Download CSV
               </a>
             }

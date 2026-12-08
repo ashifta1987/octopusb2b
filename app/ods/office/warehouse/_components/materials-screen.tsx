@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Packaging materials stock screen (Part B).
 import { useState } from 'react';
+import { CircleCheck, CirclePause, CirclePlus, Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { Field } from '@octopus/ui/components/field';
@@ -84,7 +85,7 @@ function MaterialRow({ m, s }: { m: Material; s: MaterialStation }) {
               <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Supplier delivery, PO …" />
             </Field>
           </div>
-          <Button type="submit" variant="secondary" size="sm" disabled={rcv.pending || !qty} data-testid={`wh-material-receive-submit-${m.code}`}>
+          <Button type="submit" variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} size="sm" disabled={rcv.pending || !qty} data-testid={`wh-material-receive-submit-${m.code}`}>
             Receive
           </Button>
           <div className="sm:col-span-4"><MsgLine msg={rcv.msg} testId={`wh-material-receive-msg-${m.code}`} /></div>
@@ -116,7 +117,7 @@ function MaterialRow({ m, s }: { m: Material; s: MaterialStation }) {
                     <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Stock take, damaged …" />
                   </Field>
                 </div>
-                <Button type="submit" variant="secondary" size="sm" disabled={cnt.pending || counted === '' || !reason.trim()}>
+                <Button type="submit" variant="secondary" intent="success" appearance="soft" iconStart={Save} size="sm" disabled={cnt.pending || counted === '' || !reason.trim()}>
                   Save count
                 </Button>
                 <div className="sm:col-span-4"><MsgLine msg={cnt.msg} testId={`wh-material-count-msg-${m.code}`} /></div>
@@ -140,7 +141,7 @@ function MaterialRow({ m, s }: { m: Material; s: MaterialStation }) {
                     <Input inputMode="decimal" value={p} onChange={(e) => setP(e.target.value.replace(/[^0-9.]/g, ''))} />
                   </Field>
                 </div>
-                <Button type="submit" variant="secondary" size="sm" disabled={price.pending} data-testid={`wh-material-price-submit-${m.code}`}>
+                <Button type="submit" variant="secondary" intent="success" appearance="soft" iconStart={Save} size="sm" disabled={price.pending} data-testid={`wh-material-price-submit-${m.code}`}>
                   Save price
                 </Button>
                 <div className="sm:col-span-4"><MsgLine msg={price.msg} testId={`wh-material-price-msg-${m.code}`} /></div>
@@ -173,9 +174,12 @@ function MaterialRow({ m, s }: { m: Material; s: MaterialStation }) {
                 <Field label="Low-stock alert at" id={`wh-low-${m.id}`} hint="Empty = no alert">
                   <Input inputMode="numeric" value={low} onChange={(e) => setLow(digits(e.target.value))} />
                 </Field>
-                <Button type="submit" variant="secondary" size="sm" disabled={edit.pending}>Save alert</Button>
+                <Button type="submit" variant="secondary" intent="success" appearance="soft" iconStart={Save} size="sm" disabled={edit.pending}>Save alert</Button>
                 <Button
                   variant="link"
+                  intent={m.active ? 'warning' : 'success'}
+                  appearance="soft"
+                  iconStart={m.active ? CirclePause : CircleCheck}
                   size="sm"
                   disabled={edit.pending}
                   onClick={() =>
@@ -311,7 +315,7 @@ export function MaterialsScreen({ station: s }: { station: MaterialStation }) {
               </div>
             ) : null}
             <div className="col-span-2 sm:col-span-6">
-              <Button type="submit" variant="secondary" size="sm" disabled={add.pending || !f.code || !f.name.trim()} data-testid="wh-material-submit">
+              <Button type="submit" variant="secondary" intent="create" appearance="solid" iconStart={CirclePlus} size="sm" disabled={add.pending || !f.code || !f.name.trim()} data-testid="wh-material-submit">
                 Add material
               </Button>
             </div>

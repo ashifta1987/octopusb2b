@@ -3,6 +3,8 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/cn';
 import { slugify } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { ArrowDown, ArrowUp, CircleCheck, CirclePause, Merge, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 
 type Res = { ok: boolean; error?: string; message?: string };
 export type CatRow = { id: string; name: string; slug: string; parent_id: string | null; level: number; hs_code: string | null; sort: number; active: boolean; products: number };
@@ -151,13 +153,13 @@ export function CatalogManager({ categories, tags, canEdit, actions }: {
 function AddInline({ label, onAdd, disabled }: { label: string; onAdd: (name: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [v, setV] = useState('');
-  if (!open) return <button type="button" className="btn btn-primary btn-sm" disabled={disabled} onClick={() => setOpen(true)}>{label}</button>;
+  if (!open) return <button type="button" className={actionClass('create', 'solid', 'sm')} disabled={disabled} onClick={() => setOpen(true)}><Plus className="act-i" aria-hidden="true" />{label.replace(/^\+\s*/, '')}</button>;
   return (
     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onAdd(v.trim()); setV(''); setOpen(false); } }}>
       <label className="sr-only" htmlFor="add-inline">Category name</label>
       <input id="add-inline" autoFocus className="input min-h-9 text-sm" value={v} onChange={(e) => setV(e.target.value)} placeholder="Name" />
-      <button className="btn btn-primary btn-sm" disabled={disabled || !v.trim()}>Add</button>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+      <button className={actionClass('create', 'solid', 'sm')} disabled={disabled || !v.trim()}><Plus className="act-i" aria-hidden="true" />Add</button>
+      <button type="button" className={actionClass('secondary', 'outline', 'sm')} onClick={() => setOpen(false)}><X className="act-i" aria-hidden="true" />Cancel</button>
     </form>
   );
 }
@@ -193,16 +195,17 @@ function CategoryDetail({ cat, path, total, canEdit, pending, mergeTargets, path
           <label htmlFor="cd-hs" className="label">Default HS code</label>
           <input id="cd-hs" className="input mono" value={hs} onChange={(e) => setHs(e.target.value)} disabled={!canEdit} placeholder="e.g. 7318.15" />
         </div>
-        <div className="flex items-end">{canEdit && <button className="btn btn-dark" disabled={pending}>Save changes</button>}</div>
+        <div className="flex items-end">{canEdit && <button className={actionClass('success', 'solid')} disabled={pending}><Save className="act-i" aria-hidden="true" />Save changes</button>}</div>
       </form>
 
       {canEdit && (
         <>
           <div className="border-t border-line mt-6 pt-5 flex flex-wrap gap-2">
-            <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => onMove('up')}>↑ Move up</button>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => onMove('down')}>↓ Move down</button>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={pending}
-              onClick={() => { if (cat.active ? window.confirm(`Hide “${cat.name}” from menus and filters?`) : true) onActive(!cat.active); }}>{cat.active ? 'Hide (deactivate)' : 'Show (activate)'}</button>
+            <button type="button" className={actionClass('utility', 'outline', 'sm')} disabled={pending} onClick={() => onMove('up')}><ArrowUp className="act-i" aria-hidden="true" />Move up</button>
+            <button type="button" className={actionClass('utility', 'outline', 'sm')} disabled={pending} onClick={() => onMove('down')}><ArrowDown className="act-i" aria-hidden="true" />Move down</button>
+            {/* the button deactivates an active category (warning) or reactivates a hidden one (success): intent follows the record's state */}
+            <button type="button" className={actionClass(cat.active ? 'warning' : 'success', 'outline', 'sm')} disabled={pending}
+              onClick={() => { if (cat.active ? window.confirm(`Hide “${cat.name}” from menus and filters?`) : true) onActive(!cat.active); }}>{cat.active ? <CirclePause className="act-i" aria-hidden="true" /> : <CircleCheck className="act-i" aria-hidden="true" />}{cat.active ? 'Hide (deactivate)' : 'Show (activate)'}</button>
           </div>
 
           {cat.level < 4 ? (
@@ -211,7 +214,7 @@ function CategoryDetail({ cat, path, total, canEdit, pending, mergeTargets, path
                 <label htmlFor="cd-child" className="label">New subcategory (level {cat.level + 1})</label>
                 <input id="cd-child" className="input" value={child} onChange={(e) => setChild(e.target.value)} placeholder="e.g. Hex bolts" />
               </div>
-              <button className="btn btn-primary" disabled={pending || !child.trim()}>+ Add subcategory</button>
+              <button className={actionClass('create', 'solid')} disabled={pending || !child.trim()}><Plus className="act-i" aria-hidden="true" />Add subcategory</button>
             </form>
           ) : <p className="mt-5 text-sm text-warn">This is level 4, the deepest level. Add products here, not subcategories.</p>}
 
@@ -226,7 +229,7 @@ function CategoryDetail({ cat, path, total, canEdit, pending, mergeTargets, path
                 {mergeTargets.map((c) => <option key={c.id} value={c.id}>{pathLabel(c.id)}</option>)}
               </select>
             </div>
-            <button className="btn btn-ghost" disabled={pending || !mergeTo}>Merge</button>
+            <button className={actionClass('warning', 'outline')} disabled={pending || !mergeTo}><Merge className="act-i" aria-hidden="true" />Merge</button>
           </form>
         </>
       )}
@@ -248,7 +251,7 @@ function NewTag({ onAdd, pending }: { onAdd: (n: string, k: string) => void; pen
         <label htmlFor="nt-kind" className="label">Group</label>
         <select id="nt-kind" className="input" value={k} onChange={(e) => setK(e.target.value)}>{TAG_KINDS.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select>
       </div>
-      <button className="btn btn-primary" disabled={pending || !n.trim()}>Add tag</button>
+      <button className={actionClass('create', 'solid')} disabled={pending || !n.trim()}><Plus className="act-i" aria-hidden="true" />Add tag</button>
     </form>
   );
 }
@@ -262,8 +265,8 @@ function TagItem({ tag, canEdit, pending, onSave, onDelete }: { tag: TagRow; can
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); onSave(n, k); setEdit(false); }}>
         <input aria-label="Tag name" className="input min-h-9 text-sm flex-1" value={n} onChange={(e) => setN(e.target.value)} />
         <select aria-label="Tag group" className="input min-h-9 text-sm w-auto" value={k} onChange={(e) => setK(e.target.value)}>{TAG_KINDS.map((x) => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select>
-        <button className="btn btn-primary btn-sm" disabled={pending}>Save</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(false)}>Cancel</button>
+        <button className={actionClass('success', 'solid', 'sm')} disabled={pending}><Save className="act-i" aria-hidden="true" />Save</button>
+        <button type="button" className={actionClass('secondary', 'outline', 'sm')} onClick={() => setEdit(false)}><X className="act-i" aria-hidden="true" />Cancel</button>
       </form>
     </li>
   );
@@ -271,8 +274,8 @@ function TagItem({ tag, canEdit, pending, onSave, onDelete }: { tag: TagRow; can
     <li className="flex items-center gap-2">
       <span className="rounded-full bg-tint text-coral-text text-sm font-semibold px-3 py-1">{tag.name} <span className="mono text-[11px] text-coral-text">{tag.products}</span></span>
       {canEdit && <>
-        <button type="button" className="text-xs text-coral-text font-semibold" onClick={() => setEdit(true)} aria-label={`Edit tag ${tag.name}`}>Edit</button>
-        <button type="button" className="text-xs text-bad font-semibold" onClick={onDelete} aria-label={`Delete tag ${tag.name}`}>Delete</button>
+        <button type="button" className={actionClass('edit', 'ghost', 'sm')} onClick={() => setEdit(true)} aria-label={`Edit tag ${tag.name}`}><Pencil className="act-i" aria-hidden="true" />Edit</button>
+        <button type="button" className={actionClass('destructive', 'ghost', 'sm')} onClick={onDelete} aria-label={`Delete tag ${tag.name}`}><Trash2 className="act-i" aria-hidden="true" />Delete</button>
       </>}
     </li>
   );

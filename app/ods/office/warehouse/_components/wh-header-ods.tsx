@@ -122,7 +122,7 @@ export function WhOdsHeader({ access, title, subtitle, crumbs, actions }: {
                   ))}
                 </select>
               </label>
-              <button type="submit" className={buttonClass('secondary', 'sm')}>Switch</button>
+              <button type="submit" className={buttonClass('secondary', 'sm', false, 'secondary', 'outline')}>Switch</button>
             </form>
           ) : (
             <span className="inline-flex h-ods-control items-center rounded-ods-pill border border-ods-line bg-ods-canvas px-3 text-ods-small font-semibold text-ods-navy" data-testid="wh-single">

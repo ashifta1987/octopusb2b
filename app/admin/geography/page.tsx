@@ -5,6 +5,8 @@ import { Bar, CountryTag } from '@/components/admin/ui';
 import { money, humanize, COUNTRY_NAMES, CURRENCIES } from '@/lib/format';
 import { rateLabel } from '@/components/admin/currency';
 import { cn } from '@/lib/cn';
+import { actionClass } from '@octopus/ui/actions';
+import { FileOutput } from 'lucide-react';
 import { loadGeography, REGIONS } from './data';
 import { nowMs } from '@/components/admin/server';
 
@@ -62,8 +64,8 @@ export default async function GeographyPage({ searchParams }: { searchParams: Pr
         <select id="g-type" name="type" className="input w-auto" defaultValue={sp.type ?? ''}>
           <option value="">All business types</option>{types.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <button className="btn btn-ghost" type="submit">Apply</button>
-        <a className="btn btn-ghost" href={`/admin/geography/export${exportQs ? '?' + exportQs : ''}`}>Export CSV</a>
+        <button className={actionClass('secondary', 'outline')} type="submit">Apply</button>
+        <a className={actionClass('utility', 'outline')} href={`/admin/geography/export${exportQs ? '?' + exportQs : ''}`}><FileOutput className="act-i" aria-hidden="true" />Export CSV</a>
       </form>
 
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 mb-6">

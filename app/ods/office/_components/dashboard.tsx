@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Settings2 } from 'lucide-react';
+import { Eye, Settings } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { EmptyState, ErrorState, Skeleton } from '@octopus/ui/components/states';
@@ -135,8 +135,10 @@ export function DashboardShell({ firstName, roleLabel, widgets, initialHidden, s
         </div>
         <Button
           variant="secondary"
+          intent="edit"
+          appearance="outline"
           size="sm"
-          iconStart={Settings2}
+          iconStart={Settings}
           onClick={() => {
             setDraft(hidden);
             setOpen(true);
@@ -166,6 +168,7 @@ export function DashboardShell({ firstName, roleLabel, widgets, initialHidden, s
           title="Customise your dashboard"
           description="Choose the panels you want to see. Only panels your role can open are listed."
           confirmLabel="Save"
+          confirmIntent="success"
           onConfirm={save}
           loading={saving}
           loadingText="Saving"
@@ -326,7 +329,7 @@ export function MyWorkPanel({ items, total, seeAllHref = '/office/my-work' }: { 
                         <StatusPill tone={st.tone}>{st.label}</StatusPill>
                       </td>
                       <td className="px-2 py-1.5 text-end">
-                        <Button href={r.href} size="sm" variant="secondary">
+                        <Button href={r.href} size="sm" variant="secondary" intent="secondary" appearance="soft" iconStart={Eye}>
                           Open<span className="sr-only"> {r.ref || r.item}</span>
                         </Button>
                       </td>

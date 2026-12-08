@@ -2,7 +2,9 @@
 
 import dynamic from 'next/dynamic';
 import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { Button, type ButtonProps } from '@octopus/ui/components/button';
+import type { ActionAppearance, ActionIntent } from '@octopus/ui/actions';
 import { goStepUp } from '@/components/admin/client';
 import type { ActionResult } from './accounts-a-actions';
 
@@ -22,6 +24,7 @@ function Feedback({ r }: { r: ActionResult | null }) {
 /** Form → (optional confirm Modal) → today's form action (useActionState), reset on success, feedback after the button. */
 export function AdminForm({
   action, children, submitLabel, confirm, className, resetOnSuccess, testId, hideSubmit, submitVariant,
+  submitIntent, submitAppearance = 'solid', submitIcon,
 }: {
   action: (prev: ActionResult | null, fd: FormData) => Promise<ActionResult>;
   children: ReactNode;
@@ -33,6 +36,10 @@ export function AdminForm({
   /** Read-only viewers: no submit button (today's hideSubmit). */
   hideSubmit?: boolean;
   submitVariant?: ButtonProps['variant'];
+  /** Back office (opt-in): what the submit does; also colours the confirm button of the confirm Modal. */
+  submitIntent?: ActionIntent;
+  submitAppearance?: ActionAppearance;
+  submitIcon?: LucideIcon;
 }) {
   const [state, formAction, pending] = useActionState(async (prev: ActionResult | null, fd: FormData) => {
     const r = await action(prev, fd);
@@ -64,7 +71,7 @@ export function AdminForm({
       {children}
       {hideSubmit ? null : (
         <div className="col-span-full mt-1 flex flex-wrap items-center gap-3">
-          <Button type="submit" variant={submitVariant} loading={pending} loadingText="Saving">{submitLabel}</Button>
+          <Button type="submit" variant={submitVariant} intent={submitIntent} appearance={submitAppearance} iconStart={submitIcon} loading={pending} loadingText="Saving">{submitLabel}</Button>
           <Feedback r={state} />
         </div>
       )}
@@ -75,6 +82,7 @@ export function AdminForm({
           title={submitLabel}
           description={confirm}
           confirmLabel={submitLabel}
+          confirmIntent={submitIntent}
           onConfirm={() => {
             setAsk(false);
             okRef.current = true;

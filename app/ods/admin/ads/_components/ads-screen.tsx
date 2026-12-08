@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, CirclePause, CircleX, Play } from 'lucide-react';
 import { Card } from '@octopus/ui/components/card';
 import { DataTable } from '@octopus/ui/components/data-table';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -40,6 +41,7 @@ function AdsToggle({ on, isAdmin, actions }: { on: boolean; isAdmin: boolean; ac
         description={ask ? 'Ads are shown and valid clicks are charged to advertisers’ wallets.' : 'No ads are shown and no clicks are charged.'}
         destructive={ask === false}
         confirmLabel={ask ? 'Turn on' : 'Turn off'}
+        confirmIntent={ask ? 'success' : 'warning'}
         onConfirm={() => {
           const v = !!ask;
           setAsk(null);
@@ -92,23 +94,23 @@ export function AdsScreen({ data, perms, actions = ADS_ACTIONS, loading }: AdsSc
               <span className="flex flex-wrap gap-2">
                 {campaignActions(c.status).map((a) =>
                   a === 'approve' ? (
-                    <RunAction key={a} variant="primary" action={() => actions.moderateCampaign(c.id, 'active')} confirm={{ title: `Approve “${c.name}”?`, body: 'It goes live now.', confirmLabel: 'Approve' }}>
+                    <RunAction key={a} variant="primary" intent="success" icon={CircleCheck} action={() => actions.moderateCampaign(c.id, 'active')} confirm={{ title: `Approve “${c.name}”?`, body: 'It goes live now.', confirmLabel: 'Approve' }}>
                       Approve
                     </RunAction>
                   ) : a === 'reject' ? (
-                    <RunAction key={a} action={(reason) => actions.moderateCampaign(c.id, 'rejected', reason)} prompt={{ title: `Reject “${c.name}”`, label: 'Reason for rejection (shown to the advertiser)', confirmLabel: 'Reject', required: true }}>
+                    <RunAction key={a} intent="destructive" icon={CircleX} action={(reason) => actions.moderateCampaign(c.id, 'rejected', reason)} prompt={{ title: `Reject “${c.name}”`, label: 'Reason for rejection (shown to the advertiser)', confirmLabel: 'Reject', required: true }}>
                       Reject
                     </RunAction>
                   ) : a === 'pause' ? (
-                    <RunAction key={a} action={() => actions.moderateCampaign(c.id, 'paused')} confirm={{ title: `Pause “${c.name}”?`, confirmLabel: 'Pause' }}>
+                    <RunAction key={a} intent="warning" icon={CirclePause} action={() => actions.moderateCampaign(c.id, 'paused')} confirm={{ title: `Pause “${c.name}”?`, confirmLabel: 'Pause' }}>
                       Pause
                     </RunAction>
                   ) : a === 'resume' ? (
-                    <RunAction key={a} action={() => actions.moderateCampaign(c.id, 'active')} confirm={{ title: `Resume “${c.name}”?`, confirmLabel: 'Resume' }}>
+                    <RunAction key={a} intent="success" icon={Play} action={() => actions.moderateCampaign(c.id, 'active')} confirm={{ title: `Resume “${c.name}”?`, confirmLabel: 'Resume' }}>
                       Resume
                     </RunAction>
                   ) : (
-                    <RunAction key={a} variant="danger" action={() => actions.moderateCampaign(c.id, 'ended')} confirm={{ title: `End “${c.name}”?`, body: 'This cannot be undone.', confirmLabel: 'End campaign', destructive: true }}>
+                    <RunAction key={a} variant="danger" intent="destructive" icon={CircleX} action={() => actions.moderateCampaign(c.id, 'ended')} confirm={{ title: `End “${c.name}”?`, body: 'This cannot be undone.', confirmLabel: 'End campaign', destructive: true }}>
                       End
                     </RunAction>
                   ),

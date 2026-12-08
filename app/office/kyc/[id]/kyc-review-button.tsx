@@ -1,7 +1,8 @@
 'use client';
 import { useId, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { cn } from '@/lib/cn';
+import { X } from 'lucide-react';
+import { ACTION_ICONS, actionClass, type ActionIconName, type ActionIntent } from '@octopus/ui/actions';
 import type { ActionResult } from '@/components/backoffice/action-form';
 
 type Input = { customerMessage: string; internalNote: string };
@@ -13,11 +14,15 @@ type Input = { customerMessage: string; internalNote: string };
  *  - "Internal note"       → kyc_submissions.internal_note (staff only)
  */
 export function KycReviewButton({
-  action, label, title, messageRequired = false, requiredText = 'Write a message to the customer.', messagePlaceholder, className = 'btn btn-ghost btn-sm', confirmLabel = 'Confirm', danger,
+  action, label, title, messageRequired = false, requiredText = 'Write a message to the customer.', messagePlaceholder, className = actionClass('secondary', 'soft', 'sm'), confirmLabel = 'Confirm', danger,
+  confirmIntent = danger ? 'destructive' : 'success', confirmIcon,
 }: {
   action: (input: Input) => Promise<ActionResult>; label: React.ReactNode; title: string; messageRequired?: boolean;
   requiredText?: string; messagePlaceholder?: string; className?: string; confirmLabel?: string; danger?: boolean;
+  /** Semantic colour of the dialog's confirm button (defaults: destructive when `danger`, otherwise success). */
+  confirmIntent?: ActionIntent; confirmIcon?: ActionIconName;
 }) {
+  const ConfirmIcon = confirmIcon ? ACTION_ICONS[confirmIcon] : null;
   const [open, setOpen] = useState(false);
   const [customerMessage, setCustomerMessage] = useState('');
   const [internalNote, setInternalNote] = useState('');
@@ -43,8 +48,8 @@ export function KycReviewButton({
             <p id={`${id}-nh`} className="mt-1 text-xs text-muted">Staff only. Never shown to the customer.</p>
             {err && <p className="mt-3 text-sm text-bad" role="alert">{err}</p>}
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={pending}>Cancel</button>
-              <button type="button" className={cn('btn', danger ? 'btn-danger' : 'btn-primary')} disabled={pending || missing}
+              <button type="button" className={actionClass('secondary', 'outline')} onClick={() => setOpen(false)} disabled={pending}><X className="act-i" aria-hidden="true" />Cancel</button>
+              <button type="button" className={actionClass(confirmIntent, 'solid')} disabled={pending || missing}
                 onClick={() => {
                   if (missing) { setErr(requiredText); return; }
                   start(async () => {
@@ -52,7 +57,7 @@ export function KycReviewButton({
                     if (r && !r.ok) { setErr(r.error ?? 'Failed'); return; }
                     setOpen(false); setCustomerMessage(''); setInternalNote(''); router.refresh();
                   });
-                }}>{pending ? 'Working…' : confirmLabel}</button>
+                }}>{ConfirmIcon && <ConfirmIcon className="act-i" aria-hidden="true" />}{pending ? 'Working…' : confirmLabel}</button>
             </div>
           </div>
         </div>

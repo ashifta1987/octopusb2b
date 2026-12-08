@@ -12,7 +12,7 @@
  */
 import { useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Crown, Gauge, IdCard, Landmark, MessagesSquare, ShieldCheck, ToggleRight, UserCog } from 'lucide-react';
+import { CircleCheck, Crown, Gauge, IdCard, Landmark, MessagesSquare, Save, ShieldCheck, ToggleRight, UserCog, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -109,7 +109,7 @@ function ReassignDrawer({ vm, open, onClose, sample }: DrawerProps) {
       dirty={!!(staff || reason) && !msg?.ok}
       onSave={submit}
       data-testid="drawer-reassign"
-      footer={<Footer><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={submit} loading={pending} loadingText="Saving…" disabled={!staff || !reason.trim()} disabledReason={!staff ? 'Choose a staff member' : !reason.trim() ? 'Write a reason' : undefined}>{am.current ? 'Reassign' : 'Assign'}</Button></Footer>}
+      footer={<Footer><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Cancel</Button><Button intent="success" appearance="solid" iconStart={CircleCheck} onClick={submit} loading={pending} loadingText="Saving…" disabled={!staff || !reason.trim()} disabledReason={!staff ? 'Choose a staff member' : !reason.trim() ? 'Write a reason' : undefined}>{am.current ? 'Reassign' : 'Assign'}</Button></Footer>}
     >
       <div className="grid gap-4">
         <Field label="New account manager" required>
@@ -135,7 +135,7 @@ function VipDrawer({ vm, open, onClose, sample }: DrawerProps) {
   const [on, setOn] = useState(vm.vip);
   const { pending, msg, run } = useRun(sample);
   return (
-    <Drawer open={open} onClose={onClose} title="VIP customer" description={vm.orgName} data-testid="drawer-vip" footer={<Footer><Button variant="secondary" onClick={onClose}>Close</Button></Footer>}>
+    <Drawer open={open} onClose={onClose} title="VIP customer" description={vm.orgName} data-testid="drawer-vip" footer={<Footer><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button></Footer>}>
       <div className="grid gap-4">
         <p className="m-0 text-ods-body text-ods-slate">VIP customers are always routed to their human account manager. Admin only.</p>
         <Switch label="VIP customer" checked={on} loading={pending} onCheckedChange={(next) => run(() => setVip(vm.orgId, next), () => setOn(next))} />
@@ -157,7 +157,7 @@ function PayLaterDrawer({ vm, open, onClose, sample }: DrawerProps) {
     run(() => setOrgCreditEligibleAction(vm.orgId, next, reason), () => { setEligible(next); setReason(''); });
   };
   return (
-    <Drawer open={open} onClose={onClose} title="Pay later credit eligibility" description={vm.orgName} dirty={!!reason} data-testid="drawer-paylater" footer={<Footer><Button variant="secondary" onClick={onClose}>Close</Button></Footer>}>
+    <Drawer open={open} onClose={onClose} title="Pay later credit eligibility" description={vm.orgName} dirty={!!reason} data-testid="drawer-paylater" footer={<Footer><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button></Footer>}>
       <div className="grid gap-4">
         <p className="m-0 text-ods-body text-ods-slate">Controls whether this organisation may be assigned Pay-later credit terms. Company-wide Admin only. Credit limits themselves are proposed and approved by two Finance users on Credit terms.</p>
         <Field label="Reason" required hint="Required for every change. Written to the audit log.">
@@ -183,7 +183,7 @@ function ServicesDrawer({ vm, open, onClose, sample }: DrawerProps) {
     run(() => saveCustomerDropshipMarkets(vm.orgId, fd));
   };
   return (
-    <Drawer open={open} onClose={onClose} title="Services and selling countries" description={vm.orgName} width={460} data-testid="drawer-services" footer={<Footer><Button variant="secondary" onClick={onClose}>Close</Button></Footer>}>
+    <Drawer open={open} onClose={onClose} title="Services and selling countries" description={vm.orgName} width={460} data-testid="drawer-services" footer={<Footer><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button></Footer>}>
       <div className="grid gap-3">
         {vm.services.map((s) => (
           <form key={s.service} onSubmit={onService} className="grid gap-2 rounded-ods-control border border-ods-line p-3" aria-label={s.label}>
@@ -203,7 +203,7 @@ function ServicesDrawer({ vm, open, onClose, sample }: DrawerProps) {
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-ods-small text-ods-slate">{s.updatedAt ? `Changed ${s.updatedAt.slice(0, 10)}` : 'Never set'}</span>
-              <Button type="submit" size="sm" variant="secondary" loading={pending}>Save</Button>
+              <Button type="submit" size="sm" variant="secondary" intent="success" appearance="soft" iconStart={Save} loading={pending}>Save</Button>
             </div>
           </form>
         ))}
@@ -215,7 +215,7 @@ function ServicesDrawer({ vm, open, onClose, sample }: DrawerProps) {
             <input type="checkbox" name="locked_by_staff" defaultChecked={vm.dropshipMarkets.locked} className="size-4 accent-[var(--ods-navy)]" />
             Lock selling countries (merchant cannot change them)
           </label>
-          <div className="flex justify-end"><Button type="submit" size="sm" variant="secondary" loading={pending}>Save selling countries</Button></div>
+          <div className="flex justify-end"><Button type="submit" size="sm" variant="secondary" intent="success" appearance="soft" iconStart={Save} loading={pending}>Save selling countries</Button></div>
         </form>
         <Result msg={msg} />
       </div>
@@ -233,7 +233,7 @@ function LimitsDrawer({ vm, open, onClose, sample }: DrawerProps) {
     setConfirming(new FormData(e.currentTarget));
   };
   return (
-    <Drawer open={open} onClose={onClose} title="Customer limits" description={vm.orgName} data-testid="drawer-limits" footer={<Footer><Button variant="secondary" onClick={onClose}>Close</Button></Footer>}>
+    <Drawer open={open} onClose={onClose} title="Customer limits" description={vm.orgName} data-testid="drawer-limits" footer={<Footer><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button></Footer>}>
       <form onSubmit={onSubmit} className="grid gap-4">
         <p className="m-0 text-ods-body text-ods-slate">Inside these limits prices are approved automatically. Above them they come to the account manager; above the manager&apos;s own limit, to the owner.</p>
         {l.ownCeiling && l.ownCeiling !== 'none' ? <p className="m-0 text-ods-small">Your own limit: <b>{formatCents(l.ownCeiling.maxAmountCents)}</b>, minimum margin <b>{l.ownCeiling.minMarginPct}%</b>.</p> : null}
@@ -246,12 +246,12 @@ function LimitsDrawer({ vm, open, onClose, sample }: DrawerProps) {
           <div role="alertdialog" aria-label="Confirm customer limits" className="grid gap-2 rounded-ods-control border border-ods-line-strong bg-ods-canvas p-3">
             <p className="m-0 text-ods-body">Save these customer limits? The change is written to the audit log.</p>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setConfirming(null)}>Cancel</Button>
-              <Button size="sm" loading={pending} onClick={() => { const fd = confirming; run(() => saveCustomerLimits(vm.orgId, fd), () => setConfirming(null)); }}>Save limits</Button>
+              <Button variant="secondary" size="sm" intent="secondary" appearance="outline" iconStart={X} onClick={() => setConfirming(null)}>Cancel</Button>
+              <Button size="sm" intent="success" appearance="solid" iconStart={Save} loading={pending} onClick={() => { const fd = confirming; run(() => saveCustomerLimits(vm.orgId, fd), () => setConfirming(null)); }}>Save limits</Button>
             </div>
           </div>
         ) : (
-          <div className="flex justify-end"><Button type="submit">Save limits</Button></div>
+          <div className="flex justify-end"><Button type="submit" intent="success" appearance="solid" iconStart={Save}>Save limits</Button></div>
         )}
         <Result msg={msg} />
       </form>

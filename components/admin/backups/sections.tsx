@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { Card, EmptyState, StatusBadge } from '@/components/ui';
 import { ActionForm } from '@/components/admin/client';
+import { actionClass } from '@octopus/ui/actions';
+import { RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { saveBackupSettings } from '@/app/admin/backups/actions';
 import {
   chinaTime, fmtBytes, relativeDay, TYPE_LABEL, RESTORE_STATUS, FORMAT_LABEL, EXPORT_GROUPS,
@@ -134,11 +136,11 @@ export function BackupsTable({ backups, filter, names, canDownload, canRestore }
                       <div className="flex gap-2 justify-end items-start">
                         <DownloadBackupButton id={b.id} disabled={!usable || !canDownload} />
                         {usable && canRestore
-                          ? <Link href={`/admin/backups?backup=${b.id}&type=drill#restore`} scroll={false} className="btn btn-ghost btn-sm">Verify</Link>
-                          : <button type="button" className="btn btn-ghost btn-sm" disabled>Verify</button>}
+                          ? <Link href={`/admin/backups?backup=${b.id}&type=drill#restore`} scroll={false} className={actionClass('verify', 'soft', 'sm')}><ShieldCheck className="act-i" aria-hidden="true" />Verify</Link>
+                          : <button type="button" className={actionClass('verify', 'soft', 'sm')} disabled><ShieldCheck className="act-i" aria-hidden="true" />Verify</button>}
                         {usable && canRestore
-                          ? <Link href={`/admin/backups?backup=${b.id}#restore`} scroll={false} className="btn btn-dark btn-sm">Restore</Link>
-                          : <button type="button" className="btn btn-dark btn-sm" disabled>Restore</button>}
+                          ? <Link href={`/admin/backups?backup=${b.id}#restore`} scroll={false} className={actionClass('utility', 'soft', 'sm')}><RotateCcw className="act-i" aria-hidden="true" />Restore</Link>
+                          : <button type="button" className={actionClass('utility', 'soft', 'sm')} disabled><RotateCcw className="act-i" aria-hidden="true" />Restore</button>}
                       </div>
                     </td>
                   </tr>
@@ -376,7 +378,7 @@ export function SettingsCard({ settings, isAdmin }: { settings: BackupSettings; 
   return (
     <section className="card p-5">
       <h2 className="text-lg font-semibold mb-4">Backup settings</h2>
-      <ActionForm action={saveBackupSettings} submitLabel="Save settings" hideSubmit={!isAdmin} confirm="Save the backup settings?">
+      <ActionForm action={saveBackupSettings} submitLabel="Save settings" submitIntent="success" submitIcon={Save} hideSubmit={!isAdmin} confirm="Save the backup settings?">
         <fieldset disabled={!isAdmin} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
             <div>

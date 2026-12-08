@@ -2,6 +2,7 @@
 // ODS T9 · Shared ODS UI building blocks for Dropship staff screens (Part A).
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Panel } from '@octopus/ui/components/card';
 import { StatusPill } from '@octopus/ui/components/status-pill';
@@ -84,7 +85,7 @@ export function MovedToWarehouseOds({ title, what }: { title: string; what: stri
               {what} now happens in Warehouse OS (Orders, Packing station, Dispatch and freight). You need a warehouse role to open it: ask a warehouse admin in Warehouse OS › Users and roles.
             </p>
           </div>
-          <Button variant="secondary" size="sm" href="/office/dropship">Back to Dropshipping</Button>
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={ArrowLeft} size="sm" href="/office/dropship">Back to Dropshipping</Button>
         </div>
       </InlineNotice>
     </div>

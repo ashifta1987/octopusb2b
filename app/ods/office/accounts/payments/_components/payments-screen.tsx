@@ -139,7 +139,7 @@ export function PaymentsScreen({ basePath = PAYMENTS_PATH, extraParams, query, r
                 <StatusPill status={row.status} />
               </span>
             }
-            actions={<IconButton icon={ExternalLink} label="Open in a tab" tooltipSide="bottom" onClick={() => ctx.openTab(`${PAYMENTS_PATH}?open=${row.id}`, row.reference ?? 'Payment')} />}
+            actions={<IconButton icon={ExternalLink} label="Open in a tab" intent="secondary" tooltipSide="bottom" onClick={() => ctx.openTab(`${PAYMENTS_PATH}?open=${row.id}`, row.reference ?? 'Payment')} />}
           >
             <dl className="m-0 mb-4">
               <DetailRow k="Customer">{row.customer}</DetailRow>

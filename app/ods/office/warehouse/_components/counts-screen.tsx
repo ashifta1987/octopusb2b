@@ -2,6 +2,7 @@
 // ODS T9 · Warehouse OS Counts and lots screen (Part B floor — comfortable density layout).
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { CircleCheck, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -97,7 +98,7 @@ function BlockedLot({ b, me }: { b: Blocked; me: string }) {
               <Input value={reason} onChange={(e) => setReason(e.target.value)} disabled={own} maxLength={300} />
             </Field>
           </div>
-          <Button type="submit" disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-approve-lot">
+          <Button type="submit" intent="success" appearance="solid" iconStart={CircleCheck} disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-approve-lot">
             Approve and release
           </Button>
         </form>
@@ -148,7 +149,7 @@ function SerialScan({ lots }: { lots: Lot[] }) {
         <Textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={5} className="font-mono" />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending || !raw.trim() || !sel} data-testid="wh-serial-submit">
+        <Button type="submit" intent="success" appearance="solid" iconStart={Save} disabled={pending || !raw.trim() || !sel} data-testid="wh-serial-submit">
           Record serials
         </Button>
         {sel ? (
@@ -197,7 +198,7 @@ export function CountsScreen({ board }: { board: CountsBoard }) {
                 {r.pass1?.by === board.me ? (
                   <span className="text-ods-small text-ods-slate">Someone else recounts</span>
                 ) : (
-                  <Button href={`/office/warehouse/inbound/${r.asn_code}/count`} variant="secondary" size="sm">
+                  <Button href={`/office/warehouse/inbound/${r.asn_code}/count`} variant="secondary" intent="verify" appearance="soft" iconStart={ShieldCheck} size="sm">
                     Recount
                   </Button>
                 )}

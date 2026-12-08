@@ -4,6 +4,8 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, Notice, StatusBadge } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleCheck, Send, Upload } from 'lucide-react';
 import {
   BL_RELEASE_STATE_LABEL,
   BL_TYPE_LABEL,
@@ -128,7 +130,7 @@ export function ClassicOfficeOrderGatesPanel({
                   </select>
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm"
+                    className={actionClass('success', 'solid', 'sm')}
                     disabled={pending || resolution.trim().length < 3}
                     onClick={() =>
                       run(async () => {
@@ -139,6 +141,7 @@ export function ClassicOfficeOrderGatesPanel({
                     }
                     data-testid="resolve-defect-btn"
                   >
+                    <CircleCheck className="act-i" aria-hidden="true" />
                     Resolve defect
                   </button>
                 </div>
@@ -150,7 +153,8 @@ export function ClassicOfficeOrderGatesPanel({
         {qcDraft && canEdit && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-pearl p-3" data-testid="qc-draft-banner">
             <div><b>Draft QC report:</b> <span className="mono">{qcDraft.number}</span> ({qcDraft.result})</div>
-            <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => actions.issueOrderQcReport(orderId, qcDraft.id))} data-testid="issue-qc-btn">
+            <button type="button" className={actionClass('create', 'solid', 'sm')} disabled={pending} onClick={() => run(() => actions.issueOrderQcReport(orderId, qcDraft.id))} data-testid="issue-qc-btn">
+              <Send className="act-i" aria-hidden="true" />
               Issue to buyer &amp; start {gates.inspectionWindowDays}d window
             </button>
           </div>
@@ -185,7 +189,7 @@ export function ClassicOfficeOrderGatesPanel({
               <div>
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className={actionClass('success', 'solid', 'sm')}
                   disabled={pending || (summary.trim().length < 3 && !file)}
                   onClick={() => {
                     const fd = new FormData();
@@ -204,6 +208,7 @@ export function ClassicOfficeOrderGatesPanel({
                   }}
                   data-testid="save-qc-btn"
                 >
+                  <Upload className="act-i" aria-hidden="true" />
                   {issueNow ? 'Upload & issue QC report' : 'Save QC report draft'}
                 </button>
               </div>
@@ -240,9 +245,9 @@ export function ClassicOfficeOrderGatesPanel({
                         <label className="label" htmlFor={`bl-note-${sh.id}`}>Note (optional)</label>
                         <input id={`bl-note-${sh.id}`} className="input" value={blReason} onChange={(e) => setBlReasonByShip({ ...blReasonByShip, [sh.id]: e.target.value })} />
                       </div>
-                      <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => actions.releaseShipmentBl(sh.id, { releaseState: 'released', blNumber: blNum, reason: blReason, orderId }))} data-testid="release-bl-btn">Release BL</button>
-                      <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => run(() => actions.releaseShipmentBl(sh.id, { releaseState: 'telex_released', blNumber: blNum, reason: blReason, orderId }))} data-testid="telex-release-bl-btn">Telex release</button>
-                      <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => run(() => actions.releaseShipmentBl(sh.id, { releaseState: 'surrendered', blNumber: blNum, reason: blReason, orderId }))} data-testid="surrender-bl-btn">Surrender</button>
+                      <button type="button" className={actionClass('success', 'solid', 'sm')} disabled={pending} onClick={() => run(() => actions.releaseShipmentBl(sh.id, { releaseState: 'released', blNumber: blNum, reason: blReason, orderId }))} data-testid="release-bl-btn"><CircleCheck className="act-i" aria-hidden="true" />Release BL</button>
+                      <button type="button" className={actionClass('success', 'outline', 'sm')} disabled={pending} onClick={() => run(() => actions.releaseShipmentBl(sh.id, { releaseState: 'telex_released', blNumber: blNum, reason: blReason, orderId }))} data-testid="telex-release-bl-btn"><Send className="act-i" aria-hidden="true" />Telex release</button>
+                      <button type="button" className={actionClass('success', 'outline', 'sm')} disabled={pending} onClick={() => run(() => actions.releaseShipmentBl(sh.id, { releaseState: 'surrendered', blNumber: blNum, reason: blReason, orderId }))} data-testid="surrender-bl-btn"><CircleCheck className="act-i" aria-hidden="true" />Surrender</button>
                     </div>
                   )}
                   {!cleared && !isReleased && (

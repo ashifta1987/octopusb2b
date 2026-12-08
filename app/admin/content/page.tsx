@@ -14,6 +14,8 @@ import {
   saveCompany, saveBranch, deleteBranch,
 } from './actions';
 import { nowMs } from '@/components/admin/server';
+import { actionClass } from '@octopus/ui/actions';
+import { CirclePlus, CloudUpload, Eye, FilePenLine, Plus, RotateCcw, Save, Send, Trash2 } from 'lucide-react';
 
 export const metadata = { title: 'Site content' };
 
@@ -69,7 +71,7 @@ async function TermsTab({ isAdmin, editable, sectionNo, viewId }: { isAdmin: boo
   const settingMap = new Map((settings ?? []).map((r) => [r.key, r.value]));
   if (!current) {
     return (
-      <Card><EmptyState title="No terms yet" body="Create the first draft with 15 sections." action={editable && <RunButton className="btn btn-primary" action={newTermsDraft}>Create draft</RunButton>} /></Card>
+      <Card><EmptyState title="No terms yet" body="Create the first draft with 15 sections." action={editable && <RunButton intent="create" appearance="solid" size="lg" icon={CirclePlus} action={newTermsDraft}>Create draft</RunButton>} /></Card>
     );
   }
   const canEdit = editable && ['draft', 'in_review'].includes(current.status);
@@ -89,7 +91,7 @@ async function TermsTab({ isAdmin, editable, sectionNo, viewId }: { isAdmin: boo
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={current.status} label={current.status === 'published' ? `Live ${current.version}` : undefined} />
-            {editable && !working && <RunButton className="btn btn-ghost btn-sm" confirm="Create a new draft copying the latest version?" action={newTermsDraft}>New draft version</RunButton>}
+            {editable && !working && <RunButton intent="create" appearance="outline" icon={CirclePlus} confirm="Create a new draft copying the latest version?" action={newTermsDraft}>New draft version</RunButton>}
           </div>
         </div>
         {!canEdit && (
@@ -103,7 +105,7 @@ async function TermsTab({ isAdmin, editable, sectionNo, viewId }: { isAdmin: boo
             </Link>
           ))}
         </nav>
-        <ActionForm key={`${current.id}-${no}`} action={saveTermsSection} className="px-6 pb-6 pt-4 grid gap-4" submitLabel={`Save section ${no}`} hideSubmit={!canEdit}>
+        <ActionForm key={`${current.id}-${no}`} action={saveTermsSection} className="px-6 pb-6 pt-4 grid gap-4" submitLabel={`Save section ${no}`} submitIntent="success" submitIcon={Save} hideSubmit={!canEdit}>
           <input type="hidden" name="id" value={current.id} />
           <input type="hidden" name="no" value={no} />
           <Field label={`Section ${no} title`} htmlFor="t-title"><input id="t-title" name="title" className="input" defaultValue={section.title} required disabled={!canEdit} /></Field>
@@ -130,11 +132,11 @@ async function TermsTab({ isAdmin, editable, sectionNo, viewId }: { isAdmin: boo
             <>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-semibold">{working.version}</span><StatusBadge status={working.status} />
-                {editable && working.status === 'draft' && <RunButton className="btn btn-ghost btn-sm" confirm={`Send ${working.version} for Admin approval?`} action={setTermsStatus.bind(null, working.id, 'in_review')}>Send {working.version} for Admin approval</RunButton>}
-                {editable && working.status === 'in_review' && <RunButton className="btn btn-ghost btn-sm" action={setTermsStatus.bind(null, working.id, 'draft')}>Back to draft</RunButton>}
+                {editable && working.status === 'draft' && <RunButton intent="publish" appearance="outline" icon={Send} confirm={`Send ${working.version} for Admin approval?`} action={setTermsStatus.bind(null, working.id, 'in_review')}>Send {working.version} for Admin approval</RunButton>}
+                {editable && working.status === 'in_review' && <RunButton intent="edit" appearance="outline" icon={RotateCcw} action={setTermsStatus.bind(null, working.id, 'draft')}>Back to draft</RunButton>}
               </div>
               {isAdmin ? (
-                <ActionForm action={publishTerms} className="grid gap-3 sm:grid-cols-[260px_auto] items-end" submitLabel={`Publish ${working.version}`} confirm={`Publish ${working.version}? The current live version will be superseded (or it will be scheduled if you picked a future date).`} inline>
+                <ActionForm action={publishTerms} className="grid gap-3 sm:grid-cols-[260px_auto] items-end" submitLabel={`Publish ${working.version}`} submitIntent="publish" submitIcon={CloudUpload} confirm={`Publish ${working.version}? The current live version will be superseded (or it will be scheduled if you picked a future date).`} inline>
                   <input type="hidden" name="id" value={working.id} />
                   <Field label="Applies from (leave empty = now)" htmlFor="t-at" hint={`Suggested: 14 days notice → ${localNow.slice(0, 10)}`}><input id="t-at" name="publish_at" type="datetime-local" className="input" /></Field>
                 </ActionForm>
@@ -150,7 +152,7 @@ async function TermsTab({ isAdmin, editable, sectionNo, viewId }: { isAdmin: boo
                   <span className="mono font-semibold w-16">{v.version}</span>
                   <StatusBadge status={v.status} />
                   <span className="text-muted">{v.published_at ? `published ${fmtDate(v.published_at)}` : v.publish_at ? `scheduled ${fmtDate(v.publish_at)}` : `created ${fmtDate(v.created_at)}`}</span>
-                  <Link href={`/admin/content?tab=terms&v=${v.id}&s=${no}`} className="ml-auto btn btn-ghost btn-sm">View</Link>
+                  <Link href={`/admin/content?tab=terms&v=${v.id}&s=${no}`} className={cn(actionClass('secondary', 'soft', 'sm'), 'ml-auto')}><Eye className="act-i" aria-hidden="true" />View</Link>
                 </li>
               ))}
             </ul>
@@ -202,7 +204,7 @@ async function PagesTab({ isAdmin, editable, canCreate, slug }: { isAdmin: boole
         </Card>
         {canCreate && (
           <Card title="New page">
-            <ActionForm action={createPage} className="px-5 pb-5 grid gap-3" submitLabel="Create draft" resetOnSuccess>
+            <ActionForm action={createPage} className="px-5 pb-5 grid gap-3" submitLabel="Create draft" submitIntent="create" submitIcon={CirclePlus} resetOnSuccess>
               <Field label="Title" htmlFor="np-title"><input id="np-title" name="title" className="input" required /></Field>
               <Field label="Slug" htmlFor="np-slug" hint="Optional — generated from the title"><input id="np-slug" name="slug" className="input mono" /></Field>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_legal" /> Legal page (Admin must publish)</label>
@@ -229,12 +231,12 @@ async function PagesTab({ isAdmin, editable, canCreate, slug }: { isAdmin: boole
               {editable && (
                 <div className="flex flex-wrap gap-3">
                   {legalLive && !isAdmin ? (
-                    <button className="btn btn-primary" name="intent" value="review">Submit changes for Admin approval</button>
+                    <button className={actionClass('publish', 'solid')} name="intent" value="review"><Send className="act-i" aria-hidden="true" />Submit changes for Admin approval</button>
                   ) : (
                     <>
-                      <button className="btn btn-ghost" name="intent" value="draft">Save draft</button>
-                      <button className="btn btn-ghost" name="intent" value="review">Send for review</button>
-                      {(!page.is_legal || isAdmin) && <button className="btn btn-primary" name="intent" value="publish">Publish</button>}
+                      <button className={actionClass('secondary', 'outline')} name="intent" value="draft"><FilePenLine className="act-i" aria-hidden="true" />Save draft</button>
+                      <button className={actionClass('publish', 'outline')} name="intent" value="review"><Send className="act-i" aria-hidden="true" />Send for review</button>
+                      {(!page.is_legal || isAdmin) && <button className={actionClass('publish', 'solid')} name="intent" value="publish"><CloudUpload className="act-i" aria-hidden="true" />Publish</button>}
                     </>
                   )}
                 </div>
@@ -252,7 +254,7 @@ async function PagesTab({ isAdmin, editable, canCreate, slug }: { isAdmin: boole
                       <div className="flex flex-wrap items-center gap-3">
                         <span className="font-semibold">{snap.title}</span>
                         <span className="text-sm text-muted">by {p.created_by ? who.get(p.created_by) ?? '—' : '—'} · {fmtDate(p.created_at, true)}</span>
-                        {isAdmin && <span className="ml-auto"><RunButton className="btn btn-primary btn-sm" confirm="Publish this proposal to the live legal page?" action={applyProposal.bind(null, p.id)}>Publish proposal</RunButton></span>}
+                        {isAdmin && <span className="ml-auto"><RunButton intent="publish" icon={CloudUpload} confirm="Publish this proposal to the live legal page?" action={applyProposal.bind(null, p.id)}>Publish proposal</RunButton></span>}
                       </div>
                       <details className="mt-2"><summary className="text-sm cursor-pointer text-coral-text">Show text</summary><pre className="mt-2 whitespace-pre-wrap text-sm bg-pearl rounded-md p-3 max-h-64 overflow-auto">{snap.body}</pre></details>
                     </li>
@@ -297,7 +299,7 @@ async function BlocksTab({ editable, canCreate }: { editable: boolean; canCreate
           <ul className="divide-y divide-line">
             {blocks.map((b) => (
               <li key={b.key} className="px-6 py-4">
-                <ActionForm action={saveBlock} className="grid gap-2 lg:grid-cols-[220px_1fr_auto] items-start" submitLabel="Save" submitClass="btn btn-ghost btn-sm" hideSubmit={!editable} inline>
+                <ActionForm action={saveBlock} className="grid gap-2 lg:grid-cols-[220px_1fr_auto] items-start" submitLabel="Save" submitClass="btn btn-ghost btn-sm" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save} hideSubmit={!editable} inline>
                   <input type="hidden" name="key" value={b.key} />
                   <label htmlFor={`blk-${b.key}`} className="mono text-sm font-semibold pt-2 break-all">{b.key}<span className="block text-xs font-normal text-muted">updated {fmtDate(b.updated_at)}</span></label>
                   <textarea id={`blk-${b.key}`} name="value" className="input py-2 min-h-[44px]" rows={Math.min(6, Math.ceil(b.value.length / 90) || 1)} defaultValue={b.value} disabled={!editable} />
@@ -309,7 +311,7 @@ async function BlocksTab({ editable, canCreate }: { editable: boolean; canCreate
       </Card>
       {canCreate && (
         <Card title="Add content block">
-          <ActionForm action={createBlock} className="px-6 pb-6 grid gap-4 sm:grid-cols-[260px_1fr]" submitLabel="Add block" resetOnSuccess>
+          <ActionForm action={createBlock} className="px-6 pb-6 grid gap-4 sm:grid-cols-[260px_1fr]" submitLabel="Add block" submitIntent="create" submitIcon={Plus} resetOnSuccess>
             <Field label="Key" htmlFor="nb-key" hint="e.g. home.banner.title"><input id="nb-key" name="key" className="input mono" required /></Field>
             <Field label="Value" htmlFor="nb-value"><textarea id="nb-value" name="value" className="input py-2" required /></Field>
           </ActionForm>
@@ -340,7 +342,7 @@ async function CompanyTab({ editable, isAdmin }: { editable: boolean; isAdmin: b
     <div className="grid gap-6">
       <div><MailDeliverabilityAlert showOk /></div>
       <Card title="Company details" action={<span className="text-sm text-muted">Shown in the footer, About and Contact pages and every document</span>}>
-        <ActionForm action={saveCompany} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Save company details" hideSubmit={!editable}>
+        <ActionForm action={saveCompany} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Save company details" submitIntent="success" submitIcon={Save} hideSubmit={!editable}>
           {fields.map(([k, label, wide]) => {
             const disabled = !editable || (LEGAL_KEYS.has(k) && !isAdmin);
             return (
@@ -360,13 +362,13 @@ async function CompanyTab({ editable, isAdmin }: { editable: boolean; isAdmin: b
           {(branches ?? []).map((b) => (
             <tr key={b.id}>
               <td className="td align-top w-[40%]" colSpan={2}>
-                <ActionForm action={saveBranch} className="grid gap-3 sm:grid-cols-3" submitLabel="Save branch" submitClass="btn btn-ghost btn-sm" hideSubmit={!editable}>
+                <ActionForm action={saveBranch} className="grid gap-3 sm:grid-cols-3" submitLabel="Save branch" submitClass="btn btn-ghost btn-sm" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={Save} hideSubmit={!editable}>
                   <input type="hidden" name="id" value={b.id} />
                   <BranchFields b={b} editable={editable} countries={countries} prefix={b.id} />
                 </ActionForm>
               </td>
               <td className="td align-top text-right">
-                {editable && <RunButton className="btn btn-ghost btn-sm" confirm={`Delete branch “${b.name}”? This cannot be undone.`} action={deleteBranch.bind(null, b.id)}>Delete</RunButton>}
+                {editable && <RunButton intent="destructive" icon={Trash2} confirm={`Delete branch “${b.name}”? This cannot be undone.`} action={deleteBranch.bind(null, b.id)}>Delete</RunButton>}
               </td>
             </tr>
           ))}
@@ -374,7 +376,7 @@ async function CompanyTab({ editable, isAdmin }: { editable: boolean; isAdmin: b
         {editable && (
           <div className="px-6 py-5 border-t border-line">
             <h3 className="font-semibold mb-3">Add branch</h3>
-            <ActionForm action={saveBranch} className="grid gap-3 sm:grid-cols-3" submitLabel="Add branch" resetOnSuccess>
+            <ActionForm action={saveBranch} className="grid gap-3 sm:grid-cols-3" submitLabel="Add branch" submitIntent="create" submitIcon={Plus} resetOnSuccess>
               <BranchFields b={{ active: true, sort: (branches?.length ?? 0) + 1 }} editable countries={countries} prefix="new" />
             </ActionForm>
           </div>

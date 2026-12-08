@@ -10,7 +10,7 @@ export function BrandStatusDrawer({ code, paid, children, initialOpen }: { code:
   const [open, setOpen] = useState(!!initialOpen);
   return (
     <>
-      <Button variant="primary" iconStart={ArrowRightLeft} onClick={() => setOpen(true)} data-testid="brand-status-button">
+      <Button variant="primary" intent="edit" appearance="solid" iconStart={ArrowRightLeft} onClick={() => setOpen(true)} data-testid="brand-status-button">
         Change status
       </Button>
       {open ? (

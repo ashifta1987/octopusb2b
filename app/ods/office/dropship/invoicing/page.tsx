@@ -1,6 +1,8 @@
 // ODS T9 · Dropship invoicing route in the ODS Back Office frame.
 import { Suspense } from 'react';
-import { Button } from '@octopus/ui/components/button';
+import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Skeleton } from '@octopus/ui/components/states';
 import { requireDropshipV2Staff } from '@/lib/dropship-staff';
 import { rpcMessage } from '@/lib/dropship-ds6';
@@ -38,7 +40,7 @@ async function Guarded({ searchParams }: { searchParams: Promise<SP> }) {
           <strong className="text-ods-navy">Invoicing could not be loaded.</strong> {error}
         </InlineNotice>
         <div>
-          <Button variant="secondary" href="/office/dropship/invoicing">Try again</Button>
+          <Link className={actionClass('utility', 'solid')} href="/office/dropship/invoicing"><RefreshCw className="act-i" aria-hidden="true" />Try again</Link>
         </div>
       </div>
     );

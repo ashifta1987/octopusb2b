@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { ArrowRight, CirclePlus, Download, Eye, FileInput, ShieldCheck, Upload } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsIcon } from '@/components/dropship-ui';
 import { sanitiseCsvCellClient } from './csv-client-util';
 import {
@@ -247,17 +249,17 @@ export function DropshipCsvImportClient({
           <a
             href="/office/dropship/import/template"
             download="dropship-products-template.csv"
-            className="ds-btn ds-btn-secondary"
+            className={actionClass('utility', 'outline')}
             data-testid="download-csv-template"
           >
-            <DsIcon name="download" size={16} />
+            <Download className="act-i" aria-hidden="true" />
             Download CSV template
           </a>
           {canSeeCosts && (
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
-              className="ds-btn ds-btn-secondary"
+              className={actionClass('secondary', 'outline')}
               data-testid="toggle-import-history-btn"
             >
               <DsIcon name="clock" size={16} />
@@ -476,8 +478,8 @@ export function DropshipCsvImportClient({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="ds-btn ds-btn-primary cursor-pointer">
-              <DsIcon name="upload" size={16} />
+            <label className={`${actionClass('utility', 'solid')} cursor-pointer`}>
+              <Upload className="act-i" aria-hidden="true" />
               {fileName ? 'Replace CSV file' : 'Choose CSV file'}
               <input
                 type="file"
@@ -496,9 +498,10 @@ export function DropshipCsvImportClient({
             type="button"
             disabled={pending || !csvText.trim()}
             onClick={handlePreviewText}
-            className="ds-btn ds-btn-secondary"
+            className={actionClass('verify', 'outline')}
             data-testid="csv-preview-btn"
           >
+            <ShieldCheck className="act-i" aria-hidden="true" />
             {pending ? 'Checking…' : 'Validate & preview'}
           </button>
         </div>
@@ -607,9 +610,9 @@ export function DropshipCsvImportClient({
               <a
                 href="/office/dropship/import/template"
                 download="dropship-products-template.csv"
-                className="ds-btn ds-btn-secondary"
+                className={actionClass('utility', 'outline')}
               >
-                <DsIcon name="download" size={16} />
+                <Download className="act-i" aria-hidden="true" />
                 Download template
               </a>
             </div>
@@ -730,10 +733,10 @@ export function DropshipCsvImportClient({
                     type="button"
                     disabled={pending}
                     onClick={() => handleCommit(false)}
-                    className="ds-btn ds-btn-primary"
+                    className={actionClass('utility', 'solid')}
                     data-testid="csv-commit-btn"
                   >
-                    <DsIcon name="upload" size={16} />
+                    <FileInput className="act-i" aria-hidden="true" />
                     {pending
                       ? 'Importing…'
                       : `Import ${preview.validRows} rows as Draft`}
@@ -744,10 +747,10 @@ export function DropshipCsvImportClient({
                     type="button"
                     disabled={pending}
                     onClick={() => handleCommit(true)}
-                    className="ds-btn ds-btn-primary"
+                    className={actionClass('utility', 'solid')}
                     data-testid="csv-commit-good-rows-btn"
                   >
-                    <DsIcon name="upload" size={16} />
+                    <FileInput className="act-i" aria-hidden="true" />
                     {pending
                       ? 'Importing…'
                       : `Import the ${preview.validRows} good rows as Draft`}
@@ -757,10 +760,10 @@ export function DropshipCsvImportClient({
                   <button
                     type="button"
                     onClick={handleDownloadErrorsCsv}
-                    className="ds-btn ds-btn-secondary"
+                    className={actionClass('utility', 'outline')}
                     data-testid="download-errors-csv-btn"
                   >
-                    <DsIcon name="download" size={16} />
+                    <Download className="act-i" aria-hidden="true" />
                     Download errors as CSV
                   </button>
                 )}
@@ -843,17 +846,17 @@ export function DropshipCsvImportClient({
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <Link href="/office/dropship?view=drafts" className="ds-btn ds-btn-primary">
-              <DsIcon name="arrow" size={16} />
+            <Link href="/office/dropship?view=drafts" className={actionClass('create', 'solid')}>
+              <ArrowRight className="act-i" aria-hidden="true" />
               Open the drafts
             </Link>
             <button
               type="button"
               onClick={handleDownloadReport}
-              className="ds-btn ds-btn-secondary"
+              className={actionClass('utility', 'outline')}
               data-testid="download-import-report-btn"
             >
-              <DsIcon name="download" size={16} />
+              <Download className="act-i" aria-hidden="true" />
               Download import report
             </button>
           </div>
@@ -940,7 +943,7 @@ export function DropshipCsvImportClient({
                           <button
                             type="button"
                             disabled
-                            className="ds-btn ds-btn-secondary !min-h-[38px]"
+                            className={actionClass('secondary', 'soft', 'sm')}
                             data-testid="sourcing-unverified-btn"
                           >
                             Supplier not verified
@@ -948,8 +951,9 @@ export function DropshipCsvImportClient({
                         ) : cand.existing_dropship_product_id ? (
                           <Link
                             href={`/office/dropship/${cand.existing_dropship_product_id}`}
-                            className="ds-btn ds-btn-secondary !min-h-[38px]"
+                            className={actionClass('secondary', 'soft', 'sm')}
                           >
+                            <Eye className="act-i" aria-hidden="true" />
                             Open {cand.existing_dropship_model_no}
                           </Link>
                         ) : (
@@ -957,10 +961,10 @@ export function DropshipCsvImportClient({
                             type="button"
                             disabled={pending}
                             onClick={() => handleCreateFromSourcing(cand)}
-                            className="ds-btn ds-btn-secondary !min-h-[38px]"
+                            className={actionClass('create', 'soft', 'sm')}
                             data-testid="create-from-sourcing-btn"
                           >
-                            <DsIcon name="plus" size={16} />
+                            <CirclePlus className="act-i" aria-hidden="true" />
                             Create dropship product
                           </button>
                         )}

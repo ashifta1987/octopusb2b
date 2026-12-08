@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Handover batches + manifests (Part B). Reuses HeldResults pattern.
 import { useState } from 'react';
+import { CircleMinus, CirclePlus, Plus, Printer, Truck, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
@@ -51,7 +52,7 @@ function OpenBatch({ d }: { d: Dispatch }) {
             <Input value={scan} autoComplete="off" onChange={(e) => setScan(e.target.value)} />
           </Field>
         </div>
-        <Button type="submit" size="sm" disabled={pending} data-testid={`wh-dispatch-scan-${d.code}`}>
+        <Button type="submit" intent="create" appearance="solid" iconStart={Plus} size="sm" disabled={pending} data-testid={`wh-dispatch-scan-${d.code}`}>
           Add
         </Button>
       </form>
@@ -76,7 +77,7 @@ function OpenBatch({ d }: { d: Dispatch }) {
                   <td className="tabular-nums">{grams(l.weight_g)}</td>
                   <td>{l.ship_country}</td>
                   <td>
-                    <Button variant="link" size="sm" disabled={pending} onClick={() => run(() => dispatchRemoveAction(d.id, l.id))}>
+                    <Button variant="link" intent="destructive" appearance="soft" iconStart={CircleMinus} size="sm" disabled={pending} onClick={() => run(() => dispatchRemoveAction(d.id, l.id))}>
                       Take out<span className="sr-only"> {l.tracking_no}</span>
                     </Button>
                   </td>
@@ -99,6 +100,9 @@ function OpenBatch({ d }: { d: Dispatch }) {
           </Field>
         </div>
         <Button
+          intent="success"
+          appearance="solid"
+          iconStart={Truck}
           size="sm"
           disabled={pending || d.lines.length === 0 || !to.trim()}
           disabledReason={d.lines.length === 0 ? 'Scan labels in first' : !to.trim() ? 'Enter who took the parcels' : undefined}
@@ -119,7 +123,7 @@ function OpenBatch({ d }: { d: Dispatch }) {
               <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
             </Field>
           </div>
-          <Button variant="secondary" size="sm" disabled={pending || !reason.trim()} onClick={() => finish(() => cancelDispatchAction(d.id, reason))}>
+          <Button variant="secondary" intent="destructive" appearance="outline" iconStart={X} size="sm" disabled={pending || !reason.trim()} onClick={() => finish(() => cancelDispatchAction(d.id, reason))}>
             Cancel batch
           </Button>
         </div>
@@ -147,7 +151,7 @@ function Manifest({ d, onPrint, warehouseName, sheet = false }: {
         </span>
         {d.account?.mode === 'sandbox' ? <WhStatus tone="warning">Sandbox · not a real hand-over</WhStatus> : null}
         {!sheet ? (
-          <Button variant="link" size="sm" onClick={onPrint} data-testid={`wh-manifest-print-${d.code}`}>
+          <Button variant="link" intent="utility" appearance="soft" iconStart={Printer} size="sm" onClick={onPrint} data-testid={`wh-manifest-print-${d.code}`}>
             Print manifest<span className="sr-only"> {d.manifest_no}</span>
           </Button>
         ) : null}
@@ -227,7 +231,7 @@ export function Handover({ board, warehouseNames }: { board: DispatchBoard; ware
                     </Select>
                   </Field>
                 </div>
-                <Button size="sm" disabled={pending || !account} data-testid="wh-dispatch-open" onClick={() => run(() => openDispatchAction(account))}>
+                <Button intent="create" appearance="solid" iconStart={CirclePlus} size="sm" disabled={pending || !account} data-testid="wh-dispatch-open" onClick={() => run(() => openDispatchAction(account))}>
                   Start a batch
                 </Button>
                 <div className="w-full"><MsgLine msg={msg} testId="wh-dispatch-open-msg" /></div>

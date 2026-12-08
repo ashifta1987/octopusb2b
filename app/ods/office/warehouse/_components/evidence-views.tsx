@@ -1,4 +1,5 @@
 // ODS T9 · Warehouse OS Packing Evidence list & detail views (server/client-safe, Part B).
+import { Search } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Panel } from '@octopus/ui/components/card';
@@ -34,7 +35,7 @@ export function EvidenceListView({ board, q }: { board: EvidenceBoard; q: string
               className="h-ods-control rounded-ods-control border border-ods-line-strong bg-ods-surface px-2.5 text-ods-body text-ods-text"
             />
           </label>
-          <Button type="submit" variant="secondary" size="sm">Find</Button>
+          <Button type="submit" variant="secondary" intent="secondary" appearance="outline" iconStart={Search} size="sm">Find</Button>
         </form>
       </Panel>
 

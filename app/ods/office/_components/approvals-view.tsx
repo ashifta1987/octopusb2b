@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleCheck, CircleX, Info, X, XCircle } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState, ErrorState } from '@octopus/ui/components/states';
 import { Icon } from '@octopus/ui/icon';
@@ -143,8 +143,8 @@ export function ApprovalsView({ items, status, queueState, readiness, focusId, s
         if (st.note === 'not-approver') return <span className="text-ods-small text-ods-slate">A Finance approver decides</span>;
         return (
           <span className="flex gap-2">
-            <Button size="sm" onClick={() => void run(a, true)} loading={busy === a.id} data-testid="approve-btn">Approve<span className="sr-only"> {refText(a)}</span></Button>
-            <Button size="sm" variant="secondary" onClick={() => { setDrawerId(a.id); setDrawerReject(true); }} data-testid="reject-btn">Reject…<span className="sr-only"> {refText(a)}</span></Button>
+            <Button size="sm" intent="success" appearance="soft" iconStart={CircleCheck} onClick={() => void run(a, true)} loading={busy === a.id} data-testid="approve-btn">Approve<span className="sr-only"> {refText(a)}</span></Button>
+            <Button size="sm" variant="secondary" intent="destructive" appearance="soft" iconStart={CircleX} onClick={() => { setDrawerId(a.id); setDrawerReject(true); }} data-testid="reject-btn">Reject…<span className="sr-only"> {refText(a)}</span></Button>
           </span>
         );
       },
@@ -396,18 +396,21 @@ function Decision({
           />
           {err ? <p id={`reason-${a.id}-${size}-err`} className="m-0 text-ods-small text-ods-danger">{err}</p> : null}
           <div className="flex gap-2">
-            <Button type="submit" variant="danger" className={big} loading={busy} loadingText="Rejecting" data-testid="reject-confirm">Reject</Button>
-            <Button variant="secondary" className={big} onClick={() => { setRejecting(false); setErr(null); }}>Cancel</Button>
+            <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={CircleX} className={big} loading={busy} loadingText="Rejecting" data-testid="reject-confirm">Reject</Button>
+            <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} className={big} onClick={() => { setRejecting(false); setErr(null); }}>Cancel</Button>
           </div>
         </form>
       ) : (
         <div className="flex gap-2">
-          <Button className={big} disabled={!st.canAct} loading={busy} loadingText="Approving" onClick={() => void onDecide(a, true)} data-testid="approve-btn">
+          <Button intent="success" appearance="solid" iconStart={CircleCheck} className={big} disabled={!st.canAct} loading={busy} loadingText="Approving" onClick={() => void onDecide(a, true)} data-testid="approve-btn">
             Approve<span className="sr-only"> {refText(a)}</span>
           </Button>
           <Button
             variant="secondary"
-            className={cx(big, st.canAct && 'border-ods-danger/50 text-ods-danger')}
+            intent="destructive"
+            appearance="outline"
+            iconStart={CircleX}
+            className={big}
             disabled={!st.canAct}
             onClick={() => setRejecting(true)}
             data-testid="reject-btn"

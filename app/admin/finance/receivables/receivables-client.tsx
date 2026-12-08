@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { money, fmtDate } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { Play } from 'lucide-react';
 import {
   runCreditAndSaasOverdueCheckAction,
   runPaymentReconciliationAction,
@@ -128,8 +130,9 @@ export function ReceivablesClient({
           disabled={pending}
           onClick={handleRunOverdueCheck}
           data-testid="run-overdue-reminders-btn"
-          className="inline-flex min-h-10 items-center rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-40"
+          className={actionClass('utility', 'solid')}
         >
+          <Play className="act-i" aria-hidden="true" />
           Run Pay-later reminders &amp; overdue check (-3d, 0d, +3d, +7d, +14d)
         </button>
         <button
@@ -137,8 +140,9 @@ export function ReceivablesClient({
           disabled={pending}
           onClick={handleRunReconciliation}
           data-testid="run-reconciliation-btn"
-          className="inline-flex min-h-10 items-center rounded-lg border border-ink bg-surface px-4 py-2 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-40"
+          className={actionClass('utility', 'outline')}
         >
+          <Play className="act-i" aria-hidden="true" />
           Run daily provider settlement reconciliation
         </button>
       </div>

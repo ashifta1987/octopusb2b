@@ -1,7 +1,8 @@
 'use client';
 // ODS T9 · Dropship products & HS review queue (StaffCatalog.html).
 import Link from 'next/link';
-import { Plus, Upload } from 'lucide-react';
+import { FileInput, Plus, Search, ShieldCheck, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
@@ -107,10 +108,10 @@ export function CatalogScreen({
         actions={
           canEdit ? (
             <>
-              <Button variant="secondary" size="sm" iconStart={Upload} href={fixture ? '#import' : '/office/dropship/import'} data-testid="csv-import-link">
+              <Button variant="secondary" intent="utility" appearance="outline" size="sm" iconStart={FileInput} href={fixture ? '#import' : '/office/dropship/import'} data-testid="csv-import-link">
                 Import products
               </Button>
-              <Button size="sm" iconStart={Plus} href={fixture ? '#new' : '/office/dropship/new'} data-testid="add-product-link">
+              <Button intent="create" appearance="solid" size="sm" iconStart={Plus} href={fixture ? '#new' : '/office/dropship/new'} data-testid="add-product-link">
                 Add product
               </Button>
             </>
@@ -193,9 +194,9 @@ export function CatalogScreen({
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm">Filter</Button>
+            <Button type="submit" intent="secondary" appearance="outline" iconStart={Search} size="sm">Filter</Button>
             {filters.q || filters.status || (canSeeCosts && filters.supplier) || filters.view ? (
-              <Button variant="secondary" size="sm" href={basePath}>Clear</Button>
+              <Button variant="secondary" intent="secondary" appearance="ghost" iconStart={X} size="sm" href={basePath}>Clear</Button>
             ) : null}
           </div>
         </form>
@@ -314,7 +315,8 @@ export function CatalogScreen({
                         <td className="whitespace-nowrap">
                           <div className="flex items-center gap-2">
                             <StatusPill tone={st.tone}>{st.label}</StatusPill>
-                            <Link href={reviewHref(p.id)} className="inline-flex items-center text-ods-small font-semibold text-ods-info underline underline-offset-2 max-ods-tablet:min-h-11 max-ods-tablet:min-w-11 max-ods-tablet:justify-center">
+                            <Link href={reviewHref(p.id)} className={actionClass('verify', 'soft', 'sm')}>
+                              <ShieldCheck className="act-i" aria-hidden="true" />
                               Inspect
                             </Link>
                           </div>

@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Dropship product requests queue and landed quote (StaffRequests.html).
 import { useMemo, useState, useTransition } from 'react';
+import { CircleX, FileOutput, Save, Send, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -143,6 +144,9 @@ function RequestDetail({
             <Button
               type="submit"
               size="sm"
+              intent={r.rfq_status === 'quoted' ? 'success' : 'create'}
+              appearance="solid"
+              iconStart={r.rfq_status === 'quoted' ? Save : Send}
               loading={pending}
               disabled={countries.length === 0}
               disabledReason={countries.length === 0 ? 'The request has no country' : undefined}
@@ -173,13 +177,13 @@ function RequestDetail({
                 <Field label="Why is it declined?" required className="min-w-[220px] flex-1">
                   <Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
                 </Field>
-                <Button type="submit" variant="danger" size="sm" loading={pending} disabled={!reason.trim()} disabledReason={!reason.trim() ? 'Enter a reason' : undefined}>
+                <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={CircleX} size="sm" loading={pending} disabled={!reason.trim()} disabledReason={!reason.trim() ? 'Enter a reason' : undefined}>
                   Decline request
                 </Button>
-                <Button variant="link" size="sm" onClick={() => setDeclining(false)}>Cancel</Button>
+                <Button variant="link" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={() => setDeclining(false)}>Cancel</Button>
               </form>
             ) : (
-              <Button variant="secondary" size="sm" data-testid={`decline-${r.rfq_code}`} onClick={() => { setDeclining(true); setReason(''); }}>
+              <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CircleX} size="sm" data-testid={`decline-${r.rfq_code}`} onClick={() => { setDeclining(true); setReason(''); }}>
                 Decline request
               </Button>
             )}
@@ -241,7 +245,8 @@ export function RequestsScreen({
         subtitle="Requests from Dropship merchants. Quote a landed cost; an accepted quote becomes a product only that merchant can see."
         actions={
           rows.length > 0 ? (
-            <a className={buttonClass('secondary', 'sm')} href="/office/dropship/requests/export" download>
+            <a className={buttonClass('secondary', 'sm', false, 'utility', 'outline')} href="/office/dropship/requests/export" download>
+              <FileOutput className="act-i" aria-hidden="true" />
               Export
             </a>
           ) : undefined

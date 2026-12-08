@@ -4,6 +4,7 @@
 // someone else, then a blocked lot until a supervisor approves. Who counted, and when, is shown.
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Textarea } from '@octopus/ui/components/input';
@@ -114,7 +115,7 @@ function BlindCountForm({ code, line, pass, blockedReason }: { code: string; lin
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} disabled={Boolean(blockedReason)} />
       </Field>
       <div>
-        <Button type="submit" disabled={pending || Boolean(why)} disabledReason={why} loading={pending} className="min-h-[52px] w-full sm:w-auto" data-testid={`wh-blind-submit-${pass}`}>
+        <Button type="submit" intent="success" appearance="solid" iconStart={Save} disabled={pending || Boolean(why)} disabledReason={why} loading={pending} className="min-h-[52px] w-full sm:w-auto" data-testid={`wh-blind-submit-${pass}`}>
           {pass === 1 ? 'Save count' : 'Save recount'}
         </Button>
       </div>

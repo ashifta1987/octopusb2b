@@ -1,12 +1,13 @@
 'use client';
 // ODS T9 · Warehouse OS Label centre screen (Part B).
 import { useMemo, useState, type ReactNode } from 'react';
+import { FileCog, Printer, Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
-import { buttonClass } from '@octopus/ui/styles';
+import { actionClass } from '@octopus/ui/actions';
 import { logLabelPrintAction } from '@/app/office/warehouse/putaway-actions';
 import { logLabelPrintAction as logParcelPrintAction } from '@/app/office/warehouse/w4-actions';
 import { Barcode128 } from '@/components/warehouse/barcode';
@@ -76,7 +77,7 @@ function ParcelLabels({ labels, urls, filter, setFilter, whName }: {
           <EmptyState
             title="No parcel labels yet"
             description="Make labels for packed orders under Dispatch and freight."
-            action={<Button href="/office/shipping/dispatch">Open Dispatch and freight</Button>}
+            action={<Button href="/office/shipping/dispatch" intent="secondary" appearance="outline" size="lg" iconStart={Truck}>Open Dispatch and freight</Button>}
             headingLevel={3}
           />
         </div>
@@ -101,12 +102,13 @@ function ParcelLabels({ labels, urls, filter, setFilter, whName }: {
                     href={urls[l.label_path]}
                     target="_blank"
                     rel="noreferrer"
-                    className={`${buttonClass('secondary', 'sm')} ml-auto`}
+                    className={`${actionClass('utility', 'soft', 'sm')} ml-auto`}
                     onClick={() => {
                       void logParcelPrintAction(l.id);
                     }}
                     data-testid={`wh-parcel-label-print-${l.tracking_no}`}
                   >
+                    <Printer className="act-i" aria-hidden="true" />
                     {l.printed > 0 ? 'Reprint' : 'Print'}
                     <span className="sr-only"> label {l.tracking_no} (opens the PDF)</span>
                   </a>
@@ -118,9 +120,10 @@ function ParcelLabels({ labels, urls, filter, setFilter, whName }: {
                     href={`/api/labels/commercial-invoice/${l.id}`}
                     target="_blank"
                     rel="noreferrer"
-                    className={buttonClass('secondary', 'sm')}
+                    className={actionClass('utility', 'soft', 'sm')}
                     data-testid={`wh-parcel-ci-${l.tracking_no}`}
                   >
+                    <FileCog className="act-i" aria-hidden="true" />
                     Commercial invoice<span className="sr-only"> for {l.tracking_no} (opens the PDF)</span>
                   </a>
                 ) : null}
@@ -375,6 +378,9 @@ export function LabelsScreen({ board, initialKind, initialRef, current, warehous
                 </Field>
               </div>
               <Button
+                intent="utility"
+                appearance="solid"
+                iconStart={Printer}
                 size="sm"
                 disabled={pending || Boolean(why)}
                 disabledReason={chosen.length ? why : undefined}

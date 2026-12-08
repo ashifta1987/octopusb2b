@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS On the way tracking panel (Part B).
 import { useState } from 'react';
+import { Play, Plus, Save, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
@@ -43,6 +44,9 @@ function TrackRow({ r, staging, canAdd }: { r: Row; staging: boolean; canAdd: bo
           {staging && r.sandbox && r.status !== 'delivered' ? (
             <Button
               variant="secondary"
+              intent="utility"
+              appearance="soft"
+              iconStart={Play}
               size="sm"
               disabled={pending}
               data-testid={`wh-track-sandbox-${r.tracking_no}`}
@@ -51,7 +55,7 @@ function TrackRow({ r, staging, canAdd }: { r: Row; staging: boolean; canAdd: bo
               Next sandbox event<span className="sr-only"> for {r.tracking_no}</span>
             </Button>
           ) : null}
-          <Button variant="link" size="sm" onClick={() => setOpen((x) => !x)}>
+          <Button variant="link" intent={open ? 'secondary' : 'create'} appearance="soft" iconStart={open ? X : Plus} size="sm" onClick={() => setOpen((x) => !x)}>
             {open ? 'Close' : 'Add a tracking event'}<span className="sr-only"> for {r.tracking_no}</span>
           </Button>
         </div>
@@ -90,7 +94,7 @@ function TrackRow({ r, staging, canAdd }: { r: Row; staging: boolean; canAdd: bo
               <Input value={f.location} maxLength={120} onChange={(e) => setF({ ...f, location: e.target.value })} />
             </Field>
           </div>
-          <Button type="submit" size="sm" disabled={pending || f.description.trim().length < 3}>Save event</Button>
+          <Button type="submit" intent="success" appearance="solid" iconStart={Save} size="sm" disabled={pending || f.description.trim().length < 3}>Save event</Button>
         </form>
       ) : null}
       <MsgLine msg={msg} testId={`wh-track-msg-${r.tracking_no}`} />

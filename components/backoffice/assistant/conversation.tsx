@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient, subscribeAuthed } from '@/lib/supabase/client';
+import { CircleCheck, Pencil, RefreshCw, Save, Search, Send, X } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { cn } from '@/lib/cn';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import {
@@ -153,13 +155,15 @@ export function ConversationWorkspace({
           </div>
           <div className="flex flex-wrap gap-2">
             {canTakeOver && !closed && status !== 'human' && (
-              <button type="button" className="btn btn-dark btn-sm" disabled={pending}
+              <button type="button" className={actionClass('edit', 'solid', 'sm')} disabled={pending}
                 onClick={() => { if (window.confirm('Take over this conversation? Octo stops answering until you hand it back.')) run(() => takeOverSession(sessionId)); }}>
+                <Pencil className="act-i" aria-hidden="true" />
                 Take over
               </button>
             )}
             {canClose && !closed && (hasOpenEscalation || status !== 'bot') && (
-              <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => { setOutcome(''); setResolveOpen(true); }}>
+              <button type="button" className={actionClass('success', 'outline', 'sm')} disabled={pending} onClick={() => { setOutcome(''); setResolveOpen(true); }}>
+                <CircleCheck className="act-i" aria-hidden="true" />
                 Resolve / hand back to Octo
               </button>
             )}
@@ -213,7 +217,8 @@ export function ConversationWorkspace({
                 <label className="inline-flex items-center gap-2 text-sm font-semibold">
                   <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note
                 </label>
-                <button type="button" className={cn('btn btn-sm', internal ? 'btn-dark' : 'btn-primary')} disabled={pending || !draft.trim()} onClick={send}>
+                <button type="button" className={internal ? actionClass('success', 'solid', 'sm') : actionClass('create', 'solid', 'sm')} disabled={pending || !draft.trim()} onClick={send}>
+                  {internal ? <Save className="act-i" aria-hidden="true" /> : <Send className="act-i" aria-hidden="true" />}
                   {pending ? 'Sending…' : internal ? 'Save note' : 'Send reply'}
                 </button>
                 <span className="text-xs text-muted">Ctrl/⌘ + Enter to send</span>
@@ -247,11 +252,12 @@ export function ConversationWorkspace({
                     <span className="block text-[13px] whitespace-pre-line line-clamp-4">{f.text}</span>
                   </button>
                   {(f.kind === 'quotes' || f.kind === 'wallet') && f.ref && (
-                    <button type="button" className="text-[11px] text-muted underline px-3 pb-2" disabled={pending}
+                    <button type="button" className={cn(actionClass('utility', 'ghost', 'sm'), 'mx-3 mb-2')} disabled={pending}
                       onClick={() => start(async () => {
                         const r = await refreshFact(f.kind as 'quotes' | 'wallet', f.ref!);
                         if (r.ok && r.fact) setRailFacts((prev) => prev.map((x) => (x.key === f.key ? { ...x, title: r.fact!.title, text: r.fact!.text } : x)));
                       })}>
+                      <RefreshCw className="act-i" aria-hidden="true" />
                       Refresh
                     </button>
                   )}
@@ -273,7 +279,7 @@ export function ConversationWorkspace({
             <label htmlFor="asst-lookup" className="label">Look up shipment</label>
             <div className="flex gap-2">
               <input id="asst-lookup" className="input" value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Tracking no. or ORD-…" />
-              <button type="submit" className="btn btn-ghost btn-sm" disabled={pending || !lookup.trim()}>Find</button>
+              <button type="submit" className={actionClass('secondary', 'outline', 'sm')} disabled={pending || !lookup.trim()}><Search className="act-i" aria-hidden="true" />Find</button>
             </div>
             {lookupErr && <p role="alert" className="text-xs text-bad mt-1">{lookupErr}</p>}
           </form>
@@ -293,9 +299,10 @@ export function ConversationWorkspace({
             </fieldset>
             {err && <p role="alert" className="mt-3 text-sm text-bad">{err}</p>}
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="btn btn-ghost" onClick={() => setResolveOpen(false)} disabled={pending}>Cancel</button>
-              <button type="button" className="btn btn-primary" disabled={pending || !outcome.trim()}
+              <button type="button" className={actionClass('secondary', 'outline')} onClick={() => setResolveOpen(false)} disabled={pending}><X className="act-i" aria-hidden="true" />Cancel</button>
+              <button type="button" className={actionClass('success', 'solid')} disabled={pending || !outcome.trim()}
                 onClick={() => run(() => resolveEscalation(sessionId, outcome, closeSession), () => setResolveOpen(false))}>
+                <CircleCheck className="act-i" aria-hidden="true" />
                 {pending ? 'Working…' : closeSession ? 'Resolve & close' : 'Resolve & hand back'}
               </button>
             </div>

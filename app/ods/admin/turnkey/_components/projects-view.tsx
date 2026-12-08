@@ -63,7 +63,7 @@ export function ProjectsView({ isAdmin, filters: f, perStage, rows, loading, bas
           <label className="text-ods-label font-semibold text-ods-text" htmlFor="tk-f-q">Search</label>
           <input id="tk-f-q" name="q" defaultValue={f.q} placeholder="TKP-00012 or project name" className="h-ods-control w-64 max-w-full rounded-ods-control border border-ods-line-strong bg-ods-surface px-2 text-ods-body" />
         </div>
-        <Button type="submit" variant="secondary">Filter</Button>
+        <Button type="submit" variant="secondary" intent="secondary" appearance="outline">Filter</Button>
       </form>
       <ProjectsGrid rows={rows ?? []} loading={loading} error={rows === null && !loading} sample={sample} />
       {rows && rows.length >= 300 ? <p className="m-0 text-ods-small text-ods-slate">Showing the 300 most recently updated: refine the filters.</p> : null}

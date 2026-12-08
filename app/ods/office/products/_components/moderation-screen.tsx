@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Copy, PlayCircle, XCircle } from 'lucide-react';
+import { CircleX, CloudUpload, Copy, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -223,7 +223,7 @@ export function ModerationScreen({
             </Select>
           </Field>
           {sup ? (
-            <Button size="sm" variant="ghost" onClick={() => onSupplierChange('')} data-testid="moderation-clear-supplier">
+            <Button size="sm" variant="ghost" intent="secondary" appearance="ghost" iconStart={X} onClick={() => onSupplierChange('')} data-testid="moderation-clear-supplier">
               Clear supplier
             </Button>
           ) : null}
@@ -292,13 +292,13 @@ function ProductDrawer({ p, onClose, actions, onDone }: { p: ProductDetail; onCl
         can.approve || can.startReview || can.reject ? (
           <div className="flex flex-wrap gap-2">
             {can.approve ? (
-              <Button iconStart={CheckCircle2} loading={q.pending} onClick={() => c.open({ title: 'Approve & publish', text: 'Publish this listing to the storefront?', confirmLabel: 'Approve & publish', onYes: () => q.run(() => actions.moderate(p.id, 'live', ''), 'Published') })} data-testid="approve-product">
+              <Button intent="publish" appearance="solid" iconStart={CloudUpload} loading={q.pending} onClick={() => c.open({ title: 'Approve & publish', text: 'Publish this listing to the storefront?', confirmLabel: 'Approve & publish', onYes: () => q.run(() => actions.moderate(p.id, 'live', ''), 'Published') })} data-testid="approve-product">
                 Approve &amp; publish
               </Button>
             ) : null}
-            {can.startReview ? <Button variant="secondary" iconStart={PlayCircle} loading={q.pending} onClick={() => q.run(() => actions.moderate(p.id, 'in_review', ''), 'In review')}>Start review</Button> : null}
+            {can.startReview ? <Button variant="secondary" intent="verify" appearance="outline" iconStart={ShieldCheck} loading={q.pending} onClick={() => q.run(() => actions.moderate(p.id, 'in_review', ''), 'In review')}>Start review</Button> : null}
             {can.reject ? (
-              <Button variant="secondary" iconStart={XCircle} className="text-ods-danger" onClick={() => c.open({ title: 'Reject listing', text: 'The reason is sent to the distributor.', confirmLabel: 'Reject', destructive: true, input: { label: 'Reason (required)', required: true }, onYes: (why) => q.run(() => actions.moderate(p.id, 'rejected', why), 'Rejected') })} data-testid="reject-product">
+              <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CircleX} onClick={() => c.open({ title: 'Reject listing', text: 'The reason is sent to the distributor.', confirmLabel: 'Reject', destructive: true, input: { label: 'Reason (required)', required: true }, onYes: (why) => q.run(() => actions.moderate(p.id, 'rejected', why), 'Rejected') })} data-testid="reject-product">
                 Reject
               </Button>
             ) : null}
@@ -311,7 +311,7 @@ function ProductDrawer({ p, onClose, actions, onDone }: { p: ProductDetail; onCl
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="m-0 font-mono text-ods-small text-ods-slate">{[p.supplier?.code, p.supplier?.legal_name, p.supplier?.country].filter(Boolean).join(' · ')}{p.supplier?.verified ? ' · verified' : ''}</p>
-          {p.external_id ? <Button size="sm" variant="ghost" iconStart={Copy} onClick={() => void navigator.clipboard?.writeText(p.external_id ?? '')}>Copy Product Id</Button> : null}
+          {p.external_id ? <Button size="sm" variant="ghost" intent="utility" appearance="ghost" iconStart={Copy} onClick={() => void navigator.clipboard?.writeText(p.external_id ?? '')}>Copy Product Id</Button> : null}
         </div>
         {p.moderation_hold ? <Note tone="warning" testId="moderation-hold"><b>On hold:</b> {p.moderation_hold_reason ?? 'waiting for owner confirmation'}. It cannot be approved until an Admin releases the hold.</Note> : null}
         {p.blocker ? <Note tone="danger" testId="publish-blocker"><b>Cannot be approved yet:</b> {p.blocker}. You can review it now; approval works once this is resolved.</Note> : null}

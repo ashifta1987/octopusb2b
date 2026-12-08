@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
+import { CirclePlus, Eye, FileOutput, Pencil, Plus } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { KpiStrip, type KpiItem } from '@octopus/ui/components/kpi-strip';
@@ -68,7 +68,7 @@ export function ReportsView({
       {data.firstSupplier ? (
         <section aria-label="Get started" className="flex flex-wrap items-center justify-between gap-3 rounded-ods-card border border-ods-info/30 bg-ods-info-tint p-ods-pad-card">
           <p className="m-0 text-ods-body">Demo data cleared on <b>{formatDate(data.firstSupplier.at)}</b>{data.firstSupplier.by ? <> by <b>{data.firstSupplier.by}</b></> : null}. Add your first supplier to get started.</p>
-          {perms.canSupplierCreate ? <Button href="/admin/suppliers?new=1">Create first supplier</Button> : null}
+          {perms.canSupplierCreate ? <Button href="/admin/suppliers?new=1" intent="create" appearance="solid" iconStart={CirclePlus}>Create first supplier</Button> : null}
         </section>
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -82,9 +82,9 @@ export function ReportsView({
           <Select id="rep-months" name="months" defaultValue={String(data.months)} className="w-40">
             <option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option>
           </Select>
-          <Button type="submit" variant="secondary">Apply</Button>
-          <Button href="/admin/reports/divisions" variant="ghost">By division</Button>
-          {perms.canExport ? <Button href="/admin/finance/export?type=revenue" variant="ghost" iconStart={Download}>Export CSV</Button> : null}
+          <Button type="submit" variant="secondary" intent="secondary" appearance="outline">Apply</Button>
+          <Button href="/admin/reports/divisions" variant="ghost" intent="secondary" appearance="ghost" iconStart={Eye}>By division</Button>
+          {perms.canExport ? <Button href="/admin/finance/export?type=revenue" variant="ghost" intent="utility" appearance="ghost" iconStart={FileOutput}>Export CSV</Button> : null}
         </form>
       </div>
 
@@ -173,7 +173,7 @@ export function ReportsView({
             </table>
           )}
         </Panel>
-        <Panel title="Staff and roles" testId="staff-roles" actions={perms.canStaffCreate ? <Button href="/admin/staff" size="sm">Add staff</Button> : undefined}>
+        <Panel title="Staff and roles" testId="staff-roles" actions={perms.canStaffCreate ? <Button href="/admin/staff" size="sm" intent="create" appearance="outline" iconStart={Plus}>Add staff</Button> : undefined}>
           {data.staff.length === 0 ? <EmptyState title={perms.canStaffView ? 'No staff yet' : 'Staff list needs the Staff & roles permission'} /> : (
             <ul className="m-0 flex list-none flex-col divide-y divide-ods-line p-0">
               {data.staff.map((m) => (
@@ -181,7 +181,7 @@ export function ReportsView({
                   <span className="font-semibold">{m.name}</span>
                   <span className="flex flex-wrap items-center gap-1">
                     {m.roles.map((r) => <StatusPill key={r} tone="info">{r.replace(/_/g, ' ')}</StatusPill>)}
-                    <Button href={`/admin/staff?user=${m.id}`} variant="ghost" size="sm">Edit<span className="sr-only"> {m.name}</span></Button>
+                    <Button href={`/admin/staff?user=${m.id}`} variant="ghost" size="sm" intent="edit" appearance="soft" iconStart={Pencil}>Edit<span className="sr-only"> {m.name}</span></Button>
                   </span>
                 </li>
               ))}
@@ -243,8 +243,8 @@ export function DivisionReportView({ data, legalName = UAE_ENTITY.legal_name }: 
           {data.staging ? (
             <label className="inline-flex items-center gap-2 text-ods-small"><input type="checkbox" name="test" value="1" defaultChecked={data.includeTest} className="size-4" /> Include test data (staging)</label>
           ) : null}
-          <Button type="submit" variant="secondary">Apply</Button>
-          <Button href="/admin/reports" variant="ghost">Platform overview</Button>
+          <Button type="submit" variant="secondary" intent="secondary" appearance="outline">Apply</Button>
+          <Button href="/admin/reports" variant="ghost" intent="secondary" appearance="ghost" iconStart={Eye}>Platform overview</Button>
         </form>
       </div>
       {!data.scopeAll ? <p className="m-0 rounded-ods-control bg-ods-info-tint px-3 py-2 text-ods-small" role="status">Showing {data.scopeName} only (header switcher). Choose &quot;All divisions&quot; for the company total and advertising.</p> : null}

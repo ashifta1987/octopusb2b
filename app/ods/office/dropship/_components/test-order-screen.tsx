@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Staging-only test order intake screen (Part A Dropship staff).
 import { useState, useTransition } from 'react';
+import { Send } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
@@ -127,6 +128,9 @@ export function TestOrderScreen({ merchants }: { merchants: { id: string; name: 
           <div className="pt-2 sm:col-span-2">
             <Button
               type="submit"
+              intent="create"
+              appearance="solid"
+              iconStart={Send}
               loading={pending}
               disabled={pending || !f.org_id}
               disabledReason={!f.org_id ? 'No Dropship merchant yet.' : undefined}

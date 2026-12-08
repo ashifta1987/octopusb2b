@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { CloudUpload, Send } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { BL_RELEASE_STATE_LABEL, type BlReleaseState } from '@/lib/orders/gates';
 
 type Res = { ok: boolean; error?: string; message?: string };
@@ -53,8 +55,8 @@ export function ClassicBlReleaseControl({
     <div className="space-y-1 text-xs" data-testid={`classic-bl-ctrl-${shipmentId}`}>
       <div className="flex flex-wrap items-center gap-1">
         <input aria-label="Bill of Lading number" className="input mono w-28 py-1 text-xs" value={blNumber} onChange={(e) => setBlNumber(e.target.value)} placeholder="BL #" />
-        <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => run('released')} data-testid="release-bl-btn">Release BL</button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => run('telex_released')} data-testid="telex-release-bl-btn">Telex</button>
+        <button type="button" className={actionClass('publish', 'soft', 'sm')} disabled={pending} onClick={() => run('released')} data-testid="release-bl-btn"><CloudUpload className="act-i" aria-hidden="true" />Release BL</button>
+        <button type="button" className={actionClass('publish', 'outline', 'sm')} disabled={pending} onClick={() => run('telex_released')} data-testid="telex-release-bl-btn"><Send className="act-i" aria-hidden="true" />Telex</button>
       </div>
       {msg && <div className="text-ok">{msg}</div>}
       {err && <div className="text-bad" role="alert">{err}</div>}

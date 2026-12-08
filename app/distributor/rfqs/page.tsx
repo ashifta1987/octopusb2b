@@ -8,6 +8,8 @@ import { QuoteForm } from '@/components/backoffice/quote-form';
 import { sendQuote } from '@/components/backoffice/quote-actions';
 import { COUNTRY_NAMES, fmtDate, money } from '@/lib/format';
 import { getCurrencyContext } from '@/lib/currency';
+import { actionClass } from '@octopus/ui/actions';
+import { CirclePlus } from 'lucide-react';
 
 export const metadata = { title: 'RFQs' };
 
@@ -89,7 +91,7 @@ async function DistributorRfqsContent() {
                   </ul>
                 )}
                 <details className="mt-4">
-                  <summary className="btn btn-primary btn-sm cursor-pointer list-none inline-flex">Quote on behalf of a supplier</summary>
+                  <summary className={`${actionClass('create', 'soft', 'sm')} cursor-pointer list-none inline-flex`}><CirclePlus className="act-i" aria-hidden="true" />Quote on behalf of a supplier</summary>
                   <div className="mt-4 rounded-[10px] bg-pearl p-4">
                     <QuoteForm idPrefix={`q-${r.id}`} action={sendQuote.bind(null, r.id)} suppliers={supplierOpts} defaultQty={r.quantity} defaultIncoterm={r.incoterm} unit={r.unit} currency={cx.currency} />
                   </div>

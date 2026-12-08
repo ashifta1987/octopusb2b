@@ -5,6 +5,8 @@ import { Card, PageHeader, Table, EmptyState, StatusBadge, Notice } from '@/comp
 import { ActionForm, ReasonButton } from '@/components/backoffice/action-form';
 import { Field } from '@/components/admin/ui';
 import { money, fmtDate } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleCheck, CircleX, Save } from 'lucide-react';
 import { decideApproval, saveManagerLimits } from '../one-app-actions';
 
 export const metadata = { title: 'Approvals and limits' };
@@ -42,8 +44,8 @@ async function ApprovalsPageContent() {
               <td className="td text-right whitespace-nowrap">
                 {mine(a as { approver: string; assigned_to: string | null }) ? (
                   <span className="inline-flex gap-2">
-                    <ReasonButton action={decideApproval.bind(null, a.id as string, 'declined')} label="Decline" title="Decline" placeholder="Why (shown to the account manager)" className="btn btn-ghost btn-sm text-bad min-h-11" danger confirmLabel="Decline" />
-                    <ReasonButton action={decideApproval.bind(null, a.id as string, 'approved')} label="Approve" title="Approve" placeholder="Note (optional)" required={false} className="btn btn-sm bg-ok text-white min-h-11" confirmLabel="Approve" />
+                    <ReasonButton action={decideApproval.bind(null, a.id as string, 'declined')} label={<><CircleX className="act-i" aria-hidden="true" />Decline</>} title="Decline" placeholder="Why (shown to the account manager)" className={actionClass('destructive', 'soft', 'sm')} danger confirmLabel="Decline" />
+                    <ReasonButton action={decideApproval.bind(null, a.id as string, 'approved')} label={<><CircleCheck className="act-i" aria-hidden="true" />Approve</>} title="Approve" placeholder="Note (optional)" required={false} className={actionClass('success', 'soft', 'sm')} confirmLabel="Approve" />
                   </span>
                 ) : <span className="text-sm text-muted">Waiting for the {a.approver === 'owner' ? 'owner' : 'manager'}</span>}
               </td>
@@ -76,7 +78,7 @@ async function ApprovalsPageContent() {
                   })}
                 </Table>
                 {(managers.data ?? []).length > 0 && (
-                  <ActionForm action={saveManagerLimits} submitLabel="Save limits" className="grid gap-4 sm:grid-cols-3 items-end" confirm="Save this manager's approval limit? It is written to the audit log.">
+                  <ActionForm action={saveManagerLimits} submitLabel={<><Save className="act-i" aria-hidden="true" />Save limits</>} submitClass={actionClass('success', 'solid')} className="grid gap-4 sm:grid-cols-3 items-end" confirm="Save this manager's approval limit? It is written to the audit log.">
                     <Field label="Account manager" htmlFor="ml-manager">
                       <select id="ml-manager" name="manager" className="input" required>
                         {(managers.data ?? []).map((m) => { const p = (Array.isArray(m.profiles) ? m.profiles[0] : m.profiles) as { full_name: string | null; email: string | null } | null; return <option key={m.user_id as string} value={m.user_id as string}>{p?.full_name ?? p?.email}</option>; })}

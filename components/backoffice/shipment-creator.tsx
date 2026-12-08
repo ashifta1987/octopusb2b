@@ -1,6 +1,8 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, Play, Printer, Truck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { cn } from '@/lib/cn';
 import { money } from '@/lib/format';
 import { ddpShipmentGateError, isOrderBlIncoterm } from '@/lib/orders/gates';
@@ -117,10 +119,12 @@ export function ShipmentCreator({
         </p>
         {orderBl && <p className="mt-1 text-sm text-muted">Order Bill of Lading (consignee &quot;To order&quot;) · held until balance clears.</p>}
         <div className="mt-4 flex gap-3">
-          <a href={done.labelUrl} target="_blank" rel="noopener" className="btn btn-primary">
+          <a href={done.labelUrl} target="_blank" rel="noopener" className={actionClass('utility', 'solid')}>
+            <Printer className="act-i" aria-hidden="true" />
             Print label (10 × 15 cm)
           </a>
-          <button type="button" className="btn btn-ghost" onClick={() => router.push(backHref)}>
+          <button type="button" className={actionClass('secondary', 'outline')} onClick={() => router.push(backHref)}>
+            <ArrowLeft className="act-i" aria-hidden="true" />
             Back to queue
           </button>
         </div>
@@ -182,7 +186,8 @@ export function ShipmentCreator({
             </div>
           </div>
         )}
-        <button type="button" className="btn btn-dark mt-4" onClick={trial} disabled={pending || !(weight > 0) || !!gateError}>
+        <button type="button" className={cn(actionClass('utility', 'solid'), 'mt-4')} onClick={trial} disabled={pending || !(weight > 0) || !!gateError}>
+          <Play className="act-i" aria-hidden="true" />
           {pending && !rates ? 'Getting rates…' : 'Get YunExpress rates'}
         </button>
       </section>
@@ -207,7 +212,7 @@ export function ShipmentCreator({
         {err && <p className="mt-3 text-sm text-bad" role="alert">{err}</p>}
         <div className="border-t border-line mt-5 pt-4 flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-muted">Shipping cost is billed to: <b className="text-ink">{incoterm === 'DDP' || incoterm === 'DAP' ? `Seller (${incoterm})` : `Buyer (${incoterm ?? 'FOB'})`}</b></span>
-          <button type="button" className="btn btn-primary" disabled={pending || pick == null || !rates?.length || !!gateError} onClick={create}>{pending && rates ? 'Creating…' : 'Create shipment and print label'}</button>
+          <button type="button" className={actionClass('create', 'solid')} disabled={pending || pick == null || !rates?.length || !!gateError} onClick={create}><Truck className="act-i" aria-hidden="true" />{pending && rates ? 'Creating…' : 'Create shipment and print label'}</button>
         </div>
       </section>
     </>

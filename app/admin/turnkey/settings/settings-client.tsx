@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Save } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { setAmThresholdAction, setExtraTravellerPriceAction, setPassportRetentionAction } from './actions';
 
 type Msg = { ok: boolean; text: string } | null;
@@ -26,7 +28,7 @@ export function SettingForm({ id, label, help, initial, inputMode, suffix, allow
             aria-describedby={`tk-set-${id}-help`} data-testid={`tk-set-${id}-input`} />
           {suffix && <span className="text-[14px] text-muted">{suffix}</span>}
         </div>
-        <button type="submit" className="btn btn-primary btn-sm min-h-11" disabled={pending || (!allowEmpty && !value.trim())} data-testid={`tk-set-${id}-save`}>Save</button>
+        <button type="submit" className={`${actionClass('success', 'solid', 'sm')} min-h-11`} disabled={pending || (!allowEmpty && !value.trim())} data-testid={`tk-set-${id}-save`}><Save className="act-i" aria-hidden="true" />Save</button>
       </div>
       <p id={`tk-set-${id}-help`} className="m-0 text-[12.5px] text-muted">{help}</p>
       {msg && <p role="status" className={`m-0 rounded-[10px] border px-4 py-3 text-sm ${msg.ok ? 'bg-ok-bg border-ok/40 text-ok' : 'bg-bad-bg border-bad/40 text-bad'}`} data-testid={`tk-set-${id}-msg`}>{msg.text}</p>}

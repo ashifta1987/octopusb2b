@@ -2,6 +2,7 @@
 // ODS T9 · Warehouse OS Packing station screen (Part B floor — comfortable density layout).
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
+import { CircleCheck, CircleMinus, CirclePause, CirclePlus, Plus, Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -143,7 +144,7 @@ function Materials({ d, x }: { d: OrderDetail; x: PackExtras }) {
               <span className="text-ods-slate">{USE_SOURCE_LABEL[u.source] ?? u.source}</span>
               {u.voided ? <WhStatus tone="neutral">Taken back</WhStatus> : null}
               {open && u.source === 'manual' && !u.voided ? (
-                <Button variant="link" size="sm" disabled={pending} onClick={() => run(() => voidMaterialAction(u.id, d.order.code, 'Not used'))}>
+                <Button variant="link" intent="destructive" appearance="soft" iconStart={CircleMinus} size="sm" disabled={pending} onClick={() => run(() => voidMaterialAction(u.id, d.order.code, 'Not used'))}>
                   Take back
                 </Button>
               ) : null}
@@ -175,7 +176,7 @@ function Materials({ d, x }: { d: OrderDetail; x: PackExtras }) {
               <Input inputMode="numeric" value={qty} onChange={(e) => setQty(digits(e.target.value))} />
             </Field>
           </div>
-          <Button type="submit" variant="secondary" disabled={pending || !mat || !qty} data-testid="wh-pack-mat-submit">
+          <Button type="submit" variant="secondary" intent="create" appearance="solid" iconStart={Plus} disabled={pending || !mat || !qty} data-testid="wh-pack-mat-submit">
             Record
           </Button>
         </form>
@@ -315,7 +316,7 @@ function PackOrder({ d, x }: { d: OrderDetail; x: PackExtras | null }) {
                 />
               </Field>
             </div>
-            <Button type="submit" disabled={scan.pending || !code} data-testid="wh-pack-scan-submit" className="min-h-[48px]">
+            <Button type="submit" intent="create" appearance="solid" iconStart={Plus} disabled={scan.pending || !code} data-testid="wh-pack-scan-submit" className="min-h-[48px]">
               Scan
             </Button>
           </form>
@@ -363,6 +364,9 @@ function PackOrder({ d, x }: { d: OrderDetail; x: PackExtras | null }) {
             <Button
               type="submit"
               variant="secondary"
+              intent="success"
+              appearance="solid"
+              iconStart={CircleCheck}
               disabled={box.pending || !open || !boxId || boxId === o.box?.id}
               data-testid="wh-pack-box-submit"
             >
@@ -426,6 +430,9 @@ function PackOrder({ d, x }: { d: OrderDetail; x: PackExtras | null }) {
           <Button
             type="submit"
             variant="secondary"
+            intent="success"
+            appearance="solid"
+            iconStart={Save}
             disabled={weigh.pending || !open || !o.box || !g || benchMissing}
             disabledReason={
               benchMissing
@@ -523,6 +530,9 @@ function PackOrder({ d, x }: { d: OrderDetail; x: PackExtras | null }) {
                   <Button
                     type="submit"
                     variant="secondary"
+                    intent="success"
+                    appearance="solid"
+                    iconStart={CircleCheck}
                     disabled={ovr.pending || !sup || pin.length < 4 || reason.trim().length < 3}
                     data-testid="wh-override-submit"
                   >
@@ -556,6 +566,9 @@ function PackOrder({ d, x }: { d: OrderDetail; x: PackExtras | null }) {
 
       <WhPanel testId="wh-pack-close">
         <Button
+          intent="success"
+          appearance="solid"
+          iconStart={CircleCheck}
           disabled={close.pending || Boolean(why)}
           disabledReason={why}
           className="min-h-[52px]"
@@ -606,7 +619,7 @@ function MyPin() {
           onChange={(e) => setAgain(digits(e.target.value).slice(0, 8))}
         />
       </Field>
-      <Button type="submit" variant="secondary" disabled={pending || pin.length < 4 || pin !== again} data-testid="wh-pin-submit">
+      <Button type="submit" variant="secondary" intent="success" appearance="solid" iconStart={Save} disabled={pending || pin.length < 4 || pin !== again} data-testid="wh-pin-submit">
         Save my PIN
       </Button>
       <div className="w-full"><MsgLine msg={msg} testId="wh-pin-msg" /></div>
@@ -649,7 +662,7 @@ function StationSettings({ s }: { s: Station }) {
           <Field label="Keep photos (days)" id={`wh-ret-days-${s.warehouse_code}`}>
             <Input inputMode="numeric" value={days} onChange={(e) => setDays(digits(e.target.value))} />
           </Field>
-          <Button type="submit" variant="secondary" disabled={set.pending} data-testid="wh-settings-submit">
+          <Button type="submit" variant="secondary" intent="success" appearance="solid" iconStart={Save} disabled={set.pending} data-testid="wh-settings-submit">
             Save settings
           </Button>
           <div className="sm:col-span-4"><MsgLine msg={set.msg} testId="wh-settings-msg" /></div>
@@ -676,6 +689,9 @@ function StationSettings({ s }: { s: Station }) {
               {s.can_boxes ? (
                 <Button
                   variant="link"
+                  intent={b.active ? 'warning' : 'success'}
+                  appearance="soft"
+                  iconStart={b.active ? CirclePause : CircleCheck}
                   size="sm"
                   disabled={bx.pending}
                   onClick={() =>
@@ -746,7 +762,7 @@ function StationSettings({ s }: { s: Station }) {
             <Input inputMode="numeric" value={f.tare} onChange={(e) => setF({ ...f, tare: digits(e.target.value) })} />
           </Field>
           <div className="col-span-2 sm:col-span-6">
-            <Button type="submit" variant="secondary" disabled={bx.pending || !f.code || !f.name.trim() || !f.tare} data-testid="wh-box-submit">
+            <Button type="submit" variant="secondary" intent="create" appearance="solid" iconStart={CirclePlus} disabled={bx.pending || !f.code || !f.name.trim() || !f.tare} data-testid="wh-box-submit">
               Add box
             </Button>
           </div>

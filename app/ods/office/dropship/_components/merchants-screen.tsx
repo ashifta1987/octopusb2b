@@ -2,6 +2,8 @@
 // ODS T9 · Dropship merchants & access requests (StaffMerchants.html).
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Ban, CircleCheck, CirclePause, CircleX, Save, Send } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { Button } from '@octopus/ui/components/button';
 import { Checkbox } from '@octopus/ui/components/checkbox';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -10,7 +12,6 @@ import { Input } from '@octopus/ui/components/input';
 import { KpiStrip } from '@octopus/ui/components/kpi-strip';
 import { Panel } from '@octopus/ui/components/card';
 import { StatusPill } from '@octopus/ui/components/status-pill';
-import { buttonClass } from '@octopus/ui/styles';
 import { COUNTRY_NAMES, fmtDate, money } from '@/lib/format';
 import {
   decideDropshipAccessRequestAction,
@@ -167,8 +168,9 @@ export function MerchantsScreen({
                                 value="approve"
                                 disabled={pending}
                                 data-testid={`approve-request-${req.org_id}`}
-                                className={buttonClass('primary', 'sm')}
+                                className={actionClass('success', 'soft', 'sm')}
                               >
+                                <CircleCheck className="act-i" aria-hidden="true" />
                                 Approve
                               </button>
                               <button
@@ -177,8 +179,9 @@ export function MerchantsScreen({
                                 value="reject"
                                 disabled={pending}
                                 data-testid={`reject-request-${req.org_id}`}
-                                className={buttonClass('secondary', 'sm')}
+                                className={actionClass('destructive', 'soft', 'sm')}
                               >
+                                <CircleX className="act-i" aria-hidden="true" />
                                 Reject
                               </button>
                             </form>
@@ -328,7 +331,7 @@ export function MerchantsScreen({
                       defaultChecked={selectedMerchant.markets_locked}
                       disabled={pending}
                     />
-                    <Button type="submit" variant="secondary" size="sm" loading={pending}>Save countries</Button>
+                    <Button type="submit" variant="secondary" intent="success" appearance="solid" iconStart={Save} size="sm" loading={pending}>Save countries</Button>
                   </form>
 
                   <form
@@ -356,6 +359,9 @@ export function MerchantsScreen({
                           type="submit"
                           name="status"
                           value="on"
+                          intent="success"
+                          appearance="outline"
+                          iconStart={CircleCheck}
                           size="sm"
                           disabled={pending}
                           data-testid="reactivate-merchant-btn"
@@ -370,8 +376,9 @@ export function MerchantsScreen({
                           value="paused"
                           disabled={pending}
                           data-testid="pause-merchant-btn"
-                          className={buttonClass('secondary', 'sm')}
+                          className={actionClass('warning', 'outline', 'sm')}
                         >
+                          <CirclePause className="act-i" aria-hidden="true" />
                           Pause
                         </button>
                       ) : null}
@@ -382,8 +389,9 @@ export function MerchantsScreen({
                           value="off"
                           disabled={pending}
                           data-testid="close-merchant-btn"
-                          className={buttonClass('secondary', 'sm')}
+                          className={actionClass('destructive', 'outline', 'sm')}
                         >
+                          <Ban className="act-i" aria-hidden="true" />
                           Close
                         </button>
                       ) : null}
@@ -465,8 +473,9 @@ export function MerchantsScreen({
                           value="approved"
                           disabled={pending}
                           data-testid="approve-seller-profile-btn"
-                          className={buttonClass('primary', 'sm')}
+                          className={actionClass('success', 'solid', 'sm')}
                         >
+                          <CircleCheck className="act-i" aria-hidden="true" />
                           Approve profile
                         </button>
                         <button
@@ -475,8 +484,9 @@ export function MerchantsScreen({
                           value="rejected"
                           disabled={pending}
                           data-testid="reject-seller-profile-btn"
-                          className={buttonClass('secondary', 'sm')}
+                          className={actionClass('destructive', 'outline', 'sm')}
                         >
+                          <CircleX className="act-i" aria-hidden="true" />
                           Reject profile
                         </button>
                       </div>
@@ -505,7 +515,7 @@ export function MerchantsScreen({
                   <p className="m-0 text-ods-small text-ods-slate">
                     Every adjustment requires a second Finance approver; above US$1,000 requires an Admin approver.
                   </p>
-                  <Button type="submit" size="sm" loading={pending}>
+                  <Button type="submit" intent="create" appearance="solid" iconStart={Send} size="sm" loading={pending}>
                     Propose adjustment
                   </Button>
                 </form>

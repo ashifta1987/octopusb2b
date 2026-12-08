@@ -2,6 +2,7 @@
 // ODS T9 · Warehouse OS Handheld Receiving screen (Part B floor — comfortable density layout).
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { ArrowRight, RotateCcw, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
@@ -71,7 +72,7 @@ function LineCard({ d, line }: { d: AsnDetail; line: Line }) {
 
       {open && d.can_receive && line.status === 'pending' ? (
         <div className="mt-4 border-t border-ods-line pt-3">
-          <Button href={`/office/warehouse/inbound/${d.asn.code}/count`} className="min-h-[52px]" data-testid="wh-line-count">
+          <Button href={`/office/warehouse/inbound/${d.asn.code}/count`} intent="create" appearance="solid" iconStart={ArrowRight} className="min-h-[52px]" data-testid="wh-line-count">
             Count this line
           </Button>
         </div>
@@ -85,7 +86,7 @@ function LineCard({ d, line }: { d: AsnDetail; line: Line }) {
           </InlineNotice>
           {first?.by !== d.me ? (
             <div>
-              <Button href={`/office/warehouse/inbound/${d.asn.code}/count`} variant="secondary" className="min-h-[52px]" data-testid="wh-line-recount">
+              <Button href={`/office/warehouse/inbound/${d.asn.code}/count`} variant="secondary" intent="edit" appearance="solid" iconStart={RotateCcw} className="min-h-[52px]" data-testid="wh-line-recount">
                 Recount
               </Button>
             </div>
@@ -173,14 +174,14 @@ export function ReceiveScreen({ detail: d }: { detail: AsnDetail }) {
                   <Field label="Why is the notice cancelled?" id="wh-rcv-cancel-rsn">
                     <Input value={reason} onChange={(e) => setReason(e.target.value)} required />
                   </Field>
-                  <Button type="submit" variant="danger" disabled={pending || !reason.trim()}>
+                  <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={X} disabled={pending || !reason.trim()}>
                     Cancel notice
                   </Button>
-                  <Button variant="link" onClick={() => setCancelling(false)}>Keep</Button>
+                  <Button variant="link" intent="secondary" appearance="outline" onClick={() => setCancelling(false)}>Keep</Button>
                 </form>
               ) : (
                 <div>
-                  <Button variant="link" onClick={() => { setCancelling(true); setReason(''); }}>
+                  <Button variant="link" intent="destructive" appearance="outline" iconStart={X} onClick={() => { setCancelling(true); setReason(''); }}>
                     Cancel this notice
                   </Button>
                 </div>
@@ -195,7 +196,7 @@ export function ReceiveScreen({ detail: d }: { detail: AsnDetail }) {
 
         {d.can_receive && (a.status === 'arrived' || a.status === 'receiving') && d.lines.some((l) => l.status === 'pending' || l.status === 'counted') ? (
           <div className="mt-3">
-            <Button href={`/office/warehouse/inbound/${a.code}/count`} className="min-h-[52px]" data-testid="wh-receive-count-in">
+            <Button href={`/office/warehouse/inbound/${a.code}/count`} intent="create" appearance="solid" iconStart={ArrowRight} className="min-h-[52px]" data-testid="wh-receive-count-in">
               Count in (blind)
             </Button>
           </div>

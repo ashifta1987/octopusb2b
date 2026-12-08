@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
+import { Save, X } from 'lucide-react';
 import { Button, Kbd } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -94,10 +95,10 @@ function Body({ onClose, order, canPay, payFresh, approvalLimitMinor, onSave, on
       onSave={save}
       footer={
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={save} loading={pending} loadingText="Saving…" disabled={!!block || saved} disabledReason={block ?? (saved ? 'This payment is saved.' : undefined)} data-testid="save-payment">
+          <Button intent="success" appearance="solid" iconStart={Save} onClick={save} loading={pending} loadingText="Saving…" disabled={!!block || saved} disabledReason={block ?? (saved ? 'This payment is saved.' : undefined)} data-testid="save-payment">
             Save payment
           </Button>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>
             {saved ? 'Close' : 'Cancel'}
           </Button>
           <span className="ms-auto hidden items-center gap-1 text-ods-small text-ods-slate ods-tablet:inline-flex">

@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Locations admin screen (Part B).
 import { useState, useTransition } from 'react';
+import { CircleCheck, CirclePause, CirclePlus, CircleX, Pencil, Plus, RotateCcw, Save, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
@@ -79,10 +80,10 @@ function LocationForm({ loc, onDone, run, pending }: {
         <Input name="timezone" defaultValue={loc?.timezone ?? 'Asia/Shanghai'} />
       </Field>
       <div className="flex gap-2 md:col-span-3">
-        <Button type="submit" size="sm" disabled={pending} data-testid="wh-location-save">
+        <Button type="submit" intent={loc ? 'success' : 'create'} appearance="solid" iconStart={loc ? Save : CirclePlus} size="sm" disabled={pending} data-testid="wh-location-save">
           {loc ? 'Save changes' : 'Add location'}
         </Button>
-        <Button variant="secondary" size="sm" onClick={onDone}>Cancel</Button>
+        <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={onDone}>Cancel</Button>
       </div>
     </form>
   );
@@ -105,7 +106,7 @@ export function LocationsScreen({ rows }: { rows: Location[] }) {
   return (
     <div className="grid min-w-0 gap-5">
       <div>
-        <Button size="sm" onClick={() => setEditing('new')} data-testid="wh-location-new">
+        <Button intent="create" appearance="solid" iconStart={Plus} size="sm" onClick={() => setEditing('new')} data-testid="wh-location-new">
           Add location
         </Button>
       </div>
@@ -154,17 +155,17 @@ export function LocationsScreen({ rows }: { rows: Location[] }) {
             {l.status !== 'closed' ? (
               <div className="mt-3 flex flex-wrap items-start gap-2">
                 {l.status !== 'legacy' ? (
-                  <Button variant="secondary" size="sm" onClick={() => setEditing(l)}>
+                  <Button variant="secondary" intent="edit" appearance="soft" iconStart={Pencil} size="sm" onClick={() => setEditing(l)}>
                     Edit
                   </Button>
                 ) : null}
                 {l.status === 'active' && !l.is_default ? (
-                  <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(setDefaultAction(l.code))}>
+                  <Button variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} size="sm" disabled={pending} onClick={() => run(setDefaultAction(l.code))}>
                     Make default
                   </Button>
                 ) : null}
                 {l.status === 'paused' ? (
-                  <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(setLocationStatusAction(l.code, 'active', ''))}>
+                  <Button variant="secondary" intent="edit" appearance="soft" iconStart={RotateCcw} size="sm" disabled={pending} onClick={() => run(setLocationStatusAction(l.code, 'active', ''))}>
                     Re-open
                   </Button>
                 ) : null}
@@ -183,19 +184,25 @@ export function LocationsScreen({ rows }: { rows: Location[] }) {
                       <Button
                         type="submit"
                         variant="danger"
+                        intent={statusFor.status === 'paused' ? 'warning' : 'destructive'}
+                        appearance="solid"
+                        iconStart={statusFor.status === 'paused' ? CirclePause : CircleX}
                         size="sm"
                         disabled={pending || !reason.trim()}
                         disabledReason={!reason.trim() ? 'Enter a reason' : undefined}
                       >
                         {statusFor.status === 'paused' ? 'Pause' : 'Close'}
                       </Button>
-                      <Button variant="link" size="sm" onClick={() => setStatusFor(null)}>Cancel</Button>
+                      <Button variant="link" intent="secondary" appearance="outline" iconStart={X} size="sm" onClick={() => setStatusFor(null)}>Cancel</Button>
                     </form>
                   ) : (
                     <>
                       {l.status === 'active' ? (
                         <Button
                           variant="secondary"
+                          intent="warning"
+                          appearance="soft"
+                          iconStart={CirclePause}
                           size="sm"
                           onClick={() => {
                             setStatusFor({ code: l.code, status: 'paused' });
@@ -207,6 +214,9 @@ export function LocationsScreen({ rows }: { rows: Location[] }) {
                       ) : null}
                       <Button
                         variant="secondary"
+                        intent="destructive"
+                        appearance="soft"
+                        iconStart={CircleX}
                         size="sm"
                         disabled={(l.units ?? 0) > 0}
                         disabledReason={(l.units ?? 0) > 0 ? 'Move the stock out first' : undefined}

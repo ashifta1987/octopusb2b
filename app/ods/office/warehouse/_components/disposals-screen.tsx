@@ -1,6 +1,7 @@
 'use client';
 // Warehouse OS · Stock disposal: return to supplier, write off (two people), and a pointer to Transfers.
 import { useState, useTransition } from 'react';
+import { CircleCheck, CircleX, Send } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input, Select } from '@octopus/ui/components/input';
@@ -101,7 +102,7 @@ function RaiseForm({ warehouses }: { warehouses: { code: string; name: string }[
       ) : null}
       <Field label="Note" optional id="dsp-note"><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
       <div>
-        <Button type="submit" disabled={pending || Boolean(why)} disabledReason={why} data-testid="dsp-submit">
+        <Button type="submit" intent="create" appearance="solid" iconStart={Send} disabled={pending || Boolean(why)} disabledReason={why} data-testid="dsp-submit">
           {kind === 'returned_to_supplier' ? 'Return to supplier' : 'Raise write-off'}
         </Button>
       </div>
@@ -120,8 +121,8 @@ function Pending({ row, me }: { row: DisposalRow; me: string }) {
         <div className="text-ods-small text-ods-slate">Raised by {own ? 'you' : row.raised_by_name ?? 'staff'}</div>
       </div>
       <div className="flex gap-2">
-        <Button size="sm" disabled={pending || own} disabledReason={own ? 'You raised it — another supervisor approves' : undefined} onClick={() => run(() => decideDisposalAction(row.id, true))} data-testid="dsp-approve">Approve write-off</Button>
-        <Button size="sm" variant="secondary" disabled={pending || own} onClick={() => run(() => decideDisposalAction(row.id, false))}>Reject</Button>
+        <Button intent="success" appearance="soft" iconStart={CircleCheck} size="sm" disabled={pending || own} disabledReason={own ? 'You raised it — another supervisor approves' : undefined} onClick={() => run(() => decideDisposalAction(row.id, true))} data-testid="dsp-approve">Approve write-off</Button>
+        <Button size="sm" variant="secondary" intent="destructive" appearance="soft" iconStart={CircleX} disabled={pending || own} onClick={() => run(() => decideDisposalAction(row.id, false))}>Reject</Button>
       </div>
       <div className="basis-full"><MsgLine msg={msg} testId="dsp-decide-msg" /></div>
     </li>

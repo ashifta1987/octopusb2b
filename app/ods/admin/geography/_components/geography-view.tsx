@@ -7,6 +7,7 @@
  */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Eye, FileOutput } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { Field } from '@octopus/ui/components/field';
@@ -69,7 +70,7 @@ export function GeographyView({ sp, rows, regions, kpis, types, businessTypes, c
         <Field label="Period" className="w-full ods-tablet:w-52"><Select value={sp.period ?? ''} onChange={(e) => go({ period: e.target.value || undefined })}>{PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
         <Field label="KYC status" className="w-full ods-tablet:w-48"><Select value={sp.kyc ?? ''} onChange={(e) => go({ kyc: e.target.value || undefined })}>{KYC_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
         <Field label="Business type" className="w-full ods-tablet:w-48"><Select value={sp.type ?? ''} onChange={(e) => go({ type: e.target.value || undefined })}><option value="">All business types</option>{types.map((t) => <option key={t} value={t}>{t}</option>)}</Select></Field>
-        <Button variant="secondary" href={exportHref(sp)} className="ods-tablet:ms-auto" data-testid="geo-export">Export CSV</Button>
+        <Button variant="secondary" intent="utility" appearance="outline" iconStart={FileOutput} href={exportHref(sp)} className="ods-tablet:ms-auto" data-testid="geo-export">Export CSV</Button>
       </div>
       <KpiStrip
         variant="strip"
@@ -135,7 +136,7 @@ export function GeographyView({ sp, rows, regions, kpis, types, businessTypes, c
         </Panel>
       </div>
       <Drawer open={!!open} onClose={() => setOpenCode(null)} title={open ? open.name : ''} description={open ? `${open.region} · ${open.country}` : undefined} data-testid="geo-drawer"
-        footer={open ? <div className="flex justify-end"><Button size="sm" variant="secondary" href={`/admin/customers?q=${encodeURIComponent(open.country)}`}>Open customers</Button></div> : undefined}>
+        footer={open ? <div className="flex justify-end"><Button size="sm" variant="secondary" intent="secondary" appearance="outline" iconStart={Eye} href={`/admin/customers?q=${encodeURIComponent(open.country)}`}>Open customers</Button></div> : undefined}>
         {open ? (
           <div className="grid gap-3">
             <KeyValueList columns={1} rows={[

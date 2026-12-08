@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { money, fmtDate } from '@/lib/format';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleCheck, CircleX, Play } from 'lucide-react';
 import { decideHoldApprovalAction, financeActOnHoldAction } from './actions';
 
 export type StaffHoldRow = {
@@ -142,8 +144,9 @@ export function HoldsClient({
                         disabled={pending || isSelf}
                         title={isSelf ? 'Proposer cannot approve their own request' : 'Approve & execute'}
                         data-testid={`approve-hold-btn-${a.id}`}
-                        className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+                        className={actionClass('success', 'soft', 'sm')}
                       >
+                        <CircleCheck className="act-i" aria-hidden="true" />
                         {isSelf ? 'Awaiting 2nd approver' : 'Approve & Execute'}
                       </button>
                     </form>
@@ -153,8 +156,9 @@ export function HoldsClient({
                       <button
                         type="submit"
                         disabled={pending || isSelf}
-                        className="rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-40"
+                        className={actionClass('destructive', 'soft', 'sm')}
                       >
+                        <CircleX className="act-i" aria-hidden="true" />
                         Reject
                       </button>
                     </form>
@@ -293,8 +297,9 @@ export function HoldsClient({
                         type="submit"
                         disabled={pending}
                         data-testid={`hold-execute-btn-${h.id}`}
-                        className="rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-40"
+                        className={actionClass('utility', 'soft', 'sm')}
                       >
+                        <Play className="act-i" aria-hidden="true" />
                         Execute
                       </button>
                     </form>

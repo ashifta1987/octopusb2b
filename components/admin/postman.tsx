@@ -1,6 +1,8 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { RefreshCw } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 
 /**
  * "Sync now" for the Postman card (SPEC §15.2). POSTs to /api/postman/sync, which pushes the OpenAPI
@@ -14,7 +16,7 @@ export function PostmanSyncButton({ disabled }: { disabled?: boolean }) {
     <span className="inline-flex flex-col items-start">
       <button
         type="button"
-        className="btn btn-primary btn-sm"
+        className={actionClass('utility', 'solid', 'sm')}
         disabled={disabled || pending}
         onClick={() => {
           if (!window.confirm('Push the OpenAPI definition and both collections to the Postman workspace now?')) return;
@@ -40,6 +42,7 @@ export function PostmanSyncButton({ disabled }: { disabled?: boolean }) {
           });
         }}
       >
+        <RefreshCw className="act-i" aria-hidden="true" />
         {pending ? 'Syncing…' : 'Sync now'}
       </button>
       {msg && <span role={msg.ok ? 'status' : 'alert'} className={`text-xs mt-1 max-w-[260px] ${msg.ok ? 'text-ok' : 'text-bad'}`}>{msg.text}</span>}

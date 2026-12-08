@@ -1,4 +1,6 @@
 import { Suspense } from 'react';
+import { FileOutput } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { DsPageHeader, DsSkeleton } from '@/components/dropship-ui';
 import { can } from '@/lib/auth';
 import { requireDropshipV2Staff } from '@/lib/dropship-staff';
@@ -28,7 +30,7 @@ async function Guarded() {
         title="Product requests"
         subtitle="Requests from Dropship merchants. Quote a landed cost; an accepted quote becomes a product only that merchant can see."
         icon="file"
-        actions={rows.length > 0 ? <a className="ds-btn ds-btn-secondary" href="/office/dropship/requests/export" download>Export</a> : undefined}
+        actions={rows.length > 0 ? <a className={actionClass('utility', 'outline')} href="/office/dropship/requests/export" download><FileOutput className="act-i" aria-hidden="true" />Export</a> : undefined}
       />
       <StaffDropshipRequestsClient rows={rows} canEdit={access.canEdit} canSeeSourcing={canSeeSourcing} processingCents={processingCents} />
     </div>

@@ -1,9 +1,10 @@
 'use client';
 // ODS T9 · Warehouse OS Client invoices monthly run screen (Part B).
 import Link from 'next/link';
+import { Eye, Send } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
-import { buttonClass } from '@octopus/ui/styles';
+import { actionClass } from '@octopus/ui/actions';
 import { issueInvoiceAction } from '@/app/office/warehouse/w6-actions';
 import { fmtDate, usd } from '@/lib/format';
 import {
@@ -105,6 +106,9 @@ function Preview({ p, month, canIssue }: { p: InvoicePreview; month: string; can
         ) : (
           <Button
             data-testid="wh-inv-issue"
+            intent="create"
+            appearance="solid"
+            iconStart={Send}
             size="sm"
             loading={issue.pending}
             disabled={Boolean(why) || issue.pending}
@@ -300,9 +304,10 @@ export function InvoicesScreen({ board, preview, previewError, month, canIssue, 
                       <td>
                         <Link
                           href={`${basePath}?month=${ym}&org=${c.org_id}`}
-                          className={buttonClass('secondary', 'sm')}
+                          className={actionClass('secondary', 'soft', 'sm')}
                           data-testid={`wh-inv-open-${c.org_id}`}
                         >
+                          <Eye className="act-i" aria-hidden="true" />
                           Open<span className="sr-only"> {c.name}</span>
                         </Link>
                       </td>

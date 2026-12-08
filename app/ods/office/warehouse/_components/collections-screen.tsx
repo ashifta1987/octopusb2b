@@ -4,6 +4,7 @@
 // White-label: no supplier name, supplier SKU or factory address appears here — only the Octopus warehouse.
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
@@ -98,7 +99,7 @@ function HandOverForm({ row }: { row: CollectionRow }) {
         </Field>
       </div>
       <div>
-        <Button type="submit" disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-col-submit">
+        <Button type="submit" intent="success" appearance="solid" iconStart={Truck} disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-col-submit">
           {pending ? 'Handing over…' : 'Hand over to the carrier'}
         </Button>
       </div>
@@ -127,7 +128,7 @@ function Waiting({ row }: { row: CollectionRow }) {
       </div>
       {ready ? (
         open ? <HandOverForm row={row} /> : (
-          <div><Button size="sm" onClick={() => setOpen(true)} data-testid="wh-col-open">Hand over<span className="sr-only"> {row.wh_order_code}</span></Button></div>
+          <div><Button intent="success" appearance="soft" iconStart={Truck} size="sm" onClick={() => setOpen(true)} data-testid="wh-col-open">Hand over<span className="sr-only"> {row.wh_order_code}</span></Button></div>
         )
       ) : (
         <p className="m-0 text-ods-small text-ods-slate">Handed over once the warehouse order is packed.</p>

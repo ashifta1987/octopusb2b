@@ -4,6 +4,8 @@ import { useActionState, useState, useTransition } from 'react';
 import { money, CURRENCIES, type Currency } from '@/lib/format';
 import { previewImpact, requestSwitch } from '@/app/admin/currency/actions';
 import { goStepUp, StepUpLink } from '@/components/admin/client';
+import { ScanEye, Send } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 
 type R = { ok: true; message?: string } | { ok: false; error: string; redirect?: string };
 
@@ -122,7 +124,7 @@ export function CurrencySwitchWizard({ current, rate, serviceNames, pending }: {
       </ol>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        <button type="button" className="btn btn-ghost" onClick={preview} disabled={loading}>{loading ? 'Loading…' : '5 · Preview impact'}</button>
+        <button type="button" className={actionClass('secondary', 'outline')} onClick={preview} disabled={loading}><ScanEye className="act-i" aria-hidden="true" />{loading ? 'Loading…' : '5 · Preview impact'}</button>
         {err && <span role="alert" className="text-sm text-bad">{err}</span>}
         {!fresh && !err && <span className="text-sm text-muted">Preview the impact before you submit.</span>}
       </div>
@@ -130,13 +132,13 @@ export function CurrencySwitchWizard({ current, rate, serviceNames, pending }: {
       {fresh && <ImpactView impact={impact} to={to} serviceNames={serviceNames} />}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className="btn btn-primary" disabled={!canSubmit}>{submitting ? 'Submitting…' : 'Submit for Finance approval'}</button>
+        <button type="submit" className={actionClass('create', 'solid')} disabled={!canSubmit}><Send className="act-i" aria-hidden="true" />{submitting ? 'Submitting…' : 'Submit for Finance approval'}</button>
         {pending && <span className="text-sm text-warn">A switch is already pending or scheduled — approve or cancel it first.</span>}
         {blocked && <span role="alert" className="text-sm text-bad">Blocked: the payment adapter does not support {to}.</span>}
         {state && (state.ok
           ? <span role="status" className="text-sm text-ok font-semibold">✓ {state.message}</span>
           : state.error === 'STEP_UP_REQUIRED'
-            ? <span role="alert" className="inline-flex items-center gap-2 text-sm text-bad">Please re-enter your 2FA code. <StepUpLink redirect={state.redirect} /></span>
+            ? <span role="alert" className="inline-flex items-center gap-2 text-sm text-bad">Please re-enter your 2FA code. <StepUpLink redirect={state.redirect} className={actionClass('verify', 'solid', 'sm')} /></span>
             : <span role="alert" className="text-sm text-bad">{state.error}</span>)}
       </div>
     </form>

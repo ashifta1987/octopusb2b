@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { StatusBadge } from '@/components/ui';
+import { CircleCheck, CirclePause } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { setOrgCreditEligibleAction } from '@/app/admin/customers/actions';
 
 export function CreditEligibleToggle({
@@ -86,8 +88,9 @@ export function CreditEligibleToggle({
             disabled={pending}
             onClick={() => handleToggle(!eligible)}
             data-testid="credit-eligible-toggle-btn"
-            className="btn btn-ghost btn-sm"
+            className={actionClass(eligible ? 'warning' : 'success', 'solid', 'sm')}
           >
+            {eligible ? <CirclePause className="act-i" aria-hidden="true" /> : <CircleCheck className="act-i" aria-hidden="true" />}
             {pending
               ? 'Saving…'
               : eligible

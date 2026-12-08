@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Copy, Download, ListChecks, Upload } from 'lucide-react';
+import { Copy, Download, ListChecks, Upload, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -13,7 +13,7 @@ import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-gr
 import { formatDate } from '@octopus/ui/format';
 import { suggestProductId } from '@/lib/import/product-id';
 import { importRunPill, runCounts, validateImportUpload } from '../../_catalogue/core';
-import { LinkButton, Note, NoPermission, PageHead, PillView } from '../../_catalogue/kit';
+import { Note, NoPermission, PageHead, PillView } from '../../_catalogue/kit';
 
 export type RunRow = { id: string; name: string; status: string; created_at: string; committed_at: string | null; diff: Record<string, { create?: number; update?: number; skip?: number; total?: number }> | null; report: Record<string, { create?: number; update?: number }> | null };
 export type SupplierOpt = { id: string; code: string | null; legal_name: string | null; external_id: string | null };
@@ -61,8 +61,8 @@ export function ImportListScreen({ state, runs, openReview, suppliers, defaultVa
         subtitle="Load a supplier’s products, tiered prices and photos from one workbook. You see every change before it is written; new products arrive as drafts."
         actions={
           <>
-            {openReview ? <LinkButton href="/admin/import/review" testId="open-review"><ListChecks aria-hidden className="size-4" /> Review queue ({openReview})</LinkButton> : null}
-            <Button iconStart={Upload} onClick={() => setUpload(true)} data-testid="new-import">New import</Button>
+            {openReview ? <Button href="/admin/import/review" variant="secondary" intent="secondary" appearance="outline" iconStart={ListChecks} data-testid="open-review">Review queue ({openReview})</Button> : null}
+            <Button intent="create" appearance="solid" iconStart={Upload} onClick={() => setUpload(true)} data-testid="new-import">New import</Button>
           </>
         }
       />
@@ -127,8 +127,8 @@ function TemplateCard({ suppliers }: { suppliers: SupplierOpt[] }) {
             </Select>
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" name="kind" value="blank" variant="secondary" iconStart={Download}>Blank template</Button>
-            <Button type="submit" name="kind" value="prefilled" iconStart={Download} disabled={!supplier} disabledReason={!supplier ? 'Choose a supplier first' : undefined}>Pre-filled with existing products</Button>
+            <Button type="submit" name="kind" value="blank" variant="secondary" intent="utility" appearance="outline" iconStart={Download}>Blank template</Button>
+            <Button type="submit" name="kind" value="prefilled" intent="utility" appearance="solid" iconStart={Download} disabled={!supplier} disabledReason={!supplier ? 'Choose a supplier first' : undefined}>Pre-filled with existing products</Button>
           </div>
           <p className="m-0 text-ods-small text-ods-slate">Save the workbook as .xlsx. Put image files in a separate .zip. Filenames must match the Image file column exactly, including case.</p>
         </form>
@@ -139,7 +139,7 @@ function TemplateCard({ suppliers }: { suppliers: SupplierOpt[] }) {
           {ids.length ? (
             <>
               <pre className="m-0 max-h-40 overflow-auto rounded-ods-control bg-ods-canvas p-2 font-mono text-ods-small" data-testid="generated-ids" tabIndex={0}>{ids.map((r) => r.id || `(needs supplier id) ${r.model}`).join('\n')}</pre>
-              <div><Button variant="secondary" size="sm" iconStart={Copy} onClick={async () => { await navigator.clipboard.writeText(ids.map((r) => r.id).join('\n')); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied' : 'Copy Product Ids'}</Button></div>
+              <div><Button variant="secondary" size="sm" intent="utility" appearance="outline" iconStart={Copy} onClick={async () => { await navigator.clipboard.writeText(ids.map((r) => r.id).join('\n')); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied' : 'Copy Product Ids'}</Button></div>
             </>
           ) : null}
         </div>
@@ -181,7 +181,7 @@ function UploadDrawer({ defaultValidFrom, actions, onClose, onStaged }: { defaul
   };
   return (
     <Drawer open onClose={onClose} width={460} data-testid="upload-drawer" title="New import" description="Nothing is written to the catalogue until you review the preview and press Commit. Every new product is a draft."
-      footer={<div className="flex gap-2"><Button iconStart={Upload} onClick={go} loading={pending} loadingText="Working…" data-testid="upload-submit">Upload and preview</Button><Button variant="secondary" onClick={onClose}>Cancel</Button></div>}>
+      footer={<div className="flex gap-2"><Button intent="create" appearance="solid" iconStart={Upload} onClick={go} loading={pending} loadingText="Working…" data-testid="upload-submit">Upload and preview</Button><Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Cancel</Button></div>}>
       <div className="flex flex-col gap-3">
         <Field label="Import name" required><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Bowijie 2026-11 catalogue" /></Field>
         <div className="flex flex-col gap-1">

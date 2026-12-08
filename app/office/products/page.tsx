@@ -20,6 +20,8 @@ import {
 } from '@/lib/catalogue/divisions';
 import { MODERATION_TABS, moderationActions, parseModerationTab } from '@/app/ods/admin/_catalogue/core';
 import { cn } from '@/lib/cn';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleX, CloudUpload, ShieldCheck } from 'lucide-react';
 import { moderateProduct } from '../actions';
 
 export const metadata = { title: 'Product moderation' };
@@ -129,7 +131,7 @@ async function ModerationContent({ searchParams }: { searchParams: Promise<{ p?:
             <option value="">All suppliers ({suppliers.length})</option>
             {suppliers.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.legal_name}{x.archived_at ? ' (archived)' : ''}</option>)}
           </select>
-          <button type="submit" className="btn btn-ghost btn-sm">Filter</button>
+          <button type="submit" className={actionClass('secondary', 'outline', 'sm')}>Filter</button>
         </form>
       </div>
       <div className="grid lg:grid-cols-[360px_1fr] gap-6 items-start">
@@ -214,9 +216,9 @@ async function ModerationContent({ searchParams }: { searchParams: Promise<{ p?:
             </div>
             {(acts?.startReview || acts?.reject || acts?.approve) && (
               <div className="border-t border-line mt-6 pt-5 flex flex-wrap gap-3 justify-end">
-                {acts.startReview && <RunButton action={moderateProduct.bind(null, p.id, 'in_review', '')}>Start review</RunButton>}
-                {acts.reject && <ReasonButton action={moderateProduct.bind(null, p.id, 'rejected')} label="Reject" title="Reject listing" placeholder="Reason (sent to the distributor)" className="btn btn-ghost text-bad" danger confirmLabel="Reject" />}
-                {acts.approve && <RunButton className="btn bg-ok text-white" action={moderateProduct.bind(null, p.id, 'live', '')} confirm="Publish this listing to the storefront?">Approve &amp; publish</RunButton>}
+                {acts.startReview && <RunButton className={actionClass('verify', 'outline')} action={moderateProduct.bind(null, p.id, 'in_review', '')}><ShieldCheck className="act-i" aria-hidden="true" />Start review</RunButton>}
+                {acts.reject && <ReasonButton action={moderateProduct.bind(null, p.id, 'rejected')} label={<><CircleX className="act-i" aria-hidden="true" />Reject</>} title="Reject listing" placeholder="Reason (sent to the distributor)" className={actionClass('destructive', 'outline')} danger confirmLabel="Reject" />}
+                {acts.approve && <RunButton className={actionClass('publish', 'solid')} action={moderateProduct.bind(null, p.id, 'live', '')} confirm="Publish this listing to the storefront?"><CloudUpload className="act-i" aria-hidden="true" />Approve &amp; publish</RunButton>}
               </div>
             )}
           </section>

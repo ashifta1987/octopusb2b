@@ -5,6 +5,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { Save, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Field } from '@octopus/ui/components/field';
 import { Input } from '@octopus/ui/components/input';
@@ -101,7 +102,7 @@ export function ItemShippingScreen({ data }: { data: ItemShippingData }) {
             </p>
             {data.current.hs_code && data.current.hs_code.replace(/\D/g, '').length >= 6 ? (
               <div>
-                <Button variant="secondary" disabled={pending || form.hs_code.trim() !== data.current.hs_code.trim()} data-testid="item-hs-attest"
+                <Button variant="secondary" intent="verify" appearance="outline" iconStart={ShieldCheck} disabled={pending || form.hs_code.trim() !== data.current.hs_code.trim()} data-testid="item-hs-attest"
                   onClick={() => start(async () => {
                     const r = await attestItemHsAction(data.itemId, data.productId, data.current.hs_code);
                     setMsg(r.ok ? { ok: true, text: 'HS code checked against the tariff.' } : { ok: false, text: r.error ?? 'Not saved.' });
@@ -139,8 +140,8 @@ export function ItemShippingScreen({ data }: { data: ItemShippingData }) {
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} data-testid="im-reason" />
         </Field>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={runCheck} disabled={pending || !dirty} data-testid="im-check">Check</Button>
-          <Button onClick={save} disabled={pending || !dirty || reason.trim().length < 5} data-testid="im-save">Save corrections</Button>
+          <Button variant="secondary" intent="verify" appearance="outline" iconStart={ShieldCheck} onClick={runCheck} disabled={pending || !dirty} data-testid="im-check">Check</Button>
+          <Button intent="success" appearance="solid" iconStart={Save} onClick={save} disabled={pending || !dirty || reason.trim().length < 5} data-testid="im-save">Save corrections</Button>
         </div>
         {msg ? <p className={`m-0 text-ods-small ${msg.ok ? 'text-ods-success' : 'text-ods-danger'}`} role={msg.ok ? 'status' : 'alert'} data-testid="im-msg">{msg.text}</p> : null}
       </section>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, FileText, Plus, XCircle } from 'lucide-react';
+import { CircleCheck, CircleX, FileCog, FileText, Plus, Send, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { Drawer } from '@octopus/ui/components/drawer';
@@ -82,7 +82,7 @@ export function CreditScreen({ state, rows, statements, orgs, divisions, meId, a
         crumb="Credit terms"
         title="Credit terms"
         subtitle="Customer credit limits per division and Net payment terms (7, 15, 30, 45, 60 days). Credit limits always need two-person Finance approval. Wallet balance is separate from Pay-later credit."
-        actions={<Button iconStart={Plus} onClick={() => setPropose(true)} data-testid="propose-credit">Propose credit terms</Button>}
+        actions={<Button intent="create" appearance="solid" iconStart={Plus} onClick={() => setPropose(true)} data-testid="propose-credit">Propose credit terms</Button>}
       />
       <KpiStrip
         data-testid="credit-kpis"
@@ -144,6 +144,9 @@ export function CreditScreen({ state, rows, statements, orgs, divisions, meId, a
           </Field>
           <Button
             variant="secondary"
+            intent="utility"
+            appearance="solid"
+            iconStart={FileCog}
             loading={st.pending}
             disabled={!stOrg}
             disabledReason={!stOrg ? 'Choose a customer company.' : undefined}
@@ -218,9 +221,9 @@ function CreditDrawer({ row, meId, onClose, actions, onDone }: { row: CreditRow 
       footer={
         pending ? (
           <div className="flex flex-wrap gap-2">
-            <Button iconStart={CheckCircle2} onClick={() => decide(true)} loading={q.pending} disabled={self || q.msg?.ok} disabledReason={self ? 'You proposed this — credit limits always need a second Finance approver.' : undefined} data-testid="approve-credit">Approve</Button>
-            <Button variant="secondary" iconStart={XCircle} onClick={() => decide(false)} disabled={self || q.pending || q.msg?.ok} disabledReason={self ? 'The proposer cannot decide their own proposal.' : undefined}>Reject</Button>
-            <Button variant="ghost" onClick={onClose}>Close</Button>
+            <Button intent="success" appearance="solid" iconStart={CircleCheck} onClick={() => decide(true)} loading={q.pending} disabled={self || q.msg?.ok} disabledReason={self ? 'You proposed this — credit limits always need a second Finance approver.' : undefined} data-testid="approve-credit">Approve</Button>
+            <Button variant="secondary" intent="destructive" appearance="outline" iconStart={CircleX} onClick={() => decide(false)} disabled={self || q.pending || q.msg?.ok} disabledReason={self ? 'The proposer cannot decide their own proposal.' : undefined}>Reject</Button>
+            <Button variant="ghost" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>Close</Button>
           </div>
         ) : undefined
       }
@@ -280,8 +283,8 @@ function ProposeDrawer({ orgs, divisions, onClose, actions, onDone }: { orgs: Or
       onSave={save}
       footer={
         <div className="flex flex-wrap gap-2">
-          <Button onClick={save} loading={q.pending} disabled={!org || q.msg?.ok} disabledReason={!org ? 'Choose a customer company.' : undefined} data-testid="propose-submit">Propose credit limit</Button>
-          <Button variant="secondary" onClick={onClose}>{q.msg?.ok ? 'Close' : 'Cancel'}</Button>
+          <Button intent="create" appearance="solid" iconStart={Send} onClick={save} loading={q.pending} disabled={!org || q.msg?.ok} disabledReason={!org ? 'Choose a customer company.' : undefined} data-testid="propose-submit">Propose credit limit</Button>
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={X} onClick={onClose}>{q.msg?.ok ? 'Close' : 'Cancel'}</Button>
         </div>
       }
     >

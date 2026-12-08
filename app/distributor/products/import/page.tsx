@@ -8,6 +8,8 @@ import { RunButton } from '@/components/backoffice/action-form';
 import { IMPORT_COLUMNS, type ImportData } from '@/components/backoffice/import-columns';
 import { money, fmtDate, productStatusView } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import { actionClass } from '@octopus/ui/actions';
+import { CircleCheck, CloudUpload, Download, Eye, FileCog } from 'lucide-react';
 import { importValidRows, submitImported, confirmCostPrices } from './actions';
 import { ImportUploader } from './uploader';
 import { supplierScope } from '@/lib/distributor/supplier-scope';
@@ -72,15 +74,15 @@ async function ImportPageContent({ searchParams }: { searchParams: Promise<{ job
           <div className="px-6 pb-6">
             <p className="text-sm text-muted">One row per product. <b>sku</b> is column A and required; up to three photos per product in <b>image_file</b>, <b>image_file_2</b>, <b>image_file_3</b> (file names inside a .zip you upload in step 2).</p>
             <div className="flex flex-wrap gap-2 mt-4">
-              <a href="/distributor/products/import/template" className="btn btn-primary">Download template (.xlsx)</a>
-              <a href={`/distributor/products/import/export${supQ}`} className="btn btn-ghost">Download my products{selected ? ` (${selected.code})` : ''}</a>
+              <a href="/distributor/products/import/template" className={actionClass('utility', 'solid')}><Download className="act-i" aria-hidden="true" />Download template (.xlsx)</a>
+              <a href={`/distributor/products/import/export${supQ}`} className={actionClass('utility', 'outline')}><Download className="act-i" aria-hidden="true" />Download my products{selected ? ` (${selected.code})` : ''}</a>
             </div>
             <form action="/distributor/products/import/fill-skus" method="post" encType="multipart/form-data" className="mt-5 rounded-[10px] border border-line p-4 space-y-2">
               <div className="font-semibold text-sm">Generate SKUs</div>
               <p className="text-xs text-muted">Left some SKUs blank? Upload your filled template and get it back with a free SKU on every row that has none — category code + running number (e.g. FST-000124), checked against every SKU ever used on the platform.</p>
               <div className="flex flex-wrap gap-2 items-center">
                 <input type="file" name="file" required accept=".xlsx" aria-label="Filled template for SKU generation" className="text-sm" />
-                <button type="submit" className="btn btn-dark btn-sm">Generate SKUs</button>
+                <button type="submit" className={actionClass('utility', 'solid', 'sm')}><FileCog className="act-i" aria-hidden="true" />Generate SKUs</button>
               </div>
             </form>
             <details className="mt-4">
@@ -117,8 +119,8 @@ async function ImportPageContent({ searchParams }: { searchParams: Promise<{ job
           <div className="px-6 pb-4 flex flex-wrap gap-3 items-center">
             <span className="text-sm" data-testid="import-summary"><b>{job.total_rows}</b> rows · <span className="text-coral-text font-semibold">{creates} new</span> · <span className="text-warn font-semibold">{updates} updates</span> · <span className="text-muted">{(rows ?? []).filter((r) => (r.data as ImportData).mode === 'unchanged' && !r.errors).length} unchanged</span> · <span className="text-bad font-semibold">{(rows ?? []).filter((r) => r.errors).length} with errors</span> · {imported} imported</span>
             <span className="flex-1" />
-            {importable > 0 && !((job.cost_flagged_rows ?? 0) > 0 && !job.cost_confirmed_at) && <RunButton className="btn btn-primary btn-sm" action={importValidRows.bind(null, job.id)} confirm={`Save ${creates} new products (drafts) and ${updates} updates?`}>Confirm and import {importable}</RunButton>}
-            {submittable > 0 && <RunButton className="btn btn-dark btn-sm" action={submitImported.bind(null, job.id)} confirm={`Submit ${submittable} products of this job for moderation?`}>Submit {submittable} for moderation</RunButton>}
+            {importable > 0 && !((job.cost_flagged_rows ?? 0) > 0 && !job.cost_confirmed_at) && <RunButton className={actionClass('success', 'solid', 'sm')} action={importValidRows.bind(null, job.id)} confirm={`Save ${creates} new products (drafts) and ${updates} updates?`}><CircleCheck className="act-i" aria-hidden="true" />Confirm and import {importable}</RunButton>}
+            {submittable > 0 && <RunButton className={actionClass('publish', 'outline', 'sm')} action={submitImported.bind(null, job.id)} confirm={`Submit ${submittable} products of this job for moderation?`}><CloudUpload className="act-i" aria-hidden="true" />Submit {submittable} for moderation</RunButton>}
           </div>
           {catChanges > 0 && <div className="px-6 pb-4" data-testid="category-change-notice"><Notice tone="amber"><b>{catChanges} product{catChanges === 1 ? '' : 's'} will move to another category</b> (highlighted below). Check before importing — leave the category cell blank to keep the current category.</Notice></div>}
           {(job.cost_flagged_rows ?? 0) > 0 && (
@@ -126,7 +128,7 @@ async function ImportPageContent({ searchParams }: { searchParams: Promise<{ job
               {job.cost_confirmed_at
                 ? <Notice tone="amber">{job.cost_flagged_rows} row{job.cost_flagged_rows === 1 ? '' : 's'} had prices equal to the supplier cost — confirmed on {fmtDate(job.cost_confirmed_at, true)}.</Notice>
                 : <Notice tone="red"><b>{job.cost_flagged_rows} row{job.cost_flagged_rows === 1 ? '' : 's'}: price equals supplier cost, buyer price not applied.</b> The prices in these rows are the supplier&apos;s cost, so buyers would pay cost with no margin. Fix the sheet and upload it again, or confirm that these really are the buyer prices.
-                    <div className="mt-2"><RunButton className="btn btn-ghost btn-sm" action={confirmCostPrices.bind(null, job.id)} confirm="Confirm that these prices are the buyer prices (no margin over supplier cost)?">I confirm these prices</RunButton></div></Notice>}
+                    <div className="mt-2"><RunButton className={actionClass('success', 'outline', 'sm')} action={confirmCostPrices.bind(null, job.id)} confirm="Confirm that these prices are the buyer prices (no margin over supplier cost)?"><CircleCheck className="act-i" aria-hidden="true" />I confirm these prices</RunButton></div></Notice>}
             </div>
           )}
           {failedSubmit > 0 && <div className="px-6 pb-4"><Notice tone="red">{failedSubmit} product{failedSubmit === 1 ? '' : 's'} could not be submitted for moderation — the reason is shown on each row. Fix it and press Submit again.</Notice></div>}
@@ -176,7 +178,7 @@ async function ImportPageContent({ searchParams }: { searchParams: Promise<{ job
               <td className="td mono text-sm">{(Array.isArray(h.suppliers) ? h.suppliers[0] : h.suppliers)?.code ?? 'Multiple'}</td>
               <td className="td text-sm">{fmtDate(h.created_at)}</td>
               <td className="td"><StatusBadge status={h.error_rows ? 'pending' : 'completed'} label={`${h.status} · ${h.valid_rows} valid${h.error_rows ? ` · ${h.error_rows} errors` : ''}`} /></td>
-              <td className="td text-right"><Link className="btn btn-ghost btn-sm" href={`/distributor/products/import?job=${h.id}`}>Report</Link></td>
+              <td className="td text-right"><Link className={actionClass('secondary', 'soft', 'sm')} href={`/distributor/products/import?job=${h.id}`}><Eye className="act-i" aria-hidden="true" />Report</Link></td>
             </tr>
           ))}
         </Table>

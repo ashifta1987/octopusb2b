@@ -24,7 +24,7 @@ export function SaveViewModal({
   error?: string | null;
 }) {
   return (
-    <Modal open={open} onClose={onClose} title="Save as view" description={description} confirmLabel="Save view" onConfirm={onConfirm}>
+    <Modal open={open} onClose={onClose} title="Save as view" description={description} confirmLabel="Save view" confirmIntent="success" onConfirm={onConfirm}>
       <label className="flex flex-col gap-1 text-ods-label font-semibold text-ods-navy">
         View name
         <Input value={value} onChange={(e) => onChange(e.target.value)} maxLength={60} placeholder={placeholder} />

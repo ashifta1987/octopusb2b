@@ -1,6 +1,7 @@
 'use client';
 // ODS T9 · Warehouse OS Inter-warehouse Transfers screen (Part B).
 import { useState } from 'react';
+import { CircleCheck, CircleMinus, FilePenLine, Plus, Truck, X } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -127,7 +128,7 @@ function NewTransfer({ board, current, names }: { board: TransfersBoard; current
                   <Input inputMode="numeric" value={l.qty} onChange={(e) => set(i, { qty: e.target.value.replace(/\D/g, '') })} />
                 </Field>
                 {lines.length > 1 ? (
-                  <Button variant="link" size="sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove product ${i + 1}`}>
+                  <Button variant="link" intent="destructive" appearance="soft" iconStart={CircleMinus} size="sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove product ${i + 1}`}>
                     Remove
                   </Button>
                 ) : null}
@@ -136,7 +137,7 @@ function NewTransfer({ board, current, names }: { board: TransfersBoard; current
           })}
           {lines.length < Math.min(stock.length, 200) ? (
             <div>
-              <Button variant="link" size="sm" onClick={() => setLines((ls) => [...ls, { itemId: '', qty: '' }])}>
+              <Button variant="link" intent="create" appearance="outline" iconStart={Plus} size="sm" onClick={() => setLines((ls) => [...ls, { itemId: '', qty: '' }])}>
                 Add a product
               </Button>
             </div>
@@ -151,7 +152,7 @@ function NewTransfer({ board, current, names }: { board: TransfersBoard; current
         Dispatch picks the oldest lots first from the bins. Units not yet put away can’t be sent.
       </p>
       <div>
-        <Button type="submit" size="sm" disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-transfer-create">
+        <Button type="submit" intent="secondary" appearance="outline" iconStart={FilePenLine} size="sm" disabled={pending || Boolean(why)} disabledReason={why} data-testid="wh-transfer-create">
           Save draft
         </Button>
       </div>
@@ -208,10 +209,10 @@ function TransferItem({ t, names }: { t: TransferRow; names: (c: string) => stri
         <div className="flex flex-wrap items-start gap-2">
           {t.can_dispatch ? (
             <>
-              <Button size="sm" disabled={pending} onClick={() => run(() => transferStepAction(t.id, 'dispatch'))} data-testid="wh-transfer-dispatch">
+              <Button intent="success" appearance="soft" iconStart={Truck} size="sm" disabled={pending} onClick={() => run(() => transferStepAction(t.id, 'dispatch'))} data-testid="wh-transfer-dispatch">
                 Dispatch
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setCancelling((v) => !v)} aria-expanded={cancelling} data-testid="wh-transfer-cancel-toggle">
+              <Button variant="secondary" intent="destructive" appearance="soft" iconStart={X} size="sm" onClick={() => setCancelling((v) => !v)} aria-expanded={cancelling} data-testid="wh-transfer-cancel-toggle">
                 Cancel transfer
               </Button>
             </>
@@ -226,7 +227,7 @@ function TransferItem({ t, names }: { t: TransferRow; names: (c: string) => stri
       {t.status === 'in_transit' ? (
         t.can_receive ? (
           <div>
-            <Button size="sm" disabled={pending} onClick={() => run(() => transferStepAction(t.id, 'receive'))} data-testid="wh-transfer-receive">
+            <Button intent="success" appearance="soft" iconStart={CircleCheck} size="sm" disabled={pending} onClick={() => run(() => transferStepAction(t.id, 'receive'))} data-testid="wh-transfer-receive">
               Receive at {names(t.to_wh)}
             </Button>
           </div>
@@ -248,7 +249,7 @@ function TransferItem({ t, names }: { t: TransferRow; names: (c: string) => stri
               <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
             </Field>
           </div>
-          <Button type="submit" variant="danger" size="sm" disabled={pending || !reason.trim()} data-testid="wh-transfer-cancel">
+          <Button type="submit" variant="danger" intent="destructive" appearance="solid" iconStart={X} size="sm" disabled={pending || !reason.trim()} data-testid="wh-transfer-cancel">
             Cancel transfer
           </Button>
         </form>

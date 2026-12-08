@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { CircleCheck, CircleX, Eye, ShieldCheck } from 'lucide-react';
+import { actionClass } from '@octopus/ui/actions';
 import { notFound } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
@@ -62,7 +64,7 @@ export default async function SupplierApplicationPage({ params }: { params: Prom
           <Card title="Product sheet" action={<span className="text-xs text-muted">Link expires in 60 s · reload to refresh</span>}>
             <div className="px-6 pb-6">
               {!a.product_sheet_path ? <Notice tone="amber">No product sheet was attached.</Notice>
-                : sheetUrl ? <a className="btn btn-ghost btn-sm" href={sheetUrl} target="_blank" rel="noopener noreferrer">Open {String(a.product_sheet_path).split('/').pop()}</a>
+                : sheetUrl ? <a className={actionClass('secondary', 'soft', 'sm')} href={sheetUrl} target="_blank" rel="noopener noreferrer"><Eye className="act-i" aria-hidden="true" />Open {String(a.product_sheet_path).split('/').pop()}</a>
                   : <p className="text-sm text-bad" role="alert">The file could not be found in storage.</p>}
             </div>
           </Card>
@@ -86,11 +88,11 @@ export default async function SupplierApplicationPage({ params }: { params: Prom
               : closed ? <p className="text-sm text-muted">This application is {a.status as string}{a.reviewed_at ? ` (${fmtDate(a.reviewed_at as string, true)})` : ''}.</p>
                 : (
                   <div className="flex flex-wrap gap-2">
-                    {a.status === 'submitted' && <RunButton action={reviewSupplierApplication.bind(null, id, 'in_review', '')}>Start review</RunButton>}
-                    <ReasonButton action={reviewSupplierApplication.bind(null, id, 'rejected')} label="Reject" title="Reject application" placeholder="Reason (internal)" className="btn btn-ghost btn-sm text-bad" danger confirmLabel="Reject" />
+                    {a.status === 'submitted' && <RunButton action={reviewSupplierApplication.bind(null, id, 'in_review', '')} className={actionClass('verify', 'outline', 'sm')}><ShieldCheck className="act-i" aria-hidden="true" />Start review</RunButton>}
+                    <ReasonButton action={reviewSupplierApplication.bind(null, id, 'rejected')} label={<><CircleX className="act-i" aria-hidden="true" />Reject</>} title="Reject application" placeholder="Reason (internal)" className={actionClass('destructive', 'outline', 'sm')} danger confirmLabel="Reject" />
                     {firstMine
                       ? <p className="text-sm text-muted m-0" data-testid="supplier-second-needed">Waiting for a second approver.</p>
-                      : <ReasonButton action={reviewSupplierApplication.bind(null, id, 'approved')} label={firstBy ? 'Give second approval' : 'Approve (first of two)'} title={firstBy ? 'Second approval' : 'First approval'} placeholder="Internal note (optional)" required={false} className="btn btn-sm bg-ok text-white" confirmLabel="Approve" />}
+                      : <ReasonButton action={reviewSupplierApplication.bind(null, id, 'approved')} label={<><CircleCheck className="act-i" aria-hidden="true" />{firstBy ? 'Give second approval' : 'Approve (first of two)'}</>} title={firstBy ? 'Second approval' : 'First approval'} placeholder="Internal note (optional)" required={false} className={actionClass('success', 'solid', 'sm')} confirmLabel="Approve" />}
                   </div>
                 )}
             <p className="text-xs text-muted">Two different people approve a new supplier. Approving does not create the supplier. Add it in <Link href="/admin/suppliers" className="text-coral-text underline">Admin → Suppliers</Link> after the factory audit. Every decision is written to the audit log.</p>

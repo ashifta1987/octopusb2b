@@ -85,8 +85,8 @@ export function CustomerHeader({ h, actions }: { h: CustomerHeaderVM; actions: R
       </div>
       <div className="grid min-w-0 justify-items-start gap-1 ods-tablet:max-w-[26rem] ods-tablet:justify-items-end">
         <div className="flex flex-wrap items-start gap-2 ods-tablet:justify-end">
-          {'href' in h.message ? <Button variant="secondary" href={h.message.href}>Message</Button> : <Button variant="secondary" disabled aria-describedby="customer-message-reason">Message</Button>}
-          {'href' in h.newQuote ? <Button variant="secondary" href={h.newQuote.href}>New quote</Button> : <Button variant="secondary" disabled aria-describedby="customer-quote-reason">New quote</Button>}
+          {'href' in h.message ? <Button variant="secondary" intent="secondary" appearance="outline" href={h.message.href}>Message</Button> : <Button variant="secondary" intent="secondary" appearance="outline" disabled aria-describedby="customer-message-reason">Message</Button>}
+          {'href' in h.newQuote ? <Button variant="secondary" intent="create" appearance="solid" href={h.newQuote.href}>New quote</Button> : <Button variant="secondary" intent="create" appearance="solid" disabled aria-describedby="customer-quote-reason">New quote</Button>}
           {actions}
         </div>
         {'reason' in h.message ? <p id="customer-message-reason" className="m-0 text-ods-small text-ods-slate ods-tablet:text-end">Message: {h.message.reason}</p> : null}
@@ -123,7 +123,7 @@ export function MoneyPanel({ m, credit, statementHref }: { m: MoneySummary | nul
   const field = (v: number | 'restricted' | null, who: string, extra?: ReactNode) =>
     v === 'restricted' ? <Restricted>{who} only</Restricted> : v === null ? <Restricted>Couldn&apos;t load</Restricted> : <span className="inline-flex flex-wrap items-baseline gap-1">{money(v, cur)}{extra}</span>;
   return (
-    <Panel title="Money" testId="money-panel" actions={statementHref ? <Button variant="secondary" size="sm" href={statementHref} target="_blank">Statement</Button> : undefined} error={m === null}>
+    <Panel title="Money" testId="money-panel" actions={statementHref ? <Button variant="secondary" intent="utility" appearance="outline" size="sm" href={statementHref} target="_blank">Statement</Button> : undefined} error={m === null}>
       {m ? (
         <KeyValues
           rows={[
@@ -143,7 +143,7 @@ export function MoneyPanel({ m, credit, statementHref }: { m: MoneySummary | nul
 /** Finance only (rendered only when `credit !== 'restricted'`). Decisions stay on today's two-person page. */
 export function CreditPanel({ credit }: { credit: CreditVM | null }) {
   return (
-    <Panel title="Credit and Pay later (Finance only)" testId="credit-panel" error={credit === null} actions={<Button variant="secondary" size="sm" href="/admin/finance/credit">Credit terms</Button>}>
+    <Panel title="Credit and Pay later (Finance only)" testId="credit-panel" error={credit === null} actions={<Button variant="secondary" intent="secondary" appearance="outline" size="sm" href="/admin/finance/credit">Credit terms</Button>}>
       {credit ? (
         <div className="grid gap-2 text-ods-table">
           <p className="m-0">Pay later: <b>{credit.eligible ? 'Eligible' : 'Not eligible'}</b></p>

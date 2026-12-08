@@ -2,6 +2,7 @@
 // ODS T9 · Dropship partner suppliers screen.
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Ban, Eye, Send, Truck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -36,8 +37,8 @@ export function SuppliersScreen({ data, canEdit, fixture = false }: { data: Staf
         subtitle="Manage where products and stock come from."
         actions={
           <>
-            <Button variant="secondary" size="sm" href="/office/kyc?f=suppliers">Applications</Button>
-            <Button variant="secondary" size="sm" href="/admin/suppliers">All supplier records</Button>
+            <Button variant="secondary" intent="secondary" appearance="outline" iconStart={Eye} size="sm" href="/office/kyc?f=suppliers">Applications</Button>
+            <Button variant="secondary" intent="secondary" appearance="outline" iconStart={Eye} size="sm" href="/admin/suppliers">All supplier records</Button>
           </>
         }
       />
@@ -128,6 +129,9 @@ export function SuppliersScreen({ data, canEdit, fixture = false }: { data: Staf
             <div>
               <Button
                 size="sm"
+                intent="create"
+                appearance="solid"
+                iconStart={Send}
                 loading={pending}
                 disabled={!canEdit}
                 disabledReason={!canEdit ? 'Needs Dropship division access' : undefined}
@@ -174,6 +178,9 @@ export function SuppliersScreen({ data, canEdit, fixture = false }: { data: Staf
                       ) : (
                         <Button
                           variant="secondary"
+                          intent="create"
+                          appearance="soft"
+                          iconStart={Truck}
                           size="sm"
                           loading={pending}
                           disabled={!canEdit}
@@ -230,6 +237,9 @@ export function SuppliersScreen({ data, canEdit, fixture = false }: { data: Staf
                             </Field>
                             <Button
                               variant="secondary"
+                              intent="destructive"
+                              appearance="soft"
+                              iconStart={Ban}
                               size="sm"
                               loading={pending}
                               onClick={() => fixture ? done({ ok: true, message: 'Taken back (sample).' }, '') : start(async () => done(await cancelPartnerOrderAction(p.id, reasons[p.id] ?? ''), 'Order taken back.'))}

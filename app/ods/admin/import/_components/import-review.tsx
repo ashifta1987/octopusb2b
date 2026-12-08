@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, CirclePause, RotateCcw, Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Card } from '@octopus/ui/components/card';
 import { OctopusDataGrid, type GridColumn } from '@octopus/ui/components/data-grid';
@@ -66,7 +67,7 @@ export function ImportReviewScreen({ state, items, products, tab, run, canEdit, 
           canEdit ? (
             <span className="flex flex-wrap gap-1">
               {decisionsFor(i.status).map((d) => (
-                <Button key={d.status} size="sm" variant="secondary" onClick={() => c.open({ title: `${d.label} · ${i.external_id}`, text: d.prompt, confirmLabel: d.label, input: { label: d.status === 'held' ? 'Why? (required)' : 'Note (optional)', required: d.status === 'held' }, onYes: (note) => q.run(() => actions.decide(i.id, d.status, note || undefined)) })}>
+                <Button key={d.status} size="sm" variant="secondary" intent={d.status === 'held' ? 'warning' : 'success'} appearance="soft" iconStart={d.status === 'held' ? CirclePause : CircleCheck} onClick={() => c.open({ intent: d.status === 'held' ? 'warning' : 'success', title: `${d.label} · ${i.external_id}`, text: d.prompt, confirmLabel: d.label, input: { label: d.status === 'held' ? 'Why? (required)' : 'Note (optional)', required: d.status === 'held' }, onYes: (note) => q.run(() => actions.decide(i.id, d.status, note || undefined)) })}>
                   {d.label}
                 </Button>
               ))}
@@ -76,7 +77,7 @@ export function ImportReviewScreen({ state, items, products, tab, run, canEdit, 
           <span className="flex flex-wrap items-center gap-2">
             <PillView p={reviewPill(i.status)} />
             <span className="truncate text-ods-small text-ods-slate">{i.decision_note ? `${i.decision_note} · ` : ''}{i.decided_at ? formatDate(i.decided_at, { short: true }) : ''}</span>
-            {canEdit ? <Button size="sm" variant="link" onClick={() => q.run(() => actions.decide(i.id, 'open'))}>Reopen</Button> : null}
+            {canEdit ? <Button size="sm" variant="link" intent="edit" appearance="soft" iconStart={RotateCcw} onClick={() => q.run(() => actions.decide(i.id, 'open'))}>Reopen</Button> : null}
           </span>
         ),
     },
@@ -147,7 +148,7 @@ function PricingRow({ p, canEdit, defaultMarkup, onSave, pending }: { p: ReviewP
         <span className="flex items-center gap-2">
           <Input type="number" min={0} max={1000} step="0.5" className="w-24" placeholder={`${defaultMarkup}%`} value={markup} onChange={(e) => setMarkup(e.target.value)} aria-label={`Markup % for ${p.external_id}`} />
           <Select value={mode} onChange={(e) => setMode(e.target.value)} aria-label={`Pricing mode for ${p.external_id}`}><option value="markup">From cost</option><option value="manual">Manual</option></Select>
-          <Button size="sm" variant="secondary" loading={pending} onClick={() => { const fd = new FormData(); fd.set('product_id', p.id); fd.set('markup', markup); fd.set('mode', mode); onSave(fd); }}>Apply</Button>
+          <Button size="sm" variant="secondary" intent="success" appearance="soft" iconStart={Save} loading={pending} onClick={() => { const fd = new FormData(); fd.set('product_id', p.id); fd.set('markup', markup); fd.set('mode', mode); onSave(fd); }}>Apply</Button>
         </span>
       ) : <span className="text-ods-small">{p.sell_price_mode === 'manual' ? 'Manual' : `${p.markup_pct ?? defaultMarkup}%`}</span>}
     </li>

@@ -2,6 +2,7 @@
 // ODS T9 · Warehouse OS Returns screen (Part B). Reuses HeldResults pattern.
 import Link from 'next/link';
 import { useState } from 'react';
+import { CircleCheck, CircleMinus, CirclePlus, Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
 import { Field } from '@octopus/ui/components/field';
@@ -129,6 +130,9 @@ function Register({ board }: { board: ReturnsBoard }) {
               </Field>
               <Button
                 variant="secondary"
+                intent="destructive"
+                appearance="soft"
+                iconStart={CircleMinus}
                 size="sm"
                 disabled={lines.length === 1}
                 onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
@@ -141,6 +145,9 @@ function Register({ board }: { board: ReturnsBoard }) {
           <div>
             <Button
               variant="link"
+              intent="create"
+              appearance="outline"
+              iconStart={Plus}
               size="sm"
               onClick={() => setLines((ls) => [...ls, { skuId: '', qty: '1' }])}
               disabled={lines.length >= 100}
@@ -151,7 +158,7 @@ function Register({ board }: { board: ReturnsBoard }) {
         </fieldset>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="sm" disabled={reg.pending || Boolean(why)} disabledReason={why ?? undefined} data-testid="wh-rt-register-submit">
+          <Button type="submit" intent="create" appearance="solid" iconStart={CirclePlus} size="sm" disabled={reg.pending || Boolean(why)} disabledReason={why ?? undefined} data-testid="wh-rt-register-submit">
             Register return
           </Button>
         </div>
@@ -233,7 +240,7 @@ function Inspect({ r }: { r: ReturnRow }) {
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={2} placeholder="e.g. outer carton crushed, product unused" />
         </Field>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="sm" disabled={ins.pending || Boolean(why)} disabledReason={why ?? undefined} data-testid={`wh-rt-inspect-${r.code}`}>
+          <Button type="submit" intent="verify" appearance="solid" iconStart={ShieldCheck} size="sm" disabled={ins.pending || Boolean(why)} disabledReason={why ?? undefined} data-testid={`wh-rt-inspect-${r.code}`}>
             {r.status === 'inspected' ? 'Update inspection' : 'Finish inspection'}
           </Button>
         </div>
@@ -267,7 +274,7 @@ function Complete({
         <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoComplete="off" />
       </Field>
       <div>
-        <Button type="submit" size="sm" disabled={run.pending} data-testid={`wh-rt-complete-${r.code}`}>
+        <Button type="submit" intent="success" appearance="solid" iconStart={CircleCheck} size="sm" disabled={run.pending} data-testid={`wh-rt-complete-${r.code}`}>
           {label}
         </Button>
       </div>
@@ -285,7 +292,7 @@ function ApplyDefault({ r }: { r: ReturnRow }) {
         The client did not decide by {fmtWh(r.decide_by)}. Default: restock the good units ({r.good_units}), dispose of the rest; with no good unit, discard.
       </p>
       <div>
-        <Button variant="secondary" size="sm" disabled={run.pending} onClick={() => run.run(() => applyReturnDefaultAction(r.id))} data-testid={`wh-rt-default-${r.code}`}>
+        <Button variant="secondary" intent="success" appearance="soft" iconStart={CircleCheck} size="sm" disabled={run.pending} onClick={() => run.run(() => applyReturnDefaultAction(r.id))} data-testid={`wh-rt-default-${r.code}`}>
           Apply the default
         </Button>
       </div>
