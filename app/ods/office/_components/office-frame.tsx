@@ -54,6 +54,7 @@ import {
   type RecentEntry,
 } from '../_lib/persistence';
 import type { PaletteRecord } from '../_lib/search-core';
+import { OPEN_PALETTE_EVENT } from '@/lib/office-palette-event';
 import { createServerPersistence } from '../_lib/persistence-server';
 import type { StaffNotification } from '@/lib/office/workspace-core';
 import type { OfficeFrameData } from '../_lib/frame-data';
@@ -296,6 +297,16 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
   const searchSeq = useRef(0);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recentKey = fixture ? `${fixture.storageKey}.recent` : recentStorageKey(user.id);
+
+  // Other screens (e.g. the Back Office 404) can ask for the palette; preventDefault() tells them it was handled.
+  useEffect(() => {
+    const open = (e: Event) => {
+      e.preventDefault();
+      setPaletteOpen(true);
+    };
+    window.addEventListener(OPEN_PALETTE_EVENT, open);
+    return () => window.removeEventListener(OPEN_PALETTE_EVENT, open);
+  }, []);
 
   useEffect(() => {
     try {
