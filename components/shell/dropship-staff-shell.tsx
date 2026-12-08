@@ -18,11 +18,11 @@ export type StaffDropshipNavItem = {
 /**
  * Step U1 Rule 4:
  * - "Product editor" is removed from the staff menu; the editor opens from a product row (/office/dropship/[id] or /office/dropship/new).
- * - "Pack station" (W7) opens the Warehouse OS packing station; "Fulfilment queue" opens Warehouse OS orders (Dropship).
+ * - "Packing station" (W7) opens the Warehouse OS packing station; "Fulfilment queue" opens Warehouse OS orders (Dropship).
  * - Dropship division staff and company-wide admins see the Dropship items; "Finance: SaaS billing" shows only to company-wide Finance and admins.
  * EA-1 (design v2 staff menu): adds "Shipping rates" and moves "Product requests" up. 3PL & Shipping staff also see
  * Shipping rates and Fees (the Duty page was removed in migration 308); Support never sees Shipping rates. "Product editor" stays out of the menu (U1 rule above).
- * Warehouse OS W7 (D10): "Fulfilment queue" and "Pack station" open Warehouse OS (Dropship orders / packing station) for staff
+ * Warehouse OS W7 (D10): "Fulfilment queue" and "Packing station" open Warehouse OS (Dropship orders / packing station) for staff
  * who work in a warehouse, and are hidden for everyone else (the old URLs say where the work moved).
  * Release 4 · Step 10: "Order problems" (claims, returns, re-weighs — the Exceptions of staff/StaffQueue.html for Dropship).
  */
@@ -31,7 +31,7 @@ const STAFF_ITEMS: StaffDropshipNavItem[] = [
   { href: '/office/dropship/import', label: 'Import products', icon: 'upload', matchPrefix: '/office/dropship/import', role: 'dropship_edit' },
   { href: '/office/dropship/requests', label: 'Product requests', icon: 'file', matchPrefix: '/office/dropship/requests', role: 'dropship' },
   { href: '/office/warehouse/orders?source=dropship', label: 'Fulfilment queue', icon: 'list', matchPrefix: '/office/warehouse/orders', role: 'warehouse' },
-  { href: '/office/warehouse/pack', label: 'Pack station', icon: 'scale', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
+  { href: '/office/warehouse/pack', label: 'Packing station', icon: 'scale', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
   { href: '/office/dropship/problems', label: 'Order problems', icon: 'flag', matchPrefix: '/office/dropship/problems', role: 'dropship' },
   { href: '/office/dropship/approvals', label: 'Supplier approvals', icon: 'check', matchPrefix: '/office/dropship/approvals', role: 'dropship' },
   { href: '/office/dropship/suppliers', label: 'Suppliers', icon: 'layers', matchPrefix: '/office/dropship/suppliers', role: 'dropship' },

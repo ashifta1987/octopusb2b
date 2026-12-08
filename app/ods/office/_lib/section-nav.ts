@@ -22,7 +22,7 @@ const DS_ITEMS: { href: string; label: string; matchPrefix: string; role: DsRole
   { href: '/office/dropship/requests', label: 'Product requests', matchPrefix: '/office/dropship/requests', role: 'dropship' },
   { href: '/office/dropship/private-pools', label: 'Private stock', matchPrefix: '/office/dropship/private-pools', role: 'dropship' },
   { href: '/office/warehouse/orders?source=dropship', label: 'Fulfilment queue', matchPrefix: '/office/warehouse/orders', role: 'warehouse' },
-  { href: '/office/warehouse/pack', label: 'Pack station', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
+  { href: '/office/warehouse/pack', label: 'Packing station', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
   { href: '/office/dropship/problems', label: 'Order problems', matchPrefix: '/office/dropship/problems', role: 'dropship' },
   { href: '/office/dropship/approvals', label: 'Supplier approvals', matchPrefix: '/office/dropship/approvals', role: 'dropship' },
   { href: '/office/dropship/suppliers', label: 'Suppliers', matchPrefix: '/office/dropship/suppliers', role: 'dropship' },
