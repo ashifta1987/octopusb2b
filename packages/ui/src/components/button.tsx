@@ -1,17 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { forwardRef, isValidElement, useId, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { forwardRef, useId, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { cx } from '../cx';
 import { Icon } from '../icon';
 import { buttonClass, type ButtonSize, type ButtonVariant } from '../styles';
-import type { ActionAppearance, ActionIntent } from '../actions';
+import { isIconComponent, type ActionAppearance, type ActionIntent } from '../actions';
 import { Tooltip } from './tooltip';
 
 export type { ButtonSize, ButtonVariant };
 
-const glyph = (g: LucideIcon | ReactElement) => (isValidElement(g) ? g : <Icon icon={g as LucideIcon} />);
+const glyph = (g: LucideIcon | ReactElement) => (isIconComponent(g) ? <Icon icon={g as LucideIcon} /> : g);
 
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & {
   variant?: ButtonVariant;

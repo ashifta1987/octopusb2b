@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createElement, lazy } from 'react';
+import { Save } from 'lucide-react';
+import { isIconComponent } from '@octopus/ui/actions';
 
 /**
  * Guard rails for the back-office button colour system: it must stay inside the staff back office, and admin buttons
@@ -16,6 +19,17 @@ const walk = (d: string): string[] =>
 
 const PUBLIC = ['app/(store)', 'app/(auth)', 'app/account', 'app/shop', 'app/ods/(site)', 'app/ods/account', 'app/ods/shop', 'components/store', 'components/account', 'components/site'];
 const ADMIN = ['app/admin', 'app/office', 'app/distributor', 'app/ods/admin', 'app/ods/office', 'components/admin', 'components/backoffice', 'components/office'];
+
+describe('icon props', () => {
+  it('treats lucide icons as components and elements / lazy server references as nodes', () => {
+    expect(isIconComponent(Save)).toBe(true);
+    expect(isIconComponent(() => null)).toBe(true);
+    expect(isIconComponent(createElement(Save))).toBe(false);
+    // a server-sent element can reach the client as a lazy reference: never render it as a component type
+    expect(isIconComponent(lazy(async () => ({ default: () => null })))).toBe(false);
+    expect(isIconComponent(undefined)).toBe(false);
+  });
+});
 
 describe('button colour system scope', () => {
   it('is not used on the public site or customer portal', () => {

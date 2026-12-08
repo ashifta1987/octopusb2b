@@ -1,11 +1,11 @@
 'use client';
-import { useActionState, useEffect, useRef, useState, useTransition, isValidElement } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/cn';
 import { Switch } from '@/components/client';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
-import { actionClass, type ActionAppearance, type ActionIntent, type ActionSize } from '@octopus/ui/actions';
+import { actionClass, isIconComponent, type ActionAppearance, type ActionIntent, type ActionSize } from '@octopus/ui/actions';
 
 /**
  * Semantic action button content (back office): optional icon + label, and while pending a centred spinner over the
@@ -17,7 +17,7 @@ export type ActIcon = LucideIcon | React.ReactElement;
 function ActContent({ icon: I, pending, children }: { icon?: ActIcon; pending: boolean; children: React.ReactNode }) {
   return (
     <>
-      {I ? (isValidElement(I) ? I : <I className="act-i" aria-hidden="true" />) : null}
+      {I ? (isIconComponent(I) ? (() => { const C = I as LucideIcon; return <C className="act-i" aria-hidden="true" />; })() : (I as React.ReactNode)) : null}
       <span>{children}</span>
       {pending ? <LoaderCircle className="act-spinner" aria-hidden="true" /> : null}
     </>

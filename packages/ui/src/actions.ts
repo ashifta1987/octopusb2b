@@ -36,3 +36,12 @@ export const ACTION_ICONS = {
   run: Play, reopen: RotateCcw, credentials: KeyRound,
 } satisfies Record<string, LucideIcon>;
 export type ActionIconName = keyof typeof ACTION_ICONS;
+
+/**
+ * True when an icon prop is a component (lucide icons are forwardRef objects) rather than a ready element. Elements sent
+ * from a server component can arrive in the client as lazy references, which are neither valid elements nor components,
+ * so anything that is not a component is rendered as a node.
+ */
+export function isIconComponent(i: unknown): boolean {
+  return typeof i === 'function' || (typeof i === 'object' && i !== null && 'render' in i && typeof (i as { render: unknown }).render === 'function');
+}

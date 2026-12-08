@@ -1,13 +1,13 @@
 'use client';
-import { isValidElement, useId, useRef, useState, useTransition, type ReactElement } from 'react';
+import { useId, useRef, useState, useTransition, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/cn';
 import { CircleCheck, CircleX, X, type LucideIcon } from 'lucide-react';
 
 /** Icon component (client callers) or a ready element such as <Save /> (server components cannot pass a component). */
 type ActIcon = LucideIcon | ReactElement;
-const glyph = (G: ActIcon) => (isValidElement(G) ? G : <G className="act-i" aria-hidden="true" />);
-import { actionClass, type ActionAppearance, type ActionIntent, type ActionSize } from '@octopus/ui/actions';
+const glyph = (G: ActIcon) => { if (!isIconComponent(G)) return G as ReactElement; const C = G as LucideIcon; return <C className="act-i" aria-hidden="true" />; };
+import { actionClass, type ActionAppearance, type ActionIntent, type ActionSize, isIconComponent } from '@octopus/ui/actions';
 
 export type ActionResult = { ok: boolean; error?: string; message?: string; data?: unknown } | void;
 
