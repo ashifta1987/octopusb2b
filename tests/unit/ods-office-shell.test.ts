@@ -142,6 +142,30 @@ describe('section menus (today\'s Dropship / Warehouse staff shells + the Shippi
       expect(sectionFor(p, perms({}))).toBe('shipping');
     }
   });
+  it('ADDON-49 Part 1: the two Warehouse screens opened from the Dropshipping menu keep the Dropshipping menu', () => {
+    const on = perms({ dropshipV2Ui: true });
+    expect(sectionFor('/office/warehouse/pack', on)).toBe('warehouse');
+    expect(sectionFor('/office/warehouse/pack', on, 'source=dropship')).toBe('dropship');
+    expect(sectionFor('/office/warehouse/pack', perms({}), 'source=dropship')).toBe('warehouse'); // flag off
+    expect(sectionFor('/office/warehouseX', on, 'source=dropship')).toBeNull();
+    expect(sectionFor('/office/warehouse/orders', on, new URLSearchParams('status=open&source=dropship'))).toBe('dropship');
+    expect(sectionFor('/office/warehouse/orders', on, 'source=b2b')).toBe('warehouse');
+    expect(sectionFor('/office/warehouse/inbound', on, 'source=dropship')).toBe('warehouse'); // only the two linked screens
+
+    expect(currentSidebarId('/office/warehouse/pack', on)).toBe('warehouse');
+    expect(currentSidebarId('/office/warehouse/pack', on, 'source=dropship')).toBe('dropship');
+    expect(currentSidebarId('/office/warehouse/pack', perms({}), 'source=dropship')).toBe('warehouse');
+    expect(currentSidebarId('/office/warehouseX', on, 'source=dropship')).not.toBe('dropship');
+
+    // the Dropshipping menu marks the right item, and Packing station carries the origin like Fulfilment queue
+    const ds = sectionItems('dropship', '/office/warehouse/pack', perms({ dropshipV2Ui: true, canOpenDropship: true, warehouseMember: true }));
+    expect(ds.find((i) => i.current)?.label).toBe('Packing station');
+    expect(ds.find((i) => i.label === 'Packing station')?.href).toBe('/office/warehouse/pack?source=dropship');
+    expect(ds.find((i) => i.label === 'Fulfilment queue')?.href).toBe('/office/warehouse/orders?source=dropship');
+  });
+  it('ADDON-49 Part 1: the legacy Dropshipping shell links Packing station the same way', () => {
+    expect(readFileSync('components/shell/dropship-staff-shell.tsx', 'utf8')).toContain("href: '/office/warehouse/pack?source=dropship', label: 'Packing station'");
+  });
   it('visibility and current item follow the old shells', () => {
     const p = perms({ canOpenDropship: true, dropshipV2Ui: true });
     const items = sectionItems('dropship', '/office/dropship/abc-123', p);

@@ -1,8 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   BarChart3, Bell, Bot, Box, Briefcase, Building2, CheckSquare, CirclePause, ClipboardCheck, Coins, CreditCard, Database, Factory, FilePen,
   FileText, Globe, Hash, Home, Hourglass, IdCard, Inbox, Landmark, Layers, LayoutDashboard, LifeBuoy, Map as MapIcon, Megaphone, Monitor, Package,
@@ -36,6 +36,7 @@ import {
   ALL_NAV,
   EXTRA_GOTO,
   type IconKey,
+  type OfficePerms,
   type ResolvedNavItem,
 } from '../_lib/nav';
 import { sectionFor, sectionItems, SECTION_LABEL } from '../_lib/section-nav';
@@ -132,7 +133,6 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
   const toSidebar = (i: ResolvedNavItem): OfficeSidebarItem => ({ id: i.id, label: i.label, href: i.href, icon: OFFICE_ICONS[i.icon], count: i.count, hidden: i.hidden });
   const sidebarItems = nav.top.map(toSidebar);
   const sidebarGroups: OfficeSidebarGroup[] = nav.groups.map((g) => ({ id: g.id, label: g.label, items: g.items.map(toSidebar) }));
-  const current = currentSidebarId(pathname, perms);
   const apps = appsFor(perms);
   const goto = useMemo(() => gotoItems(perms, counts), [perms, counts]);
 
@@ -435,8 +435,6 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
   const newItems = newItemsFor(perms);
 
   /* ───────── layout ───────── */
-  const section = sectionFor(pathname, perms);
-  const sectionList = section ? sectionItems(section, pathname, perms) : [];
   const phoneCurrent = phoneNavCurrent(pathname);
   const bottomItems: BottomNavItem[] = [
     { id: 'home', label: 'Home', icon: Home, href: dashHref },
@@ -479,11 +477,12 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
           </div>
           <div className="flex min-h-0 flex-1">
             <div className="sticky top-12 hidden h-[calc(100vh-48px)] shrink-0 ods-tablet:block" data-office-nav>
-              <OfficeSidebar
+              <OfficeSidebarWithQuery
                 items={sidebarItems}
                 groups={sidebarGroups}
-                current={current}
-                testId="office-sidebar"
+                pathname={pathname}
+                perms={perms}
+                inFixture={!!fixture}
                 storageKey={fixture ? fixture.storageKey : sidebarStorageKey(user.id)}
                 collapsed={fixture?.collapsed}
                 onCollapsedChange={(c) => void persistence.savePrefs({ sidebarCollapsed: c })}
@@ -538,35 +537,7 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
                     </span>
                   </div>
                 ) : null}
-                {section && sectionList.length ? (
-                  <nav
-                    aria-label={`${SECTION_LABEL[section]} menu`}
-                    // today's sub-shell sidebars had these test ids; the section menu does the same job (same link names, aria-current)
-                    data-testid={section === 'warehouse' ? 'warehouse-sidebar' : section === 'shipping' ? 'shipping-sidebar' : 'dropship-staff-sidebar'}
-                    data-office-section-nav={section}
-                    className="border-b border-ods-line bg-ods-surface px-ods-pad-page"
-                  >
-                    <ul className="flex gap-1 overflow-x-auto py-1.5 [scrollbar-width:thin]">
-                      <li className="flex shrink-0 items-center pe-2 text-ods-label font-semibold text-ods-slate">{SECTION_LABEL[section]}</li>
-                      {sectionList.map((it) => (
-                        <li key={it.href} className="shrink-0">
-                          <a
-                            href={it.href}
-                            onClick={(e) => {
-                              if (e.ctrlKey || e.metaKey || e.button !== 0) return;
-                              e.preventDefault();
-                              navigate(it.href);
-                            }}
-                            aria-current={it.current ? 'page' : undefined}
-                            className="flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-ods-control px-2.5 text-ods-small font-medium text-ods-navy hover:bg-ods-canvas aria-[current=page]:bg-ods-blue-tint aria-[current=page]:font-semibold aria-[current=page]:text-ods-info ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]"
-                          >
-                            {it.label}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </nav>
-                ) : null}
+                <OfficeSectionMenu pathname={pathname} perms={perms} navigate={navigate} inFixture={!!fixture} />
                 <div className="px-ods-pad-page py-ods-pad-page">{children}</div>
               </main>
             </div>
@@ -635,5 +606,99 @@ function DivisionSelect({ options, current, disabled }: { options: OfficeFrameDa
         ))}
       </select>
     </form>
+  );
+}
+
+/* ───────── query-aware pieces (ADDON-49 Part 1) ─────────
+ * The Dropshipping menu links to two Warehouse screens with ?source=dropship; the section menu and the sidebar read that
+ * query so they keep Dropshipping. useSearchParams needs a Suspense boundary under Cache Components, so only these two
+ * consumers sit in one (never the whole frame: it owns the workspace tabs, and a remount would drop them). The fallback
+ * renders the same thing without the query (pattern: app/ods/account/_components/account-frame.tsx). */
+
+type SidebarProps = {
+  items: OfficeSidebarItem[];
+  groups: OfficeSidebarGroup[];
+  pathname: string;
+  perms: OfficePerms;
+  inFixture: boolean;
+  storageKey: string;
+  collapsed?: boolean;
+  onCollapsedChange: (c: boolean) => void;
+};
+
+function OfficeSidebarWithQuery(props: SidebarProps) {
+  return (
+    <Suspense fallback={<OfficeSidebarView {...props} query={null} />}>
+      <OfficeSidebarQuery {...props} />
+    </Suspense>
+  );
+}
+
+function OfficeSidebarQuery(props: SidebarProps) {
+  const sp = useSearchParams();
+  return <OfficeSidebarView {...props} query={props.inFixture ? null : sp} />;
+}
+
+function OfficeSidebarView({ items, groups, pathname, perms, storageKey, collapsed, onCollapsedChange, query }: SidebarProps & { query: URLSearchParams | null }) {
+  return (
+    <OfficeSidebar
+      items={items}
+      groups={groups}
+      current={currentSidebarId(pathname, perms, query)}
+      testId="office-sidebar"
+      storageKey={storageKey}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+    />
+  );
+}
+
+type SectionMenuProps = { pathname: string; perms: OfficePerms; navigate: (href: string, mode?: 'new' | 'current') => void; inFixture: boolean };
+
+function OfficeSectionMenu(props: SectionMenuProps) {
+  return (
+    <Suspense fallback={<OfficeSectionMenuView {...props} query={null} />}>
+      <OfficeSectionMenuQuery {...props} />
+    </Suspense>
+  );
+}
+
+function OfficeSectionMenuQuery(props: SectionMenuProps) {
+  const sp = useSearchParams();
+  return <OfficeSectionMenuView {...props} query={props.inFixture ? null : sp} />;
+}
+
+function OfficeSectionMenuView({ pathname, perms, navigate, query }: SectionMenuProps & { query: URLSearchParams | null }) {
+  const section = sectionFor(pathname, perms, query);
+  const sectionList = section ? sectionItems(section, pathname, perms) : [];
+  if (!section || !sectionList.length) return null;
+  return (
+    <nav
+      aria-label={`${SECTION_LABEL[section]} menu`}
+      // today's sub-shell sidebars had these test ids; the section menu does the same job (same link names, aria-current)
+      data-testid={section === 'warehouse' ? 'warehouse-sidebar' : section === 'shipping' ? 'shipping-sidebar' : 'dropship-staff-sidebar'}
+      data-office-section-nav={section}
+      className="border-b border-ods-line bg-ods-surface px-ods-pad-page"
+    >
+      <ul className="flex gap-1 overflow-x-auto py-1.5 [scrollbar-width:thin]">
+        <li className="flex shrink-0 items-center pe-2 text-ods-label font-semibold text-ods-slate">{SECTION_LABEL[section]}</li>
+        {sectionList.map((it) => (
+          <li key={it.href} className="shrink-0">
+            <a
+              href={it.href}
+              onClick={(e) => {
+                if (e.ctrlKey || e.metaKey || e.button !== 0) return;
+                e.preventDefault();
+                navigate(it.href);
+              }}
+              aria-current={it.current ? 'page' : undefined}
+              className="flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-ods-control px-2.5 text-ods-small font-medium text-ods-navy hover:bg-ods-canvas aria-[current=page]:bg-ods-blue-tint aria-[current=page]:font-semibold aria-[current=page]:text-ods-info ods-tablet:min-h-0 ods-tablet:min-w-0 ods-tablet:h-[calc(var(--ods-control-h)-4px)]"
+            >
+              {it.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

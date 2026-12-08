@@ -10,7 +10,7 @@
  * two shells (components/shell/dropship-staff-shell.tsx STAFF_ITEMS / isStaffItemActive, warehouse-staff-shell.tsx
  * ITEMS / active) — keep them in step until T9 retires the old shells.
  */
-import type { OfficePerms } from './nav';
+import { fromDropshipMenu, type OfficePerms } from './nav';
 
 export type SectionId = 'dropship' | 'warehouse' | 'shipping';
 export type SectionItem = { href: string; label: string; current: boolean };
@@ -22,7 +22,7 @@ const DS_ITEMS: { href: string; label: string; matchPrefix: string; role: DsRole
   { href: '/office/dropship/requests', label: 'Product requests', matchPrefix: '/office/dropship/requests', role: 'dropship' },
   { href: '/office/dropship/private-pools', label: 'Private stock', matchPrefix: '/office/dropship/private-pools', role: 'dropship' },
   { href: '/office/warehouse/orders?source=dropship', label: 'Fulfilment queue', matchPrefix: '/office/warehouse/orders', role: 'warehouse' },
-  { href: '/office/warehouse/pack', label: 'Packing station', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
+  { href: '/office/warehouse/pack?source=dropship', label: 'Packing station', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
   { href: '/office/dropship/problems', label: 'Order problems', matchPrefix: '/office/dropship/problems', role: 'dropship' },
   { href: '/office/dropship/approvals', label: 'Supplier approvals', matchPrefix: '/office/dropship/approvals', role: 'dropship' },
   { href: '/office/dropship/suppliers', label: 'Suppliers', matchPrefix: '/office/dropship/suppliers', role: 'dropship' },
@@ -120,7 +120,10 @@ function shipVisible(rule: ShipRule, p: OfficePerms) {
 }
 
 /** Which section menu a path shows (null = none). Dropship needs dropship_v2_ui, as today. */
-export function sectionFor(path: string, p: Pick<OfficePerms, 'dropshipV2Ui'>): SectionId | null {
+/** `search`: the query string, so the two Warehouse screens opened from the Dropshipping menu (?source=dropship) keep
+ *  the Dropshipping menu (ADDON-49 Part 1). Without it the path alone decides, as before. */
+export function sectionFor(path: string, p: Pick<OfficePerms, 'dropshipV2Ui'>, search: string | URLSearchParams | null = null): SectionId | null {
+  if (p.dropshipV2Ui && fromDropshipMenu(path, search)) return 'dropship';
   if (path === '/office/warehouse' || path.startsWith('/office/warehouse/')) return 'warehouse';
   if (path === '/office/shipping' || path.startsWith('/office/shipping/')) return 'shipping';
   if (p.dropshipV2Ui && (path === '/office/dropship' || path.startsWith('/office/dropship/') || path.startsWith('/admin/finance/saas'))) return 'dropship';

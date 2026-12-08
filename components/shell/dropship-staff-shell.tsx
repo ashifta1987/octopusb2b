@@ -31,7 +31,7 @@ const STAFF_ITEMS: StaffDropshipNavItem[] = [
   { href: '/office/dropship/import', label: 'Import products', icon: 'upload', matchPrefix: '/office/dropship/import', role: 'dropship_edit' },
   { href: '/office/dropship/requests', label: 'Product requests', icon: 'file', matchPrefix: '/office/dropship/requests', role: 'dropship' },
   { href: '/office/warehouse/orders?source=dropship', label: 'Fulfilment queue', icon: 'list', matchPrefix: '/office/warehouse/orders', role: 'warehouse' },
-  { href: '/office/warehouse/pack', label: 'Packing station', icon: 'scale', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
+  { href: '/office/warehouse/pack?source=dropship', label: 'Packing station', icon: 'scale', matchPrefix: '/office/warehouse/pack', role: 'warehouse' },
   { href: '/office/dropship/problems', label: 'Order problems', icon: 'flag', matchPrefix: '/office/dropship/problems', role: 'dropship' },
   { href: '/office/dropship/approvals', label: 'Supplier approvals', icon: 'check', matchPrefix: '/office/dropship/approvals', role: 'dropship' },
   { href: '/office/dropship/suppliers', label: 'Suppliers', icon: 'layers', matchPrefix: '/office/dropship/suppliers', role: 'dropship' },

@@ -234,8 +234,21 @@ export function buildOfficeNav(p: OfficePerms, counts: OfficeCounts = {}): Resol
   };
 }
 
-/** Current sidebar item for this person (people whose Dashboard is /admin see Dashboard current there). */
-export function currentSidebarId(pathname: string, p: OfficePerms): string | undefined {
+/** The two Warehouse screens the Dropshipping menu links to (ADDON-49 Part 1). */
+export const DROPSHIP_WAREHOUSE_PREFIXES = ['/office/warehouse/orders', '/office/warehouse/pack'];
+
+/** Reached from the Dropshipping menu? Then the Dropshipping context stays. */
+export function fromDropshipMenu(path: string, search: string | URLSearchParams | null): boolean {
+  if (!search) return false;
+  const sp = typeof search === 'string' ? new URLSearchParams(search) : search;
+  if (sp.get('source') !== 'dropship') return false;
+  return DROPSHIP_WAREHOUSE_PREFIXES.some((pre) => path === pre || path.startsWith(`${pre}/`));
+}
+
+/** Current sidebar item for this person (people whose Dashboard is /admin see Dashboard current there). `search`: the
+ *  query string; the Dropshipping menu's two Warehouse screens keep Dropshipping current (agrees with sectionFor). */
+export function currentSidebarId(pathname: string, p: OfficePerms, search: string | URLSearchParams | null = null): string | undefined {
+  if (p.dropshipV2Ui && fromDropshipMenu(pathname, search)) return 'dropship';
   const id = currentNavId(pathname);
   return id === 'my-work' && dashboardHref(p) === '/admin' ? 'dashboard' : id;
 }
