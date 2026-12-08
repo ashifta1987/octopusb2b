@@ -644,7 +644,9 @@ export function ProductForm({
             <div className="eyebrow text-muted">Buyer preview</div>
             <div className="font-semibold mt-1">{title || 'Product title'}</div>
             <div className="mono font-bold text-lg mt-1">
-              {prices.length ? `${money(Math.round(Math.min(...prices) * 100), cur)}${prices.length > 1 ? `–${money(Math.round(Math.max(...prices) * 100), cur)}` : ''}` : '—'}
+              {cur === 'CNY'
+                ? (prices.length ? <BuyerUsdFrom lowest={Math.min(...prices)} fxRate={fxRate} /> : '—')
+                : prices.length ? `${money(Math.round(Math.min(...prices) * 100), cur)}${prices.length > 1 ? `–${money(Math.round(Math.max(...prices) * 100), cur)}` : ''}` : '—'}
               <span className="text-xs text-muted font-normal"> / {watch('unit')}</span>
             </div>
             <div className="text-xs text-muted">MOQ {watch('moq') || '—'} {watch('unit')} · Verified factory · {supplier?.country ?? '—'}</div>
@@ -677,10 +679,10 @@ export function ProductForm({
  * (fx_usd_cache_value → convert_amount → round_minor), the same arithmetic that fills the stored USD column, so the preview
  * and the saved price always agree. Debounced; nothing is converted or rounded here.
  */
-function UsdPreview({ id, price, fxRate }: { id: string; price: number | undefined; fxRate: number | null }) {
+/** USD (minor units) for an RMB amount in fen, from the database (fx_usd_cache_value). Debounced; null while unknown. */
+function useUsdFromFen(fen: number, fxRate: number | null): number | null {
   // keyed by the fen amount it was computed for, so a stale answer is never shown for a new figure
   const [usd, setUsd] = useState<{ fen: number; cents: number | null } | null>(null);
-  const fen = Number.isFinite(price) && (price as number) > 0 ? toCents(price as number) : NaN;
   useEffect(() => {
     if (!fxRate || !Number.isFinite(fen)) return;
     let live = true;
@@ -690,11 +692,23 @@ function UsdPreview({ id, price, fxRate }: { id: string; price: number | undefin
     }, 350);
     return () => { live = false; clearTimeout(t); };
   }, [fen, fxRate]);
-  const shown = usd && usd.fen === fen ? usd.cents : null;
+  return usd && usd.fen === fen ? usd.cents : null;
+}
+
+const fenOf = (price: number | undefined) => (Number.isFinite(price) && (price as number) > 0 ? toCents(price as number) : NaN);
+
+function UsdPreview({ id, price, fxRate }: { id: string; price: number | undefined; fxRate: number | null }) {
+  const shown = useUsdFromFen(fenOf(price), fxRate);
   if (!fxRate) return <p id={id} className="text-xs text-coral-text mt-1">No CNY rate set (Admin › Currency)</p>;
   return (
     <p id={id} className="text-xs text-muted mt-1 mono" aria-live="polite">
       {shown != null ? <>≈ {money(shown, 'USD')} at {fxRate} CNY/USD</> : <>US$ — at {fxRate} CNY/USD</>}
     </p>
   );
+}
+
+/** The buyer-preview price for an RMB listing: buyers only ever see US dollars, so show the USD "from" price. */
+function BuyerUsdFrom({ lowest, fxRate }: { lowest: number | undefined; fxRate: number | null }) {
+  const shown = useUsdFromFen(fenOf(lowest), fxRate);
+  return <>{shown != null ? `from ${money(shown, 'USD')}` : 'US$ —'}</>;
 }
