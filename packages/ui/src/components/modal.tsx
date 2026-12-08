@@ -4,6 +4,7 @@ import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { cx } from '../cx';
 import { Button, IconButton } from './button';
+import type { ActionIntent } from '../actions';
 import { OverlayPortal, useOverlayLayer } from './overlay';
 
 export type ModalProps = {
@@ -26,6 +27,9 @@ export type ModalProps = {
   onConfirm?: () => void;
   /** Built-in footer: the safe button. Default "Cancel"; name it after what stays ("Keep invoice") when clearer. */
   cancelLabel?: string;
+  /** Back office (opt-in): semantic colour of the confirm button (e.g. 'success' for Approve); Cancel becomes the secondary
+   *  outline. A destructive modal always confirms in red. Without it the modal looks as before (public site, customer portal). */
+  confirmIntent?: ActionIntent;
   /** Built-in footer: confirm button is busy. */
   loading?: boolean;
   loadingText?: string;
@@ -58,6 +62,7 @@ function ModalPanel({
   confirmLabel,
   onConfirm,
   cancelLabel = 'Cancel',
+  confirmIntent,
   loading,
   loadingText,
   closeOnBackdrop,
@@ -77,10 +82,10 @@ function ModalPanel({
     footer ??
     (confirmLabel ? (
       <>
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" intent={confirmIntent ? 'secondary' : undefined} appearance="outline" onClick={onClose}>
           {cancelLabel}
         </Button>
-        <Button variant={destructive ? 'danger' : 'primary'} onClick={onConfirm} loading={loading} loadingText={loadingText}>
+        <Button variant={destructive ? 'danger' : 'primary'} intent={confirmIntent ? (destructive ? 'destructive' : confirmIntent) : undefined} onClick={onConfirm} loading={loading} loadingText={loadingText}>
           {confirmLabel}
         </Button>
       </>

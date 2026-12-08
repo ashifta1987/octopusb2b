@@ -8,7 +8,7 @@ import { Modal } from '@octopus/ui/components/modal';
 import { Textarea } from '@octopus/ui/components/input';
 import { cx } from '@octopus/ui/cx';
 import type { ActionAppearance, ActionIntent } from '@octopus/ui/actions';
-import type { LucideIcon } from 'lucide-react';
+import { Save, type LucideIcon } from 'lucide-react';
 import { goStepUp, StepUpLink } from '@/components/admin/client';
 import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 
@@ -48,6 +48,8 @@ export function OdsForm({
   action,
   children,
   submitLabel = 'Save',
+  submitIntent = 'success',
+  submitIcon,
   hideSubmit,
   confirm,
   resetOnSuccess,
@@ -60,6 +62,9 @@ export function OdsForm({
   action: FormAction;
   children: ReactNode;
   submitLabel?: string;
+  /** colour of the default submit button (back-office button system); Save = success, Add/Create = create */
+  submitIntent?: ActionIntent;
+  submitIcon?: LucideIcon;
   hideSubmit?: boolean;
   confirm?: ConfirmSpec;
   resetOnSuccess?: boolean;
@@ -123,7 +128,7 @@ export function OdsForm({
           )}
         >
           {buttons ?? (
-            <Button type="submit" size="sm" loading={pending} loadingText="Saving…">
+            <Button type="submit" size="sm" intent={submitIntent} iconStart={submitIcon ?? (submitIntent === 'success' ? Save : undefined)} loading={pending} loadingText="Saving…">
               {submitLabel}
             </Button>
           )}
@@ -132,6 +137,8 @@ export function OdsForm({
               <Button
                 type="button"
                 variant="ghost"
+                intent="secondary"
+                appearance="outline"
                 size="sm"
                 onClick={() => {
                   ref.current?.reset();
@@ -155,6 +162,7 @@ export function OdsForm({
           description={confirm.body}
           destructive={confirm.destructive}
           confirmLabel={confirm.confirmLabel}
+        confirmIntent={submitIntent}
           onConfirm={() => {
             const fd = asking;
             setAsking(null);
@@ -213,7 +221,7 @@ export function RunAction({
       </Button>
       <ResultLine state={state} />
       {confirm ? (
-        <Modal open={open} onClose={() => setOpen(false)} title={confirm.title} description={confirm.body} destructive={confirm.destructive} confirmLabel={confirm.confirmLabel} onConfirm={() => (setOpen(false), run())} />
+        <Modal open={open} onClose={() => setOpen(false)} title={confirm.title} description={confirm.body} destructive={confirm.destructive} confirmLabel={confirm.confirmLabel} confirmIntent={intent} onConfirm={() => (setOpen(false), run())} />
       ) : null}
       {prompt ? (
         <Modal
@@ -221,6 +229,7 @@ export function RunAction({
           onClose={() => setOpen(false)}
           title={prompt.title}
           confirmLabel={prompt.confirmLabel}
+          confirmIntent={intent}
           onConfirm={() => {
             if (prompt.required && !reason.trim()) return;
             setOpen(false);

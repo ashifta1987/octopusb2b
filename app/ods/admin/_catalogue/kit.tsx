@@ -9,6 +9,7 @@ import { Textarea } from '@octopus/ui/components/input';
 import { cx } from '@octopus/ui/cx';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import type { Pill } from './core';
+import type { ActionIntent } from '@octopus/ui/actions';
 
 /** Shared bits for the Catalogue screens (compact ODS, one H1 per page). */
 
@@ -73,7 +74,7 @@ export function RunMsg({ msg, testId }: { msg: { ok: boolean; text: string } | n
 
 /** Confirm (or reason / note) modal — replaces today's window.confirm / prompt with the same words. */
 export function useConfirm() {
-  const [ask, setAsk] = useState<{ title: string; text?: string; confirmLabel: string; destructive?: boolean; input?: { label: string; required: boolean }; onYes: (value: string) => void } | null>(null);
+  const [ask, setAsk] = useState<{ title: string; text?: string; confirmLabel: string; destructive?: boolean; intent?: ActionIntent; input?: { label: string; required: boolean }; onYes: (value: string) => void } | null>(null);
   const [value, setValue] = useState('');
   const open = (a: NonNullable<typeof ask>) => {
     setValue('');
@@ -87,6 +88,7 @@ export function useConfirm() {
       description={ask?.text}
       destructive={ask?.destructive}
       confirmLabel={ask?.confirmLabel ?? 'Confirm'}
+      confirmIntent={ask?.intent ?? 'success'}
       onConfirm={() => {
         if (!ask) return;
         if (ask.input?.required && !value.trim()) return;
