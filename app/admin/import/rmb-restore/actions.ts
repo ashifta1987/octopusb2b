@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { can, getSession } from '@/lib/auth';
 import { isStepUpError, stepUpRedirect } from '@/lib/staff/step-up';
 import { parseRmbRestore } from '@/lib/rmb-restore';
+import { portalProducts } from '@/components/backoffice/hidden-columns';
 import { asCurrency, money } from '@/lib/format';
 
 /**
@@ -39,7 +40,8 @@ async function build(text: string): Promise<RestoreResult & { sb: Awaited<Return
   const { data: fx } = rateId ? await sb.from('fx_rates').select('rate').eq('id', rateId as string).maybeSingle() : { data: null };
   const skus = parsed.groups.map((g) => g.sku);
   const { data: prods } = skus.length
-    ? await sb.from('products').select('id, sku, title, currency, min_price_cents').in('sku', skus)
+    // sku is hidden from plain session reads (migration 195): portal_products() returns it for rows this staff member may manage
+    ? await portalProducts(sb).select('id, sku, title, currency, min_price_cents').in('sku', skus)
     : { data: [] as { id: string; sku: string; title: string; currency: string; min_price_cents: number | null }[] };
   const bySku = new Map((prods ?? []).map((p) => [String(p.sku).toUpperCase(), p]));
   const rows: RestoreRow[] = [];
