@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { CURRENCIES, type Currency } from '@/lib/format';
 import { guard, fail, failAt, ok, str, type Result } from '@/components/admin/server';
 import { isStepUpError } from '@/lib/staff/step-up';
+import { parseStoreRate } from '@/lib/fx/store-rate';
 
 /** Currency-switch error codes raised by the RPCs (SPEC §15.1) → user-facing text. */
 const CURRENCY_ERRORS: Record<string, string> = {
@@ -115,4 +116,36 @@ export async function cancelSwitch(id: string, reason?: string): Promise<Result>
   if (error) return failCur(error);
   revalidatePath('/admin/currency');
   return ok('Switch cancelled');
+}
+
+// ─── Dropship store-currency rates (dropship_fx_rates) ───
+// Prices for a merchant's store are worked out in USD and converted into the store's currency (e.g. AED) at the latest rate
+// here. The daily ECB job covers what the ECB publishes; pegged or unpublished currencies (AED, SAR, KWD …) are entered here
+// by an Admin or Finance user, with the source named. ds_record_fx_rate checks the role again and writes the audit log.
+
+const STORE_FX_ERRORS: Record<string, string> = {
+  INVALID_CURRENCY: 'Choose one of the supported store currencies (not USD).',
+  INVALID_RATE: 'Enter a rate greater than zero.',
+  SOURCE_REQUIRED: 'Name the source of the rate (for example the central bank or bank feed).',
+  FORBIDDEN: 'Only an Admin or a Finance user can record store-currency rates.',
+};
+
+/** Admin or Finance: record a store-currency rate (units of the currency per 1 USD), effective now. */
+export async function recordStoreFxRate(_prev: Result | null, fd: FormData): Promise<Result> {
+  const g = await guard('finance', 'view');
+  if ('error' in g) return g.error;
+  if (!g.s.isAdmin && !g.s.roles.includes('finance')) return { ok: false, error: STORE_FX_ERRORS.FORBIDDEN };
+  const currency = str(fd, 'currency').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency) || currency === 'USD') return { ok: false, error: STORE_FX_ERRORS.INVALID_CURRENCY };
+  const rate = parseStoreRate(str(fd, 'rate'));
+  if (!Number.isFinite(rate)) return { ok: false, error: STORE_FX_ERRORS.INVALID_RATE };
+  const source = str(fd, 'source').slice(0, 120);
+  if (source.length < 2) return { ok: false, error: STORE_FX_ERRORS.SOURCE_REQUIRED };
+  const { error } = await g.sb.rpc('ds_record_fx_rate', { p_currency: currency, p_rate: rate, p_source_name: source });
+  if (error) {
+    const code = String(error.message ?? '').split(':')[0].trim();
+    return STORE_FX_ERRORS[code] ? { ok: false, error: STORE_FX_ERRORS[code] } : failCur(error);
+  }
+  revalidatePath('/admin/currency');
+  return ok(`Recorded ${rate} ${currency} per USD`);
 }

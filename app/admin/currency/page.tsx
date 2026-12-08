@@ -6,7 +6,8 @@ import { Field } from '@/components/admin/ui';
 import { ActionForm, RunButton } from '@/components/admin/client';
 import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/components/admin/currency-switch';
 import { asCurrency, fmtDate, humanize, money, CURRENCY_PREFIX } from '@/lib/format';
-import { setFxRate, approveSwitch, cancelSwitch } from './actions';
+import { setFxRate, approveSwitch, cancelSwitch, recordStoreFxRate } from './actions';
+import { currentStoreRates, type StoreFxRow } from '@/lib/fx/store-rate';
 import { StepUpNote } from '@/components/admin/step-up';
 
 export const metadata = { title: 'Currency' };
@@ -25,11 +26,14 @@ const STATUS_TONE: Record<string, 'gray' | 'amber' | 'blue' | 'green' | 'red'> =
 export default async function CurrencyPage() {
   const s = await requireStaff('finance', 'view', '/admin/currency');
   const sb = await createClient();
-  const [settings, fx, switches, services] = await Promise.all([
+  const [settings, fx, switches, services, storeFx, supported] = await Promise.all([
     sb.from('site_settings').select('key, value').in('key', ['platform_currency', 'currency_switch_banner', 'currency_rounding']),
     sb.from('fx_rates').select('id, rate, effective_from, created_at').order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(50),
     sb.from('currency_switch_requests').select('*').order('created_at', { ascending: false }).limit(30),
     sb.from('services').select('code, name').order('sort'),
+    sb.from('dropship_fx_rates').select('id, currency, rate_per_usd, source_name, effective_from, recorded_by, created_at')
+      .order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(100),
+    sb.rpc('ds_supported_currencies'),
   ]);
   const set = new Map((settings.data ?? []).map((r) => [r.key, r.value]));
   const current = asCurrency(set.get('platform_currency') as string);
@@ -42,7 +46,11 @@ export default async function CurrencyPage() {
   const reference = rates.find((r) => r.source === 'reference');
   const reqs = (switches.data ?? []) as SwitchRow[];
   const open = reqs.find((r) => r.status === 'pending_approval' || r.status === 'scheduled');
-  const people = [...new Set([...rates.map((r) => r.set_by), ...reqs.flatMap((r) => [r.requested_by, r.approved_by])].filter(Boolean) as string[])];
+  const storeRows = ((storeFx.data ?? []) as StoreFxRow[]).map((r) => ({ ...r, rate_per_usd: Number(r.rate_per_usd) }));
+  const storeNow = currentStoreRates(storeRows);
+  const storeCurrencies = ((Array.isArray(supported.data) ? supported.data : []) as string[]).filter((c) => c !== 'USD');
+  const canRecordStore = s.isAdmin || s.roles.includes('finance');
+  const people = [...new Set([...rates.map((r) => r.set_by), ...reqs.flatMap((r) => [r.requested_by, r.approved_by]), ...storeRows.map((r) => r.recorded_by)].filter(Boolean) as string[])];
   const { data: profs } = people.length ? await sb.from('profiles').select('id, full_name').in('id', people) : { data: [] };
   const who = new Map((profs ?? []).map((p) => [p.id, p.full_name as string]));
   const name = (id: string | null) => (id ? who.get(id) ?? 'Staff member' : 'System');
@@ -119,6 +127,69 @@ export default async function CurrencyPage() {
               </tr>
             ))}
           </Table>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr] mb-6">
+        <Card title="Store-currency rates (dropship)" action={!canRecordStore && <span className="text-xs text-muted">Admin or Finance</span>}>
+          <p className="px-6 -mt-1 mb-3 text-sm text-muted">
+            Dropship prices are worked out in US dollars and converted into each merchant store&apos;s currency at the rate in force here.
+            The daily ECB job fills in the currencies it publishes; pegged or unpublished ones (AED, SAR, KWD …) are entered here with their source.
+            A new rate applies from now; earlier rates stay in the history.
+          </p>
+          {canRecordStore ? (
+            <ActionForm action={recordStoreFxRate} className="px-6 pb-6 grid gap-4 sm:grid-cols-2" submitLabel="Record rate" resetOnSuccess
+              confirm="Record this store-currency rate? Dropship prices in that currency use it from now on.">
+              <Field label="Currency" htmlFor="sfx-cur">
+                <select id="sfx-cur" name="currency" className="input mono" required defaultValue="">
+                  <option value="" disabled>Choose…</option>
+                  {storeCurrencies.map((c) => <option key={c} value={c}>{c}{storeNow.has(c) ? ` · now ${storeNow.get(c)!.rate_per_usd}` : ' · no rate yet'}</option>)}
+                </select>
+              </Field>
+              <Field label="Rate (units per 1 USD)" htmlFor="sfx-rate" hint="Example: 3.6725 for AED.">
+                <input id="sfx-rate" name="rate" className="input mono" inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,6})?" />
+              </Field>
+              <Field label="Source" htmlFor="sfx-src" className="sm:col-span-2" hint="Who publishes this rate, so the next person can check it.">
+                <input id="sfx-src" name="source" className="input" required minLength={2} maxLength={120} placeholder="e.g. Central Bank of the UAE – fixed USD peg" />
+              </Field>
+            </ActionForm>
+          ) : <div className="px-6 pb-6 text-sm text-muted">Only an Admin or a Finance user can record store-currency rates.</div>}
+        </Card>
+
+        <Card title="Store-currency rates in force" action={<span className="text-xs text-muted">Units per 1 USD</span>}>
+          <Table head={['Currency', 'Rate', '1 unit in USD', 'Source', 'Recorded', 'By']} empty={<EmptyState title="No store currencies" />}>
+            {storeCurrencies.map((c) => {
+              const r = storeNow.get(c);
+              return (
+                <tr key={c}>
+                  <td className="td mono font-semibold">{c}</td>
+                  <td className="td mono">{r ? r.rate_per_usd : <StatusBadge status="missing" label="No rate" tone="amber" />}</td>
+                  <td className="td mono text-sm">{r ? (1 / r.rate_per_usd).toFixed(6) : '—'}</td>
+                  <td className="td text-sm max-w-[240px]">{r?.source_name ?? <span className="text-muted">Prices in {c} cannot be worked out yet</span>}</td>
+                  <td className="td text-sm whitespace-nowrap">{r ? fmtDate(r.effective_from, true) : '—'}</td>
+                  <td className="td text-sm">{r ? (r.recorded_by ? name(r.recorded_by) : 'Daily job') : '—'}</td>
+                </tr>
+              );
+            })}
+          </Table>
+          {storeRows.length > 0 && (
+            <details className="px-6 py-3">
+              <summary className="cursor-pointer text-sm font-semibold text-coral-text">History ({storeRows.length})</summary>
+              <div className="mt-3">
+                <Table head={['Recorded', 'Currency', 'Rate', 'Source', 'By']}>
+                  {storeRows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="td text-sm whitespace-nowrap">{fmtDate(r.effective_from, true)} {new Date(r.effective_from).getFullYear()}</td>
+                      <td className="td mono">{r.currency}</td>
+                      <td className="td mono">{r.rate_per_usd}</td>
+                      <td className="td text-sm max-w-[240px]">{r.source_name}</td>
+                      <td className="td text-sm">{r.recorded_by ? name(r.recorded_by) : 'Daily job'}</td>
+                    </tr>
+                  ))}
+                </Table>
+              </div>
+            </details>
+          )}
         </Card>
       </div>
 
