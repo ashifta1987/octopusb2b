@@ -1,8 +1,8 @@
--- down 351: remove the FX approval flow; set_fx_rate callable by authenticated again; scheduled-rate check back to every minute.
+-- down 354: remove the FX approval flow; set_fx_rate callable by authenticated again; scheduled-rate check back to every minute.
 -- Refuses while an FX rate change row exists (approvals are append-only and the restored constraints would not hold).
 do $$ begin
   if exists (select 1 from public.staff_approvals where kind = 'fx_rate_change') then
-    raise exception 'staff_approvals holds fx_rate_change rows; they are never deleted, so 351 cannot be rolled back';
+    raise exception 'staff_approvals holds fx_rate_change rows; they are never deleted, so 354 cannot be rolled back';
   end if;
 end $$;
 do $$ begin
@@ -30,7 +30,8 @@ do $$
 declare v_src text := (select prosrc from pg_proc where oid = 'public.staff_approvals_guard()'::regprocedure);
         v_from int; v_to int;
 begin
-  v_from := position(E'  -- 351: the weekly FX review' in v_src);
+  -- the clause was injected as '354' (or '351' on staging, before the renumbering)
+  v_from := coalesce(nullif(position(E'  -- 354: the weekly FX review' in v_src), 0), position(E'  -- 351: the weekly FX review' in v_src));
   if v_from = 0 then return; end if;
   v_to := position(E'  if tg_op = ''DELETE'' then' in v_src);
   execute format('create or replace function public.staff_approvals_guard() returns trigger language plpgsql set search_path to %L as %L',

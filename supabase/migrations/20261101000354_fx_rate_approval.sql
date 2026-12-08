@@ -1,4 +1,4 @@
--- 351 · FX rate changes need an admin's approval: weekly proposal from the ECB reference + manual proposal (owner spec M5,
+-- 354 · FX rate changes need an admin's approval: weekly proposal from the ECB reference + manual proposal (owner spec M5,
 -- 8 Dec 2026), and the scheduled-rate check moves to the 5-minute cadence (correction 2).
 --
 -- The approval record is staff_approvals (kind 'fx_rate_change', ref_type 'fx_rates'); fx_rates stays the only place a rate is
@@ -54,14 +54,14 @@ do $$
 declare
   v_src text := (select prosrc from pg_proc where oid = 'public.staff_approvals_guard()'::regprocedure);
   v_marker text := E'begin\n  if tg_op = ''DELETE'' then';
-  v_clause text := E'begin\n  -- 351: the weekly FX review refreshes a WAITING rate-change proposal in place (rate and figures only), never a decided one\n'
+  v_clause text := E'begin\n  -- 354: the weekly FX review refreshes a WAITING rate-change proposal in place (rate and figures only), never a decided one\n'
     || E'  if tg_op = ''UPDATE'' and old.kind = ''fx_rate_change'' and old.status = ''waiting'' and new.status = ''waiting''\n'
     || E'     and coalesce(current_setting(''octopus.fx_refresh'', true), '''') = ''on''\n'
     || E'     and (to_jsonb(new) - ''details'' - ''amount_minor'') is not distinct from (to_jsonb(old) - ''details'' - ''amount_minor'') then\n'
     || E'    return new;\n  end if;\n  if tg_op = ''DELETE'' then';
 begin
   if position('octopus.fx_refresh' in v_src) > 0 then return; end if;   -- already injected
-  if position(v_marker in v_src) = 0 then raise exception 'staff_approvals_guard has an unexpected shape; 351 refuses to patch it'; end if;
+  if position(v_marker in v_src) = 0 then raise exception 'staff_approvals_guard has an unexpected shape; 354 refuses to patch it'; end if;
   execute format('create or replace function public.staff_approvals_guard() returns trigger language plpgsql set search_path to %L as %L',
                  'public', replace(v_src, v_marker, v_clause));
 end $$;
@@ -319,7 +319,7 @@ CREATE OR REPLACE FUNCTION public.office_staff_approval_alert()
  SET search_path TO 'public'
 AS $function$
 begin
-  -- 351: FX rate changes go to admins with plain wording (amount_minor holds the rate in millionths, not money)
+  -- 354: FX rate changes go to admins with plain wording (amount_minor holds the rate in millionths, not money)
   if new.kind = 'fx_rate_change' then
     if tg_op = 'INSERT' and new.status = 'waiting' then
       perform public.staff_notify(null, 'admin', 'approval.waiting',
@@ -364,7 +364,7 @@ begin
   select * into b from public.staff_approvals where id = p_id for update;
   if b.id is null then raise exception 'NOT_FOUND'; end if;
   if b.status <> 'waiting' then raise exception 'INVALID_TRANSITION'; end if;
-  -- 351: an FX rate change is decided (and applied) only by decide_fx_rate_change
+  -- 354: an FX rate change is decided (and applied) only by decide_fx_rate_change
   if b.kind = 'fx_rate_change' then raise exception 'USE_FX_DECISION: decide rate changes in Admin › Currency'; end if;
   if b.requested_by = v_uid then raise exception 'MAKER_CANNOT_APPROVE: a different person must decide what you recorded'; end if;
   if not p_approve and length(coalesce(v_note, '')) < 3 then raise exception 'REASON_REQUIRED: say why it is rejected'; end if;
@@ -390,7 +390,7 @@ begin
   if b.id is null then raise exception 'NOT_FOUND'; end if;
   if not (b.requested_by = v_uid or public.can('finance', 'approve')) then raise exception 'FORBIDDEN'; end if;
   if b.status <> 'approved' or b.executed_at is not null then raise exception 'INVALID_TRANSITION'; end if;
-  -- 351: FX rate changes are executed inside decide_fx_rate_change, never marked by hand
+  -- 354: FX rate changes are executed inside decide_fx_rate_change, never marked by hand
   if b.kind = 'fx_rate_change' then raise exception 'USE_FX_DECISION: rate changes are applied when approved'; end if;
   update public.staff_approvals set executed_at = now(), executed_by = v_uid where id = p_id returning * into a;
   perform public.staff_approval_audit('approval.executed', b, a, public.staff_approval_ip(p_ip));
