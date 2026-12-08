@@ -2,5 +2,5 @@ import { BackOfficeNotFound } from '@/components/backoffice/back-office-not-foun
 
 /** ADDON-49 PART 4: 404 for /admin/* inside the staff frame (unknown URLs reach it via the catch-all page beside it). */
 export default function NotFound() {
-  return <BackOfficeNotFound />;
+  return <BackOfficeNotFound legacy />;
 }

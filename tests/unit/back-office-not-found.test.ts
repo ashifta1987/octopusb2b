@@ -7,7 +7,7 @@ const AREAS = ['app/office', 'app/admin', 'app/ods/office', 'app/ods/admin'];
 
 describe('back-office 404', () => {
   it.each(AREAS)('%s has a not-found page that renders the shared Back Office 404', (area) => {
-    expect(src(`${area}/not-found.tsx`)).toContain('<BackOfficeNotFound />');
+    expect(src(`${area}/not-found.tsx`)).toContain(area.startsWith('app/ods/') ? '<BackOfficeNotFound />' : '<BackOfficeNotFound legacy />');
   });
 
   it.each(['app/office', 'app/admin'])('%s routes unknown URLs to notFound() and does nothing else', (area) => {
