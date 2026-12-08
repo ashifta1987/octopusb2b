@@ -1,0 +1,107 @@
+/*
+ * Semantic action buttons for the staff back office (Admin, Back office, Distributor workspaces).
+ * ONE source for the colours: the --act-* tokens below. Pages never write hex; they pick an intent and an appearance:
+ *   classic markup:  <button class="act act-success act-solid">Save</button>
+ *   ODS <Button>:    <Button intent="success" appearance="solid">Save</Button>   (packages/ui/src/styles.ts maps to these classes)
+ * Opt-in only: nothing here applies unless an element carries the `act` class, so the public site and the customer portal are
+ * untouched. Status badges are a separate system (status-pill / .pill) and must not use these classes.
+ *
+ * Intents: create (blue) · edit (orange) · success (green) · verify (cyan) · publish (purple) · warning (yellow) ·
+ *          destructive (red) · utility (black) · secondary (white outline)
+ * Appearances: solid (the main action of a page/form/modal) · soft (table row actions) · outline (secondary) · ghost (toolbars, icon-only)
+ * Sizes: act-sm 30 px · (default) 36 px · act-lg 40 px · act-icon 32×32. Touch screens get 44 px targets.
+ * Contrast (WCAG 2.2): every text/background pair ≥ 4.5:1; borders that define a control ≥ 3:1. Two values differ from the
+ * brief for that reason: the secondary border is #64748B (the brief's #94A3B8 is 2.56:1 on white) and the warning
+ * outline/ghost border is #A16207 (#FACC15 is 1.53:1 on white). Disabled text is #475569 on #E5E7EB.
+ */
+:root {
+  --act-create: #2563eb;  --act-create-hover: #1d4ed8;  --act-create-fg: #ffffff;  --act-create-soft: #dbeafe;  --act-create-soft-fg: #1d4ed8;  --act-create-line: #2563eb;
+  --act-edit: #c2410c;    --act-edit-hover: #9a3412;    --act-edit-fg: #ffffff;    --act-edit-soft: #ffedd5;    --act-edit-soft-fg: #9a3412;    --act-edit-line: #c2410c;
+  --act-success: #15803d; --act-success-hover: #166534; --act-success-fg: #ffffff; --act-success-soft: #dcfce7; --act-success-soft-fg: #166534; --act-success-line: #15803d;
+  --act-verify: #0e7490;  --act-verify-hover: #155e75;  --act-verify-fg: #ffffff;  --act-verify-soft: #cffafe;  --act-verify-soft-fg: #155e75;  --act-verify-line: #0e7490;
+  --act-publish: #7c3aed; --act-publish-hover: #6d28d9; --act-publish-fg: #ffffff; --act-publish-soft: #ede9fe; --act-publish-soft-fg: #6d28d9; --act-publish-line: #7c3aed;
+  --act-warning: #facc15; --act-warning-hover: #eab308; --act-warning-fg: #422006; --act-warning-soft: #fef9c3; --act-warning-soft-fg: #854d0e; --act-warning-line: #a16207;
+  --act-destructive: #dc2626; --act-destructive-hover: #b91c1c; --act-destructive-fg: #ffffff; --act-destructive-soft: #fee2e2; --act-destructive-soft-fg: #b91c1c; --act-destructive-line: #dc2626;
+  --act-utility: #18181b; --act-utility-hover: #27272a; --act-utility-fg: #ffffff; --act-utility-soft: #f4f4f5; --act-utility-soft-fg: #18181b; --act-utility-line: #18181b;
+  --act-secondary: #ffffff; --act-secondary-hover: #f1f5f9; --act-secondary-fg: #334155; --act-secondary-soft: #f1f5f9; --act-secondary-soft-fg: #334155; --act-secondary-line: #64748b;
+  --act-disabled-bg: #e5e7eb; --act-disabled-fg: #475569;
+  --act-focus: #1d4ed8;
+  --act-radius: 6px;
+  --act-font: var(--font-ods-inter, Inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer components {
+  .act {
+    --c: var(--act-secondary); --c-hover: var(--act-secondary-hover); --c-fg: var(--act-secondary-fg);
+    --c-soft: var(--act-secondary-soft); --c-soft-fg: var(--act-secondary-soft-fg); --c-line: var(--act-secondary-line);
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; min-height: 36px; padding: 0 14px;
+    border: 1px solid transparent; border-radius: var(--act-radius);
+    font-family: var(--act-font); font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; text-transform: none;
+    white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none;
+    box-shadow: none; background-image: none;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  }
+  .act > svg, .act .act-i { width: 16px; height: 16px; flex: none; stroke-width: 2; }
+  .act:focus-visible { outline: 2px solid var(--act-focus); outline-offset: 2px; }
+
+  /* intents */
+  .act-create      { --c: var(--act-create);      --c-hover: var(--act-create-hover);      --c-fg: var(--act-create-fg);      --c-soft: var(--act-create-soft);      --c-soft-fg: var(--act-create-soft-fg);      --c-line: var(--act-create-line); }
+  .act-edit        { --c: var(--act-edit);        --c-hover: var(--act-edit-hover);        --c-fg: var(--act-edit-fg);        --c-soft: var(--act-edit-soft);        --c-soft-fg: var(--act-edit-soft-fg);        --c-line: var(--act-edit-line); }
+  .act-success     { --c: var(--act-success);     --c-hover: var(--act-success-hover);     --c-fg: var(--act-success-fg);     --c-soft: var(--act-success-soft);     --c-soft-fg: var(--act-success-soft-fg);     --c-line: var(--act-success-line); }
+  .act-verify      { --c: var(--act-verify);      --c-hover: var(--act-verify-hover);      --c-fg: var(--act-verify-fg);      --c-soft: var(--act-verify-soft);      --c-soft-fg: var(--act-verify-soft-fg);      --c-line: var(--act-verify-line); }
+  .act-publish     { --c: var(--act-publish);     --c-hover: var(--act-publish-hover);     --c-fg: var(--act-publish-fg);     --c-soft: var(--act-publish-soft);     --c-soft-fg: var(--act-publish-soft-fg);     --c-line: var(--act-publish-line); }
+  .act-warning     { --c: var(--act-warning);     --c-hover: var(--act-warning-hover);     --c-fg: var(--act-warning-fg);     --c-soft: var(--act-warning-soft);     --c-soft-fg: var(--act-warning-soft-fg);     --c-line: var(--act-warning-line); }
+  .act-destructive { --c: var(--act-destructive); --c-hover: var(--act-destructive-hover); --c-fg: var(--act-destructive-fg); --c-soft: var(--act-destructive-soft); --c-soft-fg: var(--act-destructive-soft-fg); --c-line: var(--act-destructive-line); }
+  .act-utility     { --c: var(--act-utility);     --c-hover: var(--act-utility-hover);     --c-fg: var(--act-utility-fg);     --c-soft: var(--act-utility-soft);     --c-soft-fg: var(--act-utility-soft-fg);     --c-line: var(--act-utility-line); }
+  .act-secondary   { --c: var(--act-secondary);   --c-hover: var(--act-secondary-hover);   --c-fg: var(--act-secondary-fg);   --c-soft: var(--act-secondary-soft);   --c-soft-fg: var(--act-secondary-soft-fg);   --c-line: var(--act-secondary-line); }
+
+  /* appearances (solid is the default) */
+  .act, .act-solid { background-color: var(--c); color: var(--c-fg); border-color: var(--c); }
+  .act:hover:not(:disabled):not([aria-disabled="true"]), .act-solid:hover:not(:disabled):not([aria-disabled="true"]) { background-color: var(--c-hover); border-color: var(--c-hover); }
+  .act-secondary, .act-secondary.act-solid { border-color: var(--c-line); }
+  .act-secondary:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--c-line); }
+
+  .act.act-soft { background-color: var(--c-soft); color: var(--c-soft-fg); border-color: transparent; }
+  .act.act-soft:hover:not(:disabled):not([aria-disabled="true"]) { background-color: var(--c-soft); border-color: var(--c-soft-fg); }
+
+  .act.act-outline { background-color: #ffffff; color: var(--c-soft-fg); border-color: var(--c-line); }
+  .act.act-outline:hover:not(:disabled):not([aria-disabled="true"]) { background-color: var(--c-soft); border-color: var(--c-line); }
+
+  .act.act-ghost { background-color: transparent; color: var(--c-soft-fg); border-color: transparent; }
+  .act.act-ghost:hover:not(:disabled):not([aria-disabled="true"]) { background-color: var(--c-soft); border-color: transparent; }
+
+  .act:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(0.5px); }
+
+  /* sizes */
+  .act.act-sm { height: 30px; min-height: 30px; padding: 0 10px; font-size: 13px; }
+  .act.act-lg { height: 40px; min-height: 40px; padding: 0 18px; }
+  .act.act-icon { width: 32px; height: 32px; min-height: 32px; padding: 0; }
+  .act.act-icon.act-sm { width: 30px; height: 30px; min-height: 30px; }
+  .act.act-block { width: 100%; }
+
+  /* states: disabled has no hover; loading keeps the label width (the label is hidden, the spinner overlays it) */
+  .act:disabled, .act[aria-disabled="true"] {
+    background-color: var(--act-disabled-bg) !important; color: var(--act-disabled-fg) !important; border-color: var(--act-disabled-bg) !important;
+    cursor: not-allowed; transform: none;
+  }
+  .act[aria-busy="true"] { cursor: progress; }
+  .act[data-loading="true"] > :not(.act-spinner) { visibility: hidden; }
+  .act > .act-spinner { position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; animation: act-spin 0.8s linear infinite; }
+  @keyframes act-spin { to { transform: rotate(360deg); } }
+
+  /* groups: 8 px between buttons */
+  .act-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* touch screens: 44 px targets without changing the desktop density */
+  @media (pointer: coarse) {
+    .act { min-height: 44px; }
+    .act.act-sm, .act.act-lg { min-height: 44px; }
+    .act.act-icon, .act.act-icon.act-sm { min-width: 44px; min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .act { transition: none; }
+    .act > .act-spinner { animation-duration: 2s; }
+  }
+}

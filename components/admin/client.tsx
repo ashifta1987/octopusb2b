@@ -4,6 +4,22 @@ import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/cn';
 import { Switch } from '@/components/client';
 import { stepUpRedirect } from '@/lib/staff/step-up';
+import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import { actionClass, type ActionAppearance, type ActionIntent, type ActionSize } from '@octopus/ui/actions';
+
+/**
+ * Semantic action button content (back office): optional icon + label, and while pending a centred spinner over the
+ * still-laid-out label, so the button keeps its width and cannot be pressed twice (it is disabled meanwhile).
+ */
+function ActContent({ icon: I, pending, children }: { icon?: LucideIcon; pending: boolean; children: React.ReactNode }) {
+  return (
+    <>
+      {I ? <I className="act-i" aria-hidden="true" /> : null}
+      <span>{children}</span>
+      {pending ? <LoaderCircle className="act-spinner" aria-hidden="true" /> : null}
+    </>
+  );
+}
 
 type R = { ok: true; message?: string } | { ok: false; error: string; redirect?: string };
 
@@ -29,9 +45,12 @@ type FormAction = (prev: R | null, fd: FormData) => Promise<R>;
  */
 export function ActionForm({
   action, children, className, submitLabel = 'Save', submitClass = 'btn btn-primary', confirm, hideSubmit, resetOnSuccess, inline,
+  submitIntent, submitAppearance = 'solid', submitSize = 'md', submitIcon,
 }: {
   action: FormAction; children?: React.ReactNode; className?: string; submitLabel?: React.ReactNode; submitClass?: string;
   confirm?: string; hideSubmit?: boolean; resetOnSuccess?: boolean; inline?: boolean;
+  /** Back office: what the submit does (e.g. 'success' for Save, 'create' for Add). Overrides `submitClass`. */
+  submitIntent?: ActionIntent; submitAppearance?: ActionAppearance; submitSize?: ActionSize; submitIcon?: LucideIcon;
 }) {
   const [state, formAction, pending] = useActionState(async (prev: R | null, fd: FormData) => {
     const r = await action(prev, fd);
@@ -52,7 +71,13 @@ export function ActionForm({
       {children}
       {!hideSubmit && (
         <div className={cn(inline ? 'inline-flex items-center gap-2' : 'mt-4 flex flex-wrap items-center gap-3')}>
-          <button type="submit" className={submitClass} disabled={pending}>{pending ? 'Saving…' : submitLabel}</button>
+          {submitIntent ? (
+            <button type="submit" className={actionClass(submitIntent, submitAppearance, submitSize)} disabled={pending} aria-busy={pending || undefined} data-loading={pending ? 'true' : undefined}>
+              <ActContent icon={submitIcon} pending={pending}>{submitLabel}</ActContent>
+            </button>
+          ) : (
+            <button type="submit" className={submitClass} disabled={pending}>{pending ? 'Saving…' : submitLabel}</button>
+          )}
           <Feedback state={state} />
         </div>
       )}
@@ -102,8 +127,10 @@ export function ToggleSetting({ checked, label, onToggle, disabled, showText }: 
 }
 
 /** Small button that runs a bound server action, with optional prompt for a reason. */
-export function RunButton({ action, children, className = 'btn btn-ghost btn-sm', confirm, prompt }: {
+export function RunButton({ action, children, className = 'btn btn-ghost btn-sm', confirm, prompt, intent, appearance = 'soft', size = 'sm', icon }: {
   action: (reason?: string) => Promise<R>; children: React.ReactNode; className?: string; confirm?: string; prompt?: string;
+  /** Back office: what the button does. Overrides `className`; row actions default to soft / small. */
+  intent?: ActionIntent; appearance?: ActionAppearance; size?: ActionSize; icon?: LucideIcon;
 }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<R | null>(null);
@@ -112,8 +139,10 @@ export function RunButton({ action, children, className = 'btn btn-ghost btn-sm'
     <span className="inline-flex flex-col items-start">
       <button
         type="button"
-        className={className}
+        className={intent ? actionClass(intent, appearance, size) : className}
         disabled={pending}
+        aria-busy={(intent && pending) || undefined}
+        data-loading={intent && pending ? 'true' : undefined}
         onClick={() => {
           let reason: string | undefined;
           if (prompt) {
@@ -130,7 +159,7 @@ export function RunButton({ action, children, className = 'btn btn-ghost btn-sm'
           });
         }}
       >
-        {pending ? '…' : children}
+        {intent ? <ActContent icon={icon} pending={pending}>{children}</ActContent> : pending ? '…' : children}
       </button>
       {msg && !msg.ok && <span role="alert" className="text-xs text-bad mt-1 max-w-[220px]">{msg.error}</span>}
       {msg && msg.ok && msg.message && <span role="status" className="text-xs text-ok mt-1 max-w-[260px]">{msg.message}</span>}

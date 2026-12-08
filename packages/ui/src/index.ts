@@ -19,6 +19,7 @@ export { LOGO_ALT, LOGO_FILES, SHOP_TAB, ACCOUNT_TAB, logoLink, logoSize, type L
 export { cx } from './cx';
 export { formatMoney, formatDate, formatTime, formatNumber, MINUS } from './format';
 export { buttonClass, type ButtonVariant, type ButtonSize } from './styles';
+export { actionClass, ACTION_ICONS, ACTION_INTENTS, ACTION_APPEARANCES, type ActionIntent, type ActionAppearance, type ActionSize, type ActionIconName } from './actions';
 export { Button, IconButton, CountBadge, Spinner, Kbd, type ButtonProps, type IconButtonProps } from './components/button';
 export { Tooltip } from './components/tooltip';
 export * from './nav';

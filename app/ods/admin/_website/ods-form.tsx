@@ -7,6 +7,8 @@ import { Button } from '@octopus/ui/components/button';
 import { Modal } from '@octopus/ui/components/modal';
 import { Textarea } from '@octopus/ui/components/input';
 import { cx } from '@octopus/ui/cx';
+import type { ActionAppearance, ActionIntent } from '@octopus/ui/actions';
+import type { LucideIcon } from 'lucide-react';
 import { goStepUp, StepUpLink } from '@/components/admin/client';
 import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 
@@ -172,6 +174,9 @@ export function RunAction({
   action,
   children,
   variant = 'secondary',
+  intent,
+  appearance = 'soft',
+  icon,
   confirm,
   prompt,
   disabled,
@@ -180,6 +185,10 @@ export function RunAction({
   action: (reason?: string) => Promise<R>;
   children: ReactNode;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  /** Semantic colour (back office); overrides `variant`. Row actions default to the soft appearance. */
+  intent?: ActionIntent;
+  appearance?: ActionAppearance;
+  icon?: LucideIcon;
   confirm?: ConfirmSpec;
   prompt?: { title: string; label: string; confirmLabel: string; required?: boolean };
   disabled?: boolean;
@@ -199,7 +208,7 @@ export function RunAction({
     });
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Button type="button" size="sm" variant={variant} loading={pending} disabled={disabled} data-testid={testId} onClick={() => (confirm || prompt ? setOpen(true) : run())}>
+      <Button type="button" size="sm" variant={variant} intent={intent} appearance={appearance} iconStart={icon} loading={pending} disabled={disabled} data-testid={testId} onClick={() => (confirm || prompt ? setOpen(true) : run())}>
         {children}
       </Button>
       <ResultLine state={state} />

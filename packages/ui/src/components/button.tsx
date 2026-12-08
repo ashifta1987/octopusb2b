@@ -6,12 +6,17 @@ import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { cx } from '../cx';
 import { Icon } from '../icon';
 import { buttonClass, type ButtonSize, type ButtonVariant } from '../styles';
+import type { ActionAppearance, ActionIntent } from '../actions';
 import { Tooltip } from './tooltip';
 
 export type { ButtonSize, ButtonVariant };
 
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & {
   variant?: ButtonVariant;
+  /** Back office: what the button does (create, edit, success, verify, publish, warning, destructive, utility, secondary). Overrides `variant`. */
+  intent?: ActionIntent;
+  /** With `intent`: solid (main action), soft (table rows), outline (secondary), ghost (toolbars). */
+  appearance?: ActionAppearance;
   size?: ButtonSize;
   /** Shows a spinner, sets aria-busy and blocks clicks (keeps its colour; aria-disabled is only for `disabled`). */
   loading?: boolean;
@@ -37,13 +42,22 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disable
  * Phones: same; pass `fullWidth` for sticky footers.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', loading, loadingText, disabled, disabledReason, iconStart, iconEnd, fullWidth, href, prefetch, target, className, children, onClick, type = 'button', ...rest },
+  { variant = 'primary', intent, appearance = 'solid', size = 'md', loading, loadingText, disabled, disabledReason, iconStart, iconEnd, fullWidth, href, prefetch, target, className, children, onClick, type = 'button', ...rest },
   ref,
 ) {
   const reasonId = useId();
   const blocked = disabled || loading;
   const describedBy = cx(rest['aria-describedby'], disabled && disabledReason && reasonId) || undefined;
-  const inner = (
+  const cls = buttonClass(variant, size, fullWidth, intent, appearance);
+  // semantic (act) buttons keep their width while loading: the label stays laid out (hidden) under a centred spinner
+  const inner = intent ? (
+    <>
+      {iconStart ? <Icon icon={iconStart} /> : null}
+      <span>{loading && loadingText ? loadingText : children}</span>
+      {iconEnd ? <Icon icon={iconEnd} /> : null}
+      {loading ? <LoaderCircle className="act-spinner" aria-hidden="true" /> : null}
+    </>
+  ) : (
     <>
       {loading ? <Icon icon={LoaderCircle} className="animate-spin" /> : iconStart ? <Icon icon={iconStart} /> : null}
       <span>{loading && loadingText ? loadingText : children}</span>
@@ -59,7 +73,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         prefetch={prefetch}
         target={target}
         rel={target === '_blank' ? 'noopener noreferrer' : undefined}
-        className={cx(buttonClass(variant, size, fullWidth), className)}
+        className={cx(cls, className)}
         aria-describedby={describedBy}
       >
         {inner}
@@ -72,7 +86,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         aria-disabled={disabled || undefined}
         aria-busy={loading || undefined}
         aria-describedby={describedBy}
-        className={cx(buttonClass(variant, size, fullWidth), className)}
+        data-loading={intent && loading ? 'true' : undefined}
+        className={cx(cls, className)}
         onClick={(e) => {
           if (blocked) {
             e.preventDefault();
@@ -100,6 +115,8 @@ export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
   /** Required: icon-only buttons need a name (aria-label) and a tooltip (2.4). */
   label: string;
   variant?: 'ghost' | 'secondary' | 'on-navy' | 'primary';
+  /** Back office: semantic colour for an icon-only action (ghost appearance, 32 px). Overrides `variant`. */
+  intent?: ActionIntent;
   /** Count badge (e.g. notifications); read out with the label. */
   count?: number;
   tooltipSide?: 'top' | 'bottom' | 'end' | 'start';
@@ -108,7 +125,7 @@ export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
 
 /** Square icon button (44 / 32 px), with aria-label + tooltip, optional red count. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, variant = 'ghost', count, tooltipSide = 'bottom', pressed, className, type = 'button', ...rest },
+  { icon, label, variant = 'ghost', intent, count, tooltipSide = 'bottom', pressed, className, type = 'button', ...rest },
   ref,
 ) {
   const name = count ? `${label} (${count > 99 ? '99+' : count})` : label;
@@ -119,7 +136,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         type={type}
         aria-label={name}
         aria-pressed={pressed}
-        className={cx(
+        className={intent ? cx(buttonClass('ghost', 'icon', false, intent, 'ghost'), pressed && 'act-soft', className) : cx(
           'relative inline-grid size-ods-control min-h-11 min-w-11 shrink-0 place-items-center rounded-ods-control border transition-colors duration-(--ods-motion-fast) ods-tablet:min-h-0 ods-tablet:min-w-0',
           variant === 'ghost' && 'border-transparent text-ods-navy hover:bg-ods-blue-tint',
           variant === 'secondary' && 'border-ods-line-strong bg-ods-surface text-ods-navy hover:border-ods-navy',
