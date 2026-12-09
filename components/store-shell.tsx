@@ -12,6 +12,19 @@ import { SERVICES, SUPPORT_EMAIL, LEGAL_NAME, TRADING_AS, OFFICE_HOURS } from '@
 import { formatLegalCopyright } from '@/lib/company-entity';
 
 /**
+ * Where a customer goes to sign in and manage their account: the standalone
+ * customer portal (repo ashifta1987/octopusb2b-customer). The old /account
+ * area stays in this app and keeps working, but nothing links to it any more,
+ * so customers land in the new portal instead.
+ *
+ * Set NEXT_PUBLIC_CUSTOMER_PORTAL_URL to https://app.hostoctopus.com once that
+ * domain has its DNS records; the vercel.app address is the fallback until then.
+ * Staff links (/office, /distributor, /staff/login) are unchanged.
+ */
+const CUSTOMER_PORTAL =
+  process.env.NEXT_PUBLIC_CUSTOMER_PORTAL_URL ?? 'https://octopusb2b-customer.vercel.app';
+
+/**
  * Website shell (octopus-design-handoff §3, pages 01–09): white header with the full-colour logo, "Log in" and a blue
  * "Create free account" (owner, 26 Nov: no "Turnkey catalogue" in the header; it is reached from Turnkey); navy service bar with the six services (current one underlined);
  * navy 4-column footer. The announcement bar is rendered by the homepage only (app/(store)/page.tsx).
@@ -56,8 +69,8 @@ const headCta = 'inline-flex items-center min-h-11 px-5 rounded-[10px] bg-coral 
 function SignedOutLinks() {
   return (
     <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1">
-      <Link href="/login" className={headLink}>Log in</Link>
-      <Link href="/signup" className={headCta}>Create free account</Link>
+      <a href={CUSTOMER_PORTAL} className={headLink}>Log in</a>
+      <a href={CUSTOMER_PORTAL} className={headCta}>Create free account</a>
     </div>
   );
 }
@@ -66,10 +79,15 @@ function SignedOutLinks() {
 async function AccountLinks() {
   const session = await getSession();
   if (!session) return <SignedOutLinks />;
-  const href = session.isStaff && !session.org ? (session.roles.includes('distributor') && !session.isAdmin ? '/distributor' : '/office') : '/account';
+  const staffHref = session.roles.includes('distributor') && !session.isAdmin ? '/distributor' : '/office';
+  const staff = session.isStaff && !session.org;
   return (
     <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1">
-      <Link href={href} className={headCta}>My account</Link>
+      {staff ? (
+        <Link href={staffHref} className={headCta}>My account</Link>
+      ) : (
+        <a href={CUSTOMER_PORTAL} className={headCta}>My account</a>
+      )}
     </div>
   );
 }
@@ -120,8 +138,8 @@ export async function StoreFooter() {
           <nav aria-labelledby="ft-account">
             <h2 id="ft-account" className={colTitle}>Account</h2>
             <ul className="list-none m-0 p-0 grid">
-              <li><Link href="/login" className={link}>Customer log in</Link></li>
-              <li><Link href="/signup" className={link}>Create free account</Link></li>
+              <li><a href={CUSTOMER_PORTAL} className={link}>Customer log in</a></li>
+              <li><a href={CUSTOMER_PORTAL} className={link}>Create free account</a></li>
               <li><Link href="/turnkey/catalogue" className={link}>Turnkey catalogue</Link></li>
               <li><Link href="/staff/login" className={link}>Staff sign-in</Link></li>
             </ul>
