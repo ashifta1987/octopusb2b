@@ -42,6 +42,18 @@ const nextConfig: NextConfig = {
       { source: '/office/warehouse/dispatch/:path*', destination: '/office/shipping/dispatch/:path*', permanent: true },
       { source: '/office/warehouse/b2b-shipments/:path*', destination: '/office/shipping/b2b-shipments/:path*', permanent: true },
       { source: '/office/dropship/fees/:path*', destination: '/office/warehouse/fees/:path*', permanent: true },
+      // Customer portal (9 Dec 2026): the shop is now the standalone customer
+      // portal at app.hostoctopus.com (project octopusb2b-customer). The six
+      // /shop pages stay in the tree behind these redirects so there is
+      // something to fall back to until the portal has carried real traffic.
+      // Temporary (307), not permanent: a 308 is cached by the browser for good
+      // and could not be undone for customers who had already followed it.
+      { source: '/shop', destination: 'https://app.hostoctopus.com/', permanent: false },
+      { source: '/shop/products', destination: 'https://app.hostoctopus.com/catalogue', permanent: false },
+      { source: '/shop/products/:slug', destination: 'https://app.hostoctopus.com/product/:slug', permanent: false },
+      { source: '/shop/pools', destination: 'https://app.hostoctopus.com/pools', permanent: false },
+      { source: '/shop/quote-list', destination: 'https://app.hostoctopus.com/cart', permanent: false },
+      { source: '/shop/turnkey', destination: 'https://app.hostoctopus.com/turnkey', permanent: false },
     ];
   },
   turbopack: {
