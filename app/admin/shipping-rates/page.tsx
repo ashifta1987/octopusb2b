@@ -5,7 +5,6 @@ import { Field } from '@/components/admin/ui';
 import { usd, money, fmtDate } from '@/lib/format';
 
 export const metadata = { title: 'Shipping rates' };
-export const dynamic = 'force-dynamic';
 
 type Quote = {
   rate_card_id: string; carrier_code: string; carrier_name: string | null; carrier_service_code: string;
