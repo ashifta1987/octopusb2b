@@ -24,7 +24,7 @@ describe('carrier credential names · CLAUDE.md rule 1', () => {
   });
 
   it('matches what the adapters actually read, which is the point of keeping one copy', () => {
-    // yunExpressCredentials() reads `${prefix}_APP_ID` / `_APP_SECRET`; fourPxCredentials() reads `_APP_KEY` / `_APP_SECRET`
+    // resolveCarrierCredentials() (lib/carriers/credentials.ts) reads exactly these names for each carrier — see carrier-credentials.test.ts
     expect(CARRIER_CREDENTIAL_SUFFIXES.yunexpress).toEqual({ id: '_APP_ID', secret: '_APP_SECRET' });
     expect(CARRIER_CREDENTIAL_SUFFIXES['4px']).toEqual({ id: '_APP_KEY', secret: '_APP_SECRET' });
   });

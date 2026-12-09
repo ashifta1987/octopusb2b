@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import { YunExpressAdapter, clearYunExpressTokenCache, yunExpressSign, yunExpressStatus } from '@/lib/carriers/yunexpress';
+import { carrierAccountCredentials } from '@/lib/carriers/credentials';
 import { CarrierError, type LabelRequest } from '@/lib/carriers/types';
 
 // YunExpress OPEN API adapter (Warehouse OS labels). Request shapes follow open.yunexpress.cn as read on 4 Dec 2026.
@@ -41,7 +42,7 @@ describe('YunExpress OPEN API adapter', () => {
 
   it('refuses without the server settings (never invents a label)', () => {
     delete process.env.YTT_APP_ID;
-    expect(() => new YunExpressAdapter('YTT')).toThrow(/YTT_APP_ID \/ _APP_SECRET are missing/);
+    expect(() => new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'))).toThrow(/YTT_APP_ID \/ _APP_SECRET are missing/);
   });
 
   it('createLabel: token once, signed create with the right body, then the PDF', async () => {
@@ -52,7 +53,7 @@ describe('YunExpress OPEN API adapter', () => {
       if (c.url === 'https://oss.example/label.pdf') return new Response(pdf);
       return new Response('?', { status: 404 });
     });
-    const res = await new YunExpressAdapter('YTT', f).createLabel(req);
+    const res = await new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f).createLabel(req);
     expect(res.trackingNo).toBe('YT2512345678000001');
     expect(Array.from(res.pdf)).toEqual(Array.from(pdf));
 
@@ -74,7 +75,7 @@ describe('YunExpress OPEN API adapter', () => {
 
   it('label step fails after the waybill exists → error carries the waybill so it can be cancelled', async () => {
     const { f } = fake((c) => (c.url.includes('/package/create') ? ok({ waybill_number: 'YT1' }) : refused('02039239', 'PLS print exception')));
-    const err = await new YunExpressAdapter('YTT', f).createLabel(req).catch((e) => e);
+    const err = await new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f).createLabel(req).catch((e) => e);
     expect(err).toBeInstanceOf(CarrierError);
     expect(err.createdTrackingNo).toBe('YT1');
     expect(err.message).toMatch(/02039239/);
@@ -87,14 +88,14 @@ describe('YunExpress OPEN API adapter', () => {
       if (c.url.includes('/label/get')) return ok({ label_string: Buffer.from('%PDF').toString('base64') });
       return new Response('?', { status: 404 });
     });
-    const res = await new YunExpressAdapter('YTT', f).createLabel(req);
+    const res = await new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f).createLabel(req);
     expect(res.trackingNo).toBe('YT9');
     expect(calls.find((c) => c.url.includes('/info/get'))!.url).toContain('order_number=WO-7-P1');
   });
 
   it('refuses before calling YunExpress when weight, address or declared value is missing', async () => {
     const { f, calls } = fake(() => ok({}));
-    const a = new YunExpressAdapter('YTT', f);
+    const a = new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f);
     await expect(a.createLabel({ ...req, weightG: null })).rejects.toThrow(/Weigh the parcel/);
     await expect(a.createLabel({ ...req, shipTo: { ...req.shipTo, postcode: null } })).rejects.toThrow(/postcode/);
     await expect(a.createLabel({ ...req, customs: { ...req.customs!, scope: 'client_order', items: [{ ...req.customs!.items[0], unitValueCents: null, valueCents: null }] } })).rejects.toThrow(/declared value/);
@@ -103,10 +104,10 @@ describe('YunExpress OPEN API adapter', () => {
 
   it('cancel: done when YunExpress no longer has the waybill; other refusals are passed on', async () => {
     const gone = fake(() => refused('02039006', 'Order does not exist, YT1'));
-    await expect(new YunExpressAdapter('YTT', gone.f).cancelLabel('YT1')).resolves.toBeUndefined();
+    await expect(new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), gone.f).cancelLabel('YT1')).resolves.toBeUndefined();
     expect(JSON.parse(gone.calls.find((c) => c.url.endsWith('/v1/order/cancel'))!.body!)).toEqual({ waybill_number: 'YT1' });
     const scanned = fake(() => refused('02039147', 'Cannot intercept or cancel'));
-    await expect(new YunExpressAdapter('YTT', scanned.f).cancelLabel('YT1')).rejects.toThrow(/02039147/);
+    await expect(new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), scanned.f).cancelLabel('YT1')).rejects.toThrow(/02039147/);
   });
 
   it('fetchTracking maps node codes and keeps the raw text for staff', async () => {
@@ -115,7 +116,7 @@ describe('YunExpress OPEN API adapter', () => {
       { process_utc_time: '2026-12-02T08:00:00Z', process_content: 'Departed from facility', process_location: 'Shenzhen', track_node_code: 'IN_TRANSIT' },
       { process_utc_time: '2026-12-05T10:00:00Z', process_content: 'Delivered', process_city: 'Berlin', process_country: 'DE', track_node_code: 'DELIVERED' },
     ] } }]));
-    const ev = await new YunExpressAdapter('YTT', f).fetchTracking('YT1');
+    const ev = await new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f).fetchTracking('YT1');
     expect(ev.map((e) => e.status)).toEqual(['info', 'in_transit', 'delivered']);
     expect(ev[1]).toMatchObject({ providerEventId: 'YT1:IN_TRANSIT:2026-12-02T08:00:00Z', description: 'Departed from facility', location: 'Shenzhen' });
     expect(ev[2].location).toBe('Berlin, DE');
@@ -133,7 +134,7 @@ describe('YunExpress OPEN API adapter', () => {
 
   it('validateCredentials: wrong key is reported in words, never the key', async () => {
     const f = (async () => new Response(JSON.stringify({ message: '应用id或应用秘钥错误', code: '0200412101' }), { status: 412 })) as unknown as typeof fetch;
-    const r = await new YunExpressAdapter('YTT', f).validateCredentials();
+    const r = await new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f).validateCredentials();
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/AppID or API key is wrong/);
     expect(r.message).not.toContain('secret-1');
@@ -142,7 +143,7 @@ describe('YunExpress OPEN API adapter', () => {
   it('API base can point at the sandbox host', async () => {
     process.env.YTT_API_BASE = 'https://openapi-sbx.yunexpress.cn/';
     const { f, calls } = fake(() => ok([{ product_code: 'BKPHR', product_name: 'Standard' }]));
-    expect((await new YunExpressAdapter('YTT', f).validateCredentials()).ok).toBe(true);
+    expect((await new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f).validateCredentials()).ok).toBe(true);
     expect(calls.every((c) => c.url.startsWith('https://openapi-sbx.yunexpress.cn/'))).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ import { open, seal, needsReseal, redact, TokenBoxError } from '@/lib/crypto/tok
 import { decimalToMinor, minorToDecimal, toIntakeOrder } from '@/lib/connectors/formats';
 import { parseOrdersCsv, ORDERS_CSV_TEMPLATE, guessColumns } from '@/lib/connectors/csv';
 import { FourPxAdapter, asciiText, fourPxDutyType } from '@/lib/carriers/fourpx';
+import { carrierAccountCredentials } from '@/lib/carriers/credentials';
 import { getConnector, connectorStatuses } from '@/lib/connectors/registry';
 import type { LabelRequest } from '@/lib/carriers/types';
 
@@ -215,7 +216,7 @@ describe('C0 4PX label: customs declaration', () => {
       if (u.includes('ds.xms.label.get')) return new Response(JSON.stringify({ result: '1', data: { label_url_info: { logistics_label: 'https://label.example/x.pdf' } } }));
       return new Response(new Uint8Array([37, 80, 68, 70]));
     }) as unknown as typeof fetch;
-    const a = new FourPxAdapter('FOURPX_C0', fetchImpl);
+    const a = new FourPxAdapter(carrierAccountCredentials('4px', 'FOURPX_C0'), fetchImpl);
     const out = await a.createLabel(req({ scope: 'dropship', currency: 'USD', declaredValueCents: 4901, dutyType: 'DDP',
       items: [{ sku: 'DS-000001-01', descriptionEn: 'TEST – Cordless LED Desk Lamp', hsCode: '9405110000', qty: 2, unitValueCents: 2451, valueCents: 4901, originCountry: 'CN', unitWeightG: 250, battery: false, liquid: false, magnet: false }] }));
     expect(out.trackingNo).toBe('PX123456789');
@@ -227,7 +228,7 @@ describe('C0 4PX label: customs declaration', () => {
   it('refuses a Dropship label without the customs declaration (never sends a label without a value)', async () => {
     process.env.FOURPX_C0_APP_KEY = 'k'; process.env.FOURPX_C0_APP_SECRET = 's';
     const fetchImpl = vi.fn() as unknown as typeof fetch;
-    const a = new FourPxAdapter('FOURPX_C0', fetchImpl);
+    const a = new FourPxAdapter(carrierAccountCredentials('4px', 'FOURPX_C0'), fetchImpl);
     await expect(a.createLabel(req(null))).rejects.toThrow(/customs declaration is missing/);
     await expect(a.createLabel(req({ scope: 'dropship', currency: 'USD', declaredValueCents: null, dutyType: 'DDP', items: [] }))).rejects.toThrow(/customs declaration/);
     expect(fetchImpl).not.toHaveBeenCalled();

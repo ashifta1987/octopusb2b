@@ -5,6 +5,7 @@ import {
   CarrierError, type CarrierAdapter, type CarrierAdapterOptions, type CarrierTrackingEvent, type LabelRequest, type LabelResult, type QuoteOption,
   type QuoteRequest,
 } from './types';
+import type { CarrierAccountCredentials } from './credentials';
 
 /**
  * Warehouse OS · YunExpress adapter — YunExpress OPEN API (open.yunexpress.cn, "云途开放平台"), the newer system that issues an
@@ -18,8 +19,9 @@ import {
  *   - envelope { success, code, msg, result | detail }
  *
  * Credentials are never in the database. The carrier account names an env-var PREFIX (wh_carrier_accounts.credential_env, e.g.
- * YUNEXPRESS_FS01); the server reads `${prefix}_APP_ID`, `${prefix}_APP_SECRET` and optional `${prefix}_API_BASE` (point it at the
- * sandbox host while testing with sandbox keys). Without them it refuses with "not connected" — it never invents a label.
+ * YUNEXPRESS_FS01); the CALLER resolves `${prefix}_APP_ID`, `${prefix}_APP_SECRET` and optional `${prefix}_API_BASE` (point it at
+ * the sandbox host while testing with sandbox keys) through lib/carriers/credentials.ts and passes the values in — this adapter
+ * never reads process.env (CLAUDE.md rule 2). Without them it refuses with "not connected" — it never invents a label.
  */
 export const YUNEXPRESS_PROD_BASE = 'https://openapi.yunexpress.cn';
 export const YUNEXPRESS_SANDBOX_BASE = 'https://openapi-sbx.yunexpress.cn';
@@ -35,12 +37,11 @@ export function isYunExpressSandboxBase(base: string): boolean {
   }
 }
 
-export function yunExpressCredentials(prefix: string | null): YunCreds | null {
-  if (!prefix) return null;
-  const appId = process.env[`${prefix}_APP_ID`];
-  const appSecret = process.env[`${prefix}_APP_SECRET`];
-  if (!appId || !appSecret) return null;
-  return { appId, appSecret, base: (process.env[`${prefix}_API_BASE`] || YUNEXPRESS_PROD_BASE).replace(/\/+$/, '') };
+/** The resolved account values as this adapter uses them (production host unless the account names another). */
+function yunExpressCreds(a: CarrierAccountCredentials): YunCreds | null {
+  const c = a.credentials;
+  if (!c) return null;
+  return { appId: c.id, appSecret: c.secret, base: (c.base || YUNEXPRESS_PROD_BASE).replace(/\/+$/, '') };
 }
 
 /** YunExpress OPEN API request signature (docs: "Signature algorithm"). */
@@ -102,9 +103,9 @@ export class YunExpressAdapter implements CarrierAdapter {
   /** Pointed at https://openapi-sbx.yunexpress.cn (the account's `_API_BASE`): free test waybills, test prices. */
   readonly testEndpoint: boolean;
   private readonly creds: YunCreds;
-  constructor(prefix: string | null, private readonly fetchImpl: typeof fetch = fetch, private readonly opts: CarrierAdapterOptions = {}) {
-    const c = yunExpressCredentials(prefix);
-    if (!c) throw new CarrierError('NOT_CONNECTED', `YunExpress is not connected: the server settings ${prefix ?? '(none named)'}_APP_ID / _APP_SECRET are missing.`);
+  constructor(account: CarrierAccountCredentials, private readonly fetchImpl: typeof fetch = fetch, private readonly opts: CarrierAdapterOptions = {}) {
+    const c = yunExpressCreds(account);
+    if (!c) throw new CarrierError('NOT_CONNECTED', `YunExpress is not connected: the server settings ${account.credentialEnv ?? '(none named)'}_APP_ID / _APP_SECRET are missing.`);
     this.creds = c;
     this.testEndpoint = isYunExpressSandboxBase(c.base);
   }
