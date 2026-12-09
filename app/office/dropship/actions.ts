@@ -1171,6 +1171,7 @@ export type CsvRowPreview = {
   has_magnet: boolean;
   has_powder: boolean;
   min_order_qty: number;
+  stock_qty: number | null;
   source_type: 'own_warehouse' | 'partner_supplier';
   fulfilment_type: 'fast_ship' | 'extended_catalog';
   sourcing_sku: string;
@@ -1328,6 +1329,7 @@ export async function previewDropshipCsv(
     hs_code: findHeader(['hs', 'hs_code'], 'hs_code'),
     origin_country: findHeader(['origin', 'origin_country', 'country_of_origin'], 'origin_country'),
     min_order_qty: findHeader(['min_order_qty', 'moq'], 'min_order_qty'),
+    stock_qty: findHeader(['stock_qty', 'qty', 'quantity', 'stock'], 'stock_qty'),
     source_type: findHeader(['source_type'], 'source_type'),
     battery: findHeader(['battery', 'has_battery'], 'battery'),
     liquid: findHeader(['liquid', 'has_liquid'], 'liquid'),
@@ -1381,6 +1383,9 @@ export async function previewDropshipCsv(
     if (['color', 'colour', 'size'].includes(h)) {
       return { fileColumn: rawH, octopusField: 'Variant options', rule: '', status: 'matched' };
     }
+    if (['stock_qty', 'qty', 'quantity', 'stock'].includes(h)) {
+      return { fileColumn: rawH, octopusField: 'Stock quantity', rule: 'Blank leaves stock untracked', status: 'matched' };
+    }
     if (['min_order_qty', 'moq', 'source_type', 'specs_json', 'specs'].includes(h)) {
       return { fileColumn: rawH, octopusField: rawH, rule: '', status: 'matched' };
     }
@@ -1401,7 +1406,7 @@ export async function previewDropshipCsv(
   const admin = createAdminClient();
   const [{ data: candidates }, { data: existingProds }] = await Promise.all([
     sb.rpc('list_sourcing_candidates_for_dropship', { p_limit: 500 }),
-    admin.from('dropship_products').select('id, model_no, legacy_sku, title, description, category, weight_g, min_order_qty, source_type, fulfilment_type, origin_country'),
+    admin.from('dropship_products').select('id, model_no, legacy_sku, title, description, category, weight_g, min_order_qty, stock_qty, source_type, fulfilment_type, origin_country'),
   ]);
 
   const candList = (candidates ?? []) as SourcingCandidateOption[];
@@ -1491,6 +1496,17 @@ export async function previewDropshipCsv(
 
     const min_order_qty = /^\d+$/.test(moqRaw) && Number(moqRaw) >= 1 ? Number(moqRaw) : 0;
     if (min_order_qty < 1) errors.push('min_order_qty must be ≥ 1');
+
+    // Blank stock_qty means stock is not tracked for this product, which is not the same as zero.
+    const stockRaw = cellAt(r, colIdx.stock_qty);
+    let stock_qty: number | null = null;
+    if (stockRaw !== '') {
+      if (!/^\d+$/.test(stockRaw) || Number(stockRaw) > 1_000_000) {
+        errors.push('stock_qty must be a whole number from 0 to 1,000,000, or blank for untracked');
+      } else {
+        stock_qty = Number(stockRaw);
+      }
+    }
 
     if (!['own_warehouse', 'partner_supplier'].includes(sourceTypeRaw)) {
       errors.push('source_type must be own_warehouse or partner_supplier');
@@ -1598,6 +1614,7 @@ export async function previewDropshipCsv(
       has_magnet: parseBoolCell(cellAt(r, colIdx.magnet)),
       has_powder: parseBoolCell(cellAt(r, colIdx.powder)),
       min_order_qty: Math.max(1, min_order_qty),
+      stock_qty,
       source_type: srcType,
       fulfilment_type: srcType === 'own_warehouse' ? 'fast_ship' : 'extended_catalog',
       sourcing_sku: staff.canSeeCosts ? sourcingSku : '',
@@ -1698,7 +1715,7 @@ export async function commitDropshipCsv(
   const { data: existingRows } = await admin
     .from('dropship_products')
     .select(
-      'id, model_no, legacy_sku, title, description, category, specs, weight_g, dimensions_cm, min_order_qty, source_type, fulfilment_type, origin_country, has_battery, has_liquid, status',
+      'id, model_no, legacy_sku, title, description, category, specs, weight_g, dimensions_cm, min_order_qty, stock_qty, source_type, fulfilment_type, origin_country, has_battery, has_liquid, status',
     )
     .in('legacy_sku', refs);
 
@@ -1762,6 +1779,9 @@ export async function commitDropshipCsv(
       weight_g: row.weight_g,
       dimensions_cm: dims,
       min_order_qty: row.min_order_qty,
+      stock_qty: row.stock_qty,
+      // stock_status is NOT NULL with a default, so only move it when a quantity was actually given
+      ...(row.stock_qty === null ? {} : { stock_status: row.stock_qty > 0 ? 'in_stock' : 'out' }),
       source_type: row.source_type,
       fulfilment_type: row.fulfilment_type,
       origin_country: row.origin_country,
@@ -1805,6 +1825,8 @@ export async function commitDropshipCsv(
           supplier_product_id: row.supplier_product_id,
           ...(reuseItemId ? { item_id: reuseItemId } : {}),
           price_adjust_cents: 0,
+          stock_qty: row.stock_qty,
+          ...(row.stock_qty === null ? {} : { stock_status: row.stock_qty > 0 ? 'in_stock' : 'out' }),
           sort: 0,
         })
         .select('item_id')
@@ -1870,6 +1892,7 @@ export async function commitDropshipCsv(
         hsSame &&
         flagsSame &&
         Number(cur.min_order_qty) === next.min_order_qty &&
+        (cur.stock_qty ?? null) === next.stock_qty &&
         cur.source_type === next.source_type &&
         cur.fulfilment_type === next.fulfilment_type &&
         curOrigin === next.origin_country &&
@@ -1894,6 +1917,8 @@ export async function commitDropshipCsv(
           .update({
             options: row.variant_options,
             supplier_product_id: row.supplier_product_id,
+            stock_qty: row.stock_qty,
+            ...(row.stock_qty === null ? {} : { stock_status: row.stock_qty > 0 ? 'in_stock' : 'out' }),
           })
           .eq('id', firstVar.id);
         await sb
