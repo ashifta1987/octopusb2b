@@ -31,55 +31,41 @@ const UAE_ENT = {
   legal_name: UAE_ENTITY.legal_name,
   legal_name_ar: UAE_ENTITY.legal_name_ar,
   registration_no: UAE_ENTITY.licence,
-  tax_id: UAE_ENTITY.trn,
+  tax_id: null,
   address: UAE_ENTITY.address,
   registered_in: UAE_ENTITY.registered_in,
   phone: UAE_ENTITY.phone,
   brand: UAE_ENTITY.trading_as,
 };
 
-describe('UAE legal entity & VAT pure helpers', () => {
-  it('identifies UAE VAT entities strictly (registered in Dubai/UAE AND non-empty TRN)', () => {
-    expect(isUaeVatEntity(UAE_ENT)).toBe(true);
+describe('Issuing entity helpers · no VAT is ever charged', () => {
+  it('no entity is treated as VAT-registered, whatever its jurisdiction or tax number', () => {
+    // Octopus charges no VAT; billing is issued by the Hong Kong entity. Mirrors SQL is_uae_vat_entity()
+    // after migration 345, which returns false for every entity.
+    expect(isUaeVatEntity(UAE_ENT)).toBe(false);
     expect(isUaeVatEntity(SZ_ENTITY)).toBe(false);
-    expect(isUaeVatEntity({ code: 'HK-OCTOPUS', registered_in: 'Hong Kong', tax_id: '123' })).toBe(false);
-    expect(isUaeVatEntity({ code: 'AE-DRAFT', registered_in: 'Dubai, UAE', tax_id: null })).toBe(false);
+    expect(isUaeVatEntity({ code: 'AE-SANFORD', registered_in: 'Dubai, UAE', tax_id: '100000000000003' })).toBe(false);
+    expect(isUaeVatEntity({ code: 'HK-SANFORD', registered_in: 'Hong Kong SAR', tax_id: null })).toBe(false);
+    expect(isUaeVatEntity(null)).toBe(false);
+    expect(isUaeVatEntity(undefined)).toBe(false);
   });
 
-  it('computes 5% UAE VAT only for AE buyer companies under UAE entity, and Zero-rated export outside AE', () => {
-    expect(computeUaeVat({ entity: UAE_ENT, buyerCountry: 'AE', subtotalCents: 10000 })).toEqual({
-      applies: true,
-      vatRateBp: 500,
-      vatCents: 500,
-      totalCents: 10500,
-      vatLabel: 'UAE VAT (5%)',
-    });
-    // Half-up cent rounding: 199 * 5% = 9.95 -> 10 cents
-    expect(computeUaeVat({ entity: UAE_ENT, buyerCountry: 'ae', subtotalCents: 199 })).toEqual({
-      applies: true,
-      vatRateBp: 500,
-      vatCents: 10,
-      totalCents: 209,
-      vatLabel: 'UAE VAT (5%)',
-    });
-    // Outside UAE -> Zero-rated export (0%)
-    for (const c of ['GB', 'US', 'DE', 'SA', null, '']) {
-      expect(computeUaeVat({ entity: UAE_ENT, buyerCountry: c, subtotalCents: 10000 })).toEqual({
-        applies: true,
-        vatRateBp: 0,
-        vatCents: 0,
-        totalCents: 10000,
-        vatLabel: 'Zero-rated export',
-      });
+  it('the seller tax number is no longer hardcoded anywhere in the entity constants', () => {
+    // It lived here in plain text in a public repository; legal_entities.tax_id is the only source now.
+    expect(Object.keys(UAE_ENTITY)).not.toContain('trn');
+    expect(JSON.stringify(UAE_ENTITY)).not.toMatch(/\b1000\d{11}\b/);
+  });
+
+  it('computes no VAT for any entity, buyer country or amount', () => {
+    const zero = (sub: number) => ({ applies: false, vatRateBp: 0, vatCents: 0, totalCents: sub, vatLabel: null });
+    for (const country of ['AE', 'ae', 'GB', 'US', 'DE', 'SA', null, undefined, '']) {
+      expect(computeUaeVat({ entity: UAE_ENT, buyerCountry: country, subtotalCents: 10000 })).toEqual(zero(10000));
+      expect(computeUaeVat({ entity: SZ_ENTITY, buyerCountry: country, subtotalCents: 10000 })).toEqual(zero(10000));
     }
-    // Non-UAE entity (legacy SZ) -> no UAE VAT even for AE buyers
-    expect(computeUaeVat({ entity: SZ_ENTITY, buyerCountry: 'AE', subtotalCents: 10000 })).toEqual({
-      applies: false,
-      vatRateBp: 0,
-      vatCents: 0,
-      totalCents: 10000,
-      vatLabel: null,
-    });
+    // the subtotal passes through untouched, so no total ever gains a tax component
+    expect(computeUaeVat({ entity: UAE_ENT, buyerCountry: 'AE', subtotalCents: 199 })).toEqual(zero(199));
+    expect(computeUaeVat({ entity: UAE_ENT, buyerCountry: 'AE', subtotalCents: 0 })).toEqual(zero(0));
+    expect(computeUaeVat({ entity: null, buyerCountry: 'AE', subtotalCents: 5000 })).toEqual(zero(5000));
   });
 
   it('formats standard legal copyright and email footer strings cleanly', () => {
@@ -87,15 +73,15 @@ describe('UAE legal entity & VAT pure helpers', () => {
     const footer = formatCompanyEmailFooter(UAE_ENT);
     expect(footer).toContain('Sanford Middle East DWC LLC (trading as Octopus B2B)');
     expect(footer).toContain('Licence 1156, Dubai Aviation City Corporation');
-    expect(footer).toContain('TRN 100074493600003');
+    expect(footer).not.toMatch(/TRN/);
     expect(footer).toContain('Dubai Aviation City');
     expect(footer).toContain('+971 52 195 2552');
   });
 
-  it('uses "Tax Invoice" / "Proforma Invoice" / "Tax Credit Note" for UAE entity while preserving legacy SZ titles', () => {
-    expect(documentTitleFor('commercial_invoice', UAE_ENT)).toBe('Tax Invoice');
-    expect(documentTitleFor('proforma_invoice', UAE_ENT)).toBe('Proforma Invoice');
-    expect(documentTitleFor('credit_note', UAE_ENT)).toBe('Tax Credit Note');
+  it('never titles a document as a tax document now that no VAT is charged', () => {
+    expect(documentTitleFor('commercial_invoice', UAE_ENT)).toBe('Commercial invoice');
+    expect(documentTitleFor('proforma_invoice', UAE_ENT)).toBe('Proforma invoice');
+    expect(documentTitleFor('credit_note', UAE_ENT)).toBe('Credit note');
     expect(documentTitleFor('commercial_invoice', SZ_ENTITY, false)).toBe('Commercial invoice');
     expect(documentTitleFor('proforma_invoice', SZ_ENTITY, false)).toBe('Proforma invoice');
     expect(documentTitleFor('credit_note', SZ_ENTITY, false)).toBe('Credit note');
@@ -135,7 +121,7 @@ describe('UAE legal entity & VAT pure helpers', () => {
     expect(accountFor([legacyUsd, adcb], 'USD', LEGACY_SZ_ENTITY_ID)?.id).toBe('sz-usd');
   });
 
-  it('renders UAE Tax Invoice HTML with Arabic name, TRN, Licence, ADCB IBAN and VAT breakdown', () => {
+  it('renders an invoice with no VAT line, no tax title and no tax number, even from stale VAT data', () => {
     const bundle: DocBundle = {
       doc: {
         id: '00000000-0000-4000-9100-000000000009',
@@ -179,26 +165,31 @@ describe('UAE legal entity & VAT pure helpers', () => {
       settings: { deposit_pct: 30, claim_visible_days: 7, claim_hidden_days: 90, quote_validity_days: 30 },
     };
 
+    // The bundle above deliberately carries stale VAT fields (vat_cents 5000, label "UAE VAT (5%)") to prove
+    // the renderer ignores them: no tax line, no tax registration number and no "Tax Invoice" title can appear.
     const html = renderDocumentHtml(bundle, { origin: 'https://octopusb2b.com' });
-    expect(html).toContain('Tax Invoice');
+    expect(html).toContain('Commercial invoice');
+    expect(html).not.toContain('Tax Invoice');
     expect(html).toContain('Sanford Middle East DWC LLC');
     expect(html).toContain('سانفورد ميدل ايست دي دبليو سي ش.ذ.م.م');
     expect(html).toContain('Licence 1156, Dubai Aviation City Corporation');
-    expect(html).toContain('TRN 100074493600003');
     expect(html).toContain('Abu Dhabi Commercial Bank');
     expect(html).toContain('AE920030012187623920002');
-    expect(html).toContain('UAE VAT (5%)');
-    expect(html).toContain('US$ 50.00');
-    expect(html).toContain('US$ 1,050.00');
+    // nothing VAT-shaped survives into the document
+    expect(html).not.toMatch(/VAT/i);
+    expect(html).not.toMatch(/\bTRN\b/);
+    expect(html).not.toMatch(/\b1000\d{11}\b/);
+    expect(html).not.toContain('Zero-rated');
   });
 
-  it('keeps rewriteAboutBody and replaceEntityCopy idempotent without duplicating TRN or entity name', () => {
+  it('keeps rewriteAboutBody and replaceEntityCopy idempotent, and keeps the tax number out of website copy', () => {
     const legacyAbout = 'Octopus B2B is operated by Shenzhen Octopus Trading Co., Ltd. We source factory-direct.';
     const once = rewriteAboutBody(legacyAbout);
     const twice = rewriteAboutBody(once);
     expect(once).toContain('Sanford Middle East DWC LLC');
     expect(once).toContain('Licence 1156, Dubai Aviation City Corporation');
-    expect(once).toContain('TRN 100074493600003');
+    expect(once).not.toMatch(/TRN/);
+    expect(once).not.toMatch(/\b1000\d{11}\b/);
     expect(once).not.toContain('Shenzhen Octopus');
     expect(twice).toBe(once);
     expect(replaceEntityCopy('Copyright Shenzhen Octopus Trading Co. Ltd.')).toBe('Copyright Sanford Middle East DWC LLC');

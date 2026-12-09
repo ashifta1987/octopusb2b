@@ -20,7 +20,7 @@ export function sampleContent(tab: string): ContentData {
       const pages = [
         { id: id(11), slug: 'privacy', title: 'Privacy policy', body: 'We collect only what we need to run your account…', status: 'published', is_legal: true, published_at: '2026-10-01T09:00:00Z', updated_at: '2026-10-01T09:00:00Z' },
         { id: id(12), slug: 'refunds', title: 'Refund policy', body: 'Refunds follow the order stage…', status: 'in_review', is_legal: true, published_at: null, updated_at: '2026-11-21T09:00:00Z' },
-        { id: id(13), slug: 'about', title: 'About Octopus', body: `Operated by ${UAE_ENTITY.legal_name} (${UAE_ENTITY.licence}; TRN ${UAE_ENTITY.trn}). Octopus sources, inspects and ships as principal.`, status: 'published', is_legal: false, published_at: '2026-09-01T09:00:00Z', updated_at: '2026-11-02T09:00:00Z' },
+        { id: id(13), slug: 'about', title: 'About Octopus', body: `Operated by ${UAE_ENTITY.legal_name} (${UAE_ENTITY.licence}). Octopus sources, inspects and ships as principal.`, status: 'published', is_legal: false, published_at: '2026-09-01T09:00:00Z', updated_at: '2026-11-02T09:00:00Z' },
       ];
       return {
         tab: 'pages',
@@ -46,7 +46,7 @@ export function sampleContent(tab: string): ContentData {
           brand: UAE_ENTITY.trading_as,
           tagline: 'Global B2B sourcing & dropshipping',
           registration_no: UAE_ENTITY.licence,
-          tax_id: UAE_ENTITY.trn,
+          tax_id: null,
           contact_person: 'Support Team',
           phone: UAE_ENTITY.phone,
           whatsapp: UAE_ENTITY.phone,
