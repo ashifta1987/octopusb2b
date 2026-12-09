@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ECB_DAILY_URL, fetchEcbDay, parseEcbXml, ratesPerUsd } from '@/lib/fx/ecb';
+import { ECB_DAILY_URL, FX_MANUAL_ONLY, fetchEcbDay, parseEcbXml, ratesPerUsd } from '@/lib/fx/ecb';
 
 const XML = `<?xml version="1.0" encoding="UTF-8"?>
 <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
@@ -36,5 +36,14 @@ describe('CONN S6 · ECB reference rates', () => {
     expect(url).toBe(ECB_DAILY_URL);
     await expect(fetchEcbDay((async () => new Response('x', { status: 503 })) as unknown as typeof fetch)).rejects.toThrow(/HTTP 503/);
     await expect(fetchEcbDay((async () => new Response('<x/>', { status: 200 })) as unknown as typeof fetch)).rejects.toThrow(/could not be read/);
+  });
+
+  it('the pegged Gulf currencies are never in the feed, so they stay staff-entered', () => {
+    const fed = new Set(ratesPerUsd(parseEcbXml(XML)!)!.map((r) => r.currency));
+    for (const c of FX_MANUAL_ONLY) expect(fed.has(c)).toBe(false);
+    // the list is what /admin/finance tells staff to record by hand; keep it a set of plain currency codes
+    expect(FX_MANUAL_ONLY.every((c) => /^[A-Z]{3}$/.test(c))).toBe(true);
+    expect(new Set(FX_MANUAL_ONLY).size).toBe(FX_MANUAL_ONLY.length);
+    expect(FX_MANUAL_ONLY).not.toContain('USD');
   });
 });

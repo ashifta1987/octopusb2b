@@ -9,6 +9,13 @@ export const ECB_SOURCE = 'European Central Bank reference rate';
 
 export type EcbDay = { date: string; perEur: Record<string, number> };
 
+/**
+ * Store currencies (ds_supported_currencies()) the ECB reference feed does NOT publish, so the daily job can never fill
+ * them: the Gulf currencies, which are pegged and quoted by their own central banks. A rate for these has to be recorded
+ * by Finance or an admin through ds_record_fx_rate(), naming the source. Dropship pricing answers NEEDS_FX until one exists.
+ */
+export const FX_MANUAL_ONLY = ['AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR'] as const;
+
 /** Parses the ECB daily XML (Cube time="YYYY-MM-DD" with Cube currency="USD" rate="1.0812"). */
 export function parseEcbXml(xml: string): EcbDay | null {
   const date = /<Cube\s+time=['"](\d{4}-\d{2}-\d{2})['"]/.exec(xml)?.[1];

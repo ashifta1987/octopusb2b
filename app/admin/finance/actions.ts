@@ -77,3 +77,31 @@ export async function requestApproval(_prev: Result | null, fd: FormData): Promi
   revalidatePath('/admin/finance');
   return ok('Request sent for approval (a different person must approve it)');
 }
+
+const FxRate = z.object({
+  currency: z.string().trim().regex(/^[A-Za-z]{3}$/),
+  rate: z.string().trim().min(1),
+  source_name: z.string().trim().min(2).max(120),
+});
+
+/**
+ * Dropship Step 6 · record a store-currency rate (units of that currency per 1 USD) with its named source.
+ * The daily ECB feed (CONN S6) covers the currencies ECB publishes; the pegged Gulf currencies are not among them,
+ * so AED / SAR / QAR / KWD / BHD / OMR have to be entered here. ds_record_fx_rate() checks admin-or-finance again,
+ * rejects USD and anything outside ds_supported_currencies(), and writes the audit row — it is the authority here.
+ */
+export async function recordDropshipFxRate(_prev: Result | null, fd: FormData): Promise<Result> {
+  const g = await guard('finance', 'create');
+  if ('error' in g) return g.error;
+  const p = FxRate.safeParse({ currency: str(fd, 'currency'), rate: str(fd, 'rate'), source_name: str(fd, 'source_name') });
+  if (!p.success) return fail('Choose the currency, enter the rate and name where the rate came from.');
+  const rate = Number(p.data.rate);
+  if (!Number.isFinite(rate) || rate <= 0 || rate > 100000) return fail('Enter the rate as a positive number, for example 3.6725.');
+  const { error } = await g.sb.rpc('ds_record_fx_rate', {
+    p_currency: p.data.currency.toUpperCase(), p_rate: rate, p_source_name: p.data.source_name,
+  });
+  if (error) return failAt(error, '/admin/finance');
+  revalidatePath('/admin/finance');
+  revalidatePath('/account/dropship/pricing');
+  return ok(`Rate recorded: 1 USD = ${rate} ${p.data.currency.toUpperCase()}`);
+}

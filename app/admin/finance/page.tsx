@@ -10,7 +10,8 @@ import { money, humanize, fmtDate, convertMinor, CURRENCIES } from '@/lib/format
 import { getCurrencyContext } from '@/lib/currency';
 import { CurrencyTotals, sumByCurrency, perCurrencyText, rateLabel } from '@/components/admin/currency';
 import { monthLabel } from '@/components/admin/server';
-import { confirmTopup, recordPayment, decideApproval, requestApproval } from './actions';
+import { confirmTopup, recordPayment, decideApproval, requestApproval, recordDropshipFxRate } from './actions';
+import { FX_MANUAL_ONLY } from '@/lib/fx/ecb';
 import { StepUpNote } from '@/components/admin/step-up';
 import { actionClass } from '@octopus/ui/actions';
 import { CircleCheck, CircleX, CreditCard, Download, FileOutput, Pencil, Send } from 'lucide-react';
@@ -32,7 +33,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
   // is_seed / journals.created_by are hidden from session reads (migration 195): rows stay on the session client (RLS),
   // seed ids and created_by come from the service role after requireStaff.
   const [seedPay, seedTop, seedJour, seedOrd] = await Promise.all([seedIds('payments'), seedIds('wallet_topups'), seedIds('journals'), seedIds('orders')]);
-  const [rev, revAll, check, paymentsRaw, topupsRaw, approvals, payouts, journalsRaw, openOrdersRaw, orgs, suppliers, limitRow, wallets, refundsRow, ctx] = await Promise.all([
+  const [rev, revAll, check, paymentsRaw, topupsRaw, approvals, payouts, journalsRaw, openOrdersRaw, orgs, suppliers, limitRow, wallets, refundsRow, ctx, fxRates] = await Promise.all([
     sb.rpc('admin_revenue_by_stream', { p_from: from.toISOString(), p_to: to.toISOString() }),
     sb.rpc('admin_revenue_by_stream', {}),
     sb.rpc('admin_ledger_check'),
@@ -48,6 +49,9 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
     sb.rpc('admin_wallet_balances'),
     sb.from('ledger_entries').select('debit_cents, credit_cents, currency, created_at, ledger_accounts!inner(code)').in('ledger_accounts.code', ['exp:refunds', 'exp:refunds:CNY']).gte('created_at', from.toISOString()).lt('created_at', to.toISOString()),
     getCurrencyContext(),
+    // Dropship Step 6 · store-currency rates. The ECB feed (CONN S6) cannot publish the pegged Gulf currencies, so those
+    // are recorded here by hand. Staff-readable by RLS (ds6_staff_read); merchants read the current rate through ds_pricing_get().
+    sb.from('dropship_fx_rates').select('id, currency, rate_per_usd, source_name, effective_from, created_at').order('effective_from', { ascending: false }).limit(200),
   ]);
 
   const payments = { data: dropSeeds(paymentsRaw.data, seedPay, 25) };
@@ -98,6 +102,14 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
   });
   const unpaid = (openOrders.data ?? []).filter((o) => Number(o.paid_cents) < Number(o.total_cents));
   const maxStream = Math.max(1, ...streamList.map(([, x]) => x.conv));
+
+  // Dropship FX: newest effective row per currency, plus the pegged currencies that still have none.
+  type FxRow = { id: string; currency: string; rate_per_usd: number | string; source_name: string; effective_from: string; created_at: string };
+  const fxAll = ((fxRates.data ?? []) as FxRow[]).filter((r) => r.effective_from <= new Date().toISOString());
+  const fxCurrent = new Map<string, FxRow>();
+  fxAll.forEach((r) => { if (!fxCurrent.has(r.currency)) fxCurrent.set(r.currency, r); });
+  const fxList = [...fxCurrent.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+  const fxMissing = FX_MANUAL_ONLY.filter((c) => !fxCurrent.has(c));
 
   // months for selector: from revenue history + current
   const monthsSet = new Set<string>([now.toISOString().slice(0, 7), month]);
@@ -293,6 +305,53 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
           </Table>
         </Card>
       </div>
+
+      <Card title="Dropship store-currency rates" className="mb-6" action={<span className="text-sm text-muted">Units of the currency per 1 USD</span>}>
+        <div className="px-6 pb-2">
+          <p className="text-sm text-muted m-0">
+            Dropship pricing converts the landed cost into the merchant’s store currency. The daily European Central Bank feed covers the
+            currencies the ECB publishes; it does not publish the pegged Gulf currencies, so <b className="mono">{FX_MANUAL_ONLY.join(' · ')}</b> have to be
+            recorded here with the source they came from. Until a currency has a rate, pricing for stores on it answers “No exchange rate yet”.
+          </p>
+          {fxMissing.length > 0 && (
+            <div className="mt-3"><Notice tone="amber">
+              No rate recorded yet for <b className="mono">{fxMissing.join(', ')}</b>. A merchant whose store currency is one of these cannot price or push products.
+            </Notice></div>
+          )}
+        </div>
+        <Table head={['Currency', 'Rate per 1 USD', 'Source', 'In effect since']} empty={<EmptyState title="No exchange rates recorded yet" />}>
+          {fxList.map((r) => (
+            <tr key={r.id}>
+              <td className="td mono font-semibold">{r.currency}</td>
+              <td className="td mono font-semibold">{Number(r.rate_per_usd)}</td>
+              <td className="td text-sm">{r.source_name}</td>
+              <td className="td text-sm">{fmtDate(r.effective_from, true)}</td>
+            </tr>
+          ))}
+        </Table>
+        {can(s, 'finance', 'create') && (
+          <div className="border-t border-line">
+            <ActionForm action={recordDropshipFxRate} className="px-6 py-5 grid gap-4 sm:grid-cols-3" submitLabel="Record rate" submitIntent="create" submitIcon={<Send className="act-i" aria-hidden="true" />} resetOnSuccess>
+              <Field label="Currency" htmlFor="fx-cur">
+                <select id="fx-cur" name="currency" className="input" required defaultValue="">
+                  <option value="" disabled>Select…</option>
+                  {CURRENCIES.filter((c) => c !== 'USD').map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </Field>
+              <Field label="Rate per 1 USD" htmlFor="fx-rate" hint="How many units of that currency one US dollar buys, e.g. 3.6725.">
+                <input id="fx-rate" name="rate" inputMode="decimal" className="input mono" placeholder="0.000000" required />
+              </Field>
+              <Field label="Where the rate came from" htmlFor="fx-src" hint="Named source, kept with the rate for the audit trail.">
+                <input id="fx-src" name="source_name" className="input" required minLength={2} maxLength={120} placeholder="e.g. UAE Central Bank peg" />
+              </Field>
+              <p className="sm:col-span-3 text-xs text-muted m-0">
+                Recording a rate does not change a price on its own — merchants above their own change threshold are asked to confirm first.
+                Only Finance and admins may record a rate; every entry is written to the audit log with the source.
+              </p>
+            </ActionForm>
+          </div>
+        )}
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Supplier payouts">
