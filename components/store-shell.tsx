@@ -10,19 +10,8 @@ import { CurrencySwitchBanner } from '@/components/store/currency-banner';
 import { ServiceLinks } from '@/components/store/service-links';
 import { SERVICES, SUPPORT_EMAIL, LEGAL_NAME, TRADING_AS, OFFICE_HOURS } from '@/components/site/ui';
 import { formatLegalCopyright } from '@/lib/company-entity';
+import { CUSTOMER_PORTAL } from '@/lib/customer-portal';
 
-/**
- * Where a customer goes to sign in and manage their account: the standalone
- * customer portal (repo ashifta1987/octopusb2b-customer). The old /account
- * area stays in this app and keeps working, but nothing links to it any more,
- * so customers land in the new portal instead.
- *
- * Set NEXT_PUBLIC_CUSTOMER_PORTAL_URL to https://app.hostoctopus.com once that
- * domain has its DNS records; the vercel.app address is the fallback until then.
- * Staff links (/office, /distributor, /staff/login) are unchanged.
- */
-const CUSTOMER_PORTAL =
-  process.env.NEXT_PUBLIC_CUSTOMER_PORTAL_URL ?? 'https://octopusb2b-customer.vercel.app';
 
 /**
  * Website shell (octopus-design-handoff §3, pages 01–09): white header with the full-colour logo, "Log in" and a blue
