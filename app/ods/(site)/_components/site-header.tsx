@@ -10,6 +10,7 @@ import { PublicHeader } from '@octopus/ui/components/public-header';
 import type { MegaMenuColumn, MegaMenuPromo } from '@octopus/ui/components/mega-menu';
 import { SITE_SERVICES } from './services';
 import { ReportSiteUser, type SiteUser } from './site-session';
+import { CUSTOMER_PORTAL } from '@/lib/customer-portal';
 
 const svc = (slug: string) => SITE_SERVICES.find((s) => s.slug === slug)!;
 const link = (slug: string) => {
@@ -88,7 +89,7 @@ function ProductPublicHeader({ user, pathname }: { user?: SiteUser; pathname: st
             {user ? (
               <NamedTabLink
                 tab="shop"
-                href="/shop"
+                href={CUSTOMER_PORTAL}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-white/40 px-3 text-[14px] font-semibold text-white hover:bg-white/10"
               >
                 <span className="hidden ods-tablet:inline">{user.name} · </span>Go to my shop
@@ -97,13 +98,13 @@ function ProductPublicHeader({ user, pathname }: { user?: SiteUser; pathname: st
             ) : (
               <>
                 <Link
-                  href={`/login?next=${next}`}
+                  href={CUSTOMER_PORTAL}
                   className="inline-flex min-h-[44px] items-center rounded-[10px] border border-white/40 px-3 text-[14px] font-semibold text-white hover:bg-white/10"
                 >
                   Sign in
                 </Link>
                 <Link
-                  href={`/login?next=${next}`}
+                  href={CUSTOMER_PORTAL}
                   className="hidden min-h-[44px] items-center rounded-[10px] bg-[#2A4D95] px-3.5 text-[14px] font-semibold text-white hover:bg-[#1f3b75] ods-desktop:inline-flex"
                 >
                   Continue with Google
@@ -146,8 +147,8 @@ function SiteHeaderChrome({
       <PublicHeader
         services={{ columns: COLUMNS, promo: PROMO }}
         user={user ?? undefined}
-        signInHref="/login?next=/shop"
-        googleHref="/login?next=/shop"
+        signInHref={CUSTOMER_PORTAL}
+        googleHref={CUSTOMER_PORTAL}
         currentHref={currentHref}
         sticky={sticky}
         megaMenuTestIds={{ trigger: 'services-menu-trigger', panel: 'services-menu' }}
