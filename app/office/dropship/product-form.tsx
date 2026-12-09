@@ -17,6 +17,7 @@ import {
   type SourcingAutofill,
 } from './actions';
 import type { Removal } from '@/lib/dropship-whitelabel';
+import { hsCodeForSave } from '@/lib/dropship-autofill';
 import { HsSuggestPanel } from './hs-suggest-panel';
 import { RetirementControls } from './retirement-controls';
 import { addImagesFromSourcingAction, clearImageBrandReviewAction, copySourcingImagesForLinkAction } from './sourcing-image-actions';
@@ -233,6 +234,10 @@ export function DropshipProductForm({
   const [visibleToOrgId, setVisibleToOrgId] = useState(initial.visible_to_org_id);
   const [originCountry, setOriginCountry] = useState(initial.origin_country);
   const [hsCode, setHsCode] = useState(initial.hs_code);
+  // 302 follow-up: was the HS code changed by a person in THIS session (typed, or an accepted suggestion)?
+  // While a Sourcing link owns the field it is disabled, so its state is only ever the value read at mount —
+  // sending that back would write a stale code over a newer one at source. See the payload below.
+  const [hsEdited, setHsEdited] = useState(false);
   const [hsVerified, setHsVerified] = useState(initial.hs_verified);
   // 302: when the code on screen is the one already checked (here or on the Sourcing item) there is nothing to tick again
   const att = initial.hs_attestation ?? null;
@@ -268,7 +273,7 @@ export function DropshipProductForm({
   const [unsavedCopies, setUnsavedCopies] = useState<string[]>([]);
   const [imageMsg, setImageMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const applyTier1 = (d: SourcingAutofill) => {
+  const applyTier1 = (d: SourcingAutofill, opts?: { relinked?: boolean }) => {
     setAutofill(d);
     setCategory(d.category ?? '');
     const t = d.tier1;
@@ -277,9 +282,14 @@ export function DropshipProductForm({
     setDimW(t.boxCm.value ? String(t.boxCm.value.w) : '');
     setDimH(t.boxCm.value ? String(t.boxCm.value.h) : '');
     setOriginCountry(t.origin.value ?? '');
-    const nextHs = t.hsCode.value ?? '';
-    if (nextHs !== hsCode) setHsVerified(false);  // a different HS code is not "checked" (Tier 3 is never ticked for you)
-    setHsCode(nextHs);
+    // a re-link makes the new item's code the authority; otherwise the mount read must not undo an edit made
+    // while it was in flight (accepting a suggestion is a person's decision, and it is what reaches item_master)
+    if (opts?.relinked || !hsEdited) {
+      const nextHs = t.hsCode.value ?? '';
+      if (nextHs !== hsCode) setHsVerified(false);  // a different HS code is not "checked" (Tier 3 is never ticked for you)
+      setHsCode(nextHs);
+      setHsEdited(false);
+    }
   };
 
   // Tier 1 of an existing link is shown on load (a live read — nothing is copied into the product)
@@ -311,7 +321,7 @@ export function DropshipProductForm({
         return;
       }
       const d = r.data;
-      applyTier1(d);
+      applyTier1(d, { relinked: true });  // a newly linked item is the new authority for the HS code
       setScrubNotes({ title: d.tier2.title.removed, description: d.tier2.description.removed });
       // Tier 2: fill empty fields; anything staff already wrote is only replaced after they say so
       const ask: { field: 'title' | 'description'; current: string; next: string; replace: boolean }[] = [];
@@ -561,7 +571,7 @@ export function DropshipProductForm({
       default_supplier_product_id: defaultSpId || null,
       visible_to_org_id: visibleToOrgId || null,
       origin_country: originCountry.trim() ? originCountry.trim().toUpperCase() : null,
-      hs_code: hsCode.trim() || null,
+      hs_code: hsCodeForSave({ sourcingOwned: t1Locked, editedHere: hsEdited, value: hsCode }),
       // an inherited / existing check is never re-written (re-ticking would re-sign it as this user; unticking would revoke it)
       hs_verified: hsAttested ? undefined : hsVerified,
       has_battery: hasBattery,
@@ -1188,6 +1198,7 @@ export function DropshipProductForm({
                   value={hsCode}
                   onChange={(e) => {
                     setHsCode(e.target.value);
+                    setHsEdited(true);
                     if (e.target.value.trim() !== initial.hs_code) {
                       setHsVerified(false);
                     }
@@ -1282,6 +1293,7 @@ export function DropshipProductForm({
               canEdit={canEdit}
               onUse={(code) => {
                 setHsCode(code);
+                setHsEdited(true);  // a person's pick; this is the one path that must reach item_master through the save
                 setHsVerified(false);  // a newly chosen code is never "checked" — the tick below stays a person's action
               }}
               getInput={() => ({
