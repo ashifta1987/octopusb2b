@@ -146,6 +146,17 @@ test('product detail page: DS-XXXXXX-NN variant model number, 8-column landed co
   await expect(rows.first().locator('td')).toHaveCount(8);
   const landed = usd(await rows.first().locator('td').nth(6).innerText());
   expect(landed).toBeGreaterThan(0);
+  // The merchant chooses the route: one radio per active route to this country, each priced landed.
+  const routeChoice = page.getByTestId('route-choice');
+  await expect(routeChoice).toBeVisible();
+  const routeOptions = routeChoice.getByRole('radio');
+  const routeCount = await routeOptions.count();
+  expect(routeCount).toBeGreaterThan(0);
+  await expect(routeOptions.first()).toBeChecked();
+  // Picking the last route moves the choice there, and the suggested price follows it.
+  await routeOptions.nth(routeCount - 1).check();
+  await expect(routeOptions.nth(routeCount - 1)).toBeChecked();
+  await expect(page.getByTestId('route-suggested-price')).toContainText(/US\$/);
   await expect(page.getByTestId('shipping-customs-card')).toBeVisible();
   await expect(page.getByTestId('order-sample-link')).toHaveAttribute('href', /\/account\/dropship\/sample\?product=/);
   await expect(page.getByTestId('make-it-your-brand').getByRole('link')).toHaveAttribute('href', /\/request\/brand\?model=DS-/);
