@@ -461,7 +461,12 @@ export async function saveDropshipProduct(
     ? (linkT1.boxCm.value ? { ...linkT1.boxCm.value } : null)
     : (p.dimensions_cm ?? null);
   const physOrigin = linkT1 ? linkT1.origin.value : cleanOrigin;
-  // HS: the person's field wins (a suggestion may refine the Sourcing heading); Sourcing only fills a blank
+  // HS is the one physical field where the browser's value wins over the link: an accepted suggestion
+  // (ds_hs_accept_suggestion only records the pick and returns the code — it does not touch item_master) has to travel
+  // in the payload to reach update_dropship_item_master below. The contract with the editor is therefore that
+  // `hs_code` is OMITTED whenever a Sourcing link owns the field and nobody changed it on the page; an editor that
+  // always sent it would write back the code it loaded and silently revert a newer one at source. Do not add a
+  // fallback here that treats an absent hs_code as the loaded value — absent means "use Sourcing as read just now".
   const physHs = p.hs_code?.trim() || (linkT1 ? linkT1.hsCode.value : null);
 
   const fulfilmentType =

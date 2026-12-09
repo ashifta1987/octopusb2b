@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import { tier1Field } from '@/lib/dropship-autofill';
+import { hsCodeForSave, tier1Field } from '@/lib/dropship-autofill';
 import { parseWeightG } from '@/lib/sourcing-parse';
 
 describe('Tier 1 field decision', () => {
@@ -43,5 +43,30 @@ describe('behaviour wiring', () => {
   it('the save path takes physical facts from the link on the server', () => {
     expect(actions).toMatch(/const linkT1 = linkForGuard \? \(await loadSourcingAutofill\(linkForGuard/);
     expect(actions).toMatch(/p_weight_g: physWeight/);
+  });
+});
+
+describe('hsCodeForSave · a stale editor must not revert the code at source', () => {
+  it('omits the field while Sourcing owns it and nobody changed it here', () => {
+    // the input is disabled in this state, so its value is just whatever was read at mount
+    expect(hsCodeForSave({ sourcingOwned: true, editedHere: false, value: '8414' })).toBeUndefined();
+    expect(hsCodeForSave({ sourcingOwned: true, editedHere: false, value: '' })).toBeUndefined();
+  });
+
+  it('sends a code the person typed or accepted, even under a Sourcing link', () => {
+    // ds_hs_accept_suggestion does not write item_master; the save is the only way the pick gets there
+    expect(hsCodeForSave({ sourcingOwned: true, editedHere: true, value: '841451' })).toBe('841451');
+    expect(hsCodeForSave({ sourcingOwned: true, editedHere: true, value: '  841451 ' })).toBe('841451');
+  });
+
+  it('always sends the field when there is no link, so an empty one still clears the code', () => {
+    expect(hsCodeForSave({ sourcingOwned: false, editedHere: false, value: '9405110000' })).toBe('9405110000');
+    expect(hsCodeForSave({ sourcingOwned: false, editedHere: false, value: '' })).toBeNull();
+    expect(hsCodeForSave({ sourcingOwned: false, editedHere: false, value: '   ' })).toBeNull();
+  });
+
+  it('undefined and null are different answers: not stated vs cleared', () => {
+    expect(hsCodeForSave({ sourcingOwned: true, editedHere: false, value: '' })).not.toBeNull();
+    expect(hsCodeForSave({ sourcingOwned: false, editedHere: false, value: '' })).not.toBeUndefined();
   });
 });
