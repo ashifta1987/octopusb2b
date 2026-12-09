@@ -252,9 +252,11 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
   const { doc, org, order, company: co, kyc, rfq, quote, supplier, settings } = b;
   const d: Row = doc.data ?? {};
   const type = doc.doc_type;
-  const vatRateBp = num(doc.vat_rate_bp) ?? num(d.vat_rate_bp) ?? num(order?.vat_rate_bp) ?? 0;
   const vatCents = num(doc.vat_cents) ?? num(d.vat_cents) ?? num(order?.vat_cents) ?? 0;
-  const vatLabelRaw = (doc.vat_label as string | null) ?? (d.vat_label as string | null) ?? (order?.vat_label as string | null) ?? null;
+  // Held at null: Octopus charges no VAT, so no stored label may reach the document title ("Tax Invoice"),
+  // the tax row or the terms. This is upstream of displayVatLabel and isUaeDoc on purpose — it is the single
+  // point that keeps every VAT path off a document, including for any row written before migration 345.
+  const vatLabelRaw: string | null = null;
   const isUaeDoc = isUaeVatEntity(co as EntityLike | null) || Boolean(vatLabelRaw) || Boolean(d.vat_trn);
   const title = documentTitleFor(type, co as EntityLike | null, Boolean(vatLabelRaw));
   const isInvoice = type === 'proforma_invoice' || type === 'commercial_invoice';
@@ -280,10 +282,12 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
     (total != null ? Math.max(0, total - vatCents) : qty != null && unitPrice != null ? qty * unitPrice + shipping : null);
   const itemRowSubtotal = qty != null && unitPrice != null ? qty * unitPrice : netSubtotal;
   const hasExplicitVatLineInLines = lines.some((l) => /^UAE VAT/i.test(l.description ?? ''));
-  const displayVatLabel =
-    vatCents > 0
-      ? vatLabelRaw || `UAE VAT (${(vatRateBp || 500) / 100}%)`
-      : vatLabelRaw || (isUaeDoc && (isInvoice || type === 'credit_note') ? 'Zero-rated export' : null);
+  // Octopus charges no VAT: billing is issued by the Hong Kong entity, which has none, and
+  // compute_uae_vat() returns zero with a null label for every entity and buyer (migration 345). Holding this
+  // at null makes every VAT branch below — the tax row, the credit-note tax treatment, the "(excl. VAT)"
+  // subtotal label and the item-line VAT row — take its no-VAT path, so no document shows a tax line or a tax
+  // registration number. There is no VAT data to display: all five document tables hold zero such rows.
+  const displayVatLabel: string | null = null;
 
   const depPct = num(d.deposit_pct) ?? num(order?.deposit_pct) ?? settings.deposit_pct;
   const depCents = num(d.deposit_cents) ?? num(order?.deposit_cents) ?? (total != null ? Math.round((total * depPct) / 100) : null);
@@ -506,13 +510,9 @@ export function renderDocumentHtml(b: DocBundle, opts: { origin: string; print?:
   }
   // Dropship self-collect (FCA Octopus warehouse): the document carries its own terms (set by the database on issue)
   if (Array.isArray(d.terms_notes)) for (const n of d.terms_notes as unknown[]) if (typeof n === 'string' && n.trim()) terms.push(esc(n));
-  if (displayVatLabel) {
-    terms.push(
-      vatCents > 0
-        ? `UAE Value Added Tax (5%) applied in accordance with UAE VAT Federal Decree-Law No. 8 of 2017 (TRN ${esc(co?.tax_id ?? d.vat_trn ?? '100074493600003')}).`
-        : `Zero-rated export supply (0% UAE VAT) for customer established outside the United Arab Emirates.`,
-    );
-  }
+  // No VAT clause. Octopus charges no VAT — billing is issued by the Hong Kong entity, which has none — so
+  // compute_uae_vat() returns a null label for every entity and buyer (migration 345) and no tax note belongs
+  // on a document. Nothing here falls back to a hardcoded tax registration number.
   terms.push(`Post-delivery claim window: ${claimDays} days after delivery (visible shortage or transit damage within ${settings.claim_visible_days} days, hidden defects within ${Math.max(claimDays, settings.claim_hidden_days)} days).`);
   terms.push(`Full terms: ${esc(website)}/legal/terms`);
 

@@ -56,17 +56,19 @@ export function rewriteAboutBody(body) {
   if (!out.trim()) {
     return (
       'Octopus B2B is a global wholesale marketplace for industrial supplies operated by ' +
-      `${UAE_ENTITY.legal_name} (${UAE_ENTITY.registration_no}; TRN ${UAE_ENTITY.tax_id}). ` +
+      `${UAE_ENTITY.legal_name} (${UAE_ENTITY.registration_no}). ` +
       'Octopus is the seller on every order: invoices, payments and claims all run through Octopus.'
     );
   }
   if (SHENZHEN_NAME_RE.test(out)) {
     out = out.replace(SHENZHEN_NAME_RE, UAE_ENTITY.legal_name);
   }
-  if (out.includes(UAE_ENTITY.legal_name) && !out.includes(UAE_ENTITY.tax_id)) {
+  // The tax registration number is deliberately not written into public website copy any more:
+  // Octopus charges no VAT, and the number belongs on the legal_entities record, not on the About page.
+  if (out.includes(UAE_ENTITY.legal_name) && !out.includes(UAE_ENTITY.registration_no)) {
     out = out.replace(
       UAE_ENTITY.legal_name,
-      `${UAE_ENTITY.legal_name} (${UAE_ENTITY.registration_no}; TRN ${UAE_ENTITY.tax_id})`,
+      `${UAE_ENTITY.legal_name} (${UAE_ENTITY.registration_no})`,
     );
   }
   return out;

@@ -1,6 +1,11 @@
 /**
- * Canonical issuing company & UAE VAT constants and pure helpers.
- * Server- and client-safe (no DB/env dependencies).
+ * Canonical issuing-company constants and pure helpers. Server- and client-safe (no DB/env dependencies).
+ *
+ * Octopus charges no VAT (9 Dec 2026): billing is issued by the Hong Kong entity, Sanford China Co., Limited,
+ * which has no VAT or GST. isUaeVatEntity() and computeUaeVat() are kept — many call sites expect their shapes —
+ * but they now always answer "no VAT", mirroring SQL is_uae_vat_entity() after migration 345. The seller's tax
+ * registration number is no longer held here: it lived in this file in plain text, in a public repository, and
+ * the only legitimate source for it is legal_entities.tax_id, read from the database when it is actually needed.
  */
 
 export const UAE_ENTITY = {
@@ -10,7 +15,6 @@ export const UAE_ENTITY = {
   legal_name_ar: 'سانفورد ميدل ايست دي دبليو سي ش.ذ.م.م',
   trading_as: 'Octopus B2B',
   licence: 'Licence 1156, Dubai Aviation City Corporation',
-  trn: '100074493600003',
   address: 'Plot DLC-CL-2-WF, Plot: WF 1 & 2, Dubai Logistics District, Dubai Aviation City, 90196, Dubai, UAE',
   registered_in: 'Dubai, UAE',
   phone: '+971 52 195 2552',
@@ -19,8 +23,6 @@ export const UAE_ENTITY = {
 } as const;
 
 export const LEGACY_SZ_ENTITY_ID = '00000000-0000-0000-0000-000000000001';
-
-export const UAE_VAT_RATE_BP = 500; // 5.00%
 
 export type EntityLike = {
   code?: string | null;
@@ -35,24 +37,24 @@ export type EntityLike = {
   brand?: string | null;
 };
 
-/** True when the entity row represents a UAE VAT-registered seller (e.g. Sanford Middle East DWC LLC). */
-export function isUaeVatEntity(ent: EntityLike | null | undefined): boolean {
-  if (!ent) return false;
-  const reg = (ent.registered_in ?? '').trim().toUpperCase();
-  const hasUaeJurisdiction =
-    reg === 'AE' ||
-    reg === 'UAE' ||
-    reg === 'UNITED ARAB EMIRATES' ||
-    /\bDUBAI\b/i.test(ent.registered_in ?? '') ||
-    (ent.code ?? '').trim().toUpperCase().startsWith('AE-');
-  const hasTrn = Boolean((ent.tax_id ?? '').trim());
-  return hasUaeJurisdiction && hasTrn;
+/**
+ * Whether the seller charges VAT. Always false: Octopus charges no VAT, and the Hong Kong entity that issues
+ * billing has none to charge. Kept so the call sites that branch on it (document titles, the Tax ID label)
+ * keep compiling and simply take the no-VAT branch. Mirrors SQL is_uae_vat_entity() after migration 345.
+ */
+// The entity argument is kept so the existing call sites compile unchanged; the answer no longer depends on it.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function isUaeVatEntity(ent?: EntityLike | null): boolean {
+  return false;
 }
 
-/** Pure TypeScript mirror of SQL compute_uae_vat(): 5% only when seller is UAE VAT-registered AND buyer company is in 'AE'. */
+/**
+ * Mirror of SQL compute_uae_vat(). No VAT is ever charged, so this returns the subtotal untouched with a null
+ * label — the same answer the database now gives for every entity and every buyer country.
+ */
 export function computeUaeVat(opts: {
-  entity: EntityLike | null | undefined;
-  buyerCountry: string | null | undefined;
+  entity?: EntityLike | null;
+  buyerCountry?: string | null;
   subtotalCents: number;
 }): {
   applies: boolean;
@@ -62,28 +64,7 @@ export function computeUaeVat(opts: {
   vatLabel: string | null;
 } {
   const sub = Number.isFinite(opts.subtotalCents) ? Math.round(opts.subtotalCents) : 0;
-  const uae = isUaeVatEntity(opts.entity);
-  if (!uae || sub <= 0) {
-    return { applies: uae, vatRateBp: 0, vatCents: 0, totalCents: sub, vatLabel: null };
-  }
-  const country = (opts.buyerCountry ?? '').trim().toUpperCase();
-  if (country === 'AE') {
-    const vatCents = Math.round((sub * UAE_VAT_RATE_BP) / 10000);
-    return {
-      applies: true,
-      vatRateBp: UAE_VAT_RATE_BP,
-      vatCents,
-      totalCents: sub + vatCents,
-      vatLabel: 'UAE VAT (5%)',
-    };
-  }
-  return {
-    applies: true,
-    vatRateBp: 0,
-    vatCents: 0,
-    totalCents: sub,
-    vatLabel: 'Zero-rated export',
-  };
+  return { applies: false, vatRateBp: 0, vatCents: 0, totalCents: sub, vatLabel: null };
 }
 
 /** Standard website/email legal footer line: "© 2026 Sanford Middle East DWC LLC, trading as Octopus B2B". */
@@ -102,14 +83,12 @@ export function formatLegalCopyright(opts: {
 export function formatCompanyEmailFooter(co?: EntityLike | null): string {
   const legal = (co?.legal_name ?? '').trim() || UAE_ENTITY.legal_name;
   const brand = (co?.brand ?? '').trim() || UAE_ENTITY.trading_as;
-  const trn = (co?.tax_id ?? '').trim() || (legal === UAE_ENTITY.legal_name ? UAE_ENTITY.trn : '');
   const lic = (co?.registration_no ?? '').trim() || (legal === UAE_ENTITY.legal_name ? UAE_ENTITY.licence : '');
   const addr = (co?.address ?? '').trim() || (legal === UAE_ENTITY.legal_name ? UAE_ENTITY.address : '');
   const phone = (co?.phone ?? '').trim() || (legal === UAE_ENTITY.legal_name ? UAE_ENTITY.phone : '');
   return [
     `${legal} (trading as ${brand})`,
     lic,
-    trn ? `TRN ${trn}` : '',
     addr,
     phone,
   ]

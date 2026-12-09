@@ -99,7 +99,7 @@ export function sampleCompany(opts: { empty?: boolean } = {}): CompanyData {
       legal_name_ar: opts.empty ? '' : UAE_ENTITY.legal_name_ar,
       legal_name_cn: '',
       registration_no: opts.empty ? '' : UAE_ENTITY.licence,
-      tax_id: opts.empty ? '' : UAE_ENTITY.trn,
+      tax_id: '',
       address: opts.empty ? '' : UAE_ENTITY.address,
       address_cn: '',
       registered_in: UAE_ENTITY.registered_in,
@@ -126,7 +126,7 @@ export const SAMPLE_PROVIDERS: PaymentProviderSettingRow[] = [
   { provider: 'mock', display_name: 'Mock (staging)', enabled: true, methods: ['card'], priority: 9, legal_entity_id: UAE_ENTITY.id, fee_mode: 'absorb', fee_bp: 0, fee_fixed_cents: 0 },
 ] as unknown as PaymentProviderSettingRow[];
 export const SAMPLE_ENTITIES = [
-  { id: UAE_ENTITY.id, code: UAE_ENTITY.code, legal_name: UAE_ENTITY.legal_name, legal_name_ar: UAE_ENTITY.legal_name_ar, registration_no: UAE_ENTITY.licence, tax_id: UAE_ENTITY.trn, address: UAE_ENTITY.address, registered_in: UAE_ENTITY.registered_in, phone: UAE_ENTITY.phone, default_currency: 'USD', active_from: '2026-11-29', is_default: true, status: 'active' },
+  { id: UAE_ENTITY.id, code: UAE_ENTITY.code, legal_name: UAE_ENTITY.legal_name, legal_name_ar: UAE_ENTITY.legal_name_ar, registration_no: UAE_ENTITY.licence, tax_id: null, address: UAE_ENTITY.address, registered_in: UAE_ENTITY.registered_in, phone: UAE_ENTITY.phone, default_currency: 'USD', active_from: '2026-11-29', is_default: true, status: 'active' },
   { id: '00000000-0000-0000-0000-000000000001', code: 'SZ-OCTOPUS', legal_name: 'Shenzhen Octopus Trading Co., Ltd.', legal_name_ar: null, registration_no: null, tax_id: null, address: 'Futian District, Shenzhen, China', registered_in: 'China', phone: null, default_currency: 'USD', active_from: '2026-01-01', is_default: false, status: 'active' },
 ];
 
