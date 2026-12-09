@@ -9,6 +9,7 @@ import { ODS_PREVIEW_COOKIE } from '@/lib/ods-flag';
 import { odsOnForPublicRequest } from '@/lib/ods-request';
 import { callbackDestination } from '@/lib/ods-auth';
 import { detectReplacedUnconfirmedEmail, withEmailReplacedNotice } from '@/lib/customer-auth-gaps';
+import { ensureOwnCompany } from '@/lib/ods-auth-server';
 
 /**
  * OAuth / email-link callback: exchanges the code for a session, then routes to first-time setup or `next`.
@@ -126,7 +127,17 @@ export async function GET(req: NextRequest) {
       const { data: inv } = await sb.rpc('ds_team_invites_for_me');
       hasInvites = Array.isArray(inv) && inv.length > 0;
     }
-    const dest = callbackDestination({ next: url.searchParams.get('next'), home, odsOn, isMember: !!member, hasProfile: !!profile, hasInvites });
+
+    /* Signing in is all it takes: somebody with no company gets one here,
+       named after them, instead of being stopped at /welcome/setup. Invited
+       people are left alone — they are joining a company that already exists,
+       and creating one for them first would be the wrong account. Staff never
+       reach this line (handled above) and ensureOwnCompany refuses them again.
+       If it fails the person still lands signed in; callbackDestination then
+       sends them to /welcome/setup exactly as before. */
+    const joined = odsOn && !member && !hasInvites ? await ensureOwnCompany(sb, user) : false;
+
+    const dest = callbackDestination({ next: url.searchParams.get('next'), home, odsOn, isMember: !!member || joined, hasProfile: !!profile || joined, hasInvites });
     return to(emailReplaced ? withEmailReplacedNotice(dest) : dest);
   }
   return to(safeNext);
