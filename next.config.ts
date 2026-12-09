@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
 
+// The standalone customer portal (repo ashifta1987/octopusb2b-customer).
+// Set NEXT_PUBLIC_CUSTOMER_PORTAL_URL to https://app.hostoctopus.com once that
+// domain has its DNS records; until then the vercel.app address is live and
+// works, so the move needs no code change. Kept identical to the constant in
+// components/store-shell.tsx on purpose.
+const CUSTOMER_PORTAL =
+  process.env.NEXT_PUBLIC_CUSTOMER_PORTAL_URL ?? 'https://octopusb2b-customer.vercel.app';
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -42,6 +50,18 @@ const nextConfig: NextConfig = {
       { source: '/office/warehouse/dispatch/:path*', destination: '/office/shipping/dispatch/:path*', permanent: true },
       { source: '/office/warehouse/b2b-shipments/:path*', destination: '/office/shipping/b2b-shipments/:path*', permanent: true },
       { source: '/office/dropship/fees/:path*', destination: '/office/warehouse/fees/:path*', permanent: true },
+      // Customer portal (9 Dec 2026): the shop is now the standalone customer
+      // portal (project octopusb2b-customer), at CUSTOMER_PORTAL above. The six
+      // /shop pages stay in the tree behind these redirects so there is
+      // something to fall back to until the portal has carried real traffic.
+      // Temporary (307), not permanent: a 308 is cached by the browser for good
+      // and could not be undone for customers who had already followed it.
+      { source: '/shop', destination: `${CUSTOMER_PORTAL}/`, permanent: false },
+      { source: '/shop/products', destination: `${CUSTOMER_PORTAL}/catalogue`, permanent: false },
+      { source: '/shop/products/:slug', destination: `${CUSTOMER_PORTAL}/product/:slug`, permanent: false },
+      { source: '/shop/pools', destination: `${CUSTOMER_PORTAL}/pools`, permanent: false },
+      { source: '/shop/quote-list', destination: `${CUSTOMER_PORTAL}/cart`, permanent: false },
+      { source: '/shop/turnkey', destination: `${CUSTOMER_PORTAL}/turnkey`, permanent: false },
     ];
   },
   turbopack: {
