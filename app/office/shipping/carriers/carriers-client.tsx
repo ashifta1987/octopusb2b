@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { DsBadge, DsButton, DsCard, DsCheckbox, DsInput, DsSelect, DsTextarea } from '@/components/dropship-ui';
 import { fmtWh } from '@/lib/warehouse-inbound';
 import { PRODUCT_TYPES, PRODUCT_TYPE_LABEL, parseCountries, pickService, ruleText, type ProductType, type RuleDraft, type ServiceForRules } from '@/lib/carriers/rules';
+import { carrierCredentialNames } from '@/lib/carriers/types';
 import {
   CARRIERS, CARRIER_LABEL, LEVELS, LEVEL_LABEL, VERSION_STATUS, grams,
   type CarrierAccount, type CarriersBoard, type CarrierStation, type RuleVersion,
@@ -96,7 +97,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: { a: CarrierAc
         {!a.active && <DsBadge tone="neutral">Switched off</DsBadge>}
         {a.mode === 'live' && (credentialsOk
           ? <DsBadge tone="ok">Server credentials found</DsBadge>
-          : <DsBadge tone="bad">{`Not connected: set ${a.credential_env}${a.carrier === 'yunexpress' ? '_APP_ID' : '_APP_KEY'} and _APP_SECRET on the server`}</DsBadge>)}
+          : <DsBadge tone="bad">{`Not connected: set ${carrierCredentialNames(a.carrier, a.credential_env)} on the server`}</DsBadge>)}
         {a.mode === 'sandbox' && !staging && <DsBadge tone="bad">Sandbox does not work here</DsBadge>}
         {canManage && <DsButton variant="secondary" icon="refresh" disabled={pending} onClick={() => run(() => testCarrierAccountAction(a.id))} testId={`wh-account-test-${a.id}`}>Test connection<span className="sr-only"> {a.name}</span></DsButton>}
       </div>

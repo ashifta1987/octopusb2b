@@ -41,6 +41,7 @@ import {
   type RuleVersion,
 } from '@/lib/warehouse-w4';
 import { HeldResults, HeldResultsList, MsgLine, WhPanel, WhScrollRegion, WhStatus, useRun } from './wh-ods';
+import { carrierCredentialNames } from '@/lib/carriers/types';
 
 function servicesOf(st: CarrierStation): ServiceForRules[] {
   return st.accounts.flatMap((a) =>
@@ -216,7 +217,7 @@ function AccountRow({ a, wh, canManage, credentialsOk, staging }: {
           credentialsOk ? (
             <WhStatus tone="success">Server credentials found</WhStatus>
           ) : (
-            <WhStatus tone="danger">{`Not connected: set ${a.credential_env}${a.carrier === 'yunexpress' ? '_APP_ID' : '_APP_KEY'} and _APP_SECRET on the server`}</WhStatus>
+            <WhStatus tone="danger">{`Not connected: set ${carrierCredentialNames(a.carrier, a.credential_env)} on the server`}</WhStatus>
           )
         ) : null}
         {a.mode === 'sandbox' && !staging ? <WhStatus tone="danger">Sandbox does not work here</WhStatus> : null}
