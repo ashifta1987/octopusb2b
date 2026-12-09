@@ -75,11 +75,13 @@ function buildBundle(kind: PreviewKind): DocBundle {
   const isSz = kind === 'sz-legacy';
   const isProforma = kind === 'proforma-ae';
   const isExport = kind === 'tax-invoice-export';
-  const vatRateBp = isSz || isExport ? 0 : 500;
+  // Octopus charges no VAT (migration 345), so every preview is net of tax: no rate, no amount, no label.
+  // The 'tax-invoice-*' kind names are kept so existing /dev links keep working; none renders a tax line.
+  const vatRateBp = 0;
   const subtotal = 1_000_000;
-  const vatCents = vatRateBp === 500 ? 50_000 : 0;
+  const vatCents = 0;
   const total = subtotal + vatCents;
-  const vatLabel = isSz ? null : isExport ? 'Zero-rated export' : 'UAE VAT (5%)';
+  const vatLabel: string | null = null;
   const docType = isProforma ? 'proforma_invoice' : 'commercial_invoice';
   const number =
     kind === 'proforma-ae'

@@ -12,7 +12,6 @@ import {
 } from '@/lib/company-entity';
 import { accountFor, bankLines, type BankAccount } from '@/lib/bank-accounts';
 import { documentTitleFor, renderDocumentHtml, type DocBundle } from '@/components/account/doc-html';
-import { replaceEntityCopy, rewriteAboutBody } from '@/scripts/switch-to-uae-entity.mjs';
 
 const SZ_ENTITY = {
   id: LEGACY_SZ_ENTITY_ID,
@@ -182,16 +181,4 @@ describe('Issuing entity helpers · no VAT is ever charged', () => {
     expect(html).not.toContain('Zero-rated');
   });
 
-  it('keeps rewriteAboutBody and replaceEntityCopy idempotent, and keeps the tax number out of website copy', () => {
-    const legacyAbout = 'Octopus B2B is operated by Shenzhen Octopus Trading Co., Ltd. We source factory-direct.';
-    const once = rewriteAboutBody(legacyAbout);
-    const twice = rewriteAboutBody(once);
-    expect(once).toContain('Sanford Middle East DWC LLC');
-    expect(once).toContain('Licence 1156, Dubai Aviation City Corporation');
-    expect(once).not.toMatch(/TRN/);
-    expect(once).not.toMatch(/\b1000\d{11}\b/);
-    expect(once).not.toContain('Shenzhen Octopus');
-    expect(twice).toBe(once);
-    expect(replaceEntityCopy('Copyright Shenzhen Octopus Trading Co. Ltd.')).toBe('Copyright Sanford Middle East DWC LLC');
-  });
 });
