@@ -5,11 +5,18 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { DsBadge, DsChip, DsIcon } from '@/components/dropship-ui';
-import type { CatalogueVariant, PriceTier, ShipType, StockStatus } from '@/lib/dropship';
+import type { CatalogueRoute, CatalogueVariant, PriceTier, ShipType, StockStatus } from '@/lib/dropship';
 import { money } from '@/lib/format';
 
 // Batch 3 (F-16): same US$ format as the rest of the platform (money() → \"US$ 18.00\")
 const usdShort = (cents: number) => money(cents, 'USD');
+
+/* lib/dropship is server-only, so the three helpers this client needs are mirrored here.
+   Keep them identical to SHIP_LABEL, days() and suggested() in lib/dropship.ts. */
+const SHIP_LABEL_CLIENT: Record<ShipType, string> = { express: 'Express', standard: 'Standard', economy: 'Economy' };
+const daysLabel = (r: Pick<CatalogueRoute, 'est_days_min' | 'est_days_max'>) => `${r.est_days_min}–${r.est_days_max} days`;
+const suggestedPrice = (landedCents: number, markup: number | null) =>
+  !markup || landedCents <= 0 ? null : Math.max(99, Math.ceil((landedCents * markup) / 100) * 100 - 1);
 
 export function DsImportSubmitButton({ added }: { added: boolean }) {
   const { pending } = useFormStatus();
@@ -113,7 +120,9 @@ export function ProductDetailHeroClient({
   variants,
   priceTiers,
   baseProductCents,
+  routes,
   defaultService,
+  markupPct,
   suggestedPriceCents,
   country,
   added,
@@ -134,7 +143,11 @@ export function ProductDetailHeroClient({
   variants: CatalogueVariant[];
   priceTiers: PriceTier[];
   baseProductCents: number | null;
+  /** Every active route to the chosen country. The merchant picks one; the import list keeps the choice. */
+  routes: CatalogueRoute[];
   defaultService: ShipType | null;
+  /** dropship_settings markup, for the suggested retail price of whichever route is chosen. */
+  markupPct: number | null;
   suggestedPriceCents: number | null;
   country: string;
   added: boolean;
@@ -147,6 +160,18 @@ export function ProductDetailHeroClient({
   const firstInStock = variants.find((v) => v.stock_status !== 'out') ?? variants[0] ?? null;
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(firstInStock?.id ?? null);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+
+  // Route choice is the merchant's. Routes arrive sorted fastest-then-cheapest; the server's pick is only the default.
+  const [selectedMethod, setSelectedMethod] = useState<ShipType | null>(
+    defaultService ?? routes[0]?.shipping_method ?? null,
+  );
+  const selectedRoute = routes.find((r) => r.shipping_method === selectedMethod) ?? routes[0] ?? null;
+  // The price the merchant pays for THIS route, and what we suggest they sell it at. Falls back to the server's
+  // figures when there is no route to price (no rate card for this lane yet).
+  const routeLandedCents = selectedRoute?.landed_price_cents ?? null;
+  const routeSuggestedCents =
+    routeLandedCents != null ? (suggestedPrice(routeLandedCents, markupPct) ?? suggestedPriceCents) : suggestedPriceCents;
+  const routeService = selectedRoute?.shipping_method ?? defaultService;
 
   const selectedVariant = variants.find((v) => v.id === selectedVariantId) ?? firstInStock;
   const stockStatus: StockStatus = selectedVariant?.stock_status ?? productStockStatus;
@@ -338,14 +363,68 @@ export function ProductDetailHeroClient({
           )
         )}
 
+        {routes.length > 0 && (
+          <fieldset className="border-0 p-0 m-0" data-testid="route-choice">
+            <legend className="ds-label p-0">
+              {routes.length > 1 ? 'Choose how it ships' : 'How it ships'}
+            </legend>
+            <div className="flex flex-col gap-2 mt-1">
+              {routes.map((r) => {
+                const checked = r.shipping_method === selectedRoute?.shipping_method;
+                return (
+                  <label
+                    key={r.shipping_method}
+                    data-testid={`route-option-${r.shipping_method}`}
+                    className={`flex items-center gap-2.5 border rounded-[10px] px-3 py-2.5 cursor-pointer text-[14px] ${
+                      checked ? 'border-coral-text bg-tint-2' : 'border-line'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="route-choice"
+                      className="shrink-0"
+                      value={r.shipping_method}
+                      checked={checked}
+                      onChange={() => setSelectedMethod(r.shipping_method)}
+                    />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-ink">
+                        {SHIP_LABEL_CLIENT[r.shipping_method] ?? r.shipping_method}
+                      </span>
+                      <span className="ds-mut block text-[12px]">{daysLabel(r)}</span>
+                    </span>
+                    <span className="text-right shrink-0">
+                      <span className="mono block text-ink">{usdShort(r.landed_price_cents)}</span>
+                      <span className="ds-mut block text-[12px]">landed, one unit</span>
+                    </span>
+                    <DsBadge tone={r.incoterm === 'DAP' ? 'info' : 'ok'}>
+                      {r.incoterm === 'DAP' ? 'Duty by buyer' : 'Duty included'}
+                    </DsBadge>
+                  </label>
+                );
+              })}
+            </div>
+            {routes.length === 1 && (
+              <p className="ds-mut mt-1.5 mb-0 text-[12px]" data-testid="route-only-one">
+                This is the only route Octopus ships on to {country} today.
+              </p>
+            )}
+            {routeSuggestedCents != null && (
+              <p className="ds-mut mt-1.5 mb-0 text-[12px]" data-testid="route-suggested-price">
+                Suggested retail price on this route: <strong className="text-ink">{usdShort(routeSuggestedCents)}</strong>
+              </p>
+            )}
+          </fieldset>
+        )}
+
         <div className="flex gap-2.5 flex-wrap items-center pt-1">
           {showImport && (
             <form action={added ? removeAction : addAction} className="inline-flex">
               <input type="hidden" name="product_id" value={productId} />
               {selectedVariant && <input type="hidden" name="variant_id" value={selectedVariant.id} />}
-              {defaultService && <input type="hidden" name="service" value={defaultService} />}
-              {suggestedPriceCents != null && (
-                <input type="hidden" name="price_cents" value={suggestedPriceCents} />
+              {routeService && <input type="hidden" name="service" value={routeService} />}
+              {routeSuggestedCents != null && (
+                <input type="hidden" name="price_cents" value={routeSuggestedCents} />
               )}
               <DsImportSubmitButton added={added} />
             </form>
