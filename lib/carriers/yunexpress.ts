@@ -253,6 +253,27 @@ export class YunExpressAdapter implements CarrierAdapter {
     if (lines.length === 0 || lines.some((l) => l.unitCents == null)) {
       throw new CarrierError('CARRIER_REFUSED', 'YunExpress needs a declared value for every item. Add the value in the customs check.');
     }
+    // Restricted goods must be declared on the waybill, not inferred from the quote's package_type. The flags
+    // reach us on req.dangerousGoods (warehouse plan) and on each customs line (battery / liquid / magnet);
+    // 4PX consumes them (fourpx.ts: include_battery), this adapter historically did not and sent every parcel
+    // as sensitive_type 'W'. YunExpress does classify these — OMS spec 1.5.0 §3.3 lists 816/817/818/820 for
+    // lithium batteries and 821 for magnetised materials — but our Open API field reference does not give the
+    // values `sensitive_type` accepts beyond ordinary goods. Until YunExpress confirms them we refuse the
+    // label: a parcel shipped under a declaration that does not mention its lithium cell is worse than no
+    // label. Replace this guard with the mapping once the carrier supplies the vocabulary.
+    const restricted = new Set<string>();
+    for (const d of req.dangerousGoods) if (d?.trim()) restricted.add(d.trim().toLowerCase());
+    for (const i of c.items) {
+      if (i.battery) restricted.add('battery');
+      if (i.liquid) restricted.add('liquid');
+      if (i.magnet) restricted.add('magnet');
+    }
+    if (restricted.size > 0) {
+      throw new CarrierError(
+        'CARRIER_REFUSED',
+        `This parcel declares restricted goods (${[...restricted].sort().join(', ')}). YunExpress needs them declared on the waybill and Octopus cannot do that yet, so the label is refused rather than sent as ordinary goods. Ask YunExpress which sensitive_type value applies on the Open API.`,
+      );
+    }
     const orderNo = `${req.orderCode}-P${req.parcelSeq}`;
     const kg = (g: number) => Math.round(g) / 1000;
     const body = {
@@ -260,7 +281,7 @@ export class YunExpressAdapter implements CarrierAdapter {
       customer_order_number: orderNo,
       weight_unit: 'KG',
       size_unit: 'CM',
-      sensitive_type: 'W',
+      sensitive_type: 'W', // ordinary goods; restricted parcels are refused above until the carrier confirms the other values
       label_type: 'PDF',
       packages: [{ weight: kg(req.weightG) }],
       receiver: {
