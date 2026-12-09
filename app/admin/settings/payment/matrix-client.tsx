@@ -9,8 +9,10 @@ import { PAYMENT_PROVIDER_ENV_VARS, type PaymentProviderName } from '@/lib/payme
 import { isUaeVatEntity } from '@/lib/company-entity';
 import {
   saveUpcomingLegalEntityAction,
+  setIssuingLegalEntityAction,
   updatePaymentOptionSettingAction,
   updatePaymentProviderSettingAction,
+  type IssuerWarning,
 } from './actions';
 
 type LegalEntityRow = {
@@ -93,6 +95,41 @@ export function PaymentMatrixAndProvidersClient({
       setMessage('Provider routing updated.');
       router.refresh();
     });
+  }
+
+  // Switching the issuing entity: the database reports what would print wrong on a document and refuses
+  // until it is acknowledged, so the first attempt may come back with warnings to show rather than an error.
+  const [issuerAsk, setIssuerAsk] = useState<{ entityId: string; reason: string; warnings: IssuerWarning[] } | null>(null);
+
+  function handleSetIssuer(formData: FormData, acknowledge = false) {
+    setError(null);
+    setMessage(null);
+    if (acknowledge) formData.set('acknowledge', 'true');
+    const entityId = String(formData.get('entity_id') ?? '');
+    const reason = String(formData.get('reason') ?? '');
+    startTransition(async () => {
+      const res = await setIssuingLegalEntityAction(formData);
+      if (res.ok) {
+        setIssuerAsk(null);
+        setMessage(res.message);
+        router.refresh();
+        return;
+      }
+      if ('needsAck' in res) {
+        setIssuerAsk({ entityId, reason, warnings: res.warnings });
+        return;
+      }
+      setIssuerAsk(null);
+      setError(res.error);
+    });
+  }
+
+  function confirmSetIssuer() {
+    if (!issuerAsk) return;
+    const fd = new FormData();
+    fd.set('entity_id', issuerAsk.entityId);
+    fd.set('reason', issuerAsk.reason);
+    handleSetIssuer(fd, true);
   }
 
   function handleSaveEntity(formData: FormData) {
@@ -454,9 +491,67 @@ export function PaymentMatrixAndProvidersClient({
                 {ent.phone && <div>Phone: {ent.phone}</div>}
                 <div>Default currency: {ent.default_currency}</div>
               </div>
+
+              {isAdmin && !ent.is_default && ent.status !== 'archived' && (
+                <form
+                  action={(fd) => handleSetIssuer(fd)}
+                  className="mt-3 border-t border-line pt-3 space-y-2"
+                  data-testid={`make-issuer-${ent.code}`}
+                >
+                  <input type="hidden" name="entity_id" value={ent.id} />
+                  <label className="block text-muted" htmlFor={`issuer-reason-${ent.code}`}>
+                    Why this entity should issue documents from now on
+                  </label>
+                  <input
+                    id={`issuer-reason-${ent.code}`}
+                    type="text"
+                    name="reason"
+                    required
+                    minLength={5}
+                    maxLength={500}
+                    placeholder="e.g. Group billing moves to the Hong Kong company"
+                    className="input w-full text-xs"
+                  />
+                  <button type="submit" disabled={pending} className={actionClass('secondary', 'outline', 'sm')}>
+                    Make {ent.code} the issuing entity
+                  </button>
+                </form>
+              )}
             </div>
           ))}
         </div>
+
+        {issuerAsk && (
+          <div
+            className="rounded-xl border border-amber-400 bg-amber-50/60 p-4 space-y-3"
+            role="alertdialog"
+            aria-labelledby="issuer-warn-title"
+            data-testid="issuer-warnings"
+          >
+            <div id="issuer-warn-title" className="text-sm font-semibold text-ink">
+              This would be wrong on a document
+            </div>
+            <ul className="list-disc pl-5 space-y-1 text-xs text-ink">
+              {issuerAsk.warnings.map((w) => (
+                <li key={w.code}>
+                  <span className="font-mono text-[11px] text-muted">{w.code}</span> — {w.message}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted m-0">
+              Old documents keep the entity they were issued under; only new ones change. Switching anyway is recorded
+              in the audit log together with the warnings you accepted.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={pending} onClick={confirmSetIssuer} className={actionClass('destructive', 'solid', 'sm')}>
+                Switch anyway
+              </button>
+              <button type="button" disabled={pending} onClick={() => setIssuerAsk(null)} className={actionClass('secondary', 'outline', 'sm')}>
+                Leave it as it is
+              </button>
+            </div>
+          </div>
+        )}
 
         {isAdmin && (
           <form action={handleSaveEntity} className="rounded-xl border border-line bg-surface p-4 space-y-3">

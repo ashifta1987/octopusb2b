@@ -128,3 +128,52 @@ export async function saveUpcomingLegalEntityAction(formData: FormData): Promise
   revalidatePath('/admin/settings/payment');
   return { ok: true };
 }
+
+export type IssuerWarning = { code: string; message: string };
+export type SetIssuerResult =
+  | { ok: true; message: string }
+  | { ok: false; error: string }
+  | { ok: false; needsAck: true; from: string | null; to: string | null; warnings: IssuerWarning[]; message: string };
+
+/**
+ * Make a legal entity the issuer of quotes, proformas and invoices. The database function
+ * set_issuing_legal_entity() is the authority: it re-checks admin + step-up, requires the reason, reports
+ * what would print wrong on a document and refuses until that is acknowledged, leaves exactly one default,
+ * and writes the audit row. This only shapes the call and the answer.
+ */
+export async function setIssuingLegalEntityAction(formData: FormData): Promise<SetIssuerResult> {
+  const s = await requireStaff('finance', 'edit', '/admin/settings/payment');
+  if (!s.isAdmin) {
+    return { ok: false, error: 'Only a company-wide Admin can change which entity issues documents.' };
+  }
+  const entity = String(formData.get('entity_id') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim();
+  const acknowledge = formData.get('acknowledge') === 'true' || formData.get('acknowledge') === 'on';
+  if (!/^[0-9a-f-]{36}$/i.test(entity)) return { ok: false, error: 'Choose the entity to switch to.' };
+  if (reason.length < 5) return { ok: false, error: 'Say why the issuing entity is changing — it is kept with the audit record.' };
+
+  const sb = await createClient();
+  const { data, error } = await sb.rpc('set_issuing_legal_entity', {
+    p_entity: entity,
+    p_reason: reason.slice(0, 500),
+    p_acknowledge: acknowledge,
+  });
+  if (error) return { ok: false, error: error.message.replace(/^[A-Z_]+:\s*/, '') };
+
+  const r = (data ?? {}) as {
+    ok?: boolean; code?: string; message?: string; from?: string | null; to?: string | null;
+    warnings?: IssuerWarning[];
+  };
+  if (r.ok === false && r.code === 'NEEDS_ACKNOWLEDGEMENT') {
+    return {
+      ok: false, needsAck: true, from: r.from ?? null, to: r.to ?? null,
+      warnings: Array.isArray(r.warnings) ? r.warnings : [],
+      message: r.message ?? 'Confirm to switch anyway.',
+    };
+  }
+  if (r.ok !== true) return { ok: false, error: r.message ?? 'The issuing entity was not changed.' };
+
+  revalidatePath('/admin/settings/payment');
+  revalidatePath('/admin/finance');
+  return { ok: true, message: r.message ?? 'Issuing entity changed.' };
+}
