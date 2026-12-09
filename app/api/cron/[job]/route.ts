@@ -8,6 +8,7 @@ import { syncAfterShip } from '@/lib/integrations/aftership/sync';
 import { connectorSyncNow } from '@/lib/connectors/runtime-server';
 import { wakeShopifyPush } from '@/lib/dropship-push-wake';
 import { ECB_SOURCE, fetchEcbDay, ratesPerUsd } from '@/lib/fx/ecb';
+import { RUN_BUDGET_MS, syncRateCards, type SyncAccount, type SyncRun } from '@/lib/logistics/rate-card-sync';
 
 /**
  * GET /api/cron/{job} — scheduled jobs (SPEC §10.3), protected by CRON_SECRET.
@@ -64,6 +65,44 @@ async function trackingPoll(sb: Sb) {
 
 export const maxDuration = 60;
 
+/** Database side of the rate card sync: which accounts and lanes to price, the USD rate, and where the run is kept. */
+function rateCardSyncDeps(sb: Sb) {
+  return {
+    accounts: async () => {
+      const { data, error } = await sb.from('wh_carrier_accounts').select('id, carrier, name, mode, credential_env').eq('active', true);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as SyncAccount[];
+    },
+    // The lanes worth pricing: every country a merchant may sell to, plus any that already has a card to refresh.
+    countries: async () => {
+      const [markets, cards] = await Promise.all([
+        sb.from('dropship_markets').select('country'),
+        sb.from('shipping_rate_cards').select('country').eq('active', true),
+      ]);
+      if (markets.error) throw new Error(markets.error.message);
+      if (cards.error) throw new Error(cards.error.message);
+      return [...(markets.data ?? []), ...(cards.data ?? [])].map((r) => String((r as { country: string }).country));
+    },
+    // One probe per currency against the platform's own FX (migrations 347-350), so the rate on the run is the rate
+    // the rest of the platform uses. A large probe keeps the division's rounding error well under a cent.
+    usdCentsPerMinorUnit: async (currency: string) => {
+      if (currency.toUpperCase() === 'USD') return 1;
+      const probe = 100_000_000;
+      const { data, error } = await sb.rpc('fx_usd_cache_value', { p_amount: probe, p_currency: currency });
+      if (error || data == null || Number(data) <= 0) return null;
+      return Number(data) / probe;
+    },
+    log: async (row: Record<string, unknown>) => {
+      await sb.from('integration_logs').insert(row);
+    },
+    record: async (run: SyncRun) => {
+      const { data, error } = await sb.rpc('record_rate_card_sync_run', { p_run: run });
+      if (error) throw new Error(error.message);
+      return String(data);
+    },
+  };
+}
+
 export async function GET(req: Request, { params }: { params: Promise<{ job: string }> }) {
   const denied = checkCron(req);
   if (denied) return denied;
@@ -98,8 +137,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ job: str
     // queued jobs (the app holds and refreshes the store token); octopusb2b never touches Shopify itself.
     if (job === 'dropship-push-wake') return json({ ok: true, job, result: await wakeShopifyPush(), duration_ms: Date.now() - started });
     if (job === 'hs-classify') return json({ ok: true, job, result: await runHsClassification(), duration_ms: Date.now() - started });
+    // Rate card sync: ask each live carrier what it charges at a spread of weights and record the card that would fit.
+    // It records only — a person proposes (save_rate_card_import) and a second person approves. See lib/logistics/rate-card-sync.ts.
+    if (job === 'rate-card-sync') {
+      const budget = Number(new URL(req.url).searchParams.get('budget_ms'));
+      return json({
+        ok: true, job,
+        result: await syncRateCards({ ...rateCardSyncDeps(sb), budgetMs: Number.isFinite(budget) ? budget : RUN_BUDGET_MS }),
+        duration_ms: Date.now() - started,
+      });
+    }
     const fn = SQL_JOBS[job];
-    if (!fn) return problem(404, 'NOT_FOUND', `Unknown job "${job}". Jobs: ${[...Object.keys(SQL_JOBS), 'tracking-poll', 'carrier-tracking-poll', 'aftership-sync', 'hs-classify', 'connector-sync', 'fx-ecb', 'dropship-sync', 'dropship-push-wake', 'outbox'].join(', ')}`);
+    if (!fn) return problem(404, 'NOT_FOUND', `Unknown job "${job}". Jobs: ${[...Object.keys(SQL_JOBS), 'tracking-poll', 'carrier-tracking-poll', 'aftership-sync', 'hs-classify', 'connector-sync', 'fx-ecb', 'dropship-sync', 'dropship-push-wake', 'rate-card-sync', 'outbox'].join(', ')}`);
     const { data, error } = await sb.rpc(fn);
     if (error) throw new Error(error.message);
     return json({ ok: true, job, result: data ?? null, duration_ms: Date.now() - started });
