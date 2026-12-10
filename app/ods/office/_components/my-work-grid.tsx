@@ -13,6 +13,7 @@ import { cx } from '@octopus/ui/cx';
 import type { QueueItem } from '@/lib/core/work-queue';
 import { workStatus } from '../_lib/dashboard-core';
 import { useOfficeWorkspace } from './office-context';
+import Link from 'next/link';
 
 /**
  * ODS T9 · /office/my-work — today's work queue (lib/core/work-queue getWorkQueue, the /admin "Work queue" data) as a
@@ -172,7 +173,7 @@ export function MyWorkGridPage({
       />
       <p className="m-0 text-ods-small text-ods-slate">
         Items above your amount limit or below the minimum margin go to the owner. The customer sees a price only after it is approved.{' '}
-        <a href="/admin" className="text-ods-blue underline underline-offset-4">Today’s work queue page</a>
+        <Link href="/admin" className="text-ods-blue underline underline-offset-4">Today’s work queue page</Link>
       </p>
     </div>
   );
