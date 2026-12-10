@@ -1,4 +1,6 @@
--- 352 · Rate card sync: a place to keep what a carrier actually quoted, and the card that would fit it.
+-- 356 · Rate card sync: a place to keep what a carrier actually quoted, and the card that would fit it.
+-- (Renumbered from 352 on 10 Dec 2026: 352 was already used by 20261101000352_nov9_pin_search_path_wrap_auth.sql, applied
+-- on staging. This file had not been applied anywhere, so only the number changed; the SQL is identical.)
 --
 -- Why this is a record and not an approval. shipping_rate_cards set what merchants pay, so the path to a live card is
 -- deliberately two-person: save_rate_card_import (a named proposer) → approve_rate_card_import (a DIFFERENT person,
