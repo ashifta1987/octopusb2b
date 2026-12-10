@@ -383,24 +383,27 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
   };
 
   const variantId = initial.variants[0]?.id;
-  if (variantId) {
+  if (variantId && staff.canSeeCosts) {
     const quotes: NonNullable<InitialProductData['merchantQuotes']> = {};
     await Promise.all(initial.routes.filter(route => route.is_active).map(async route => {
-      const { data, error } = await sb.rpc('get_dropship_order_quote', {
-        p_lines: [{ variant_id: variantId, qty: 1 }],
+      // Use only the variant and active lanes loaded through the staff-scoped queries.
+      const { data, error } = await admin.rpc('ds_variant_landed', {
+        p_variant_id: variantId,
         p_country: route.destination_country,
         p_method: route.shipping_method,
-        p_incoterm: route.incoterm,
-        p_buyer_currency: 'USD',
-        p_quote_mode: 'catalogue',
+        p_mode: route.incoterm,
+        p_extra_cents: 0,
       });
-      if (error || !data?.ok) return;
+      if (error || !data?.ok) {
+        console.warn('Dropship editor quote unavailable', error?.code ?? data?.code ?? 'NO_QUOTE');
+        return;
+      }
       const key = [route.destination_country, route.shipping_method, route.incoterm].join(':');
       quotes[key] = {
         product: Number(data.product_cents),
         fee: Number(data.processing_cents),
         shipping: Number(data.shipping_cents),
-        total: Number(data.total_cents),
+        total: Number(data.landed_usd_cents),
       };
     }));
     initial.merchantQuotes = quotes;
