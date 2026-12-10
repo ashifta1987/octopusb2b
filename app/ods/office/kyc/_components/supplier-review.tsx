@@ -17,6 +17,7 @@ import { Textarea } from '@octopus/ui/components/input';
 import { externalHref, SUPPLIER_RAW_LABEL, supplierStatusName, validateSupplierReject, type SupplierDecisionState } from '../_lib/kyc-core';
 import { InlineNotice, KeyValueList, SalesPageHead } from '../../_components/sales-bits';
 import type { ActionOutcome } from './kyc-review';
+import Link from 'next/link';
 
 export type SupplierReviewProps = {
   reference: string;
@@ -123,7 +124,7 @@ function SupplierDecision(p: SupplierReviewProps) {
           </>
         )}
         {done ? <InlineNotice tone="success" role="status">{done}</InlineNotice> : null}
-        <p className="m-0 text-ods-small text-ods-slate">Two different people approve a new supplier. Approving does not create the supplier: add it in <a href="/admin/suppliers" className="text-ods-blue underline">Admin › Suppliers</a> after the factory audit. Every decision is written to the audit log.</p>
+        <p className="m-0 text-ods-small text-ods-slate">Two different people approve a new supplier. Approving does not create the supplier: add it in <Link href="/admin/suppliers" className="text-ods-blue underline">Admin › Suppliers</Link> after the factory audit. Every decision is written to the audit log.</p>
       </div>
       <Modal
         open={confirm !== null}

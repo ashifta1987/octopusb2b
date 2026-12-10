@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { YunExpressAdapter, clearYunExpressTokenCache, isYunExpressSandboxBase } from '@/lib/carriers/yunexpress';
+import { carrierAccountCredentials } from '@/lib/carriers/credentials';
 import { getCarrierAdapter } from '@/lib/carriers';
 import type { LabelRequest } from '@/lib/carriers/types';
 
@@ -31,7 +32,7 @@ describe('YunExpress sandbox wiring', () => {
       if (url.pathname === '/v1/basic-data/products/getlist') return new Response(JSON.stringify({ success: true, detail: [{ product_code: 'BKPHR', product_name: 'x' }] }));
       return new Response('?', { status: 404 });
     }) as unknown as typeof fetch;
-    const a = new YunExpressAdapter('YUNEXPRESS_SBX', f);
+    const a = new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YUNEXPRESS_SBX'), f);
     expect(a.testEndpoint).toBe(true);
     const label = await a.createLabel(req);
     await a.cancelLabel(label.trackingNo);
@@ -45,7 +46,7 @@ describe('YunExpress sandbox wiring', () => {
     const f = (async (u: string | URL) => (new URL(String(u)).pathname === '/openapi/oauth2/token'
       ? new Response(JSON.stringify({ accessToken: 't', expiresIn: 7200 }))
       : new Response(JSON.stringify({ success: true, detail: [] })))) as unknown as typeof fetch;
-    const a = new YunExpressAdapter('YTP', f);
+    const a = new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTP'), f);
     expect(a.testEndpoint).toBe(false);
     expect((await a.validateCredentials()).message).toMatch(/LIVE YunExpress system: every label is a billable shipment/);
   });

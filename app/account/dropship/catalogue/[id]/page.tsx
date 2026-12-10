@@ -147,7 +147,9 @@ async function Detail({
         variants={p.variants}
         priceTiers={p.price_tiers}
         baseProductCents={primaryRoute?.product_cents ?? null}
+        routes={p.routes}
         defaultService={primaryRoute?.shipping_method ?? null}
+        markupPct={cfg.markup}
         suggestedPriceCents={sugg}
         country={country}
         added={list.has(p.product_id)}

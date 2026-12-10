@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { YunExpressAdapter, clearYunExpressTokenCache, yunExpressCurrency } from '@/lib/carriers/yunexpress';
+import { carrierAccountCredentials } from '@/lib/carriers/credentials';
 import {
   LIVE_TIMEOUT_MS, OUTER_GUARD_MARGIN_MS, cacheKey, clearQuoteCache, getLogisticsQuotes, rateCardsVia, resolveLiveTimeoutMs, type QuoteAccount, type QuoteDeps,
 } from '@/lib/logistics/quotes';
@@ -21,7 +22,7 @@ describe('YunExpress quote()', () => {
       if (url.pathname === '/openapi/oauth2/token') return new Response(JSON.stringify({ accessToken: 't', expiresIn: 7200 }));
       return handler(url);
     }) as unknown as typeof fetch;
-    return new YunExpressAdapter('YTQ', f, { onCall: (c) => { logs.push(c); } });
+    return new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTQ'), f, { onCall: (c) => { logs.push(c); } });
   }
 
   it('sends the documented query and sums fee lines per product', async () => {
@@ -185,7 +186,7 @@ describe('YunExpress call log: why it refused, never a credential', () => {
       if (url.pathname === '/openapi/oauth2/token') return new Response(JSON.stringify({ accessToken: TOKEN, expiresIn: 7200 }));
       return handler(url, init);
     }) as unknown as typeof fetch;
-    return new YunExpressAdapter('YTL', f, { onCall: (c) => { logs.push(c); } });
+    return new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTL'), f, { onCall: (c) => { logs.push(c); } });
   }
   const priceCall = (logs: CarrierCallLog[]) => logs.find((l) => l.endpoint === 'GET /v1/price-trial/get')!;
 

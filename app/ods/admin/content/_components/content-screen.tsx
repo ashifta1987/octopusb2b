@@ -19,6 +19,7 @@ import { saveSiteMedia } from '@/app/admin/content/media-actions';
 import { Note, OdsForm, RunAction, WebsiteHead, areaCls, checkCls, fieldCls, hintCls, labelCls } from '../../_website/ods-form';
 import { CONTENT_STATUS, CONTENT_TABS, HOME_FEATURES, contentStatusTone, pageIntents, termsSection, termsVars, termsView, type ContentTab } from '../../_website/website-core';
 import type { Banner, ContentData } from '../_lib/data';
+import Link from 'next/link';
 
 /** TODAY's Site content actions (app/admin/content/*), called unchanged. Fixtures pass sample ones. */
 export const CONTENT_ACTIONS = { saveBlock, createBlock, savePage, applyProposal, createPage, newTermsDraft, saveTermsSection, setTermsStatus, publishTerms, saveCompany, saveBranch, deleteBranch, saveBanner, deleteBanner, saveHomeSettings, saveSiteMedia };
@@ -562,9 +563,9 @@ function CompanyPanel({ data, perms, alert, actions }: { data: Extract<ContentDa
       </Card>
       <Note>
         Bank accounts customers pay into are in{' '}
-        <a href="/admin/settings/payment" className="font-semibold underline">
+        <Link href="/admin/settings/payment" className="font-semibold underline">
           Admin › Payment settings
-        </a>{' '}
+        </Link>{' '}
         (finance and owner).
       </Note>
       <Card headingLevel={2} title="Branches" empty={data.branches.length || editable ? undefined : <EmptyState title="No branches yet" />}>

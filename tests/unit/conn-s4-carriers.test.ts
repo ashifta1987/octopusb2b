@@ -3,6 +3,7 @@ import { commercialInvoiceOps, commercialInvoicePdf, usd, type CommercialInvoice
 import { serviceProblem, type ServiceForRules } from '@/lib/carriers/rules';
 import { SandboxCarrierAdapter } from '@/lib/carriers/sandbox';
 import { FourPxAdapter } from '@/lib/carriers/fourpx';
+import { carrierAccountCredentials } from '@/lib/carriers/credentials';
 
 const ci: CommercialInvoice = {
   number: 'CI-SH-0001', date: '2026-11-28', sandbox: false, tracking_no: 'PX123456789', service_name: '4PX standard', order_code: 'WO-1', reference: '#1001',
@@ -63,11 +64,11 @@ describe('CONN S4 · carrier credential checks', () => {
     vi.stubEnv('FPXT_APP_KEY', 'key-123');
     vi.stubEnv('FPXT_APP_SECRET', 'secret-456');
     const answer = (body: unknown) => (async () => new Response(JSON.stringify(body), { status: 200 })) as unknown as typeof fetch;
-    const bad = await new FourPxAdapter('FPXT', answer({ result: '0', errors: [{ error_msg: 'invalid sign' }] })).validateCredentials();
+    const bad = await new FourPxAdapter(carrierAccountCredentials('4px', 'FPXT'), answer({ result: '0', errors: [{ error_msg: 'invalid sign' }] })).validateCredentials();
     expect(bad).toMatchObject({ ok: false });
     expect(bad.message).not.toMatch(/secret-456|key-123/);
-    expect(await new FourPxAdapter('FPXT', answer({ result: '0', msg: 'order not found' })).validateCredentials()).toMatchObject({ ok: true });
-    expect(await new FourPxAdapter('FPXT', answer({ result: '1', data: { trackingList: [] } })).validateCredentials()).toEqual({ ok: true, message: '4PX accepted the credentials.' });
-    expect(await new FourPxAdapter('FPXT', (async () => { throw new Error('down'); }) as unknown as typeof fetch).validateCredentials()).toMatchObject({ ok: false });
+    expect(await new FourPxAdapter(carrierAccountCredentials('4px', 'FPXT'), answer({ result: '0', msg: 'order not found' })).validateCredentials()).toMatchObject({ ok: true });
+    expect(await new FourPxAdapter(carrierAccountCredentials('4px', 'FPXT'), answer({ result: '1', data: { trackingList: [] } })).validateCredentials()).toEqual({ ok: true, message: '4PX accepted the credentials.' });
+    expect(await new FourPxAdapter(carrierAccountCredentials('4px', 'FPXT'), (async () => { throw new Error('down'); }) as unknown as typeof fetch).validateCredentials()).toMatchObject({ ok: false });
   });
 });

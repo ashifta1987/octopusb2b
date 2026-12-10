@@ -6,6 +6,7 @@ import { Button } from '@octopus/ui/components/button';
 import { STATUS_FILTERS, TK_PHASES, projectsHref, type ProjectStatusFilter } from '../_lib/turnkey-logic';
 import { ProjectsGrid, type ProjectRowVM } from './projects-grid';
 import { TurnkeyHead } from './tk-ui';
+import Link from 'next/link';
 
 export type ProjectsViewProps = {
   isAdmin: boolean;
@@ -35,7 +36,7 @@ export function ProjectsView({ isAdmin, filters: f, perStage, rows, loading, bas
       <nav aria-label="Whose projects" className="flex flex-wrap gap-2">
         <a href={href({ mine: '' })} aria-current={!f.mine ? 'page' : undefined} data-testid="tk-filter-all" className={chip(!f.mine)}>All projects</a>
         <a href={href({ mine: '1' })} aria-current={f.mine ? 'page' : undefined} data-testid="tk-filter-mine" className={chip(f.mine)}>My projects</a>
-        {isAdmin ? <a href="/admin/turnkey/approvals" className={`${chip(false)} font-semibold`} data-testid="tk-link-approvals">Fee approvals →</a> : null}
+        {isAdmin ? <Link href="/admin/turnkey/approvals" className={`${chip(false)} font-semibold`} data-testid="tk-link-approvals">Fee approvals →</Link> : null}
       </nav>
       <nav aria-label="Projects by phase" className="-mx-1 overflow-x-auto px-1" data-testid="tk-staff-funnel">
         <ul className="m-0 flex min-w-max list-none gap-2 p-0 pb-1">

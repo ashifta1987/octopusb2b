@@ -9,19 +9,26 @@ type Result = { ok: true; message: string } | { ok: false; message: string };
 const clean = (m: string) => m.replace(/^[A-Z_]+:\s*/, '');
 const PATHS = ['/admin/finance/cost-centres', '/office/accounts/cost-centres'];
 
-export async function recordStockPurchaseAction(input: { itemId: string; qty: number; unitCostCents: number; note?: string }): Promise<Result> {
+export async function recordStockPurchaseAction(input: {
+  itemId: string; qty: number; unitCostCents: number; note?: string; warehouse: string;
+}): Promise<Result> {
   await requireStaff('finance', 'create', '/admin/finance/cost-centres');
   if (!input.itemId) return { ok: false, message: 'Choose the item.' };
+  if (!input.warehouse) return { ok: false, message: 'Choose the warehouse the goods arrived at.' };
   if (!Number.isInteger(input.qty) || input.qty <= 0) return { ok: false, message: 'Enter the quantity bought (a whole number).' };
   if (!Number.isInteger(input.unitCostCents) || input.unitCostCents < 0) return { ok: false, message: 'Enter the unit cost in cents.' };
   const sb = await createClient();
   const { data, error } = await sb.rpc('ds_record_stock_purchase', {
     p_item: input.itemId, p_qty: input.qty, p_unit_cost_cents: input.unitCostCents, p_note: input.note?.trim() || null,
+    p_warehouse: input.warehouse,
   });
   if (error) return { ok: false, message: clean(error.message) };
   PATHS.forEach((p) => revalidatePath(p));
-  const d = data as { total_cents: number; avg_unit_cost_cents: number };
-  return { ok: true, message: `Recorded US$${(d.total_cents / 100).toFixed(2)}. Average cost now US$${(d.avg_unit_cost_cents / 100).toFixed(2)} a unit.` };
+  // 3PL stock levels move too, so the warehouse screens must not serve a cached count.
+  ['/office/warehouse', '/office/warehouse/inventory', '/admin/warehouse'].forEach((p) => revalidatePath(p));
+  const d = data as { total_cents: number; avg_unit_cost_cents: number; on_hand_qty: number | null; warehouse_id: string };
+  const onHand = d.on_hand_qty == null ? '' : ` ${d.on_hand_qty} on hand at ${d.warehouse_id}.`;
+  return { ok: true, message: `Recorded US$${(d.total_cents / 100).toFixed(2)}.${onHand} Average cost now US$${(d.avg_unit_cost_cents / 100).toFixed(2)} a unit.` };
 }
 
 export async function recordCostAction(input: { account: string; amountCents: number; memo: string; paidFrom: 'bank' | 'payable' }): Promise<Result> {

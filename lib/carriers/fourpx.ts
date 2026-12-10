@@ -1,12 +1,14 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { CarrierError, type CarrierAdapter, type CarrierTrackingEvent, type LabelRequest, type LabelResult } from './types';
+import type { CarrierAccountCredentials } from './credentials';
 
 /**
  * Warehouse OS · W4 — 4PX adapter SKELETON (4PX open platform, "router/api/service"). It calls 4PX ONLY when the account's
  * credentials exist on the server: `${prefix}_APP_KEY` and `${prefix}_APP_SECRET` (prefix = wh_carrier_accounts.credential_env,
  * e.g. FOURPX_FS01), optional `${prefix}_API_BASE` (defaults to the 4PX production router; point it at the 4PX test router while
- * testing a live account). Without them it refuses with "not connected" — it never invents a label.
+ * testing a live account). The CALLER resolves them (lib/carriers/credentials.ts) and passes the values in — this adapter never
+ * reads process.env (CLAUDE.md rule 2). Without them it refuses with "not connected" — it never invents a label.
  *
  * NOT VERIFIED against a real 4PX account (staging has no credentials). Before the first live label, check with 4PX: the sign
  * formula, the method names/versions (ds.xms.order.create, ds.xms.label.get, ds.xms.order.cancel, tr.order.tracking.get) and
@@ -16,12 +18,11 @@ const DEFAULT_BASE = 'https://open.4px.com/router/api/service';
 
 type FourPxCreds = { appKey: string; appSecret: string; base: string };
 
-export function fourPxCredentials(prefix: string | null): FourPxCreds | null {
-  if (!prefix) return null;
-  const appKey = process.env[`${prefix}_APP_KEY`];
-  const appSecret = process.env[`${prefix}_APP_SECRET`];
-  if (!appKey || !appSecret) return null;
-  return { appKey, appSecret, base: process.env[`${prefix}_API_BASE`] || DEFAULT_BASE };
+/** The resolved account values as this adapter uses them (4PX production router unless the account names another). */
+function fourPxCreds(a: CarrierAccountCredentials): FourPxCreds | null {
+  const c = a.credentials;
+  if (!c) return null;
+  return { appKey: c.id, appSecret: c.secret, base: c.base || DEFAULT_BASE };
 }
 
 /** 4PX open-platform signature: md5(app_key{k}format{f}method{m}timestamp{t}v{v}{body}{secret}) — confirm with 4PX. */
@@ -65,9 +66,9 @@ export class FourPxAdapter implements CarrierAdapter {
   readonly carrier = '4px' as const;
   readonly mode = 'live' as const;
   private readonly creds: FourPxCreds;
-  constructor(prefix: string | null, private readonly fetchImpl: typeof fetch = fetch) {
-    const c = fourPxCredentials(prefix);
-    if (!c) throw new CarrierError('NOT_CONNECTED', `4PX is not connected: the server settings ${prefix ?? '(none named)'}_APP_KEY / _APP_SECRET are missing.`);
+  constructor(account: CarrierAccountCredentials, private readonly fetchImpl: typeof fetch = fetch) {
+    const c = fourPxCreds(account);
+    if (!c) throw new CarrierError('NOT_CONNECTED', `4PX is not connected: the server settings ${account.credentialEnv ?? '(none named)'}_APP_KEY / _APP_SECRET are missing.`);
     this.creds = c;
   }
 

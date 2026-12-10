@@ -9,6 +9,26 @@ export type AccountMode = 'sandbox' | 'live';
 
 export type CarrierAccountRef = { id: string; carrier: CarrierCode; name: string; mode: AccountMode; credentialEnv: string | null };
 
+/**
+ * Which environment-variable names an account's credential PREFIX expands to, per carrier. The header above
+ * states this in prose; screens need it as data, so it lives here instead of as a `carrier === 'yunexpress'`
+ * conditional in a React component — CLAUDE.md rule 1 ("no partner name in a conditional outside an adapter"),
+ * which two carrier screens were breaking with a duplicated copy of the same ternary.
+ *
+ * Names only. Values are read server-side by the adapters (lib/carriers/yunexpress.ts, fourpx.ts) and never
+ * reach a client component. Keep these in step with those two credential readers.
+ */
+export const CARRIER_CREDENTIAL_SUFFIXES: Record<CarrierCode, { id: string; secret: string }> = {
+  yunexpress: { id: '_APP_ID', secret: '_APP_SECRET' },
+  '4px': { id: '_APP_KEY', secret: '_APP_SECRET' },
+};
+
+/** "YUNEXPRESS_FS01_APP_ID and _APP_SECRET" — what a screen tells an admin to set for this account. */
+export function carrierCredentialNames(carrier: CarrierCode, credentialEnv: string | null): string {
+  const s = CARRIER_CREDENTIAL_SUFFIXES[carrier];
+  return `${credentialEnv ?? ''}${s.id} and ${s.secret}`;
+}
+
 export type LabelAddress = { name: string; phone?: string | null; line1?: string | null; line2?: string | null; city?: string | null; region?: string | null; postcode?: string | null; country: string };
 
 export type LabelRequest = {

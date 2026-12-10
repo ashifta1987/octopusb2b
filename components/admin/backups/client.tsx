@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 import { stepUpRedirect } from '@/lib/staff/step-up';
 import { errorCode, errorText, EXPORT_GROUPS, PARTIAL_MODULES } from './shared';
 import { requestRestore, approveRestore, cancelRestore, sendApproverReminder, requestExport, setMaintenanceMode } from '@/app/admin/backups/actions';
+import Link from 'next/link';
 
 type ApiResult = { ok: boolean; error?: string; [k: string]: unknown };
 
@@ -270,7 +271,7 @@ export function RestoreForm({ backupId, backupCode, initialType, canRequest }: {
             </div>
             <label htmlFor="rs-records" className="label mt-4">Record IDs (optional — leave empty to compare the whole module)</label>
             <textarea id="rs-records" className="input min-h-[72px] mono text-xs" placeholder="Paste record UUIDs separated by commas or new lines" value={records} onChange={(e) => setRecords(e.target.value)} />
-            <p className="text-xs text-muted mt-1">After verification you pick the exact rows on the <a className="text-coral-text font-semibold" href="/admin/backups/recovery">compare screen</a>. Money records are never overwritten.</p>
+            <p className="text-xs text-muted mt-1">After verification you pick the exact rows on the <Link className="text-coral-text font-semibold" href="/admin/backups/recovery">compare screen</Link>. Money records are never overwritten.</p>
           </div>
         )}
         <label htmlFor="rs-reason" className="label mt-4">Reason (shown to approver and in audit log)</label>
@@ -278,7 +279,7 @@ export function RestoreForm({ backupId, backupCode, initialType, canRequest }: {
       </fieldset>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" className={actionClass('create', 'solid')} disabled={!canRequest || pending} onClick={submit}><CirclePlus className="act-i" aria-hidden="true" />{pending ? 'Starting…' : 'Create request & verify'}</button>
-        <a href="/admin/backups#backups" className={actionClass('secondary', 'outline')}><ArrowLeft className="act-i" aria-hidden="true" />Choose another backup</a>
+        <Link href="/admin/backups#backups" className={actionClass('secondary', 'outline')}><ArrowLeft className="act-i" aria-hidden="true" />Choose another backup</Link>
       </div>
       {!canRequest && <p className="text-sm text-muted mt-2">You need the “request restore” permission.</p>}
       <Msg error={err} />

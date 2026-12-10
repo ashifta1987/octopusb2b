@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FourPxAdapter, fourPxAlreadyCancelled } from '@/lib/carriers/fourpx';
+import { carrierAccountCredentials } from '@/lib/carriers/credentials';
 import { CarrierError, type LabelRequest } from '@/lib/carriers/types';
 
 // Fix 4 · a 4PX order created before a later step fails must be cancellable (tracking number carried on the error),
@@ -19,7 +20,7 @@ describe('fix 4 · 4PX compensating cancel', () => {
   it('label step refused after the order was created → error carries the tracking number', async () => {
     env();
     const f = (async (url: string | URL) => (String(url).includes('order.create') ? created() : new Response(JSON.stringify({ result: '0', msg: 'label busy' })))) as unknown as typeof fetch;
-    const err = await new FourPxAdapter('FPXF4', f).createLabel(req).catch((e) => e);
+    const err = await new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), f).createLabel(req).catch((e) => e);
     expect(err).toBeInstanceOf(CarrierError);
     expect(err.createdTrackingNo).toBe('PX111');
     expect(err.message).toMatch(/label busy/);
@@ -32,24 +33,24 @@ describe('fix 4 · 4PX compensating cancel', () => {
       if (u.includes('label.get')) return new Response(JSON.stringify({ result: '1', data: { label_url_info: { logistics_label: 'https://label.example/x.pdf' } } }));
       return new Response('nope', { status: 500 });
     }) as unknown as typeof fetch;
-    const err = await new FourPxAdapter('FPXF4', f).createLabel(req).catch((e) => e);
+    const err = await new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), f).createLabel(req).catch((e) => e);
     expect(err.createdTrackingNo).toBe('PX111');
     expect(err.code).toBe('CARRIER_UNREACHABLE');
   });
   it('order.create itself refused → nothing to cancel (no tracking number on the error)', async () => {
     env();
     const f = (async () => new Response(JSON.stringify({ result: '0', msg: 'bad address' }))) as unknown as typeof fetch;
-    const err = await new FourPxAdapter('FPXF4', f).createLabel(req).catch((e) => e);
+    const err = await new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), f).createLabel(req).catch((e) => e);
     expect(err.createdTrackingNo).toBeUndefined();
   });
   it('cancel is idempotent: "already cancelled" / "does not exist" resolve; "cannot be cancelled" still throws', async () => {
     env();
     const answer = (msg: string) => (async () => new Response(JSON.stringify({ result: '0', msg }))) as unknown as typeof fetch;
-    await expect(new FourPxAdapter('FPXF4', answer('Order has already been cancelled')).cancelLabel('PX111')).resolves.toBeUndefined();
-    await expect(new FourPxAdapter('FPXF4', answer('订单已取消')).cancelLabel('PX111')).resolves.toBeUndefined();
-    await expect(new FourPxAdapter('FPXF4', answer('order does not exist')).cancelLabel('PX111')).resolves.toBeUndefined();
-    await expect(new FourPxAdapter('FPXF4', answer('Order cannot be cancelled after pickup')).cancelLabel('PX111')).rejects.toThrow(/cannot be cancelled/);
-    await expect(new FourPxAdapter('FPXF4', (async () => { throw new Error('down'); }) as unknown as typeof fetch).cancelLabel('PX111')).rejects.toThrow(/did not answer/);
+    await expect(new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), answer('Order has already been cancelled')).cancelLabel('PX111')).resolves.toBeUndefined();
+    await expect(new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), answer('订单已取消')).cancelLabel('PX111')).resolves.toBeUndefined();
+    await expect(new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), answer('order does not exist')).cancelLabel('PX111')).resolves.toBeUndefined();
+    await expect(new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), answer('Order cannot be cancelled after pickup')).cancelLabel('PX111')).rejects.toThrow(/cannot be cancelled/);
+    await expect(new FourPxAdapter(carrierAccountCredentials('4px', 'FPXF4'), (async () => { throw new Error('down'); }) as unknown as typeof fetch).cancelLabel('PX111')).rejects.toThrow(/did not answer/);
   });
   it('already-cancelled matcher stays narrow', () => {
     expect(fourPxAlreadyCancelled('4PX refused: order already cancelled')).toBe(true);
