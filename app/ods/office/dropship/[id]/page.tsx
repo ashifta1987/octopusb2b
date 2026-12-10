@@ -1,6 +1,6 @@
-import { loadMerchantQuotes } from '@/app/office/dropship/merchant-quotes';
 // ODS T9 · /office/dropship/[id] (Edit Dropshipping product, StaffProductEdit.html). Replaces T8 re-export.
 // Same guard (requireDropshipStaff(false)), same reads, same Support (!canSeeCosts) white-label stripping, same DropshipProductForm.
+import { loadMerchantQuotes } from '@/app/office/dropship/merchant-quotes';
 import { Suspense } from 'react';
 import { QuoteReadinessNotice } from '@/components/backoffice/quote-readiness-notice';
 import { notFound } from 'next/navigation';
