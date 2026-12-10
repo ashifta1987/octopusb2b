@@ -10,7 +10,7 @@ import { formatDate } from '@octopus/ui/format';
 import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/components/admin/currency-switch';
 import { StepUpNote } from '@/components/admin/step-up';
 import { money, CURRENCY_PREFIX } from '@/lib/format';
-import { setFxRate, approveSwitch, cancelSwitch } from '@/app/admin/currency/actions';
+import { recordAedRate, setFxRate, approveSwitch, cancelSwitch } from '@/app/admin/currency/actions';
 import { Note, OdsForm, RunAction, WebsiteHead, fieldCls, hintCls, labelCls } from '../../_website/ods-form';
 import { SWITCH_LABEL, rateStatus, rateSummary, switchActions, switchTone, type FxRow, type SwitchRow } from '../../_website/website-core';
 import type { CurrencyData } from '../_lib/data';
@@ -234,6 +234,29 @@ export function CurrencyScreen({ data, perms, actions = CURRENCY_ACTIONS, wizard
           )}
         </Card>
       </div>
+      {isAdmin && (
+        <Card headingLevel={2} title="Dropshipping · AED store pricing">
+          <OdsForm
+            action={recordAedRate}
+            submitLabel="Record AED rate"
+            label="Record AED rate"
+            resetOnSuccess
+            confirm={{ title: 'Record AED rate?', body: 'New dropshipping calculations will use this AED per USD rate.', confirmLabel: 'Save AED rate' }}
+          >
+            <div className="grid gap-4 ods-tablet:grid-cols-2">
+              <label className={labelCls}>
+                AED per 1 USD
+                <input name="rate" className={fieldCls} inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,6})?" />
+              </label>
+              <label className={labelCls}>
+                Rate source
+                <input name="source" className={fieldCls} required minLength={2} maxLength={120} />
+              </label>
+            </div>
+          </OdsForm>
+        </Card>
+      )}
+
       <Card headingLevel={2} title="Switch platform currency" actions={!isAdmin ? <span className="text-ods-small text-ods-slate">Admin only</span> : undefined}>
         <p className="m-0 mb-3 text-ods-small text-ods-slate">
           Maker–checker: an Admin requests the switch, a Finance user (not the requester) approves it. At the effective time the setting changes, wallets are converted if chosen, storefront prices are revalidated, a site banner is shown, customers are emailed and the <span className="font-mono">settings.currency_changed</span> webhook is sent.
