@@ -116,3 +116,26 @@ export async function cancelSwitch(id: string, reason?: string): Promise<Result>
   revalidatePath('/admin/currency');
   return ok('Switch cancelled');
 }
+
+export async function recordAedRate(_prev: Result | null, fd: FormData): Promise<Result> {
+  const g = await guard('finance', 'view');
+  if ('error' in g) return g.error;
+  if (!g.s.isAdmin) return fail('FORBIDDEN');
+
+  const raw = str(fd, 'rate');
+  const rate = parseRate(raw);
+  const source = str(fd, 'source').trim();
+  if (!/^[0-9]+([.,][0-9]{1,6})?$/.test(raw) || !Number.isFinite(rate)) {
+    return { ok: false, error: 'Enter a positive AED rate below 1000 with up to six decimal places.' };
+  }
+  if (source.length < 2 || source.length > 120) {
+    return { ok: false, error: 'Enter a rate source of 2 to 120 characters.' };
+  }
+
+  const { error } = await g.sb.rpc('ds_record_fx_rate', {
+    p_currency: 'AED', p_rate: rate, p_source_name: source,
+  });
+  if (error) return failCur(error);
+  revalidatePath('/admin/currency');
+  return ok('Dropship rate recorded at ' + rate + ' AED per USD');
+}
