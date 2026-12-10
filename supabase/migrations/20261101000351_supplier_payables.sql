@@ -17,7 +17,7 @@ security definer
 set search_path = public
 as $$
   select public.ledger_account(
-    public.acct_code('ap:suppliers:' || p_supplier, p_currency),
+    public.acct_code('ap:suppliers:' || p_supplier::text, p_currency),
     'Accounts payable · supplier · ' || coalesce(p_currency, 'USD'),
     'liability',
     null,
@@ -78,7 +78,11 @@ create index if not exists supplier_invoice_lines_item_idx on public.supplier_in
 
 alter table public.ds_stock_purchases
   add column if not exists supplier_invoice_id uuid references public.supplier_invoices(id),
-  add column if not exists paid_from text not null default 'bank';
+  add column if not exists paid_from text not null default 'bank',
+  -- where the goods landed, and the movement that put them there: the money row and the stock row now point at
+  -- each other. Rows recorded before this migration have neither, because nothing posted the stock for them.
+  add column if not exists warehouse_id text,
+  add column if not exists stock_movement_id uuid;
 
 do $$
 begin
@@ -215,6 +219,7 @@ grant execute on function public.record_supplier_invoice(uuid, text, date, jsonb
 -- 4-argument callers keep working. Grants are reapplied because a drop takes them with it.
 
 drop function if exists public.ds_record_stock_purchase(uuid, integer, bigint, text);
+drop function if exists public.ds_record_stock_purchase(uuid, integer, bigint, text, text, uuid);
 
 create or replace function public.ds_record_stock_purchase(
   p_item uuid,
@@ -222,7 +227,8 @@ create or replace function public.ds_record_stock_purchase(
   p_unit_cost_cents bigint,
   p_note text default null,
   p_paid_from text default 'bank',
-  p_supplier_invoice uuid default null
+  p_supplier_invoice uuid default null,
+  p_warehouse text default null
 )
 returns jsonb
 language plpgsql
@@ -236,6 +242,8 @@ declare
   v_credit_account uuid;
   v_mode text := lower(coalesce(nullif(btrim(p_paid_from), ''), 'bank'));
   v_inv public.supplier_invoices;
+  v_wh text := coalesce(nullif(btrim(coalesce(p_warehouse, '')), ''), public.default_warehouse_code());
+  v_movement uuid;
   c public.ds_stock_cost;
 begin
   if not (auth.role() = 'service_role' or public.can('finance', 'create')) then
@@ -252,6 +260,15 @@ begin
   end if;
   if v_mode not in ('bank', 'credit') then
     raise exception 'INVALID_INPUT: paid_from is bank or credit';
+  end if;
+  -- Buying stock and receiving it are one act on this screen, so the warehouse is not optional. Goods that have
+  -- been paid for but have NOT arrived are a stock notice (wh_staff_create_asn), not a purchase: recording them
+  -- here would show them as on hand and the dropship catalogue would offer to sell them.
+  if v_wh is null then
+    raise exception 'INVALID_INPUT: say which warehouse the goods arrived at';
+  end if;
+  if not exists (select 1 from public.warehouses w where w.code = v_wh and w.status = 'active') then
+    raise exception 'NOT_FOUND: no open warehouse with code %', v_wh;
   end if;
 
   v_total := p_qty * p_unit_cost_cents;
@@ -289,13 +306,22 @@ begin
     update public.ledger_entries set division_id = public.division_id_of('DS') where journal_id = v_j;
   end if;
 
+  -- The goods themselves. wh_post_inbound is the only sanctioned way into warehouse_stock
+  -- (block_direct_warehouse_stock_write refuses anything else); it sets the internal flag and
+  -- record_warehouse_stock_movement then re-checks that the caller is staff, writes the movement row and the
+  -- audit entry. Same transaction as the journal above, so the money and the goods cannot part company.
+  v_movement := public.wh_post_inbound(
+    p_item, p_qty,
+    'Octopus stock purchase ' || case when v_mode = 'credit' then 'on credit' else 'paid from bank' end,
+    v_wh);
+
   insert into public.ds_stock_purchases (
     id, item_id, qty, unit_cost_cents, total_cents, note, journal_id, recorded_by,
-    paid_from, supplier_invoice_id)
+    paid_from, supplier_invoice_id, warehouse_id, stock_movement_id)
   values (
     v_id, p_item, p_qty, p_unit_cost_cents, v_total,
     left(nullif(btrim(coalesce(p_note, '')), ''), 300), v_j, auth.uid(),
-    v_mode, p_supplier_invoice);
+    v_mode, p_supplier_invoice, v_wh, v_movement);
 
   select * into c from public.ds_stock_cost where item_id = p_item for update;
   if c.item_id is null then
@@ -313,14 +339,18 @@ begin
   perform public.write_audit('ds_stock.purchase_recorded', 'ds_stock_purchases', v_id::text,
     jsonb_build_object('item_id', p_item, 'qty', p_qty, 'unit_cost_cents', p_unit_cost_cents,
                        'total_cents', v_total, 'paid_from', v_mode,
-                       'supplier_invoice_id', p_supplier_invoice));
+                       'supplier_invoice_id', p_supplier_invoice,
+                       'warehouse_id', v_wh, 'stock_movement_id', v_movement));
 
   return jsonb_build_object('ok', true, 'id', v_id, 'total_cents', v_total, 'paid_from', v_mode,
+    'warehouse_id', v_wh, 'stock_movement_id', v_movement,
+    'on_hand_qty', (select on_hand_qty from public.warehouse_stock
+                     where warehouse_id = v_wh and item_id = p_item),
     'avg_unit_cost_cents', (select round(avg_unit_cost_cents) from public.ds_stock_cost where item_id = p_item));
 end $$;
 
-revoke all on function public.ds_record_stock_purchase(uuid, integer, bigint, text, text, uuid) from public, anon;
-grant execute on function public.ds_record_stock_purchase(uuid, integer, bigint, text, text, uuid) to authenticated, service_role;
+revoke all on function public.ds_record_stock_purchase(uuid, integer, bigint, text, text, uuid, text) from public, anon;
+grant execute on function public.ds_record_stock_purchase(uuid, integer, bigint, text, text, uuid, text) to authenticated, service_role;
 
 -- ───────── 7. settle a supplier invoice ─────────
 

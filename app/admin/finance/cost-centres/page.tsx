@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { can, requireStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/components/ui';
-import { loadCostCentres, loadStockItems, reportRange } from '@/lib/cost-centres';
+import { loadCostCentres, loadStockItems, loadWarehouses, reportRange } from '@/lib/cost-centres';
 import { CostCentresClient } from './cost-centres-client';
 
 export const metadata = { title: 'Cost centres' };
@@ -15,8 +15,12 @@ async function Content({ searchParams, basePath }: { searchParams: SP; basePath:
   const { from, to } = reportRange(await searchParams);
   const sb = await createClient();
   const canRecord = can(s, 'finance', 'create');
-  const [report, items] = await Promise.all([loadCostCentres(sb, from, to), canRecord ? loadStockItems(sb) : Promise.resolve([])]);
-  return <CostCentresClient report={report} from={from} to={to} items={items} canRecord={canRecord} basePath={basePath} />;
+  const [report, items, warehouses] = await Promise.all([
+    loadCostCentres(sb, from, to),
+    canRecord ? loadStockItems(sb) : Promise.resolve([]),
+    canRecord ? loadWarehouses(sb) : Promise.resolve([]),
+  ]);
+  return <CostCentresClient report={report} from={from} to={to} items={items} warehouses={warehouses} canRecord={canRecord} basePath={basePath} />;
 }
 
 export function CostCentresPage({ searchParams, basePath }: { searchParams: SP; basePath: string }) {

@@ -6,6 +6,7 @@ drop view if exists public.supplier_payables;
 
 drop function if exists public.pay_supplier_invoice(uuid, bigint, text, text);
 drop function if exists public.record_supplier_invoice(uuid, text, date, jsonb, integer, date, text, text);
+drop function if exists public.ds_record_stock_purchase(uuid, integer, bigint, text, text, uuid, text);
 drop function if exists public.ds_record_stock_purchase(uuid, integer, bigint, text, text, uuid);
 
 -- restore the bank-only form exactly as migration 305 left it
@@ -62,7 +63,11 @@ alter table public.ds_stock_purchases
   drop constraint if exists ds_stock_purchases_paid_from_check;
 alter table public.ds_stock_purchases
   drop column if exists supplier_invoice_id,
-  drop column if exists paid_from;
+  drop column if exists paid_from,
+  -- the stock these rows posted stays in warehouse_stock: it is real goods on a shelf, and the movement rows in
+  -- warehouse_stock_movements remain the record of how it got there. Only the pointers go.
+  drop column if exists warehouse_id,
+  drop column if exists stock_movement_id;
 
 drop table if exists public.supplier_invoice_lines;
 drop table if exists public.supplier_invoices;

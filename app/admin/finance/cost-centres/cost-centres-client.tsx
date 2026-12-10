@@ -4,13 +4,14 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { DsButton, DsCard, DsInput, DsNotice, DsSelect } from '@/components/dropship-ui';
-import { CENTRE_LABEL, COST_ACCOUNTS, type CostCentreReport, type StockItem } from '@/lib/cost-centres';
+import { CENTRE_LABEL, COST_ACCOUNTS, type CostCentreReport, type StockItem, type StockWarehouse } from '@/lib/cost-centres';
 import { recordCostAction, recordStockPurchaseAction } from './actions';
 
 const usd = (c: number) => `${c < 0 ? '−' : ''}US$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function CostCentresClient({ report, from, to, items, canRecord, basePath }: {
-  report: CostCentreReport; from: string; to: string; items: StockItem[]; canRecord: boolean; basePath: string;
+export function CostCentresClient({ report, from, to, items, warehouses, canRecord, basePath }: {
+  report: CostCentreReport; from: string; to: string; items: StockItem[]; warehouses: StockWarehouse[];
+  canRecord: boolean; basePath: string;
 }) {
   const worst = [...report.centres].filter((c) => c.revenue_cents > 0 || c.cost_cents > 0)
     .sort((a, b) => (a.margin_pct ?? -1e9) - (b.margin_pct ?? -1e9))[0];
@@ -70,7 +71,7 @@ export function CostCentresClient({ report, from, to, items, canRecord, basePath
 
       {canRecord ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <StockPurchaseForm items={items} />
+          <StockPurchaseForm items={items} warehouses={warehouses} />
           <CostForm />
         </div>
       ) : null}
@@ -78,10 +79,10 @@ export function CostCentresClient({ report, from, to, items, canRecord, basePath
   );
 }
 
-function StockPurchaseForm({ items }: { items: StockItem[] }) {
+function StockPurchaseForm({ items, warehouses }: { items: StockItem[]; warehouses: StockWarehouse[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [f, setF] = useState({ itemId: items[0]?.item_id ?? '', qty: '', unit: '', note: '' });
+  const [f, setF] = useState({ itemId: items[0]?.item_id ?? '', qty: '', unit: '', note: '', warehouse: warehouses[0]?.code ?? '' });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const sel = items.find((i) => i.item_id === f.itemId);
   return (
@@ -89,7 +90,7 @@ function StockPurchaseForm({ items }: { items: StockItem[] }) {
       <form className="grid gap-2" onSubmit={(e) => {
         e.preventDefault(); setMsg(null);
         start(async () => {
-          const r = await recordStockPurchaseAction({ itemId: f.itemId, qty: Number(f.qty), unitCostCents: Math.round(Number(f.unit) * 100), note: f.note });
+          const r = await recordStockPurchaseAction({ itemId: f.itemId, qty: Number(f.qty), unitCostCents: Math.round(Number(f.unit) * 100), note: f.note, warehouse: f.warehouse });
           setMsg({ ok: r.ok, text: r.message });
           if (r.ok) { setF((x) => ({ ...x, qty: '', unit: '', note: '' })); router.refresh(); }
         });
@@ -100,9 +101,16 @@ function StockPurchaseForm({ items }: { items: StockItem[] }) {
         {sel?.avg_unit_cost_cents != null ? <p className="m-0 text-[12px] text-muted">{`Average cost so far ${usd(sel.avg_unit_cost_cents)} a unit over ${sel.qty_basis} units.`}</p> : null}
         <DsInput label="Quantity bought" type="number" min={1} step={1} value={f.qty} onChange={(e) => setF((x) => ({ ...x, qty: e.target.value }))} required data-testid="cc-stock-qty" />
         <DsInput label="Unit cost (US$)" type="number" min={0} step="0.01" value={f.unit} onChange={(e) => setF((x) => ({ ...x, unit: e.target.value }))} required data-testid="cc-stock-unit" />
+        <DsSelect label="Arrived at" value={f.warehouse} onChange={(e) => setF((x) => ({ ...x, warehouse: e.target.value }))} data-testid="cc-stock-warehouse">
+          {warehouses.map((w) => <option key={w.code} value={w.code}>{w.label}</option>)}
+        </DsSelect>
+        <p className="m-0 text-[12px] text-muted">
+          The quantity goes on hand here as soon as you record it, and the dropship catalogue can sell it. For goods
+          paid for but still in transit, raise a stock notice in the warehouse instead.
+        </p>
         <DsInput label="Note (optional)" value={f.note} maxLength={300} onChange={(e) => setF((x) => ({ ...x, note: e.target.value }))} />
         {msg ? <p role="status" className={`m-0 text-[13px] ${msg.ok ? 'text-ok' : 'text-bad'}`} data-testid="cc-stock-msg">{msg.text}</p> : null}
-        <DsButton type="submit" loading={pending} disabled={pending || !f.itemId} testId="cc-stock-save">Record purchase</DsButton>
+        <DsButton type="submit" loading={pending} disabled={pending || !f.itemId || !f.warehouse} testId="cc-stock-save">Record purchase</DsButton>
       </form>
     </DsCard>
   );
