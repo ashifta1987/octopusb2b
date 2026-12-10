@@ -72,6 +72,7 @@ export type ProductHistoryItem = {
 };
 
 export type InitialProductData = {
+  merchantQuotes?: Record<string, { product: number; fee: number; shipping: number; total: number }>;
   id?: string | null;
   model_no?: string | null;
   title: string;
@@ -1629,8 +1630,9 @@ export function DropshipProductForm({
                       <th scope="col">Terms</th>
                       <th scope="col">Product</th>
                       <th scope="col">Processing</th>
-                      <th scope="col">Shipping</th>
-                      <th scope="col">Landed (¢)</th>
+                      <th scope="col">Carrier estimate</th>
+                      <th scope="col">Merchant landed · 1 unit (saved)</th>
+                      <th scope="col">Legacy route value (¢)</th>
                       {canSeeCosts && (
                         <>
                           <th scope="col">Our cost</th>
@@ -1662,10 +1664,12 @@ export function DropshipProductForm({
                       const effShip = shipCardCents ?? r.est_shipping_cents;
                       const effFee = processingFeeCents ?? 0;
                       const ourCost = effectiveUnitCostCents + effFee + effShip;
-                      const marginCents = r.landed_price_cents - ourCost;
+                      const key = [r.destination_country, r.shipping_method, r.incoterm].join(':');
+                      const quote = initial.merchantQuotes?.[key];
+                      const marginCents = (quote?.total ?? 0) - ourCost;
                       const marginBp =
-                        r.landed_price_cents > 0
-                          ? Math.round((marginCents * 10000) / r.landed_price_cents)
+                        quote && quote.total > 0
+                          ? Math.round((marginCents * 10000) / quote.total)
                           : 0;
                       const belowMin = marginBp < effectiveMinMarginBp;
 
@@ -1757,6 +1761,14 @@ export function DropshipProductForm({
                               <span className="ds-badge ds-badge-warn">No rate set</span>
                             )}
                           </td>
+                          <td className="tabular-nums">
+                            {quote ? (
+                              <>
+                                <strong>{usd(quote.total)}</strong>
+                                <div className="text-xs">{initial.variants[0]?.model_no} · {usd(quote.product)} goods + {usd(quote.fee)} processing + {usd(quote.shipping)} shipping</div>
+                              </>
+                            ) : 'Quote unavailable'}
+                          </td>
                           <td>
                             <input
                               aria-label={`Route ${idx + 1} landed price in cents`}
@@ -1794,7 +1806,7 @@ export function DropshipProductForm({
                                 {shipCardCents != null ? usd(ourCost) : '—'}
                               </td>
                               <td className="whitespace-nowrap" data-testid="route-margin">
-                                {shipCardCents == null ? (
+                                {shipCardCents == null || !quote ? (
                                   <span className="ds-badge ds-badge-warn">No rate set</span>
                                 ) : (
                                   <span
@@ -1900,7 +1912,7 @@ export function DropshipProductForm({
               </div>
             )}
             <div className="px-5 py-3 border-t border-line text-[12.5px] text-muted">
-              Shipping comes from Shipping&apos;s rate card on billed weight. Terms (DDP / DAP) are shown to the
+              Merchant totals use the first saved variant. Save changes to refresh the quote. Terms (DDP / DAP) are shown to the
               merchant as a label only.
               <p className="m-0 mt-1" data-testid="routes-duty-note">
                 Duty and import tax are paid by our shipping partner and included in the shipping price; Octopus does not calculate or charge them separately.
