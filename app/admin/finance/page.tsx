@@ -307,7 +307,7 @@ async function FinancePageContent({ searchParams }: { searchParams: Promise<{ mo
             ))}
           </Table>
         </Card>
-        <Card title="Finance activity log" action={can(s, 'finance', 'export') && <a className={actionClass('utility', 'outline', 'sm')} href="/admin/finance/export?type=journals"><Download className="act-i" aria-hidden="true" />Download (CSV)</a>}>
+        <Card title="Finance activity log" action={can(s, 'finance', 'export') && <Link className={actionClass('utility', 'outline', 'sm')} href="/admin/finance/export?type=journals"><Download className="act-i" aria-hidden="true" />Download (CSV)</Link>}>
           {(journals.data ?? []).length === 0 ? <EmptyState title="No journals yet" /> : (
             <ul className="px-6 pb-5">
               {(journals.data ?? []).map((j) => (

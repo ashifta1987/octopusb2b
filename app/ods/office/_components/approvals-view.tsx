@@ -15,6 +15,7 @@ import { formatDate } from '@octopus/ui/format';
 import type { ApprovalItem, ApprovalSource, OfficeResult } from '@/lib/office/workspace-core';
 import { approvalCardState, approvalKindLabel, rejectReasonError, secondApproverText, SELF_APPROVAL_NOTE } from '../_lib/dashboard-core';
 import { LocalTime } from './dashboard';
+import Link from 'next/link';
 
 /**
  * ODS T9 · /office/approvals — the ONE approvals home (Part 7.7 money safety, 7.8 phone; boards ERP_States "Second
@@ -219,9 +220,9 @@ export function ApprovalsView({ items, status, queueState, readiness, focusId, s
           </a>
         ))}
         {showPriceApprovals ? (
-          <a href="/admin/approvals" className="ms-auto inline-flex min-h-11 items-center text-ods-small font-semibold text-ods-blue underline underline-offset-4 ods-tablet:min-h-0" data-testid="price-approvals-link">
+          <Link href="/admin/approvals" className="ms-auto inline-flex min-h-11 items-center text-ods-small font-semibold text-ods-blue underline underline-offset-4 ods-tablet:min-h-0" data-testid="price-approvals-link">
             Price approvals and limits
-          </a>
+          </Link>
         ) : null}
       </nav>
 
@@ -230,9 +231,9 @@ export function ApprovalsView({ items, status, queueState, readiness, focusId, s
           <h2 className="m-0 text-ods-body font-bold text-ods-navy">The approvals inbox is not switched on yet</h2>
           <p className="m-0 mt-1 text-ods-small text-ods-slate">Until it is, decide approvals on today’s Finance screens:</p>
           <ul className="m-0 mt-2 flex list-none flex-wrap gap-3 p-0 text-ods-small">
-            <li><a className="text-ods-blue underline underline-offset-4" href="/admin/finance">Finance approvals</a></li>
-            <li><a className="text-ods-blue underline underline-offset-4" href="/admin/finance/holds">Held payments</a></li>
-            <li><a className="text-ods-blue underline underline-offset-4" href="/admin/finance/credit">Credit terms</a></li>
+            <li><Link className="text-ods-blue underline underline-offset-4" href="/admin/finance">Finance approvals</Link></li>
+            <li><Link className="text-ods-blue underline underline-offset-4" href="/admin/finance/holds">Held payments</Link></li>
+            <li><Link className="text-ods-blue underline underline-offset-4" href="/admin/finance/credit">Credit terms</Link></li>
           </ul>
         </section>
       ) : queueState === 'no-finance' ? (

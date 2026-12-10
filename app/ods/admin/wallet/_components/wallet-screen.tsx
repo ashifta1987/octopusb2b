@@ -17,6 +17,7 @@ import { formatDate } from '@octopus/ui/format';
 import type { PaymentOutcome } from '@/app/ods/office/accounts/invoices/_lib/invoice-core';
 import { PLATFORM_SETTINGS, WALLET_TABS, creditSource, fmtMinor, human, topupPill, totalsText, type WalletPerms } from '../../finance/_accounts-b/core';
 import { KV, Note, NoPermission, OutcomeNote, PageHead, PillView, RunMsg, useRun } from '../../finance/_accounts-b/kit';
+import Link from 'next/link';
 
 export type WalletRow = { org_id: string; org_name: string; country: string | null; kyc_status: string; balance_cents: number; last_activity: string | null; currency: string };
 export type CreditRow = { org_id: string; org_name: string; country: string | null; kyc_status: string; currency: string; balance_minor: number; credit_limit_minor: number; available_minor: number; override_minor: number | null; override_currency: string | null; note: string | null };
@@ -165,7 +166,7 @@ export function WalletScreen({ state, data, perms, approvalLimitMinor, actions, 
               ) : t === 'topups' ? (
                 <OctopusDataGrid<TopupRow> label="Latest wallet top-ups" data-testid="topups-grid" rows={d?.topups ?? []} columns={topupCols} getRowId={(r) => r.id} error={d?.topups === null ? 'We couldn’t load the top-ups. Try again.' : undefined} emptyTitle="No top-ups yet" headingLevel={2} searchPlaceholder="Search customer or reference" pagination />
               ) : t === 'prices' ? (
-                <Card title="Service price list" headingLevel={2} actions={<a href="/admin/services" className="text-ods-small font-semibold text-ods-info underline">Open Services &amp; charges</a>}>
+                <Card title="Service price list" headingLevel={2} actions={<Link href="/admin/services" className="text-ods-small font-semibold text-ods-info underline">Open Services &amp; charges</Link>}>
                   <p className="m-0 mb-2 text-ods-small text-ods-slate">The same prices as Services &amp; charges, in the platform currency ({d?.platformCurrency}). This is what the wallet deducts.</p>
                   {d?.prices === null ? <Note tone="danger" role="alert">We couldn’t load the price list.</Note> : (
                     <ul className="m-0 flex list-none flex-col divide-y divide-ods-line p-0">
