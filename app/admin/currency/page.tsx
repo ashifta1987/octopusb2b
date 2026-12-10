@@ -5,6 +5,7 @@ import { Card, PageHeader, EmptyState, StatusBadge, Table, Notice, Stat } from '
 import { Field } from '@/components/admin/ui';
 import { ActionForm, RunButton } from '@/components/admin/client';
 import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/components/admin/currency-switch';
+import { CurrencyConverter } from '@/components/admin/currency-converter';
 import { asCurrency, fmtDate, humanize, money, CURRENCY_PREFIX } from '@/lib/format';
 import { setFxRate, approveSwitch, cancelSwitch } from './actions';
 import { StepUpNote } from '@/components/admin/step-up';
@@ -100,6 +101,10 @@ export default async function CurrencyPage() {
             </ActionForm>
           ) : <div className="px-6 pb-6 text-sm text-muted">Current approved rate: <b className="mono text-ink">{rate}</b></div>}
           {upcoming && <p className="px-6 pb-5 text-sm">Scheduled: <b className="mono">{Number(upcoming.rate)}</b> from {fmtDate(upcoming.effective_from, true)}</p>}
+        </Card>
+
+        <Card title="Converter" className="lg:col-span-2" action={<span className="text-xs text-muted">At the approved rate · not saved</span>}>
+          <CurrencyConverter rate={rate} />
         </Card>
 
         <Card title="Rate history" action={<span className="text-xs text-muted">Manual = approved · Reference = daily comparison</span>}>

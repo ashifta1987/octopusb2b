@@ -83,6 +83,7 @@ export const OFFICE_NAV: NavSection[] = [
       { href: '/admin/settings/payment', label: 'Payment settings', area: 'finance', action: 'edit' },
       { href: '/admin/settings/dropship', label: 'Dropship features', area: 'staff', action: 'edit' },
       { href: '/admin/currency', label: 'Currency', area: 'finance' },
+      { href: '/admin/shipping-rates', label: 'Shipping rates', area: 'finance' },
       { href: '/admin/services', label: 'Services and charges', area: 'services' },
       { href: '/admin/pools', label: 'MOQ pools', area: 'orders' },
       { href: '/admin/catalog', label: 'Categories and tags', area: 'catalog' },
