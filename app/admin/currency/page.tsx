@@ -6,7 +6,7 @@ import { Field } from '@/components/admin/ui';
 import { ActionForm, RunButton } from '@/components/admin/client';
 import { CurrencySwitchWizard, ImpactView, LocalDateTimeInput } from '@/components/admin/currency-switch';
 import { asCurrency, fmtDate, humanize, money, CURRENCY_PREFIX } from '@/lib/format';
-import { setFxRate, approveSwitch, cancelSwitch } from './actions';
+import { recordAedRate, setFxRate, approveSwitch, cancelSwitch } from './actions';
 import { StepUpNote } from '@/components/admin/step-up';
 
 export const metadata = { title: 'Currency' };
@@ -121,6 +121,21 @@ export default async function CurrencyPage() {
           </Table>
         </Card>
       </div>
+
+      {isAdmin && (
+        <Card title="Dropshipping · AED store pricing" className="mb-6">
+          <ActionForm action={recordAedRate} className="px-6 pb-6 grid gap-4 sm:grid-cols-2"
+            submitLabel="Record AED rate" resetOnSuccess
+            confirm="Apply this AED per USD rate to new dropshipping price calculations?">
+            <Field label="AED per 1 USD" htmlFor="ds-aed-rate">
+              <input id="ds-aed-rate" name="rate" className="input mono" inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,6})?" />
+            </Field>
+            <Field label="Rate source" htmlFor="ds-aed-source">
+              <input id="ds-aed-source" name="source" className="input" required minLength={2} maxLength={120} />
+            </Field>
+          </ActionForm>
+        </Card>
+      )}
 
       <Card title="Switch platform currency" className="mb-6" action={!isAdmin && <span className="text-xs text-muted">Admin only</span>}>
         <p className="px-6 -mt-1 mb-4 text-sm text-muted">
