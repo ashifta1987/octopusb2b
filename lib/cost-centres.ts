@@ -25,6 +25,8 @@ export type CostCentreReport = {
   goods_cost_estimated: number;
 };
 export type StockItem = { item_id: string; label: string; avg_unit_cost_cents: number | null; qty_basis: number | null };
+/** Warehouses a purchase can be received into. Closed sites are left out: stock cannot arrive at one. */
+export type StockWarehouse = { code: string; label: string; is_default: boolean };
 
 export const COST_ACCOUNTS: { code: string; label: string }[] = [
   { code: 'exp:warehouse:pickpack', label: 'Warehousing · pick and pack (labour)' },
@@ -66,6 +68,14 @@ export async function loadCostCentres(sb: SupabaseClient, from: string, to: stri
     goods_cost_gaps: num(r.goods_cost_gaps),
     goods_cost_estimated: num(r.goods_cost_estimated),
   };
+}
+
+/** Open warehouses, the default first, for "where did the goods arrive?" on a stock purchase. */
+export async function loadWarehouses(sb: SupabaseClient): Promise<StockWarehouse[]> {
+  const { data } = await sb.from('warehouses').select('code, name, is_default').eq('status', 'active').order('code');
+  return ((data ?? []) as { code: string; name: string | null; is_default: boolean | null }[])
+    .map((w) => ({ code: w.code, label: w.name ? `${w.name} (${w.code})` : w.code, is_default: !!w.is_default }))
+    .sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.code.localeCompare(b.code));
 }
 
 /** own-warehouse (public pool) items Octopus can buy stock of, with the moving-average cost so far */
