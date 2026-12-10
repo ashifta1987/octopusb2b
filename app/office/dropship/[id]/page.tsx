@@ -382,6 +382,30 @@ async function EditDropshipProduct({ params }: { params: Promise<{ id: string }>
     image_reviews: (imageCopies ?? []).map((c) => ({ url: String(c.public_url), needs_brand_review: Boolean(c.needs_brand_review) })),
   };
 
+  const variantId = initial.variants[0]?.id;
+  if (variantId) {
+    const quotes: NonNullable<InitialProductData['merchantQuotes']> = {};
+    await Promise.all(initial.routes.filter(route => route.is_active).map(async route => {
+      const { data, error } = await sb.rpc('get_dropship_order_quote', {
+        p_lines: [{ variant_id: variantId, qty: 1 }],
+        p_country: route.destination_country,
+        p_method: route.shipping_method,
+        p_incoterm: route.incoterm,
+        p_buyer_currency: 'USD',
+        p_quote_mode: 'catalogue',
+      });
+      if (error || !data?.ok) return;
+      const key = [route.destination_country, route.shipping_method, route.incoterm].join(':');
+      quotes[key] = {
+        product: Number(data.product_cents),
+        fee: Number(data.processing_cents),
+        shipping: Number(data.shipping_cents),
+        total: Number(data.total_cents),
+      };
+    }));
+    initial.merchantQuotes = quotes;
+  }
+
   return (
     <>
     <QuoteReadinessNotice productStatus={initial.status} />
