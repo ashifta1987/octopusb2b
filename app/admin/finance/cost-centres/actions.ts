@@ -25,10 +25,18 @@ export async function recordStockPurchaseAction(input: {
   if (error) return { ok: false, message: clean(error.message) };
   PATHS.forEach((p) => revalidatePath(p));
   // 3PL stock levels move too, so the warehouse screens must not serve a cached count.
-  ['/office/warehouse', '/office/warehouse/inventory', '/admin/warehouse'].forEach((p) => revalidatePath(p));
-  const d = data as { total_cents: number; avg_unit_cost_cents: number; on_hand_qty: number | null; warehouse_id: string };
+  ['/office/warehouse', '/office/warehouse/inventory', '/office/warehouse/putaway', '/admin/warehouse'].forEach((p) => revalidatePath(p));
+  const d = data as {
+    total_cents: number; avg_unit_cost_cents: number; on_hand_qty: number | null;
+    warehouse_id: string; lot_code: string | null;
+  };
   const onHand = d.on_hand_qty == null ? '' : ` ${d.on_hand_qty} on hand at ${d.warehouse_id}.`;
-  return { ok: true, message: `Recorded US$${(d.total_cents / 100).toFixed(2)}.${onHand} Average cost now US$${(d.avg_unit_cost_cents / 100).toFixed(2)} a unit.` };
+  // The lot is what the putaway board offers, so name it: it is the next thing a person has to act on.
+  const lot = d.lot_code ? ` ${d.lot_code} is waiting to be put away.` : '';
+  return {
+    ok: true,
+    message: `Recorded US$${(d.total_cents / 100).toFixed(2)}.${onHand} Average cost now US$${(d.avg_unit_cost_cents / 100).toFixed(2)} a unit.${lot}`,
+  };
 }
 
 export async function recordCostAction(input: { account: string; amountCents: number; memo: string; paidFrom: 'bank' | 'payable' }): Promise<Result> {
