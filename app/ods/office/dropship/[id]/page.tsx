@@ -1,3 +1,4 @@
+import { loadMerchantQuotes } from '@/app/office/dropship/merchant-quotes';
 // ODS T9 · /office/dropship/[id] (Edit Dropshipping product, StaffProductEdit.html). Replaces T8 re-export.
 // Same guard (requireDropshipStaff(false)), same reads, same Support (!canSeeCosts) white-label stripping, same DropshipProductForm.
 import { Suspense } from 'react';
@@ -209,6 +210,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     history,
     image_reviews: (imageCopies ?? []).map((c) => ({ url: String(c.public_url), needs_brand_review: Boolean(c.needs_brand_review) })),
   };
+
+  await loadMerchantQuotes(initial, admin, staff.canSeeCosts);
 
   return (
     <div className="grid min-w-0 gap-ods-gap">
