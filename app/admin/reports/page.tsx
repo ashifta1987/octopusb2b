@@ -147,7 +147,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
             </select>
             <button className={actionClass('secondary', 'outline')} type="submit">Apply</button>
             <Link className={actionClass('secondary', 'outline')} href="/admin/reports/divisions"><Eye className="act-i" aria-hidden="true" />By division</Link>
-            {can(s, 'finance', 'export') && <a className={actionClass('utility', 'outline')} href="/admin/finance/export?type=revenue"><FileOutput className="act-i" aria-hidden="true" />Export CSV</a>}
+            {can(s, 'finance', 'export') && <Link className={actionClass('utility', 'outline')} href="/admin/finance/export?type=revenue"><FileOutput className="act-i" aria-hidden="true" />Export CSV</Link>}
           </form>
         }
       />

@@ -5,6 +5,7 @@ import { logIntegration } from '@/lib/adapters/traced';
 import { CarrierError, credentialsPresent, getCarrierAdapter } from '@/lib/carriers';
 import { AfterShipAdapter } from '@/lib/integrations/aftership';
 import { aftershipCredentials, aftershipPrefix } from '@/lib/integrations/aftership/credentials';
+import { checkDropshipReadiness } from '@/lib/integrations/dropship';
 import { guard, fail, ok, type Result } from '@/components/admin/server';
 
 const MODES = ['sandbox', 'live', 'off'] as const;
@@ -97,6 +98,12 @@ export async function testConnection(code: string): Promise<Result> {
         okFlag = r.ok;
         summary = r.message;
       }
+    } else if (code === 'dropship') {
+      // Our own module, so there is no host to call: the test is a read-only readiness probe of the
+      // pieces an order needs (catalogue, routes, rate card, fee version, markets, event pump).
+      const r = await checkDropshipReadiness();
+      okFlag = r.ok;
+      summary = r.summary;
     } else {
       return ok('Not configured yet — no adapter credentials for this connection. Add them in the server environment / Vault, then test again.');
     }

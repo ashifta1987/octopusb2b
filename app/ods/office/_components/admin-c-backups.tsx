@@ -7,6 +7,7 @@ import { BackupNowButton, BackupProgress, MaintenanceControl } from '@/component
 import { StatusCards, BackupsTable, RestoreCard, RestoreList, ExportsCard, SettingsCard } from '@/components/admin/backups/sections';
 import { nextCronRun, chinaTime, type BackupRow, type RestoreRow, type CheckRow, type ExportRow, type BackupSettings, type MaintenanceMode } from '@/components/admin/backups/shared';
 import { backupSummary, bytesText } from '../_lib/admin-c-core';
+import Link from 'next/link';
 
 /**
  * ODS T9 · /admin/backups view (server-compatible: no 'use client'), used by the page and the staging fixture. ODS header,
@@ -44,13 +45,13 @@ export function BackupsView(props: BackupsViewProps) {
         </div>
         <div className="flex flex-wrap items-start gap-2">
           <a href="#exports" className={actionClass('utility', 'outline')}><FileOutput className="act-i" aria-hidden="true" />Export data</a>
-          <a href="/admin/backups/recovery" className={actionClass('utility', 'outline')}><RotateCcw className="act-i" aria-hidden="true" />Partial restore</a>
+          <Link href="/admin/backups/recovery" className={actionClass('utility', 'outline')}><RotateCcw className="act-i" aria-hidden="true" />Partial restore</Link>
           <BackupNowButton allowed={perms.backup} />
         </div>
       </div>
 
       {maintenance.enabled ? <Note tone="warning" testId="maintenance-on"><b>Maintenance mode is ON</b> since {chinaTime(maintenance.since)} China time. Visitors see: “{maintenance.message}”</Note> : null}
-      {mfaNeeded ? <Note tone="info">Downloads, restores and approvals need a fresh 2FA check. <a href="/mfa?next=/admin/backups" className="font-semibold text-ods-blue underline underline-offset-4">Verify with your authenticator app</a></Note> : null}
+      {mfaNeeded ? <Note tone="info">Downloads, restores and approvals need a fresh 2FA check. <Link href="/mfa?next=/admin/backups" className="font-semibold text-ods-blue underline underline-offset-4">Verify with your authenticator app</Link></Note> : null}
       {overdue && backups.length > 0 ? <Note tone="danger" testId="backup-overdue">No successful backup in the last {settings.alert_missing_hours ?? 26} hours. Check the backup workflow runs in GitHub Actions.</Note> : null}
 
       <KpiStrip

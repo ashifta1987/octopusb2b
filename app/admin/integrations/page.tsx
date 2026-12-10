@@ -8,6 +8,7 @@ import { Field } from '@/components/admin/ui';
 import { PostmanSyncButton } from '@/components/admin/postman';
 import { saveIntegrationMode, testConnection, retryOutbox, savePostmanConfig } from './actions';
 import { RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 
 export const metadata = { title: 'Integrations' };
 
@@ -95,7 +96,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <CurrencyLine kind={i.kind} config={i.config} />
             <div className="mt-auto pt-4 border-t border-line flex flex-wrap items-end gap-2 justify-between">
               {i.kind === 'carrier' ? (
-                <a className="text-sm text-coral-text font-semibold" href="/office/shipping/carriers">Mode and credentials: Shipping › Carriers →</a>
+                <Link className="text-sm text-coral-text font-semibold" href="/office/shipping/carriers">Mode and credentials: Shipping › Carriers →</Link>
               ) : edit ? (
                 <ActionForm action={saveIntegrationMode} className="flex items-end gap-2" submitLabel="Set" submitIntent="success" submitAppearance="soft" submitSize="sm" submitIcon={<Save className="act-i" aria-hidden="true" />} inline confirm={`Change the mode of ${i.name}? Live mode uses real credentials and real money / shipments.`}>
                   <input type="hidden" name="code" value={i.code} />

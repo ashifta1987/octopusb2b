@@ -19,6 +19,7 @@ import type { SaasPageData } from '@/lib/dropship-ds12';
 import { PLAN_FEATURE_LABELS } from '@/lib/dropship-ds12-shared';
 import { PLAN_STATUS_LABEL, SAAS_ACTION_LABEL, SAAS_TABS, fmtMinor, overrideText, saasDecision, saasStatusLine } from '../../_accounts-b/core';
 import { Note, NoPermission, PageHead, RunMsg, useRun } from '../../_accounts-b/kit';
+import Link from 'next/link';
 
 type R = { ok: true; message?: string } | { ok: false; message: string };
 type PlanInput = { code: string; name: string; description?: string; price_cents: number | null; live_products_limit: number | null; stores_limit: number | null; orders_month_limit: number | null; features: ('import_push' | 'order_sync' | 'auto_sync' | 'priority_handling' | 'branded_packaging')[]; sort_order: number; active: boolean };
@@ -65,7 +66,7 @@ export function SaasScreen({ state, data, error, actions, initialTab, initialOve
     return (
       <div className="flex flex-col gap-4" data-testid="saas-page">
         {head}
-        <Note tone="danger" role="alert" testId="saas-error">SaaS billing could not be loaded{error ? `: ${error}` : '.'} <a href="/admin/finance/saas" className="font-semibold underline">Try again</a></Note>
+        <Note tone="danger" role="alert" testId="saas-error">SaaS billing could not be loaded{error ? `: ${error}` : '.'} <Link href="/admin/finance/saas" className="font-semibold underline">Try again</Link></Note>
       </div>
     );
   }
