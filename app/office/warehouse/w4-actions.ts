@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { wakeShopifyTrackingAfterShipping } from '@/lib/dropship-push-wake';
 import { requireWarehouseStaff } from '@/lib/warehouse';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { logIntegration } from '@/lib/adapters/traced';
@@ -394,6 +396,8 @@ export async function closeDispatchAction(dispatchId: string, handedTo: string, 
   const { data, error } = await sb.rpc('wh_dispatch_close', { p_dispatch: dispatchId, p_handed_to: handedTo.trim(), p_manifest_no: manifestNo.trim() || null });
   if (error) return fail(error.message);
   const d = data as { code: string; parcels: number; orders_shipped: number; manifest_no: string };
+  // shipped orders already have their store tracking tasks (trg_c1_wh_order_shipped): ask the Shopify app to send them now
+  after(() => wakeShopifyTrackingAfterShipping(d.orders_shipped));
   return done(`${d.code} handed over: ${d.parcels} parcel${d.parcels === 1 ? '' : 's'}, manifest ${d.manifest_no}. ${d.orders_shipped} order${d.orders_shipped === 1 ? '' : 's'} shipped.`,
     [DISPATCH, LABELS, ORDERS], d);
 }
@@ -472,6 +476,7 @@ export async function freightDispatchAction(palletId: string, forwarder: string,
   const { data, error } = await sb.rpc('wh_freight_dispatch', { p_pallet: palletId, p_forwarder: forwarder.trim(), p_reference: reference.trim() || null });
   if (error) return fail(error.message);
   const d = data as { code: string; orders_shipped: number };
+  after(() => wakeShopifyTrackingAfterShipping(d.orders_shipped));
   return done(`${d.code} dispatched. ${d.orders_shipped} order${d.orders_shipped === 1 ? '' : 's'} shipped.`, [DISPATCH, ORDERS], d);
 }
 

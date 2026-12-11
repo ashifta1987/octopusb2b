@@ -2,6 +2,7 @@ import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { shipmentFromTask, toStoreTask } from '@/lib/connectors/runtime';
 import { shopifyTrackingInfo } from '@/lib/connectors/shopify-tracking';
+import { shopifyTrackingTask } from '@/lib/connectors/shopify-tasks';
 
 /**
  * WHITE-LABEL INVARIANT, asserted as ONE test because the failure mode is any single link regressing.
@@ -11,7 +12,8 @@ import { shopifyTrackingInfo } from '@/lib/connectors/shopify-tracking';
  *   3. trackingInfo.url     = our /t/<token> page
  * End to end on STAGING inside a rolled-back transaction: a dropship order ships with 4PX numbers → the database trigger
  * creates the store task → the company is looked up exactly like runtime-server.ts does → the same mapping the runtime
- * uses (shipmentFromTask) → the Shopify trackingInfo builder. Partner-shipped orders (fix 3) must be added here once built.
+ * uses (shipmentFromTask) → the Shopify trackingInfo builder → the Shopify app's claim payload (migration 357, shopifyTrackingTask).
+ * Partner-shipped orders (fix 3) must be added here once built.
  */
 const KNOWN_CARRIERS = /4px|yun\s?express|yuntrack|递四方|云途|dhl|fedex|ups|usps|aramex|china post|ems/i;
 const ORIGIN = 'https://www.hostoctopus.com';
@@ -20,6 +22,9 @@ describe('white-label tracking invariant (Shopify)', () => {
   it('company Other + our WS reference + our /t/ link, all at once', async () => {
     const db = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
     await db.connect();
+    // shared staging: never wait on (or hold up) other sessions for long
+    await db.query(`set lock_timeout = '3s'`);
+    await db.query(`set statement_timeout = '60s'`);
     const q = async <T = Record<string, unknown>>(s: string, p?: unknown[]) => (await db.query(s, p)).rows as T[];
     try {
       await db.query('begin');
@@ -68,6 +73,13 @@ describe('white-label tracking invariant (Shopify)', () => {
       expect(info.url).toBe(`${ORIGIN}/t/${token}`);
       // and nothing in the whole block names a carrier
       expect(JSON.stringify(info)).not.toMatch(KNOWN_CARRIERS);
+
+      // ── what the Shopify app actually receives (migration 357, /api/internal/dropship/shopify/tasks/claim) ──
+      // the claim payload must carry exactly this trackingInfo: the app passes it to fulfillmentCreate unchanged
+      const claimed = shopifyTrackingTask({ ...task, action: 'send_tracking' as const, store_connection_id: 'x', external_order_id: '1', external_order_name: '#1001',
+        order_number: 'DSO-1', lease_id: '00000000-0000-0000-0000-000000000000', octopus_location_id: null, fulfillment_service_id: null }, company, ORIGIN);
+      expect(claimed?.tracking_info).toEqual(info);
+      expect(JSON.stringify(claimed)).not.toMatch(KNOWN_CARRIERS);
     } finally {
       await db.query('rollback');
       await db.end();

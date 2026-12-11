@@ -23,6 +23,9 @@ if (process.env.APP_ENVIRONMENT !== 'staging' || !process.env.DATABASE_URL) { co
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 await db.connect();
 await assertStagingDatabase(db);
+// shared staging: never wait on (or hold up) other sessions for long
+await db.query(`set lock_timeout = '3s'`);
+await db.query(`set statement_timeout = '60s'`);
 let failed = 0;
 let passed = 0;
 const ok = (c, m) => { console.log(`${c ? '✔' : '✘'} ${m}`); if (c) passed++; else failed++; };
