@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Shopify connection flow, last step (docs/shopify-connection-flow.md): app/account/dropship/stores/finish/actions.ts.
 // The merchant's signed-in session supplies the organisation; the receipt is redeemed with the Shopify app
 // (POST ${SHOPIFY_APP_URL}/api/internal/install/claim); the connection is recorded by s5_connection_activate (service role).
+// Authorisation (feature 'stores' + team role allowing 'setup') runs in the merchant's session before the app is contacted.
 // No network, no database: fetch, the session helper, the admin client and next/navigation are all fakes.
 
 class RedirectSignal extends Error {
@@ -15,7 +16,9 @@ class RedirectSignal extends Error {
 }
 
 const session: { org: { id: string; name: string } | null } = { org: { id: 'org-session', name: 'Session Co' } };
-const rpc = vi.fn();
+const rpc = vi.fn(); // service-role client (s5_connection_activate)
+const userRpc = vi.fn(); // the merchant's own session client (authorisation checks)
+const access = { feature: true as unknown, org: 'org-session' as unknown, role: 'owner' as unknown, fail: '' as string };
 const logs: { level: string; msg: string; fields: Record<string, unknown> }[] = [];
 const fetchSpy = vi.fn();
 
@@ -27,6 +30,7 @@ vi.mock('@/lib/dropship', () => ({
 }));
 vi.mock('@/lib/supabase/server', () => ({
   createAdminClient: () => ({ rpc }),
+  createClient: async () => ({ rpc: userRpc }),
 }));
 vi.mock('@/lib/trace', () => ({
   traceLog: (level: string, msg: string, fields: Record<string, unknown> = {}) => { logs.push({ level, msg, fields }); },
@@ -75,6 +79,15 @@ const errorOf = (url: string) => new URL(url, 'https://x.test').searchParams.get
 beforeEach(() => {
   session.org = { id: 'org-session', name: 'Session Co' };
   rpc.mockReset();
+  userRpc.mockReset();
+  Object.assign(access, { feature: true, org: 'org-session', role: 'owner', fail: '' });
+  userRpc.mockImplementation(async (fn: string) => {
+    if (access.fail === fn) return { data: null, error: { code: '42501', message: 'permission denied' } };
+    if (fn === 'dropship_feature_on') return { data: access.feature, error: null };
+    if (fn === 'dropship_merchant_any_org') return { data: access.org, error: null };
+    if (fn === 'ds_settings_page') return { data: { my_role: access.role }, error: null };
+    return { data: null, error: { message: `unexpected user rpc ${fn}` } };
+  });
   fetchSpy.mockReset();
   logs.length = 0;
   vi.stubGlobal('fetch', fetchSpy);
@@ -196,12 +209,29 @@ describe('finishShopifyConnect — the app refuses the receipt', () => {
     [409, 'RECEIPT_EXPIRED'],
     [409, 'RECEIPT_INVALID'],
     [409, 'NOT_INSTALLED'],
-    [401, 'UNAUTHORIZED'],
+    [409, 'NO_TOKEN'],
+    [503, 'SHOP_UNREADABLE'],
   ])('HTTP %i %s → that code is shown, nothing is activated', async (status, code) => {
     respond(status, { ok: false, code });
     expect(errorOf(await run(form()))).toBe(code);
     expect(rpc).not.toHaveBeenCalled();
-    expect(logs.some((l) => l.msg === 'shopify_claim_refused' && l.fields.code === code)).toBe(true);
+    expect(logs.filter((l) => l.msg.startsWith('shopify_claim_'))).toEqual([
+      { level: 'warn', msg: 'shopify_claim_refused', fields: { shop: SHOP, status, code } },
+    ]); // logged exactly once, never also as unreachable
+  });
+
+  it.each([
+    [401, 'UNAUTHORIZED'],
+    [400, 'INVALID_INPUT'],
+    [409, 'SOMETHING_NEW'],
+    [409, '<script>alert(1)</script>'],
+  ])('HTTP %i with a code the page does not know (%s) → CLAIM_REFUSED (allowlist)', async (status, code) => {
+    respond(status, { ok: false, code });
+    expect(errorOf(await run(form()))).toBe('CLAIM_REFUSED');
+    expect(rpc).not.toHaveBeenCalled();
+    const claimLogs = logs.filter((l) => l.msg.startsWith('shopify_claim_'));
+    expect(claimLogs.map((l) => l.msg)).toEqual(['shopify_claim_refused']);
+    expect(claimLogs[0].fields.code).toBe('CLAIM_REFUSED');
   });
 
   it('refusal without a code → CLAIM_REFUSED', async () => {
@@ -238,6 +268,100 @@ describe('finishShopifyConnect — the app refuses the receipt', () => {
   });
 });
 
+describe('finishShopifyConnect — authorisation in the merchant session (before the app is contacted)', () => {
+  it('checks run on the user-scoped client, never on the service-role client', async () => {
+    respond(200, claimBody());
+    rpc.mockResolvedValueOnce({ data: CONN_ID, error: null });
+    await run(form());
+    expect(userRpc.mock.calls.map((c) => c[0]).sort()).toEqual(['dropship_feature_on', 'dropship_merchant_any_org', 'ds_settings_page']);
+    expect(userRpc).toHaveBeenCalledWith('dropship_feature_on', { p_key: 'stores' });
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(['s5_connection_activate']);
+  });
+
+  it('manager may connect (ds_role_allows manager → setup)', async () => {
+    access.role = 'manager';
+    respond(200, claimBody());
+    rpc.mockResolvedValueOnce({ data: CONN_ID, error: null });
+    expect(await run(form())).toContain('connected=');
+  });
+
+  it.each([
+    ['support role', () => { access.role = 'support'; }],
+    ['no team role (not a member)', () => { access.role = null; }],
+    ['unknown role value', () => { access.role = 'admin'; }],
+    ['role resolved for a different company than the session', () => { access.org = 'org-other'; }],
+  ])('%s → ROLE_FORBIDDEN, no app call, no RPC', async (_label, setup) => {
+    setup();
+    expect(errorOf(await run(form()))).toBe('ROLE_FORBIDDEN');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([false, null])("'stores' feature off (%s) → FEATURE_OFF, no app call, no RPC", async (feature) => {
+    access.feature = feature;
+    expect(errorOf(await run(form()))).toBe('FEATURE_OFF');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(['dropship_feature_on', 'dropship_merchant_any_org', 'ds_settings_page'])('%s erroring → ACCESS_CHECK_FAILED (fails closed)', async (fn) => {
+    access.fail = fn;
+    expect(errorOf(await run(form()))).toBe('ACCESS_CHECK_FAILED');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('finishShopifyConnect — app answer validation (CLAIM_INVALID)', () => {
+  it.each([
+    ['shop_domain missing', { shop_domain: undefined }],
+    ['shop_domain not myshopify', { shop_domain: 'mystore.com' }],
+    ['shop_domain upper case', { shop_domain: 'MyStore.myshopify.com' }],
+    ['scopes not an array', { scopes: 'write_products' }],
+    ['scope with bad characters', { scopes: ['write_products', 'read-orders'] }],
+    ['scope too long', { scopes: ['a'.repeat(65)] }],
+    ['too many scopes', { scopes: Array.from({ length: 51 }, () => 'read_products') }],
+    ['shop_name too long', { shop_name: 'n'.repeat(256) }],
+    ['shop_name not a string', { shop_name: 42 }],
+    ['currency lower case', { currency: 'usd' }],
+    ['currency wrong length', { currency: 'US' }],
+    ['external_store_id not a Shop gid', { external_store_id: 'gid://shopify/Location/1' }],
+    ['external_store_id plain number', { external_store_id: '123' }],
+    ['location_id not a Location gid', { location_id: 'gid://shopify/Shop/2' }],
+    ['location_id with query', { location_id: 'gid://shopify/Location/2?x=1' }],
+    ['fulfillment_service_id wrong type', { fulfillment_service_id: 'gid://shopify/Location/3' }],
+    ['fulfillment_service_id bad suffix', { fulfillment_service_id: 'gid://shopify/FulfillmentService/3?id=false' }],
+  ])('%s → CLAIM_INVALID, no RPC', async (_label, over) => {
+    respond(200, claimBody(over));
+    expect(errorOf(await run(form()))).toBe('CLAIM_INVALID');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(logs.some((l) => l.msg === 'shopify_claim_invalid')).toBe(true);
+  });
+
+  it.each(['[]', 'null', '"ok"'])('success body %s that is not an object → CLAIM_INVALID', async (body) => {
+    respond(200, body);
+    expect(errorOf(await run(form()))).toBe('CLAIM_INVALID');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('nulls for every optional field are accepted (the app reports null when Shopify did not say)', async () => {
+    respond(200, { ok: true, shop_domain: SHOP, scopes: null, shop_name: null, currency: null, external_store_id: null, location_id: null, fulfillment_service_id: null });
+    rpc.mockResolvedValueOnce({ data: CONN_ID, error: null });
+    expect(await run(form())).toContain('connected=');
+    expect(rpc.mock.calls[0][1]).toEqual({
+      p_org: 'org-session', p_shop_domain: SHOP, p_shop_name: null, p_currency: null, p_external_store_id: null, p_scopes: null,
+      p_location_id: null, p_fulfillment_service_id: null,
+    });
+  });
+
+  it('fulfillment_service_id with the ?id=true suffix Shopify uses is accepted and forwarded as-is', async () => {
+    respond(200, claimBody({ fulfillment_service_id: 'gid://shopify/FulfillmentService/3?id=true' }));
+    rpc.mockResolvedValueOnce({ data: CONN_ID, error: null });
+    expect(await run(form())).toContain('connected=');
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_fulfillment_service_id: 'gid://shopify/FulfillmentService/3?id=true' });
+  });
+});
+
 describe('finishShopifyConnect — shop mismatch and activation errors', () => {
   it('app redeems the receipt for a DIFFERENT shop than the page asked about → SHOP_MISMATCH, nothing activated', async () => {
     respond(200, claimBody({ shop_domain: 'other-store.myshopify.com' }));
@@ -245,11 +369,6 @@ describe('finishShopifyConnect — shop mismatch and activation errors', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('app answer without a shop_domain → SHOP_MISMATCH', async () => {
-    respond(200, claimBody({ shop_domain: undefined }));
-    expect(errorOf(await run(form()))).toBe('SHOP_MISMATCH');
-    expect(rpc).not.toHaveBeenCalled();
-  });
 
   it('store already linked to another org (s5_connection_activate ALREADY_LINKED) → ALREADY_LINKED, one RPC only', async () => {
     respond(200, claimBody());

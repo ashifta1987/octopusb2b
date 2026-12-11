@@ -31,8 +31,11 @@ sequenceDiagram
   P-->>M: "Connect x.myshopify.com to <your company>?"
   M->>P: Submit form (server action finishShopifyConnect)
   Note over P: org = session.org.id (never from the link or the app)
+  P->>DB: as the merchant: dropship_feature_on('stores'), dropship_merchant_any_org(), ds_settings_page().my_role
+  Note over P: feature on, same org, role owner/manager, else FEATURE_OFF / ROLE_FORBIDDEN
   P->>A: POST /api/internal/install/claim {receipt} (Bearer OCTOPUS_INTERNAL_CONNECT_SECRET)
   A-->>P: {ok, shop_domain, scopes, shop_name, currency, external_store_id, location_id, fulfillment_service_id}
+  P->>P: validate the answer (ClaimSchema), else CLAIM_INVALID
   P->>P: shop_domain must equal the shop on the form, else SHOP_MISMATCH
   P->>DB: rpc s5_connection_activate(p_org = session org, ids from the claim)
   DB-->>P: store_connections.id
@@ -48,9 +51,24 @@ Code:
 
 - `app/account/dropship/stores/finish/page.tsx` — confirmation page, error messages.
 - `app/account/dropship/stores/finish/actions.ts` — `finishShopifyConnect`, the only place a Shopify store is attached to an org.
+- `app/account/dropship/stores/finish/claim.ts` — `ClaimSchema` (zod), app error-code allowlist, `roleAllowsSetup`.
 - `lib/api/internal.ts` — `checkInternalApp`, guard for the app → octopusb2b internal routes.
 - `lib/dropship-push-wake.ts` — octopusb2b → app wake call.
 - Tests: `tests/unit/shopify-connect-finish.test.ts`.
+
+## Authorisation (before the app is contacted)
+
+Runs with the merchant's own user-scoped Supabase client, using RPCs already granted to `authenticated` (no new SQL):
+
+1. `dropship_feature_on('stores')` must be `true` — the rule `ds_feature_guard('stores')` enforces. Otherwise `FEATURE_OFF`.
+2. `dropship_merchant_any_org()` must equal the session organisation (the role below is resolved for that org).
+3. `ds_settings_page().my_role` (from `ds_team_role`) must allow `setup` under the `ds_role_allows` rule of migration 247:
+   `owner` or `manager`. `support`, an unknown value, a missing role, or a different org → `ROLE_FORBIDDEN`.
+   `ds_assert_role` itself is service-role only, so it cannot be called from the merchant session; the same
+   `ds_settings_page().my_role` pattern is used by `uploadLogoAction` (`app/account/dropship/ds12-actions.ts`).
+   Unlike `ds_assert_role`, a missing role is refused, because activation runs with the service role.
+4. Any of these RPCs failing → `ACCESS_CHECK_FAILED` (fails closed). `ds_settings_page` itself requires the `settings`
+   feature (on in the early-access defaults).
 
 ## Contracts
 
@@ -58,7 +76,10 @@ Code:
 
 - Headers: `Authorization: Bearer ${OCTOPUS_INTERNAL_CONNECT_SECRET}`, `Content-Type: application/json`.
 - Request: `{ "receipt": "<string, 1..1024 chars>" }`.
-- Success (2xx):
+- Success (2xx), validated by `ClaimSchema` (unknown keys stripped; every field except `shop_domain` may be null):
+  `shop_domain` `^[a-z0-9][a-z0-9-]*\.myshopify\.com$`; `scopes` ≤ 50 × `^[a-z_]{1,64}$`; `shop_name` ≤ 255 chars;
+  `currency` `^[A-Z]{3}$`; `external_store_id` `gid://shopify/Shop/<n>`; `location_id` `gid://shopify/Location/<n>`;
+  `fulfillment_service_id` `gid://shopify/FulfillmentService/<n>` optionally followed by `?id=true`. Anything else → `CLAIM_INVALID`.
 
   ```json
   {
@@ -75,7 +96,9 @@ Code:
 
   **Never a token.** The action copies only the eight fields above into the RPC; any other field the app might send
   (for example an `access_token`) is dropped, never logged and never returned to the browser (tested).
-- Refusal (non-2xx): `{ "ok": false, "code": "<CODE>" }`; the code is passed through to the finish page.
+- Refusal (non-2xx): `{ "ok": false, "code": "<CODE>" }`. Only `RECEIPT_EXPIRED`, `RECEIPT_INVALID`, `NOT_INSTALLED`,
+  `NO_TOKEN`, `SHOP_UNREADABLE` are passed to the finish page; any other code becomes `CLAIM_REFUSED`. Logged once as
+  `shopify_claim_refused`.
 - Timeout: 15 s, after which the action reports `APP_UNREACHABLE`.
 
 ### octopusb2b → database: `s5_connection_activate` (migration 283)
@@ -93,16 +116,22 @@ Raises `ALREADY_LINKED` if another org holds an active connection for the shop; 
 | `RECEIPT_INVALID` | action / app | Receipt missing, blank or over 1024 chars; or the app could not verify it |
 | `RECEIPT_EXPIRED` | app | Receipt is past its lifetime — start again from Shopify |
 | `NOT_INSTALLED` | app | The app is no longer installed on that shop |
+| `NO_TOKEN` | app | The app has no usable access to that shop — reinstall |
+| `SHOP_UNREADABLE` | app | The app could not read the shop from Shopify — try again |
+| `FEATURE_OFF` | action | The `stores` Dropship feature is off |
+| `ROLE_FORBIDDEN` | action | Team role does not allow `setup` (only owner / manager), or the role belongs to another company |
+| `ACCESS_CHECK_FAILED` | action | The authorisation RPCs could not be read |
+| `CLAIM_INVALID` | action | The app's success answer failed validation |
 | `SHOP_INVALID` | action | `shop` is not a `*.myshopify.com` address |
 | `SHOP_MISMATCH` | action | The app redeemed the receipt for a different shop than the page showed |
 | `NOT_CONFIGURED` | action | `SHOPIFY_APP_URL` or `OCTOPUS_INTERNAL_CONNECT_SECRET` (≥ 32 chars) missing on octopusb2b |
 | `APP_UNREACHABLE` | action | Network error, 15 s timeout, or an unparseable answer from the app |
-| `CLAIM_REFUSED` | action | The app refused without a code |
+| `CLAIM_REFUSED` | action | The app refused with no code, or a code not on the allowlist |
 | `ALREADY_LINKED` | database | Store is connected to another Octopus company |
 | `PLAN_LIMIT` | database | The plan's connected-store limit is reached |
 | `ACTIVATE_FAILED` | action / database | Activation failed or returned no id |
 
-Any other code the app returns is passed through and shown with a generic message.
+Codes from `s5_connection_activate` other than `ALREADY_LINKED` / `PLAN_LIMIT` are shown with a generic message.
 
 ## Why the `s5_connect_start` state design was superseded (3 Dec 2026)
 
