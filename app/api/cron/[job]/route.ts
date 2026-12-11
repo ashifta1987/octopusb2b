@@ -6,7 +6,7 @@ import { runHsClassification } from '@/lib/hs/server';
 import { pollCarrierTracking } from '@/lib/carriers/poll';
 import { syncAfterShip } from '@/lib/integrations/aftership/sync';
 import { connectorSyncNow } from '@/lib/connectors/runtime-server';
-import { wakeShopifyPush, wakeShopifyTracking } from '@/lib/dropship-push-wake';
+import { runTrackingWake, wakeShopifyPush } from '@/lib/dropship-push-wake';
 import { ECB_SOURCE, fetchEcbDay, ratesPerUsd } from '@/lib/fx/ecb';
 import { RUN_BUDGET_MS, syncRateCards, type SyncAccount, type SyncRun } from '@/lib/logistics/rate-card-sync';
 
@@ -136,8 +136,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ job: str
     // Shopify push safety net: a WAKE call, not an executor. It asks the Octopus Dropship Shopify app to claim and run any
     // queued jobs (the app holds and refreshes the store token); octopusb2b never touches Shopify itself.
     if (job === 'dropship-push-wake') return json({ ok: true, job, result: await wakeShopifyPush(), duration_ms: Date.now() - started });
-    // Shopify tracking safety net: wakes the app to claim due send_tracking tasks (357) for every shop it has a session for.
-    if (job === 'dropship-tracking-wake') return json({ ok: true, job, result: await wakeShopifyTracking(), duration_ms: Date.now() - started });
+    // Shopify tracking wake: the app claims due tracking tasks (357/363) for every shop it has a session for. Called every 15 min
+    // by pg_cron job_shopify_tracking_recovery (?source=recovery, already rate-limited in the DB) and daily by Vercel Cron
+    // (safety net). Both: no wake when nothing is claimable (364).
+    if (job === 'dropship-tracking-wake') {
+      const source = new URL(req.url).searchParams.get('source') === 'recovery' ? 'recovery' : 'cron';
+      return json({ ok: true, job, result: await runTrackingWake(source), duration_ms: Date.now() - started });
+    }
     if (job === 'hs-classify') return json({ ok: true, job, result: await runHsClassification(), duration_ms: Date.now() - started });
     // Rate card sync: ask each live carrier what it charges at a spread of weights and record the card that would fit.
     // It records only — a person proposes (save_rate_card_import) and a second person approves. See lib/logistics/rate-card-sync.ts.

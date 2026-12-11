@@ -16,8 +16,9 @@ import { shopifyTrackingInfo, type ShopifyTrackingInfo } from './shopify-trackin
  * /t/ link) and its integration test cover what the buyer sees. Explicit field list: internal ids (org, store order,
  * connection), the carrier and the warehouse order code never leave.
  *
- * notify_customer: false. Octopus has no per-merchant "email the buyer" setting yet; the shipping-confirmation email is the
- * merchant's choice in Shopify, so we do not trigger it on their behalf.
+ * notify_customer (364): the merchant's own choice per store (store_connections.notify_customer_on_fulfilment, default off),
+ * already forced to false by the claim when site_settings says so or the database is staging — and forced to false here too
+ * unless this deployment sets SHOPIFY_NOTIFY_CUSTOMER_ENABLED=true (env kill switch; unset = off, so staging stays off).
  */
 export type ShopifyLine = { variant_gid: string; quantity: number };
 
@@ -29,6 +30,8 @@ export type ShopifyTaskRow = {
   fulfillment_id?: string | null;
   /** 363: send_tracking only — the order's lines mapped back to this store's variant GIDs; null when any line has no link */
   lines?: ShopifyLine[] | null;
+  /** 364: the store's notify_customer_on_fulfilment, already ANDed with site_settings / staging in the database */
+  notify_customer?: boolean | null;
 };
 
 export type ShopifyTrackingTask = {
@@ -61,8 +64,13 @@ export function shopifyLines(raw: unknown): ShopifyLine[] | null {
   return out;
 }
 
+/** Env kill switch: buyer emails only when this deployment explicitly sets SHOPIFY_NOTIFY_CUSTOMER_ENABLED=true. */
+export function shopifyNotifyEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.SHOPIFY_NOTIFY_CUSTOMER_ENABLED === 'true';
+}
+
 /** null = nothing to send (no tracking number and no /t/ link, or an update without its fulfilment): the route fails the task. */
-export function shopifyTrackingTask(row: ShopifyTaskRow, trackingCompany: string, origin: string | null): ShopifyTrackingTask | null {
+export function shopifyTrackingTask(row: ShopifyTaskRow, trackingCompany: string, origin: string | null, notifyAllowed = false): ShopifyTrackingTask | null {
   const shipment = shipmentFromTask(toStoreTask(row), trackingCompany, origin);
   if (!shipment.trackingNumbers.length && !shipment.trackingUrl) return null;
   const update = row.action === 'update_tracking';
@@ -79,6 +87,6 @@ export function shopifyTrackingTask(row: ShopifyTaskRow, trackingCompany: string
     fulfillment_id: update ? fulfillmentId : null,
     lines: update ? null : shopifyLines(row.lines),
     tracking_info: shopifyTrackingInfo(shipment),
-    notify_customer: false,
+    notify_customer: notifyAllowed && row.notify_customer === true,
   };
 }

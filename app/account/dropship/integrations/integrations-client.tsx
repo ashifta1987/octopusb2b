@@ -9,6 +9,8 @@ import type { ChannelsPage } from '@/lib/dropship-ds14';
 import { channelWaitlistAction } from '../ds14-actions';
 import { StoreLinkCard } from './store-link-card';
 import { YourStoresCard } from './your-stores-card';
+import { StoreNotifyCard } from './store-notify-card';
+import type { StoreNotifySettings } from '@/lib/dropship-store-notify';
 import type { C1Result } from './c1-actions';
 import { ConnectStoreForm } from './connect-store-form';
 import { ConnectKeyForm } from './connect-key-form';
@@ -40,7 +42,10 @@ const EXTRA_CARDS: { key: 'magento' | 'prestashop' | 'opencart'; name: string; l
   },
 ];
 
-export function IntegrationsClient({ data, ready = [], connectReturn = null }: { data: ChannelsPage; ready?: string[]; connectReturn?: { platform: string; approved: boolean } | null }) {
+export function IntegrationsClient({ data, ready = [], connectReturn = null, notify = null, notifyEnvOn = false }: {
+  data: ChannelsPage; ready?: string[]; connectReturn?: { platform: string; approved: boolean } | null;
+  notify?: StoreNotifySettings | null; notifyEnvOn?: boolean;
+}) {
   const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -68,6 +73,7 @@ export function IntegrationsClient({ data, ready = [], connectReturn = null }: {
       {msg && <DsNotice tone="ok" title="Saved" testId="integrations-msg">{msg}</DsNotice>}
       {storeMsg && <DsNotice tone={storeMsg.ok ? 'ok' : 'bad'} title={storeMsg.ok ? 'Done' : 'Not done'} testId="stores-msg">{storeMsg.message}</DsNotice>}
       <YourStoresCard connections={data.connections ?? []} onResult={setStoreMsg} />
+      <StoreNotifyCard settings={notify} envOn={notifyEnvOn} />
       <div className="grid lg:grid-cols-[2fr_1fr] gap-4 items-start">
         <StoreLinkCard waitlist={data.waitlist} ready={ready} onConnected={setStoreMsg} />
         <DsCard title="File import (CSV)" subtitle="Works now, for any store." icon="file" testId="file-connector-card">

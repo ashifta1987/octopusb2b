@@ -1,7 +1,7 @@
 import { checkInternalApp } from '@/lib/api/internal';
 import { json, problem, problemFromDb } from '@/lib/api/problem';
 import { createAdminClient } from '@/lib/supabase/server';
-import { shopifyTrackingTask, type ShopifyTaskRow, type ShopifyTrackingTask } from '@/lib/connectors/shopify-tasks';
+import { shopifyNotifyEnabled, shopifyTrackingTask, type ShopifyTaskRow, type ShopifyTrackingTask } from '@/lib/connectors/shopify-tasks';
 import { logIntegration } from '@/lib/adapters/traced';
 import { traceLog } from '@/lib/trace';
 
@@ -18,6 +18,8 @@ import { traceLog } from '@/lib/trace';
  * fulfillmentTrackingInfoUpdate on fulfillment_id. Before creating, the app must check the fulfilment order's fulfilments for
  * one already carrying this reference (a lease can run out while it works). Tasks of cancelled orders are never handed out
  * (363). A task with nothing to send yet is failed here (back-off), never sent.
+ * notify_customer (364): the store's setting as returned by the claim (already off on staging / when switched off site-wide),
+ * and off unless SHOPIFY_NOTIFY_CUSTOMER_ENABLED=true here.
  */
 export const maxDuration = 30;
 
@@ -54,9 +56,10 @@ export async function POST(req: Request) {
     return names.get(carrier)!;
   };
 
+  const notifyAllowed = shopifyNotifyEnabled();
   const tasks: ShopifyTrackingTask[] = [];
   for (const row of rows) {
-    const task = shopifyTrackingTask(row, await company(row.detail?.carrier), origin);
+    const task = shopifyTrackingTask(row, await company(row.detail?.carrier), origin, notifyAllowed);
     if (task) {
       tasks.push(task);
       continue;
