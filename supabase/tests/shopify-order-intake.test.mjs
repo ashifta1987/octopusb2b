@@ -1,4 +1,4 @@
-// Shopify order intake (migration 358) — DB checks. STAGING ONLY, one rolled-back transaction; every fixture is created
+// Shopify order intake (migrations 358 + 359) — DB checks. STAGING ONLY, one rolled-back transaction; every fixture is created
 // inside it and disappears with it. Acting as the service role through JWT claims (what PostgREST does).
 //  0. Structure: new columns + FK (ON DELETE SET NULL) + partial unique index; RPCs security definer, search_path=public,
 //     service_role only; store_orders policies unchanged and the new columns not readable by signed-in users.
@@ -39,14 +39,19 @@ const tryq = async (q, p) => {
 const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 const n = String(Date.now()).slice(-9);
 const MIG = '20261101000358_shopify_order_intake.sql';
+const MIG2 = '20261101000359_shopify_order_intake_store_at_insert.sql';
 const UP = fs.readFileSync(`supabase/migrations/${MIG}`, 'utf8');
 const DOWN = fs.readFileSync(`supabase/migrations/down/${MIG.replace('.sql', '.down.sql')}`, 'utf8');
+const UP2 = fs.readFileSync(`supabase/migrations/${MIG2}`, 'utf8');
+const DOWN2 = fs.readFileSync(`supabase/migrations/down/${MIG2.replace('.sql', '.down.sql')}`, 'utf8');
 const BUYER = { first: 'Fatima', last: 'Zahrani', street: '12 Marina Walk', phone: '+971501234567' };
 
 try {
   await db.query('begin');
   const applied = (await one(`select count(*)::int n from _migrations where name = $1`, [MIG])).n > 0;
+  const applied2 = (await one(`select count(*)::int n from _migrations where name = $1`, [MIG2])).n > 0;
   // start from the pre-358 state so the backfill can be exercised (rolled back at the end either way)
+  if (applied2) await db.query(DOWN2);
   if (applied) await db.query(DOWN);
   ok(!(await one(`select count(*)::int n from information_schema.columns where table_name = 'store_orders' and column_name = 'store_connection_id'`)).n,
     `pre-358 state ${applied ? '(358 is applied on staging: down ran inside this transaction)' : '(358 not applied yet)'}`);
@@ -118,6 +123,7 @@ try {
   const lc = await legacy(C.org, `LEG-C-${stamp}`);
   ok(la.ok === true && lc.ok === true, `legacy orders recorded before 358 (${la.code ?? la.store_order_id}, ${lc.code ?? lc.store_order_id})`);
   await db.query(UP);
+  await db.query(UP2);
   const bfA = await one(`select store_connection_id from store_orders where id = $1`, [la.store_order_id]);
   const bfC = await one(`select store_connection_id from store_orders where id = $1`, [lc.store_order_id]);
   ok(bfA.store_connection_id === null && bfC.store_connection_id === sc,
@@ -209,7 +215,15 @@ try {
   ok(rx.decision === 'reject' && rx.code === 'UNMAPPED_LINE', 'a variant linked only in the other store of the same org is unmapped here (store-scoped mapping)');
   ok(ra.decision === 'reject' && ra.code === 'INVALID_ADDRESS', `missing street → reject INVALID_ADDRESS ("${ra.message}")`);
   ok(rt.decision === 'reject' && rt.code === 'TRUNCATED', 'truncated request → reject TRUNCATED');
-  ok(ro.decision === 'reject' && ro.code === 'OUT_OF_STOCK' && ro.store_order_id === null, `no free stock → reject OUT_OF_STOCK, intake rolled back ("${ro.message}")`);
+  ok(ro.decision === 'reject' && ro.code === 'OUT_OF_STOCK' && ro.store_order_id === null && /Request fulfilment again/.test(ro.message ?? ''),
+    `no free stock → explicit reject OUT_OF_STOCK, intake rolled back, recovery told ("${ro.message}")`);
+  const oosAudit = await one(`select count(*)::int n from audit_log where action = 'ds_shopify.fulfillment_request' and entity_id = $1
+                                and details ->> 'fulfillment_order_id' = $2 and details ->> 'code' = 'OUT_OF_STOCK' and details ->> 'decision' = 'reject'`, [s1, `gid://shopify/FulfillmentOrder/${n}07`]);
+  ok(Number(oosAudit.n) === 1, 'the out-of-stock refusal is audited (connection, fulfilment order, code) — never silently dropped');
+  const roAgain = await fulfil(shop1, req(`${n}07`, [{ gid: gid1 }]));
+  const oRec = (await orders(`${n}07`))[0];
+  ok(roAgain.decision === 'accept' && roAgain.already === false && oRec?.store_connection_id === s1,
+    'recovery: stock back, the merchant requests fulfilment again for the same fulfilment order → accepted as a new order');
   ok(cntAfter === cntBefore, `nothing recorded for any refusal (orders ${cntBefore} → ${cntAfter})`);
   const unknown = await fulfil(`soi-nobody-${n}.myshopify.com`, req(`${n}08`, [{ gid: gid1 }]));
   await db.query(`update store_connections set status = 'disconnected', disconnected_at = now() where id = $1`, [sc]);
@@ -264,6 +278,38 @@ try {
   const own = await one(`select count(*)::int n from store_orders where id = any($1::uuid[])`, [[o1.id, o2.id]]);
   await owner();
   ok(Number(seen.n) === 0 && Number(own.n) === 2, `RLS: another org sees 0 of A's orders, A sees its ${own.n}`);
+
+  // ── 6b. the order's store is on the row from INSERT (359), so a charge inside intake already sees it ──
+  await owner();
+  await db.query('savepoint ctx');
+  await db.query(`select set_config('octopus.intake_store_connection', $1, true)`, [s2]);
+  const ctxOwn = (await one(`select ds_order_intake($1, 'shopify', $2::jsonb) r`, [A.org, JSON.stringify({ external_order_id: `CTX-${stamp}`, currency: 'USD', buyer_name: 'Ctx Buyer', risk: 'high',
+    address: { name: 'Ctx Buyer', line1: '1 Context Road', city: 'Dubai', country: 'AE' }, lines: [{ variant_id: v1.id, qty: 1, buyer_unit_price_cents: 2500 }] })])).r;
+  await db.query(`select set_config('octopus.intake_store_connection', $1, true)`, [sc]);   // org C's store: must be ignored for org A
+  const ctxForeign = (await one(`select ds_order_intake($1, 'shopify', $2::jsonb) r`, [A.org, JSON.stringify({ external_order_id: `CTX2-${stamp}`, currency: 'USD', buyer_name: 'Ctx Buyer', risk: 'high',
+    address: { name: 'Ctx Buyer', line1: '1 Context Road', city: 'Dubai', country: 'AE' }, lines: [{ variant_id: v1.id, qty: 1, buyer_unit_price_cents: 2500 }] })])).r;
+  const cOwn = await one(`select store_connection_id from store_orders where id = $1`, [ctxOwn.store_order_id]);
+  const cForeign = await one(`select store_connection_id from store_orders where id = $1`, [ctxForeign.store_order_id]);
+  await db.query('rollback to savepoint ctx');
+  ok(cOwn?.store_connection_id === s2 && cForeign?.store_connection_id === null,
+    'store at INSERT: the intake context sets the order\'s own store; a connection of another org is ignored');
+  const xAudit = await one(`select details from audit_log where action = 'ds_order.received' and entity_id = $1`, [o2.id]);
+  ok(Boolean(xAudit), 'intake audit still written for Shopify orders');
+
+  // ── 6c. uniqueness across organisations ──
+  const dupShop = await tryq(`insert into store_connections (org_id, platform, shop_domain, status, connected_at) values ($1, 'shopify', $2, 'active', now())`, [B.org, shop1]);
+  ok(/store_connections_shop_uidx/.test(dupShop.err ?? ''), 'one shop can be live in only one organisation (store_connections_shop_uidx), so a fulfilment order can never reach two orgs');
+  const sb2 = await mkConn(B.org, 'b1', 10);
+  await db.query(`select post_journal('SOI top-up B', jsonb_build_array(jsonb_build_object('account', cash_account('USD'), 'debit', 500000::bigint, 'credit', 0),
+                   jsonb_build_object('account', wallet_account($1, 'USD'), 'debit', 0, 'credit', 500000::bigint, 'org', $1)), $2, 'topup', 'organization', $1)`, [B.org, `soi-topup-b-${stamp}`]);
+  if (mandates) await db.query(`insert into wallet_mandates (org_id, currency, service_code, status, accepted_by, terms_version) values ($1, 'USD', 'dropship', 'active', $2, 'soi-test')`, [B.org, B.uid]);
+  const gidB = await link(B.org, sb2, v1, `${n}5`);
+  const rB = await fulfil(await shopOf(sb2), req(`${n}01`, [{ gid: gidB }]));   // same FO number as org A's store 1 (cannot happen in Shopify; GIDs are global)
+  const fos = await all(`select org_id, store_connection_id from store_orders where external_order_id = $1 order by created_at`, [`gid://shopify/FulfillmentOrder/${n}01`]);
+  ok(rB.decision === 'accept' && fos.length === 2 && fos[0].org_id === A.org && fos[0].store_connection_id === s1 && fos[1].org_id === B.org && fos[1].store_connection_id === sb2,
+    'even an identical fulfilment order GID in another org stays separate: each org gets its own order on its own store, nothing shared');
+  const rB2 = await fulfil(await shopOf(sb2), req(`${n}01`, [{ gid: gidB }]));
+  ok(rB2.already === true && rB2.store_order_id === rB.store_order_id, '…and its repeat resolves to org B\'s own order, never org A\'s');
 
   // ── 7. audit rows: ids and codes only ──
   const aud = await all(`select details::text d from audit_log where action like 'ds_shopify.%' and entity_id = any($1::text[])`, [[s1, s2, sc]]);
