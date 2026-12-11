@@ -2,8 +2,10 @@
 
 import { redirect } from 'next/navigation';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
-import { createAdminClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { traceLog } from '@/lib/trace';
+import { EARLY_ACCESS_DEFAULTS } from '@/lib/dropship-features-shared';
+import { ClaimSchema, SHOP_RE, appErrorCode, roleAllowsSetup, type Claim } from './claim';
 
 /**
  * Dropship Step 5 — completes a Shopify store connection.
@@ -21,17 +23,105 @@ import { traceLog } from '@/lib/trace';
  * The receipt only names a shop, and only this server can redeem it, because
  * redeeming needs OCTOPUS_INTERNAL_CONNECT_SECRET.
  *
+ * Before the receipt is redeemed, the signed-in member must be allowed to
+ * connect stores: the 'stores' feature must be on and their team role must
+ * allow 'setup' (owner or manager), checked in their own session. The app's
+ * answer is validated (ClaimSchema in ./claim.ts) and only its listed fields
+ * reach s5_connection_activate.
+ *
  * No store token crosses (8 Dec 2026). The Shopify app keeps the offline token
  * and refreshes it (offline tokens expire hourly; only the app holds the app
  * secret needed to refresh). octopusb2b records the connection only; pushes run
  * in the app, which claims jobs from /api/internal/dropship/shopify/push/claim.
  */
 
-const SHOP_RE = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
 const BACK = '/account/dropship/stores';
 
 function fail(code: string): never {
   redirect(`${BACK}/finish?error=${encodeURIComponent(code)}`);
+}
+
+/**
+ * Setup-level authorisation, in the merchant's OWN session (user-scoped client, RLS + auth.uid()), before the app is
+ * asked to redeem anything. No new mechanism: the same existing RPCs the portal already calls as the merchant.
+ *  - feature: site_settings.dropship_features.stores, read in the merchant's session with the same fallback rule as
+ *    dropship_feature_on() / getDropshipFeatures() (missing key → early-access default). dropship_feature_on() itself is
+ *    NOT called: the security-definer hardening (311) makes it service-role only, so a merchant session cannot execute it
+ *    and every finish attempt failed with ACCESS_CHECK_FAILED. The database still enforces ds_feature_guard('stores')
+ *    server-side when the connection is activated.
+ *  - role: ds_settings_page().my_role (ds_team_role) — as uploadLogoAction does — checked with the ds_role_allows(…, 'setup')
+ *    rule. ds_assert_role itself is service-role only, so it cannot be called from a merchant session.
+ *  - the role is resolved for dropship_merchant_any_org(); it must be the organisation we are about to attach the store to.
+ */
+async function assertMayConnectStores(orgId: string): Promise<void> {
+  let featureOn: unknown;
+  let dbOrg: unknown;
+  let role: unknown;
+  let failed: string[] = [];
+  try {
+    const sb = await createClient();
+    const [feature, org, settings] = await Promise.all([
+      sb.from('site_settings').select('value').eq('key', 'dropship_features').maybeSingle(),
+      sb.rpc('dropship_merchant_any_org'),
+      sb.rpc('ds_settings_page'),
+    ]);
+    failed = [feature.error && 'dropship_features', org.error && 'dropship_merchant_any_org', settings.error && 'ds_settings_page'].filter(
+      (x): x is string => typeof x === 'string',
+    );
+    if (failed.length) throw new Error('rpc');
+    const raw = (feature.data?.value ?? {}) as Record<string, unknown>;
+    featureOn = typeof raw.stores === 'boolean' ? raw.stores : EARLY_ACCESS_DEFAULTS.stores;
+    dbOrg = org.data;
+    role = (settings.data as { my_role?: unknown } | null)?.my_role;
+  } catch {
+    // names of the failed checks only (no data), so the next failure is diagnosable from the trace
+    traceLog('error', 'shopify_finish_access_check_failed', { org: orgId, failed });
+    fail('ACCESS_CHECK_FAILED');
+  }
+  if (featureOn !== true) fail('FEATURE_OFF');
+  if (dbOrg !== orgId || !roleAllowsSetup(role)) {
+    traceLog('warn', 'shopify_finish_role_forbidden', { org: orgId, role: typeof role === 'string' ? role : null, same_org: dbOrg === orgId });
+    fail('ROLE_FORBIDDEN');
+  }
+}
+
+type ClaimOutcome =
+  | { kind: 'ok'; body: unknown }
+  | { kind: 'refused'; status: number; code: string }
+  | { kind: 'unreachable' };
+
+/** Redeems the receipt with the Shopify app. Never redirects itself, so a refusal is logged once, as a refusal. */
+async function redeemReceipt(appUrl: string, secret: string, receipt: string): Promise<ClaimOutcome> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(`${appUrl}/api/internal/install/claim`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${secret}`,
+      },
+      body: JSON.stringify({ receipt }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      let code: unknown;
+      try {
+        code = text ? (JSON.parse(text) as { code?: unknown }).code : undefined;
+      } catch {
+        code = undefined;
+      }
+      return { kind: 'refused', status: response.status, code: appErrorCode(code) };
+    }
+    return { kind: 'ok', body: JSON.parse(text) as unknown };
+  } catch {
+    return { kind: 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function finishShopifyConnect(formData: FormData) {
@@ -51,51 +141,37 @@ export async function finishShopifyConnect(formData: FormData) {
     fail('NOT_CONFIGURED');
   }
 
-  // ─── redeem the receipt with the Shopify app ───
-  let claimed: {
-    shop_domain?: string;
-    scopes?: string[] | null;
-    shop_name?: string | null;
-    currency?: string | null;
-    external_store_id?: string | null;
-    location_id?: string | null;
-    fulfillment_service_id?: string | null;
-  };
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15_000);
-    const response = await fetch(`${appUrl}/api/internal/install/claim`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${secret}`,
-      },
-      body: JSON.stringify({ receipt }),
-      signal: controller.signal,
-      cache: 'no-store',
-    }).finally(() => clearTimeout(timer));
+  // ─── may this signed-in member attach a store to this company? (before the app is contacted) ───
+  await assertMayConnectStores(orgId);
 
-    const text = await response.text();
-    const parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-    if (!response.ok) {
-      const code = String(parsed.code ?? 'CLAIM_REFUSED');
-      traceLog('warn', 'shopify_claim_refused', { shop: shopDomain, status: response.status, code });
-      fail(code);
-    }
-    claimed = parsed as typeof claimed;
-  } catch (error) {
+  // ─── redeem the receipt with the Shopify app ───
+  const outcome = await redeemReceipt(appUrl, secret, receipt);
+  if (outcome.kind === 'unreachable') {
     // never log the body
     traceLog('error', 'shopify_claim_unreachable', { shop: shopDomain });
-    if (error && typeof error === 'object' && 'digest' in error) throw error; // a redirect from fail()
     fail('APP_UNREACHABLE');
   }
+  if (outcome.kind === 'refused') {
+    traceLog('warn', 'shopify_claim_refused', { shop: shopDomain, status: outcome.status, code: outcome.code });
+    fail(outcome.code);
+  }
+
+  // only the listed fields survive parsing; unknown fields (a token, an org) are dropped here
+  const parsed = ClaimSchema.safeParse(outcome.body);
+  if (!parsed.success) {
+    traceLog('error', 'shopify_claim_invalid', {
+      shop: shopDomain,
+      fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? '')))].slice(0, 10),
+    });
+    fail('CLAIM_INVALID');
+  }
+  const claimed: Claim = parsed.data;
 
   // defence in depth: the app must be talking about the store we asked about
-  if ((claimed.shop_domain ?? '').toLowerCase() !== shopDomain) {
+  if (claimed.shop_domain !== shopDomain) {
     traceLog('error', 'shopify_claim_shop_mismatch', {
       asked: shopDomain,
-      got: claimed.shop_domain ?? null,
+      got: claimed.shop_domain,
     });
     fail('SHOP_MISMATCH');
   }
