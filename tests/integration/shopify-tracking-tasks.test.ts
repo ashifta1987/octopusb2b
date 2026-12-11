@@ -15,6 +15,9 @@ describe('Shopify tracking tasks (app claim / result)', () => {
   it('claims per shop under a lease, white-label payload, idempotent result', async () => {
     const db = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
     await db.connect();
+    // shared staging: never wait on (or hold up) other sessions for long
+    await db.query(`set lock_timeout = '3s'`);
+    await db.query(`set statement_timeout = '60s'`);
     const rows = async <T = Record<string, unknown>>(s: string, p?: unknown[]) => (await db.query(s, p)).rows as T[];
     const rpcErr = async (s: string, p?: unknown[]) => {
       await db.query('savepoint e');
@@ -51,7 +54,7 @@ describe('Shopify tracking tasks (app claim / result)', () => {
       const payload = shopifyTrackingTask(c1, 'Other', ORIGIN)!;
       expect(payload.tracking_info).toEqual({ company: 'Other', number: 'WS-000777', numbers: ['WS-000777'], url: `${ORIGIN}/t/${token}`, urls: [`${ORIGIN}/t/${token}`] });
       expect(JSON.stringify(payload)).not.toMatch(CARRIERS);
-      expect(Object.keys(payload).sort()).toEqual(['action', 'attempts', 'fulfillment_service_id', 'lease_id', 'location_id', 'notify_customer', 'order', 'task_id', 'tracking_info']);
+      expect(Object.keys(payload).sort()).toEqual(['action', 'attempts', 'fulfillment_id', 'fulfillment_service_id', 'lease_id', 'lines', 'location_id', 'notify_customer', 'order', 'task_id', 'tracking_info']);
 
       // failure: wrong shop → NOT_FOUND; stale/foreign lease → LEASE_EXPIRED; current lease → back-off
       expect(await rpcErr(`select public.c1_shopify_task_result($1, $2, $3, false, null, 'x')`, [task, shopB, c1.lease_id])).toMatch(/^NOT_FOUND/);

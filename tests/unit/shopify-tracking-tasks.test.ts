@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { shopifyTrackingTask, type ShopifyTaskRow } from '@/lib/connectors/shopify-tasks';
+import { shopifyLines, shopifyTrackingTask, type ShopifyTaskRow } from '@/lib/connectors/shopify-tasks';
 
 /** Task 1 · the Shopify app's tracking-task routes (migration 357): service auth, shop scoping, white-label payload, idempotent result. */
 const SECRET = 's'.repeat(40);
@@ -30,6 +30,37 @@ describe('shopifyTrackingTask (claim payload)', () => {
   });
   it('nothing to send yet → null (the route fails the task instead)', () => {
     expect(shopifyTrackingTask(row({ detail: { tracking_numbers: [] } }), 'Other', ORIGIN)).toBeNull();
+  });
+
+  it('send_tracking: FulfillmentOrder GID, line items by variant GID, notify_customer false, no fulfillment_id', () => {
+    const t = shopifyTrackingTask(row({
+      external_order_id: 'gid://shopify/FulfillmentOrder/55',
+      lines: [{ variant_gid: 'gid://shopify/ProductVariant/7', quantity: 2 }, { variant_gid: 'gid://shopify/ProductVariant/8', quantity: 1 }],
+      fulfillment_id: 'gid://shopify/Fulfillment/1',
+    }), 'Other', ORIGIN)!;
+    expect(t.action).toBe('send_tracking');
+    expect(t.order.external_order_id).toBe('gid://shopify/FulfillmentOrder/55');
+    expect(t.lines).toEqual([{ variant_gid: 'gid://shopify/ProductVariant/7', quantity: 2 }, { variant_gid: 'gid://shopify/ProductVariant/8', quantity: 1 }]);
+    expect(t.fulfillment_id).toBeNull();
+    expect(t.notify_customer).toBe(false);
+    expect(Object.keys(t).sort()).toEqual(['action', 'attempts', 'fulfillment_id', 'fulfillment_service_id', 'lease_id', 'lines', 'location_id', 'notify_customer', 'order', 'task_id', 'tracking_info']);
+  });
+
+  it('line items: missing or malformed → null (the whole fulfilment order); never a SKU', () => {
+    expect(shopifyLines(null)).toBeNull();
+    expect(shopifyLines([])).toBeNull();
+    expect(shopifyLines([{ variant_gid: 'gid://shopify/ProductVariant/7', quantity: 0 }])).toBeNull();
+    expect(shopifyLines([{ variant_gid: 'SKU-1', quantity: 1 }])).toBeNull();
+    expect(shopifyLines([{ variant_gid: 'gid://shopify/ProductVariant/7', quantity: 1 }, { sku: 'X', quantity: 1 }])).toBeNull();
+    expect(shopifyLines([{ variant_gid: 'gid://shopify/ProductVariant/7', quantity: 3, sku: 'X' }])).toEqual([{ variant_gid: 'gid://shopify/ProductVariant/7', quantity: 3 }]);
+  });
+
+  it('update_tracking: carries the fulfilment to update, no line items; without a fulfilment → null', () => {
+    const t = shopifyTrackingTask(row({ action: 'update_tracking', fulfillment_id: 'gid://shopify/Fulfillment/91', lines: [{ variant_gid: 'gid://shopify/ProductVariant/7', quantity: 1 }] }), 'Other', ORIGIN)!;
+    expect(t).toMatchObject({ action: 'update_tracking', fulfillment_id: 'gid://shopify/Fulfillment/91', lines: null, notify_customer: false });
+    expect(t.tracking_info.number).toBe('WS-000123');
+    expect(shopifyTrackingTask(row({ action: 'update_tracking', fulfillment_id: null }), 'Other', ORIGIN)).toBeNull();
+    expect(shopifyTrackingTask(row({ action: 'update_tracking', fulfillment_id: 'gid://shopify/Order/1' }), 'Other', ORIGIN)).toBeNull();
   });
 });
 
@@ -79,6 +110,26 @@ describe('internal Shopify tracking-task routes', () => {
     const body = await (await POST(post('/claim', { shop_domain: SHOP }))).json();
     expect(body.tasks).toEqual([]);
     expect(rpc).toHaveBeenLastCalledWith('c1_shopify_task_result', { p_task: TASK, p_shop_domain: SHOP, p_lease: LEASE, p_ok: false, p_error: 'No tracking number yet.' });
+  });
+
+  it('claim hands out an update with its fulfilment, and fails (under its lease) an update with no fulfilment', async () => {
+    rpc
+      .mockResolvedValueOnce({ data: [
+        row({ action: 'update_tracking', fulfillment_id: 'gid://shopify/Fulfillment/91' }),
+        row({ id: '33333333-3333-4333-8333-333333333333', action: 'update_tracking', fulfillment_id: null }),
+      ], error: null })
+      .mockResolvedValueOnce({ data: { status: 'waiting_store' }, error: null });
+    const { POST } = await import('@/app/api/internal/dropship/shopify/tasks/claim/route');
+    const body = await (await POST(post('/claim', { shop_domain: SHOP }))).json();
+    expect(body.tasks).toHaveLength(1);
+    expect(body.tasks[0]).toMatchObject({ action: 'update_tracking', fulfillment_id: 'gid://shopify/Fulfillment/91', notify_customer: false });
+    expect(rpc).toHaveBeenLastCalledWith('c1_shopify_task_result', { p_task: '33333333-3333-4333-8333-333333333333', p_shop_domain: SHOP, p_lease: LEASE, p_ok: false, p_error: 'No Shopify fulfilment to update yet.' });
+  });
+
+  it('claim surfaces a database error as a problem response, never a 200', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'INVALID_INPUT: shop_domain', code: 'P0001' } });
+    const { POST } = await import('@/app/api/internal/dropship/shopify/tasks/claim/route');
+    expect((await POST(post('/claim', { shop_domain: SHOP }))).status).toBeGreaterThanOrEqual(400);
   });
 
   it('result validates input and passes the Fulfillment GID through', async () => {

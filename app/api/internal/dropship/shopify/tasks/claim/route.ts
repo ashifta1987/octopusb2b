@@ -13,9 +13,11 @@ import { traceLog } from '@/lib/trace';
  * of an active Shopify connection for that exact shop, atomically, each with a lease_id and a 10-minute lease.
  *
  * Each task carries tracking_info built by shopifyTrackingInfo() (white-label: company 'Other', our WS- reference, our /t/
- * link). The app passes it to Shopify fulfillmentCreate unchanged, then reports to /tasks/result. Before creating, the app
- * must check the order's fulfillments for one already carrying this reference (a lease can run out while it works).
- * A task with nothing to send yet is failed here (back-off), never sent.
+ * link). send_tracking: the app passes it to Shopify fulfillmentCreate unchanged (on order.external_order_id = the
+ * FulfillmentOrder GID, with lines when given), then reports to /tasks/result. update_tracking (363, a shipped reship):
+ * fulfillmentTrackingInfoUpdate on fulfillment_id. Before creating, the app must check the fulfilment order's fulfilments for
+ * one already carrying this reference (a lease can run out while it works). Tasks of cancelled orders are never handed out
+ * (363). A task with nothing to send yet is failed here (back-off), never sent.
  */
 export const maxDuration = 30;
 
@@ -60,7 +62,8 @@ export async function POST(req: Request) {
       continue;
     }
     // nothing to send yet: fail with back-off under this claim's lease (same rule as the other store connectors)
-    const failed = await sb.rpc('c1_shopify_task_result', { p_task: row.id, p_shop_domain: shop, p_lease: row.lease_id, p_ok: false, p_error: 'No tracking number yet.' });
+    const why = row.action === 'update_tracking' && !row.fulfillment_id ? 'No Shopify fulfilment to update yet.' : 'No tracking number yet.';
+    const failed = await sb.rpc('c1_shopify_task_result', { p_task: row.id, p_shop_domain: shop, p_lease: row.lease_id, p_ok: false, p_error: why });
     if (failed.error) traceLog('warn', 'shopify_task_claim_fail_untrackable', { shop, task: row.id, code: failed.error.code ?? null });
   }
 

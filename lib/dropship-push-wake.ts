@@ -22,6 +22,17 @@ export async function wakeShopifyTracking(shopDomain?: string | null): Promise<{
   return wakeShopifyApp('/api/internal/tracking/run', 'shopify_tracking_wake', shopDomain);
 }
 
+/**
+ * Immediate wake after a warehouse step shipped orders (dispatch batch closed, freight pallet dispatched, collection handed
+ * over). The shipped trigger has already queued the send_tracking tasks in the same transaction; this only tells the app to
+ * claim them now instead of at the next safety-net run. No shop is named (the step can ship orders of many stores; the app
+ * claims per shop it holds a session for). Never throws; nothing is woken when nothing shipped.
+ */
+export async function wakeShopifyTrackingAfterShipping(ordersShipped: number): Promise<{ woke: boolean; status?: number }> {
+  if (!(ordersShipped > 0)) return { woke: false };
+  return wakeShopifyTracking().catch(() => ({ woke: false }));
+}
+
 async function wakeShopifyApp(path: string, log: string, shopDomain?: string | null): Promise<{ woke: boolean; status?: number }> {
   const appUrl = process.env.SHOPIFY_APP_URL?.replace(/\/+$/, '');
   const secret = process.env.OCTOPUS_INTERNAL_CONNECT_SECRET;

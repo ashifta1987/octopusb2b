@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/trace', () => ({ traceLog: () => undefined }));
-const { wakeShopifyPush, wakeShopifyTracking } = await import('@/lib/dropship-push-wake');
+const { wakeShopifyPush, wakeShopifyTracking, wakeShopifyTrackingAfterShipping } = await import('@/lib/dropship-push-wake');
 
 const SECRET = 's'.repeat(40);
 
@@ -40,5 +40,16 @@ describe('Shopify app wake calls', () => {
     expect(await wakeShopifyTracking()).toEqual({ woke: false, status: 401 });
     fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'));
     expect(await wakeShopifyTracking()).toEqual({ woke: false });
+  });
+
+  it('wake after shipping: only when orders shipped, no shop named, never throws', async () => {
+    expect(await wakeShopifyTrackingAfterShipping(0)).toEqual({ woke: false });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    expect(await wakeShopifyTrackingAfterShipping(3)).toEqual({ woke: true, status: 200 });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://app.example.com/api/internal/tracking/run');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ shop_domain: null });
+    fetchMock.mockRejectedValueOnce(new Error('ECONNRESET'));
+    expect(await wakeShopifyTrackingAfterShipping(1)).toEqual({ woke: false });
   });
 });

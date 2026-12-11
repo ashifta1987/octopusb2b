@@ -22,6 +22,9 @@ describe('white-label tracking invariant (Shopify)', () => {
   it('company Other + our WS reference + our /t/ link, all at once', async () => {
     const db = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
     await db.connect();
+    // shared staging: never wait on (or hold up) other sessions for long
+    await db.query(`set lock_timeout = '3s'`);
+    await db.query(`set statement_timeout = '60s'`);
     const q = async <T = Record<string, unknown>>(s: string, p?: unknown[]) => (await db.query(s, p)).rows as T[];
     try {
       await db.query('begin');

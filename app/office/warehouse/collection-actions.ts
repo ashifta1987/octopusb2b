@@ -4,6 +4,8 @@
 // the person's own session (storage policy "wh collection proof upload" checks the path and the dispatch role), then
 // wh_collection_release records the hand-over. Every rule (packed, paid, role, proof uploaded) is enforced by the database.
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { wakeShopifyTrackingAfterShipping } from '@/lib/dropship-push-wake';
 import { z } from 'zod';
 import { requireWarehouseStaff } from '@/lib/warehouse';
 import { createClient } from '@/lib/supabase/server';
@@ -59,6 +61,8 @@ export async function releaseCollectionAction(f: {
   if (error) return { ok: false, error: cleanDbError(error.message) };
   for (const x of [PATH, '/office/shipping/dispatch', '/office/warehouse', `/office/warehouse/orders/${p.orderCode}`]) revalidatePath(x);
   const d = data as { order_code: string; carrier: string; carrier_ref: string | null };
+  // the hand-over ships the order; its store tracking task (if any) is queued — ask the Shopify app to send it now
+  after(() => wakeShopifyTrackingAfterShipping(1));
   return {
     ok: true,
     data: d,
