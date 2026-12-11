@@ -54,6 +54,10 @@
       "schedule": "0 4 * * *"
     },
     {
+      "path": "/api/cron/dropship-tracking-wake",
+      "schedule": "15 4 * * *"
+    },
+    {
       "path": "/api/cron/rate-card-sync",
       "schedule": "40 4 * * 1"
     }
