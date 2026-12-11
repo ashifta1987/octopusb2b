@@ -1,4 +1,6 @@
 -- 353 · A stock purchase now creates a lot, so the goods can be put away on a shelf.
+-- (Renumbered from 353 on 11 Dec 2026: 353 is already used by the 9 Nov security migration of the same number, applied on live
+--  and staging. This file was applied nowhere under 353; the body is unchanged.)
 --
 -- 351 made the purchase post the stock: warehouse_stock goes up and the dropship catalogue can sell it. That is only
 -- half of what a warehouse needs. Octopus keeps two records of the same goods and they answer different questions:

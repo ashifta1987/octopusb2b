@@ -1,4 +1,6 @@
 -- 351: supplier payables — buy stock on credit without misstating cash.
+-- (Renumbered from 351 on 11 Dec 2026: 351 is already used by the 9 Nov security migration of the same number, applied on live
+--  and staging. This file was applied nowhere under 351; the body is unchanged.)
 --
 -- Before this migration ds_record_stock_purchase posted Dr inv:dropship:stock / Cr cash:bank
 -- unconditionally, so a purchase on credit was recorded as money leaving the bank. There was no
