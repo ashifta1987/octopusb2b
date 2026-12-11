@@ -34,6 +34,12 @@ export function PushClient({ data, ids }: { data: PushPageData; ids: string[] })
   const [confirm, setConfirm] = useState<{ productId: string; title: string; text: string } | null>(null);
   const [requestKey, setRequestKey] = useState(newRequestKey);
   const store = data.store;
+  // 367: several connected stores → the merchant picks one (?store=<id>); one store → unchanged
+  const stores = data.stores ?? [];
+  const multiStore = stores.length > 1;
+  const defaultStore = stores.find((s) => s.is_default);
+  const chosen = stores.find((s) => s.id === store?.id);
+  const currencyMismatch = multiStore && Boolean(chosen && defaultStore && chosen.push_currency !== defaultStore.push_currency);
   // CONN S2b: the screens name the connected platform (Shopify when none is connected yet)
   const storeName = platformName(store?.platform ?? 'shopify');
   const pushNotBuilt = store?.platform === 'magento' || store?.platform === 'prestashop';
@@ -52,13 +58,15 @@ export function PushClient({ data, ids }: { data: PushPageData; ids: string[] })
   const disabledReason = paused ? 'Dropshipping is paused for your company, so nothing new can be pushed.'
     : !store ? 'Connect a store first.'
       : pushNotBuilt ? `Pushing products to ${storeName} comes later. Download the product file on File import instead.`
+        : currencyMismatch ? `This store sells in ${chosen?.push_currency}, your main store in ${defaultStore?.push_currency}. Pushing to a store in another currency comes later.`
         : ids.length === 0 ? 'Choose products in your import list first.'
           : ready.length === 0 ? 'None of the selected products can be pushed yet (see below).' : undefined;
 
   function push(confirmIds: string[] = []) {
     setNotice(null);
     start(async () => {
-      const r = await pushEnqueueAction(ids, { publish_as: publishAs, collection: collection.trim() || null, push_images: pushImages, push_seo: pushSeo, keep_synced: keepSynced }, confirmIds, requestKey);
+      const r = await pushEnqueueAction(ids, { publish_as: publishAs, collection: collection.trim() || null, push_images: pushImages, push_seo: pushSeo, keep_synced: keepSynced,
+        ...(multiStore && store ? { store_connection_id: store.id } : {}) }, confirmIds, requestKey);
       setRequestKey(newRequestKey());
       if (!r.ok) { setNotice({ tone: 'bad', title: 'Nothing was pushed', text: r.message }); return; }
       const d = r.data as { queued: number; already_queued: number; blocked: { message: string }[] };
@@ -98,9 +106,16 @@ export function PushClient({ data, ids }: { data: PushPageData; ids: string[] })
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <DsCard title="Push settings" icon="gear" testId="push-settings">
           <div className="flex flex-col gap-3">
-            <DsSelect id="ps" label="Store" disabled={!store} hint={store ? undefined : 'No store connected yet.'} value={store?.id ?? ''} onChange={() => {}}>
-              {store ? <option value={store.id}>{`${storeName} · ${store.shop_domain}`}</option> : <option value="">No store connected</option>}
-            </DsSelect>
+            {multiStore ? (
+              <DsSelect id="ps" label="Store" value={store?.id ?? ''} disabled={pending}
+                onChange={(e) => { setNotice(null); router.replace(`/account/dropship/push?ids=${ids.join(',')}&store=${e.target.value}`); }}>
+                {stores.map((s) => <option key={s.id} value={s.id}>{`${platformName(s.platform)} · ${s.shop_domain}`}</option>)}
+              </DsSelect>
+            ) : (
+              <DsSelect id="ps" label="Store" disabled={!store} hint={store ? undefined : 'No store connected yet.'} value={store?.id ?? ''} onChange={() => {}}>
+                {store ? <option value={store.id}>{`${storeName} · ${store.shop_domain}`}</option> : <option value="">No store connected</option>}
+              </DsSelect>
+            )}
             <DsInput id="pcl" label="Collection" value={collection} maxLength={120} onChange={(e) => setCollection(e.target.value)} hint="Matched to a collection with this name in your store. Leave empty for no collection." />
             <fieldset className="m-0 p-0 border-0 flex flex-col gap-2">
               <legend className="ds-label">Status in your store</legend>
