@@ -5,10 +5,17 @@ import { problem } from './problem';
 /**
  * Dropship Step 5 · guard for the internal endpoints the Shopify app calls.
  *
- * The Shopify app is a SEPARATE deployment (Remix) that owns Shopify OAuth and token exchange.
- * It never holds CONNECTOR_TOKEN_KEY and never writes the database itself: it posts to
- * /api/internal/dropship/shopify/* with a shared secret, and Octopus B2B does the sealing and
- * the writing. One place knows how to encrypt a store token.
+ * The Shopify app is a SEPARATE deployment (Remix) that owns Shopify OAuth, token exchange and
+ * the store's offline access token. Since 8 Dec 2026 no Shopify token ever reaches Octopus B2B:
+ * the app keeps the token (offline tokens expire hourly and only the app can refresh them) and
+ * runs pushes itself. The app never writes the database directly either: it calls
+ * /api/internal/dropship/shopify/* (status, disconnect, compliance, push claim/result) with this
+ * shared secret, and Octopus B2B does the writing. The connection itself is NOT made through
+ * these routes — it is recorded by the merchant's own signed-in session in
+ * app/account/dropship/stores/finish/actions.ts (see docs/shopify-connection-flow.md).
+ *
+ * The same secret is used in the other direction (Octopus B2B → the app's
+ * /api/internal/install/claim and /api/internal/push/run).
  *
  * Same shape as checkCron: constant-time compare, no detail in the refusal.
  */
