@@ -180,6 +180,8 @@ const PushOptions = z.object({
   push_images: z.boolean(),
   push_seo: z.boolean(),
   keep_synced: z.boolean(),
+  // 367: optional target store; the database checks it is an active store of this company (absent = newest store)
+  store_connection_id: Uuid.optional(),
 });
 
 export async function pushEnqueueAction(productIds: string[], options: z.infer<typeof PushOptions>, confirmBelowMin: string[], requestKey: string): Promise<ActionResult> {

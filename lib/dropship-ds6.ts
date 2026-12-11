@@ -151,6 +151,8 @@ export type JobView = {
 export type PushPageData = {
   dropship_status: 'on' | 'paused' | 'off';
   store: { id: string; shop_domain: string; currency: string | null; platform?: string } | null;
+  /** 367: every ACTIVE store of the company, newest first (the first is the default). Older databases: absent. */
+  stores?: PushStore[];
   store_needs_reconnect: boolean;
   items: {
     product_id: string;
@@ -166,6 +168,17 @@ export type PushPageData = {
     min_profit_bp: number;
   }[];
   batches: { id: string; kind: 'push' | 'unlink'; created_at: string; options: Record<string, unknown>; jobs: JobView[] }[];
+};
+
+export type PushStore = {
+  id: string;
+  shop_domain: string;
+  shop_name: string | null;
+  currency: string | null;
+  platform: string;
+  is_default: boolean;
+  /** the currency prices are computed in for this store (shop currency, else the pricing rules' store currency, else USD) */
+  push_currency: string;
 };
 
 export type PushedData = {
@@ -260,7 +273,9 @@ async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 
 export const getImportList = () => call<ImportListData>('ds_import_list');
 export const getListing = (productId: string) => call<ListingState | null>('ds_listing_get', { p_product_id: productId });
-export const getPushPage = (productIds: string[]) => call<PushPageData>('ds_push_page', { p_product_ids: productIds });
+// 367: with a store id → ds_push_page(uuid[], uuid) (that store; unknown ids fall back to the default store)
+export const getPushPage = (productIds: string[], storeId?: string | null) =>
+  call<PushPageData>('ds_push_page', storeId ? { p_product_ids: productIds, p_store_connection_id: storeId } : { p_product_ids: productIds });
 export const getPushedList = () => call<PushedData>('ds_pushed_list');
 export const getPricingPage = () => call<PricingData>('ds_pricing_get');
 export const getPackingPage = () => call<PackingData>('ds_packing_get');
