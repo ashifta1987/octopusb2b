@@ -49,7 +49,9 @@ export async function runS2bChecks(db, ctx) {
   const d = async (sig) => (await one(`select pg_get_functiondef($1::regprocedure) d`, [sig])).d;
   ok(/c\.platform = 'shopify'/.test(await d('public.ds_push_claim(text,integer)')), 'ds_push_claim takes Shopify jobs only');
   ok(/woocommerce:product/.test(await d('public.ds_push_complete(uuid,jsonb)')), 'ds_push_complete accepts WooCommerce product ids');
-  ok(/'platform', v_conn\.platform/.test(await d('public.ds_push_page(uuid[])')) && /'platform', c\.platform/.test(await d('public.ds_pushed_list()')), 'push screens are told the platform');
+  // 367: ds_push_page(uuid[]) delegates to the ds_push_page(uuid[], uuid) overload when that exists
+  const pushPageSig = (await one(`select to_regprocedure('public.ds_push_page(uuid[],uuid)') is not null x`)).x ? 'public.ds_push_page(uuid[],uuid)' : 'public.ds_push_page(uuid[])';
+  ok(/'platform', v_conn\.platform/.test(await d(pushPageSig)) && /'platform', c\.platform/.test(await d('public.ds_pushed_list()')), 'push screens are told the platform');
   ok(/c2b_stock_targets/.test(await d('public.job_connector_sync()')), 'the scheduled job also wakes for push jobs and stock changes');
 
   // ── fixtures ──
