@@ -1,57 +1,46 @@
-# Shopify order intake — production release plan (DRAFT, not executed)
+# Shopify order intake: production release plan (corrected 11 Dec 2026)
 
-Status 11 Dec 2026: everything below is verified on **staging only**. No production migration has been applied. Production needs the owner's approval, and the owner runs `--live`.
+> This file replaces the earlier draft, which assumed production had the 9-Nov "nov9" migrations as 351–353.
+> **That assumption was wrong.** Production's `public._migrations` (220 rows, read 11 Dec 2026) contains main's
+> `20261101000351_supplier_payables`, `20261101000352_rate_card_sync_runs` and `20261101000353_purchase_creates_lot`,
+> plus fx `347–350`. It contains no pricing-v2 (310–339), no nov9 351–353, and nothing from 354 upwards.
+> Nothing in this plan has been executed. Production migrations need the owner's explicit approval.
 
-## Branches / PRs (merge order)
-| # | Repo | Branch | Base | Contents |
-|---|---|---|---|---|
-| 1 | octopusb2b | `fix/migration-renumber-351-353` | main | renumber main's 351→361, 352→356, 353→362 (applied nowhere; 351–353 are the 9 Nov live migrations) |
-| 2 | octopusb2b | `feat/shopify-tracking-claim` (357) + `feat/shopify-tracking-wake` | main | tracking task claim/result for the Shopify app + wake job |
-| 3 | octopusb2b | `feat/shopify-order-intake` (358, 359) | main | order intake RPCs/routes, store at insert, staging E2E script, this plan |
-| 4 | octopusb2b | `fix/pv2-mandate-order-store` (360) | feature/pricing-v2 | pricing-v2 mandate per order store — ships WITH pricing-v2, after 358 |
-| 5 | octopusb2b-shopify | `feat/order-intake-tracking` | feat/order-intake (or main) | adapter intake aligned + tracking runner + e2e test |
+## Decisions
 
-## Migration dependencies
-- 357 and 358 have no schema dependency on each other; either order applies. Together:
-  - 358 replaces `ds_order_channel_task` so store tasks carry the order's own store.
-  - 357's claim uses `coalesce(t.store_connection_id, c1_active_connection(...))`, so with 358 a multi-store org's tracking goes to the right shop.
-  - 358's cancellation RPC closes accept/reject_cancellation tasks; 357 claims only send_tracking.
-  - Recommended order: 357 → 358 → 359. Staging has them in that order.
-- 359 requires 358 (it replaces 358's RPC and adds a trigger).
-- 360 requires 358 (guarded: it raises if `store_orders.store_connection_id` is missing) and pricing-v2's 338.
-- 361 → 362 (362 needs 361's types). 356 is independent.
-- None of 355–362 depends on 347–354 (fx/rate-approval) or on 355 (my-shipment-tracking).
+- **Shopify migration sequence: 357 → 358 → 359 → 363.** They depend only on objects already in production.
+  They were verified on a local database rebuilt from production's 220 migrations: apply, full down, re-apply, plus the
+  intake, tracking, ds8 and connector DB tests.
+- **Do not merge `fix/migration-renumber-351-353`** (or `fix/renumber-rate-card-sync-356`). `scripts/db-migrate.mjs`
+  keys on the file name, so production would re-run the renamed files. `361_supplier_payables` fails with "policy
+  supplier_invoices_finance_read already exists". This was demonstrated on the production-shaped database.
+- **360 (`pv2_mandate_order_store`) ships only with pricing-v2.** It calls pricing-v2 functions that do not exist in
+  production. Before pricing-v2 can ship, it must be renumbered after the current maximum (≥ 365) and staging's
+  ledger rows renamed. Otherwise its 310–339 bodies would overwrite newer production functions.
+- nov9 351–353, 354 and 355 exist on staging only. Release them separately if wanted; their names do not clash.
+- Align `main` with production by adding fx 347–350 with their exact applied names. This is a code-only PR; the
+  names are already in the production ledger, so nothing re-runs.
 
-## Pre-flight on live (owner, read-only)
-1. `select name from _migrations where name >= '20261101000340' order by 1;` must show the nov9 351–353 (and 347–350). It must not show any `*_supplier_payables`, `*_rate_card_sync_runs` or `*_purchase_creates_lot` under any number, nor 356–362.
-2. If pricing-v2 (310–339) is NOT on live, leave 360 out (it lives only on the pricing-v2 branch).
-3. Backup: `node scripts/db-backup.mjs` (live procedure).
+## Pre-flight (read-only)
 
-## Apply (owner, after approval)
-From main after PRs 1–3 are merged: `node scripts/db-migrate.mjs --live --one-transaction`.
+1. A working read-only live connection (owner provides `.env.live` credentials).
+2. Run `node scripts/live-check.mjs`. **Pending must be exactly 357, 358, 359, 363** (and 364 if the tracking
+   recovery/notify PR is included). Abort on anything else.
+3. Run `node scripts/db-backup.mjs --live`, keep the backup encrypted, and record its checksum.
 
-Pending will be 356, 357, 358, 359, 361, 362, plus any other main files live has not applied yet; check the list first. If 361/362 (supplier payables, purchase lots) are not meant for this release, release them separately.
+## Order
 
-Then:
-- Deploy octopusb2b.
-- Set `OCTOPUS_INTERNAL_CONNECT_SECRET` (≥32 random characters) and `SHOPIFY_APP_URL` in both Vercel projects. Use the same secret value, and never commit it.
-- Deploy the adapter.
-- Owner approves `shopify app deploy`, which registers the `fulfillment_orders/*` webhooks.
+1. Mother PRs #41 → #42 → #43 (→ the recovery/notify PR, if approved).
+2. `node scripts/db-migrate.mjs --live --one-transaction`. This applies 357, 358, 359, 363 in one transaction.
+3. Deploy the mother. Verify `/api/internal/dropship/shopify/*` returns 401 without the secret.
+4. Adapter PRs #11 → #16 → #17. Deploy the adapter.
+5. `shopify app deploy` (owner): 10 scopes plus the fulfilment-order webhooks. Protected customer data: Name, Address,
+   Phone only.
+6. Post-deploy checks with a test organisation and a test store. Live order processing for real merchants stays off
+   until final approval.
 
 ## Rollback
-1. Kill switch, no deploy: turn `orders` off in `site_settings.dropship_features`. Intake then answers FEATURE_OFF, and the app rejects new fulfilment requests in Shopify with an explicit reason. Nothing is silently lost; existing orders continue.
-2. App: redeploy the previous adapter build. The webhook subscriptions stay until the previous `shopify.app.toml` is deployed again.
-3. Database, in reverse order, each with its down script:
-   - 360 (if applied — it must go before 358),
-   - 359,
-   - 358 (drops `store_orders.store_connection_id` / `external_parent_order_id`; orders stay, the store link is lost),
-   - 357,
-   - and if needed 362 → 361 → 356.
 
-   Every down script was verified on staging: `check-migration-roundtrip.mjs` gave an empty diff for 356, 358, 359, 360 and 361; for 361+362 together the schema fingerprint was identical.
-
-## Staging evidence (11 Dec 2026)
-See the PR descriptions and `docs/shopify-order-intake-report.md`. Summary:
-- Mother DB tests: intake 42/42, pv2 mandate 8/8, pv2 suites 29/65/70, ds8 (pv2 version) 80/80, conn-s1 56/56, conn-s2b 24/24, self-ship 34/34.
-- E2E with the adapter's real code and real HTTP against a local mother on the staging database: 8/8.
-- The main-branch ds8 test shows 14 failures on staging. Cause: that version of the test lacks pricing-v2's mandate set-up. The pricing-v2 version passes 80/80.
+- Down scripts in reverse: 363 → 359 → 358 → 357. Verified: 0-line schema diff on the production-shaped database.
+- `vercel rollback` for each app. Re-release the previous Shopify app version.
+- Restore from the pre-flight backup only if data was damaged.
