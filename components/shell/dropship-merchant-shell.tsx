@@ -184,7 +184,7 @@ export function DropshipMerchantShell({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isListParam = searchParams?.get('list') === '1';
-  // Step U1 Rule 5: Store switcher shows "No store connected" until Step 5 connects a real store.
+  // the merchant's connected store (name, or "N stores connected"); "No store connected" only when there is none
   const displayStore = storeName || 'No store connected';
   // EA-2: OFF features are hidden (no "coming soon" labels); early access trims the menu and tabs (EA_Dashboard)
   const earlyAccess = isEarlyAccess(features);
