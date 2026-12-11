@@ -8,8 +8,9 @@ import { traceLog } from '@/lib/trace';
  * POST /api/internal/dropship/shopify/disconnect — Dropship Step 5.
  *
  * Called by the Shopify app's app/uninstalled webhook. Shopify has already revoked the token
- * and deleted the fulfilment service and its location by this point, so the stored token is
- * dead and the stored Shopify ids are stale.
+ * and deleted the fulfilment service and its location by this point, so the stored Shopify ids
+ * are stale. (Octopus B2B has not received or stored a Shopify token since 8 Dec 2026 — the app
+ * keeps it. Any store_credentials row for a Shopify connection is a leftover from before then.)
  *
  * Idempotent on purpose: Shopify retries webhooks, and c1_connection_disconnect answers
  * `already: true` for a connection that is already disconnected. A shop we have never seen is
@@ -80,7 +81,8 @@ export async function POST(req: Request) {
       traceLog('error', 'shopify_disconnect_failed', { shop: shopDomain, code: res.error.code ?? null });
       continue;
     }
-    // the token is already void on Shopify's side; drop it rather than keep a dead secret
+    // cleanup only: connections made before 8 Dec 2026 may still have a sealed (now void) token
+    // in store_credentials; newer connections have none, and deleting nothing is fine
     try {
       await deleteCredentials(id);
     } catch (e) {

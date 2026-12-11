@@ -27,6 +27,12 @@ const MESSAGES: Record<string, string> = {
   NOT_CONFIGURED: 'This is not set up on our side yet. Please contact support.',
   ACTIVATE_FAILED: 'The store could not be connected. Please try again.',
   CLAIM_REFUSED: 'Shopify would not confirm that install. Please start again from Shopify.',
+  CLAIM_INVALID: 'The Shopify app sent store details we could not accept. Please start again from Shopify, or contact support.',
+  NO_TOKEN: 'Octopus Dropship has no working access to that store. Install it again in Shopify, then come back.',
+  SHOP_UNREADABLE: 'We could not read that store from Shopify just now. Please try again in a moment.',
+  FEATURE_OFF: 'Store connections are not switched on for your account yet.',
+  ROLE_FORBIDDEN: 'Your team role can\u2019t connect stores. Ask the account owner or a manager.',
+  ACCESS_CHECK_FAILED: 'We could not check your permissions just now. Please try again in a moment.',
 };
 
 async function Guarded({

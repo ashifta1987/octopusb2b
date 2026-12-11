@@ -23,7 +23,10 @@ export type PlatformInfo = {
 };
 
 export const PLATFORMS: PlatformInfo[] = [
-  { key: 'shopify', name: 'Shopify', kind: 'web', method: 'oauth_app', env: ['SHOPIFY_API_KEY', 'SHOPIFY_API_SECRET', 'SHOPIFY_APP_URL', 'CONNECTOR_TOKEN_KEY'], ownerNeeds: 'Shopify Dev Dashboard app (staging + production), dev store, staging DNS' },
+  // Shopify connects through the separate Octopus Dropship Shopify app, which holds the Shopify API key/secret and the store's
+  // token; octopusb2b never receives or seals a Shopify token, so it needs only the app's URL and the shared internal secret
+  // (docs/shopify-connection-flow.md).
+  { key: 'shopify', name: 'Shopify', kind: 'web', method: 'oauth_app', env: ['SHOPIFY_APP_URL', 'OCTOPUS_INTERNAL_CONNECT_SECRET'], ownerNeeds: 'Octopus Dropship Shopify app deployed (staging + production) with the same OCTOPUS_INTERNAL_CONNECT_SECRET, dev store, staging DNS' },
   { key: 'woocommerce', name: 'WooCommerce', kind: 'web', method: 'approval_link', env: ['CONNECTOR_TOKEN_KEY', 'CONNECTOR_WOOCOMMERCE'], ownerNeeds: 'a test WordPress + WooCommerce store on HTTPS; /api/webhooks/connect/woocommerce and /api/webhooks/connectors/* reachable from merchants\' servers (WAF), then CONNECTOR_WOOCOMMERCE=on' },
   { key: 'wix', name: 'Wix', kind: 'web', method: 'oauth_app', env: ['WIX_APP_ID', 'WIX_APP_SECRET', 'CONNECTOR_TOKEN_KEY'], ownerNeeds: 'Wix Developers app (app ID, secret, redirect URL)' },
   { key: 'bigcommerce', name: 'BigCommerce', kind: 'web', method: 'oauth_app', env: ['BIGCOMMERCE_CLIENT_ID', 'BIGCOMMERCE_CLIENT_SECRET', 'CONNECTOR_TOKEN_KEY'], ownerNeeds: 'BigCommerce Developer Portal app + sandbox store' },
