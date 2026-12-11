@@ -9,6 +9,7 @@ import { AccountShellSkeleton } from '@/components/shell/skeletons';
 import { isDropshipV2UiEnabled } from '@/lib/dropship';
 import { getDropshipFeatures } from '@/lib/dropship-features';
 import { EARLY_ACCESS_DEFAULTS } from '@/lib/dropship-features-shared';
+import { getMyStores, storeSwitcherLabel } from '@/lib/dropship-stores';
 
 export const metadata = { title: { default: 'My account', template: '%s · Octopus B2B' } };
 
@@ -24,6 +25,8 @@ async function Shell({ children }: { children: React.ReactNode }) {
         getDropshipFeatures(),
       ])
     : [0, [] as string[], null, false, EARLY_ACCESS_DEFAULTS];
+  // sidebar / header store switcher: the merchant's own connected store(s); a failed read just shows "No store connected"
+  const storeName = s.org && dropshipV2Ui ? storeSwitcherLabel(await getMyStores(s.org.id).catch(() => [])) : null;
   return (
     <AccountShell
       session={s}
@@ -31,6 +34,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       newQuotes={newQuotes}
       dropshipV2Ui={dropshipV2Ui}
       dropshipFeatures={dropshipFeatures}
+      storeName={storeName}
       mobileBar={<AccountBottomBar newQuotes={newQuotes} used={used} />}
     >
       {children}
