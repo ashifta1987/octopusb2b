@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { traceLog } from '@/lib/trace';
+import { EARLY_ACCESS_DEFAULTS } from '@/lib/dropship-features-shared';
 import { ClaimSchema, SHOP_RE, appErrorCode, roleAllowsSetup, type Claim } from './claim';
 
 /**
@@ -43,7 +44,11 @@ function fail(code: string): never {
 /**
  * Setup-level authorisation, in the merchant's OWN session (user-scoped client, RLS + auth.uid()), before the app is
  * asked to redeem anything. No new mechanism: the same existing RPCs the portal already calls as the merchant.
- *  - feature: dropship_feature_on('stores') — the rule ds_feature_guard('stores') enforces (granted to authenticated).
+ *  - feature: site_settings.dropship_features.stores, read in the merchant's session with the same fallback rule as
+ *    dropship_feature_on() / getDropshipFeatures() (missing key → early-access default). dropship_feature_on() itself is
+ *    NOT called: the security-definer hardening (311) makes it service-role only, so a merchant session cannot execute it
+ *    and every finish attempt failed with ACCESS_CHECK_FAILED. The database still enforces ds_feature_guard('stores')
+ *    server-side when the connection is activated.
  *  - role: ds_settings_page().my_role (ds_team_role) — as uploadLogoAction does — checked with the ds_role_allows(…, 'setup')
  *    rule. ds_assert_role itself is service-role only, so it cannot be called from a merchant session.
  *  - the role is resolved for dropship_merchant_any_org(); it must be the organisation we are about to attach the store to.
@@ -52,19 +57,25 @@ async function assertMayConnectStores(orgId: string): Promise<void> {
   let featureOn: unknown;
   let dbOrg: unknown;
   let role: unknown;
+  let failed: string[] = [];
   try {
     const sb = await createClient();
     const [feature, org, settings] = await Promise.all([
-      sb.rpc('dropship_feature_on', { p_key: 'stores' }),
+      sb.from('site_settings').select('value').eq('key', 'dropship_features').maybeSingle(),
       sb.rpc('dropship_merchant_any_org'),
       sb.rpc('ds_settings_page'),
     ]);
-    if (feature.error || org.error || settings.error) throw new Error('rpc');
-    featureOn = feature.data;
+    failed = [feature.error && 'dropship_features', org.error && 'dropship_merchant_any_org', settings.error && 'ds_settings_page'].filter(
+      (x): x is string => typeof x === 'string',
+    );
+    if (failed.length) throw new Error('rpc');
+    const raw = (feature.data?.value ?? {}) as Record<string, unknown>;
+    featureOn = typeof raw.stores === 'boolean' ? raw.stores : EARLY_ACCESS_DEFAULTS.stores;
     dbOrg = org.data;
     role = (settings.data as { my_role?: unknown } | null)?.my_role;
   } catch {
-    traceLog('error', 'shopify_finish_access_check_failed', { org: orgId });
+    // names of the failed checks only (no data), so the next failure is diagnosable from the trace
+    traceLog('error', 'shopify_finish_access_check_failed', { org: orgId, failed });
     fail('ACCESS_CHECK_FAILED');
   }
   if (featureOn !== true) fail('FEATURE_OFF');

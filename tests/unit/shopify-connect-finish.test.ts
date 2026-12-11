@@ -30,7 +30,21 @@ vi.mock('@/lib/dropship', () => ({
 }));
 vi.mock('@/lib/supabase/server', () => ({
   createAdminClient: () => ({ rpc }),
-  createClient: async () => ({ rpc: userRpc }),
+  createClient: async () => ({
+    rpc: userRpc,
+    // site_settings read in the merchant's session (dropship_features)
+    from: (table: string) => ({
+      select: () => ({
+        eq: (_col: string, key: string) => ({
+          maybeSingle: async () => {
+            if (access.fail === 'dropship_features') return { data: null, error: { code: '42501', message: 'permission denied' } };
+            if (table !== 'site_settings' || key !== 'dropship_features') return { data: null, error: { message: `unexpected read ${table}/${key}` } };
+            return { data: access.feature === undefined ? null : { value: access.feature === 'missing' ? {} : { stores: access.feature } }, error: null };
+          },
+        }),
+      }),
+    }),
+  }),
 }));
 vi.mock('@/lib/trace', () => ({
   traceLog: (level: string, msg: string, fields: Record<string, unknown> = {}) => { logs.push({ level, msg, fields }); },
@@ -83,7 +97,6 @@ beforeEach(() => {
   Object.assign(access, { feature: true, org: 'org-session', role: 'owner', fail: '' });
   userRpc.mockImplementation(async (fn: string) => {
     if (access.fail === fn) return { data: null, error: { code: '42501', message: 'permission denied' } };
-    if (fn === 'dropship_feature_on') return { data: access.feature, error: null };
     if (fn === 'dropship_merchant_any_org') return { data: access.org, error: null };
     if (fn === 'ds_settings_page') return { data: { my_role: access.role }, error: null };
     return { data: null, error: { message: `unexpected user rpc ${fn}` } };
@@ -273,8 +286,9 @@ describe('finishShopifyConnect — authorisation in the merchant session (before
     respond(200, claimBody());
     rpc.mockResolvedValueOnce({ data: CONN_ID, error: null });
     await run(form());
-    expect(userRpc.mock.calls.map((c) => c[0]).sort()).toEqual(['dropship_feature_on', 'dropship_merchant_any_org', 'ds_settings_page']);
-    expect(userRpc).toHaveBeenCalledWith('dropship_feature_on', { p_key: 'stores' });
+    expect(userRpc.mock.calls.map((c) => c[0]).sort()).toEqual(['dropship_merchant_any_org', 'ds_settings_page']);
+    // dropship_feature_on is service-role only after the 311 hardening: never called from the merchant session
+    expect(userRpc).not.toHaveBeenCalledWith('dropship_feature_on', expect.anything());
     expect(rpc.mock.calls.map((c) => c[0])).toEqual(['s5_connection_activate']);
   });
 
@@ -297,16 +311,17 @@ describe('finishShopifyConnect — authorisation in the merchant session (before
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it.each([false, null])("'stores' feature off (%s) → FEATURE_OFF, no app call, no RPC", async (feature) => {
+  it.each([false, null, 'missing'])("'stores' feature off (%s) → FEATURE_OFF, no app call, no RPC", async (feature) => {
     access.feature = feature;
     expect(errorOf(await run(form()))).toBe('FEATURE_OFF');
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it.each(['dropship_feature_on', 'dropship_merchant_any_org', 'ds_settings_page'])('%s erroring → ACCESS_CHECK_FAILED (fails closed)', async (fn) => {
+  it.each(['dropship_features', 'dropship_merchant_any_org', 'ds_settings_page'])('%s erroring → ACCESS_CHECK_FAILED (fails closed)', async (fn) => {
     access.fail = fn;
     expect(errorOf(await run(form()))).toBe('ACCESS_CHECK_FAILED');
+    expect(logs.some((l) => JSON.stringify(l).includes(fn))).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
