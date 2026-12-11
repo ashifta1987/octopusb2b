@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/trace', () => ({ traceLog: () => undefined }));
+// 364: the event wake records itself; never a real database client in a unit test
+vi.mock('@/lib/supabase/server', () => ({ createAdminClient: () => ({ rpc: async () => ({ data: null, error: null }) }) }));
 const { wakeShopifyPush, wakeShopifyTracking, wakeShopifyTrackingAfterShipping } = await import('@/lib/dropship-push-wake');
 
 const SECRET = 's'.repeat(40);

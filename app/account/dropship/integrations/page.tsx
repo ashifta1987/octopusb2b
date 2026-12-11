@@ -4,6 +4,8 @@ import { requireDropshipV2Merchant } from '@/lib/dropship';
 import { rpcMessage } from '@/lib/dropship-ds6';
 import { getChannelsPage, type ChannelsPage } from '@/lib/dropship-ds14';
 import { getConnector } from '@/lib/connectors/registry';
+import { getStoreNotifySettings } from '@/lib/dropship-store-notify';
+import { shopifyNotifyEnabled } from '@/lib/connectors/shopify-tasks';
 import { IntegrationsClient } from './integrations-client';
 
 export const metadata = { title: 'Integrations · Octopus Dropship' };
@@ -29,7 +31,9 @@ async function Guarded({ searchParams }: { searchParams: Search }) {
       </div>
     );
   }
-  return <IntegrationsClient data={data} ready={ready} connectReturn={back} />;
+  // 364: per-store buyer shipping emails (hidden when it cannot be read); envOn = this deployment's kill switch
+  const notify = await getStoreNotifySettings().catch(() => null);
+  return <IntegrationsClient data={data} ready={ready} connectReturn={back} notify={notify} notifyEnvOn={shopifyNotifyEnabled()} />;
 }
 
 export default function Page({ searchParams }: { searchParams: Search }) {
