@@ -10,23 +10,36 @@ import { traceLog } from '@/lib/trace';
  * wake (merchant action or the daily cron), it never loses one — jobs stay queued in dropship_push_jobs.
  */
 export async function wakeShopifyPush(shopDomain?: string | null): Promise<{ woke: boolean; status?: number }> {
+  return wakeShopifyApp('/api/internal/push/run', 'shopify_push_wake', shopDomain);
+}
+
+/**
+ * Shopify tracking · wakes the app so it claims due "send tracking" tasks (migration 357) and creates the fulfilment with
+ * tracking in Shopify. Same contract as the push wake: no task, no token in the call; a lost wake only delays tracking until
+ * the next wake — the tasks stay in dropship_channel_tasks under their lease rules.
+ */
+export async function wakeShopifyTracking(shopDomain?: string | null): Promise<{ woke: boolean; status?: number }> {
+  return wakeShopifyApp('/api/internal/tracking/run', 'shopify_tracking_wake', shopDomain);
+}
+
+async function wakeShopifyApp(path: string, log: string, shopDomain?: string | null): Promise<{ woke: boolean; status?: number }> {
   const appUrl = process.env.SHOPIFY_APP_URL?.replace(/\/+$/, '');
   const secret = process.env.OCTOPUS_INTERNAL_CONNECT_SECRET;
   if (!appUrl || !secret || secret.length < 32) return { woke: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8_000);
   try {
-    const res = await fetch(`${appUrl}/api/internal/push/run`, {
+    const res = await fetch(`${appUrl}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${secret}` },
       body: JSON.stringify({ shop_domain: shopDomain ?? null }),
       signal: controller.signal,
       cache: 'no-store',
     });
-    if (!res.ok) traceLog('warn', 'shopify_push_wake_refused', { status: res.status });
+    if (!res.ok) traceLog('warn', `${log}_refused`, { status: res.status });
     return { woke: res.ok, status: res.status };
   } catch {
-    traceLog('warn', 'shopify_push_wake_unreachable', {});
+    traceLog('warn', `${log}_unreachable`, {});
     return { woke: false };
   } finally {
     clearTimeout(timer);
