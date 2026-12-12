@@ -1,4 +1,5 @@
 import 'server-only';
+import { DEFAULT_RFQ_QUERY, RFQS_PATH, TAB_STATUSES, rfqQueryHref } from '../rfqs/_lib/rfq-core';
 import { cache } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { can, type Session } from '@/lib/auth';
@@ -136,8 +137,17 @@ export async function loadSalesKpis(s: Session): Promise<KpiFigure[]> {
     return r.count ?? 0;
   };
   if (seesRequests) {
-    jobs.push(settle(async () => ({ id: 'rfqs-open', label: 'Sourcing requests to quote', count: await count(head('rfqs').in('status', ['submitted', 'assigned'])), hint: 'new or assigned', href: '/office/rfqs' })));
-    jobs.push(settle(async () => ({ id: 'rfqs-quoted', label: 'Waiting for customer', count: await count(head('rfqs').eq('status', 'quoted')), hint: 'quotes sent', href: '/office/rfqs' })));
+    // Use the same status sets and URLs as the RFQ list so each count opens its own queue.
+    for (const [id, label, hint, f] of [
+      ['rfqs-open', 'Sourcing requests to quote', 'new, assigned or quoting', 'to_quote'],
+      ['rfqs-quoted', 'Waiting for customer', 'quotes sent', 'quote_ready'],
+    ] as const) {
+      jobs.push(settle(async () => ({
+        id, label, hint,
+        count: await count(head('rfqs').in('status', [...TAB_STATUSES[f]])),
+        href: rfqQueryHref(RFQS_PATH, { ...DEFAULT_RFQ_QUERY, f }),
+      })));
+    }
   }
   if (can(s, 'orders')) {
     jobs.push(settle(async () => ({ id: 'orders-open', label: 'Open orders', count: await count(head('orders').not('status', 'in', '(cancelled,closed)')), hint: 'not closed or cancelled', href: '/office/orders' })));
