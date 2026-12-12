@@ -31,6 +31,7 @@ const page = z.object({
 export async function DepartmentWork({ session, before, service, owner }: {
   session: Session; before?: string; service?: string; owner?: string;
 }) {
+  const now = new Date();
   const parsed = cursor.safeParse(before);
   const response = await settle(async () => {
     const scope = await getDivisionScope(session);
@@ -81,7 +82,11 @@ export async function DepartmentWork({ session, before, service, owner }: {
               <td className="p-2">{labels[row.kind] ?? row.kind}</td>
               <td className="p-2 capitalize">{row.status.replaceAll('_', ' ')}</td>
               <td className="p-2">{row.owner}</td>
-              <td className="whitespace-nowrap p-2">{row.due_at ? new Date(row.due_at).toISOString().slice(0, 16).replace('T', ' ') : 'No due date'}</td>
+              <td className="whitespace-nowrap p-2">{row.due_at ? <>
+                {new Date(row.due_at)<now ? <strong className="text-ods-danger">Overdue · </strong> :
+                  row.due_at.slice(0,10)===now.toISOString().slice(0,10) ? <strong>Today · </strong> : null}
+                {new Date(row.due_at).toISOString().slice(0,16).replace('T',' ')} UTC
+              </> : 'No due date'}</td>
             </tr>
           ))}</tbody>
         </table>
