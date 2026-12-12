@@ -3,7 +3,9 @@
 // same reads (rfq + quotes + supplier options + thread) plus all rfq_lines (audit C4, read-only), the customer name and
 // the order it led to. Actions = today's: sendQuote (requests:create → RPC send_quote) in the quote drawer, and
 // MessageForm → postMessage (RPC post_request_message) when requests:edit. Supplier names only with suppliers:view
-// (the suppliers_staff RLS rule today's page relies on). No cost / margin exists on this page today. Switch off → today's page.
+// (the suppliers_staff RLS rule today's page relies on). Managed quotes use the scoped administrator review below.
+import { loadSalesReview } from '../_lib/sales-review-data';
+import { SalesReview } from '../_components/sales-review';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
@@ -40,7 +42,8 @@ async function Content({ params, searchParams }: Props) {
   const sp = await searchParams;
   const rawTab = first(sp.tab);
   const tab: RecordTab = isRecordTab(rawTab) ? rawTab : 'overview';
-  const gate = quoteFormGate(r.statusRaw, perms);
+  const { managed, offer } = await loadSalesReview(r.id, s.isAdmin);
+  const gate = managed ? { ok: false as const, reason: 'Use the Sales quotation review panel.' } : quoteFormGate(r.statusRaw, perms);
   const [quotes, thread, suppliers, cx] = await Promise.all([
     loadRfqQuotes(id, perms).catch(() => null),
     loadRfqThread(id).catch(() => null),
@@ -61,6 +64,9 @@ async function Content({ params, searchParams }: Props) {
           quotes === null ? (
             <LoadError what="the quotes" />
           ) : (
+            <>
+            {offer && <SalesReview key={String(offer.revision)+'-'+offer.status} rfq={r.id} refCode={r.code} title={r.title} offer={offer} />}
+            {managed && !offer && <p>This RFQ requires review by a Sales administrator.</p>}
             <QuotesPanel
               quotes={quotes}
               initialOpen={first(sp.quote) === 'new' && gate.ok}
@@ -73,6 +79,7 @@ async function Content({ params, searchParams }: Props) {
                 action: sendQuote.bind(null, r.id),
               }}
             />
+            </>
           ),
         messages: <MessagesPanel thread={thread} canReply={perms.canReply} replyForm={<MessageForm kind="rfq" id={r.id} refCode={r.code} label="Reply to the customer" />} />,
         files: <FilesPanel thread={thread} />,

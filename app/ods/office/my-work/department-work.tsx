@@ -9,7 +9,8 @@ const labels: Record<string, string> = {
   'sales.rfq_review': 'Sales · Review RFQ',
   'catalog.sourcing': 'Catalogue · Nominate supplier',
   'logistics.freight_quote': 'Logistics · Calculate freight',
-  'sales.prepare_quote': 'Sales · Prepare quote',
+  'sales.prepare_quote': 'Sales · Review quotation',
+  'finance.clearance': 'Finance · Check payment',
 };
 const cursor = z.string().regex(/^[1-9][0-9]{0,18}$/).refine(v => v.length < 19 || v <= '9223372036854775807');
 const page = z.object({
@@ -66,7 +67,7 @@ export async function DepartmentWork({ session, before, service, owner }: {
             <tr key={row.reference} className="border-t border-current/10">
               <th scope="row" className="whitespace-nowrap p-2">
                 {can(session, 'requests', 'view')
-                  ? <Link className="text-ods-blue underline" href={`/office/rfqs/${row.reference_id}`}>{row.reference}</Link>
+                  ? <Link className="text-ods-blue underline" href={`/office/rfqs/${row.reference_id}${["sales.prepare_quote","finance.clearance"].includes(row.kind) ? "?tab=quotes" : ""}`}>{row.reference}</Link>
                   : row.reference}
               </th>
               <td className="p-2">{labels[row.kind] ?? row.kind}</td>
