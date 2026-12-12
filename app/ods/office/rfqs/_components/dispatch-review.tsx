@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 
 type Parcel = {actual_weight_g:number;length:number;width:number;height:number};
 type Dispatch = {
-  version:number; order:string; title:string; country:string; postcode:string; currency:string; quoted:number;
+  site:string; version:number; order:string; title:string; country:string; postcode:string; currency:string; quoted:number;
   cartons:number; grams:number; options:{id:string;label:string}[]; own:boolean;
   stage:'new'|'review'|'rejected'|'approved'|'shipped'|'returned'|'exception'|'delivered';
   carrier:string; service:string; booking:string; tracking:string; label:string; documents:string;
@@ -30,7 +30,7 @@ const messages:Record<string,string>={
   INVALID_BOOKING:'Check booking, label and document references, cost and tracking number.',
 };
 export function packingList(v:Dispatch){
-  return ['PACKING LIST · '+v.order,v.title,'Destination '+v.country+' '+v.postcode,
+  return ['PACKING LIST · '+v.order,v.title,'Ship from '+v.site,'Destination '+v.country+' '+v.postcode,
     v.carrier+' · '+v.service,'Booking '+v.booking,'Tracking '+v.tracking,'Label reference '+v.label,
     'Documents '+v.documents,v.cartons+' cartons · '+v.grams+' g gross',
     ...v.parcels.map((p,i)=>'Carton '+(i+1)+' · '+p.actual_weight_g+' g · '+[p.length,p.width,p.height].join(' × ')+' cm')].join('\n');
@@ -74,7 +74,7 @@ export function DispatchReview({rfq}:{rfq:string}){
     {msg&&<p role="status">{msg}</p>}
     {v&&<div key={v.version} className="space-y-3">
       <h3 className="font-semibold">{v.order} · {stages[v.stage]}</h3>
-      <p>{v.title} · {v.country} {v.postcode} · {v.cartons} cartons · {v.grams} g gross</p>
+      <p>{v.title} · {v.site} → {v.country} {v.postcode} · {v.cartons} cartons · {v.grams} g gross</p>
       <p>Buyer freight {money(v.quoted)}</p>
       {v.note&&<p className="break-words">Latest note · {v.note}</p>}
       {(v.stage==='new'||v.stage==='rejected')&&(v.options.length===0?

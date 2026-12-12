@@ -1,4 +1,5 @@
 // ODS T9 · Warehouse OS Dashboard route in the ODS Back Office frame (Part B).
+import { ChinaOrigins } from './_components/china-origins';
 import { Suspense } from 'react';
 import { Skeleton } from '@octopus/ui/components/states';
 import { createClient } from '@/lib/supabase/server';
@@ -19,6 +20,7 @@ async function Content() {
   return (
     <div className="grid min-w-0 gap-4" data-testid="wh-dashboard">
       <WhOdsHeader access={access} title="Dashboard" subtitle={`${scopeLabel} · the day at a glance`} />
+      {access.isAdmin&&<ChinaOrigins/>}
       <WarehouseDashboardView accessLabel={scopeLabel} dash={d} yunMode={yunMode} />
     </div>
   );
