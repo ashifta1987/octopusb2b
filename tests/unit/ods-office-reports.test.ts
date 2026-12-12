@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   balanceSheet,
   cashFlow,
@@ -172,5 +174,22 @@ describe('CSV', () => {
 
   it('names the file after the statement and period', () => {
     expect(reportFileName('bs', q())).toBe('balance-sheet-USD-2026-01-01-to-2026-12-31.csv');
+  });
+});
+
+describe('ledger query guards', () => {
+  const src = readFileSync(join(__dirname, '..', '..', 'app/ods/office/accounts/reports/_lib/data.ts'), 'utf8');
+
+  it('never asks for columns the session role cannot read', () => {
+    // is_seed and trace_id are revoked from `authenticated`; selecting either fails the whole query with
+    // "permission denied for column", which previously surfaced as a bogus "you don't have permission" page.
+    expect(src).not.toMatch(/is_seed/.source ? /\.eq\('is_seed'/ : /$^/);
+    expect(src).not.toMatch(/select\([^)]*\bis_seed\b/);
+    expect(src).not.toMatch(/select\([^)]*\btrace_id\b/);
+  });
+
+  it('does not report a column fault as a missing permission', () => {
+    expect(src).toContain('permission denied for table');
+    expect(src).toContain('permission denied for column');
   });
 });
