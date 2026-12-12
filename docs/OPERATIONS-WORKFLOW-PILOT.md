@@ -36,7 +36,7 @@ Tasks start ready because the pilot has no predecessor. Pending may move to read
 
 The staging worker runs only when `APP_ENVIRONMENT=staging`. The private `operations_workflow_enabled` setting defaults to false. Turn it on only after configuring pilot routes and user access in staging. A submission with no route is logged as unrouted and recorded as skipped by the consumer. Core can replay a specific existing event through `ops_v1_ingest_rfq(uuid)` after configuring a route. There is no automatic backfill. Turning the setting off pauses workflow reads and writes and leaves task history intact.
 
-Run `supabase/tests/departmental_workflow.sql` against the isolated staging project. The script checks the staging marker and rolls back its test fixtures. Verify distinct concurrent submissions and assignments against a staging preview before rollout. Catalog, freight, sales quotation, acceptance, Finance, procurement, fulfilment and closure need their own authoritative event and permission mapping before linking them to this pilot.
+Run `supabase/tests/departmental_workflow.sql` against the isolated staging project. The script checks the staging marker and rolls back its test fixtures. Verify distinct concurrent submissions and assignments against a staging preview before rollout. The staging contract covers the workflow through closure using temporary records. See [sourcing launch checks](SOURCING-LAUNCH.md) for the remaining operational checks.
 
 ## Optional Catalog and Logistics handoffs
 
@@ -44,6 +44,19 @@ Migration 371 adds a per-route opt-in, `ops_workflow.rfq_routes.handoffs_enabled
 
 Catalog staff start the task with the normal transition endpoint. To finish sourcing, POST to `/api/internal/operations/v1/tasks/{id}/nominate` with an Idempotency-Key and JSON containing `expectedVersion` and `supplierId`. The supplier must be verified, active, in the RFQ division, identity OK and eligible for RFQ replies. The nomination stays private. Reuse the original key and body for retry. Changing the supplier on replay conflicts.
 
-A successful nomination creates a ready Logistics freight task. It never calls public.send_quote, which sends a customer quote immediately. Logistics may start or block work. Completion remains disabled pending a verified RFQ freight result. A default shipping amount of zero is insufficient evidence. No changes to stock, payments or customer quotes are part of this handoff.
+A successful nomination creates a ready Logistics freight task. It never calls public.send_quote, which sends a customer quote immediately. Logistics completes the task through a verified freight calculation. A generic task transition cannot substitute for that calculation.
 
 Disable the route flag to stop new handoffs. Existing work remains visible and Catalog nominations pause. The global workflow switch pauses all workflow requests. Run supabase/tests/departmental_workflow.sql on staging. Test fixtures roll back.
+
+## Phase 3 from freight to Finance
+
+The managed flow covers single-item sourcing RFQs. Migrations 377–381 establish pricing, quote review and bank clearance. Later migrations add warehouse-specific rates and staff permissions.
+
+| Step | Required evidence | Outcome |
+| --- | --- | --- |
+| Logistics | Submit the measured parcel and an eligible SRC rate through `ops_v1_submit_intake`. The server calculates freight. | A private calculation with an expiry opens Sales preparation. |
+| Sales | One authorized administrator drafts the price through `ops_v1_sales_quote`. Another sends the current revision before freight expires. | The customer receives a quote with the verified shipping charge. Expired freight blocks sending. |
+| Customer | The buyer approves the current offer through `approve_quote`. | The accepted revision is frozen. An order, proforma and Finance task are created. |
+| Finance | One authorized reviewer submits the bank match through `ops_v1_finance`. A different reviewer checks it against the statement and approves it. | Approval records payment and a receipt. Procurement opens only after the required amount clears. |
+
+Run `supabase/checks/sourcing_launch.sql` separately from the fixture tests. Synthetic rates, accounts and staff in a rolled-back test do not establish operational readiness. Confirm the selected origin, launch lanes, receiving account, staff access and carrier rehearsal before rollout.
