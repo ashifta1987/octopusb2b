@@ -26,7 +26,7 @@ Base path `/api/internal/operations/v1/tasks`. Responses use `data` and list res
 | POST `/{id}/assign` | `Idempotency-Key` header and JSON `expectedVersion` and `assigneeId`. Send a null assignee to unassign. |
 | POST `/{id}/transition` | `Idempotency-Key` header and JSON `expectedVersion` and `status`. |
 
-`POST /api/internal/operations/v1/rfqs/{id}/review` records the RFQ review in the domain. The Sales task must exist and the caller needs its transition grant. The RFQ moves from submitted to assigned and emits its existing review event. Repeating a review returns the current reviewed RFQ status.
+`POST /api/internal/operations/v1/rfqs/{id}/review` records the RFQ review in the domain. The Sales task must be in progress with all predecessors completed for a new review and the caller needs its transition grant. The RFQ moves from submitted to assigned and emits its existing review event. Repeating a review returns the current reviewed RFQ status.
 
 Staff calls use the mother application's verified session. A mutation replay is keyed by task, actor, and idempotency key and returns the original response. Reusing a key with different input or writing with a stale version returns a conflict. Out-of-scope task IDs return 404. Task assignment and transitions never write to the RFQ or financial records.
 
