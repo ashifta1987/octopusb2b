@@ -42,6 +42,9 @@ declare
   v_response jsonb;
   v_approval uuid;
   v_history jsonb;
+  v_catalog uuid;
+  v_supplier uuid;
+  v_logistics uuid;
   v_mutate text;
 begin
   perform pg_temp.assert_true(
@@ -95,7 +98,7 @@ begin
   execute 'set local role service_role';
   perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event) = 'unrouted', 'unrouted RFQ');
   execute 'reset role';
-  insert into ops_workflow.rfq_routes values (v_org, v_division, v_entity, v_branch);
+  insert into ops_workflow.rfq_routes values (v_org, v_division, v_entity, v_branch, true);
   execute 'set local role service_role';
   perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event) = 'created', 'valid RFQ creates task');
   perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event) = 'duplicate', 'same event replay');
@@ -203,6 +206,44 @@ begin
     and v_history->>'next_cursor' is not null, 'audit history and cursor');
   perform pg_temp.assert_true(jsonb_array_length(public.ops_v1_read_tasks('history', v_task,
     p_before => (v_history->>'next_cursor')::bigint, p_limit => 2)->'data') = 2, 'audit history pagination without duplicate mutations');
+  execute 'reset role';
+  select id into strict v_catalog from ops_workflow.tasks where reference_id = v_rfq and kind = 'catalog.sourcing' and status = 'ready';
+  insert into public.suppliers(code,legal_name,country,division_id,verified,identity_status)
+    values ('WF-' || left(v_rfq::text,8),'Workflow SQL fixture','CN',v_division,true,'ok') returning id into v_supplier;
+  execute 'set local role authenticated';
+  perform pg_temp.assert_true(public.ops_v1_mutate_task(v_task,'transition',3,'complete-once',p_status=>'completed') = v_response,'sales replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,v_supplier),'NOT_FOUND');
+  perform set_config('request.jwt.claims', v_other_claims::text, true);
+  perform public.ops_v1_mutate_task(v_catalog,'transition',1,'catalog-start',p_status=>'in_progress');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L,''transition'',2,''skip'',null,''completed'')',v_catalog),'DOMAIN_OUTCOME_REQUIRED');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,gen_random_uuid()),'INVALID_INPUT');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,1,''source'',%L)',v_catalog,v_supplier),'VERSION_CONFLICT');
+  execute 'reset role';
+  update ops_workflow.rfq_routes set handoffs_enabled=false where org_id=v_org;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,v_supplier),'WORKFLOW_DISABLED');
+  execute 'reset role';
+  perform pg_temp.assert_true(not exists(select 1 from ops_workflow.supplier_nominations where task_id=v_catalog),'disabled handoff rolls back nomination');
+  update ops_workflow.rfq_routes set handoffs_enabled=true where org_id=v_org;
+  execute 'set local role authenticated';
+  v_response := public.ops_v1_nominate_supplier(v_catalog,2,'source',v_supplier);
+  perform pg_temp.assert_true(v_response->'data'->>'status' = 'completed' and strpos(v_response::text,v_supplier::text)=0,'private supplier nomination');
+  perform pg_temp.assert_true(public.ops_v1_nominate_supplier(v_catalog,2,'source',v_supplier)=v_response,'nomination replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,gen_random_uuid()),'IDEMPOTENCY_CONFLICT');
+  execute 'reset role';
+  select id into strict v_logistics from ops_workflow.tasks where reference_id=v_rfq and kind='logistics.freight_quote'
+    and status='ready' and branch_id=v_branch and legal_entity_id=v_entity and source_event_id=v_event;
+  perform pg_temp.assert_true((select count(*) from ops_workflow.dependencies where
+    (task_id,predecessor_id) in ((v_catalog,v_task),(v_logistics,v_catalog)))=2,'handoff dependencies');
+  perform pg_temp.assert_true(not exists(select 1 from public.quotes where rfq_id=v_rfq),'no customer quote');
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''get'',%L)',v_logistics),'NOT_FOUND');
+  execute 'reset role';
+  insert into ops_workflow.staff_scope values(v_actor,v_entity,v_branch,'logistics',true,true);
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  execute 'set local role authenticated';
+  perform public.ops_v1_mutate_task(v_logistics,'transition',1,'freight-start',p_status=>'in_progress');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L,''transition'',2,''skip'',null,''completed'')',v_logistics),'DOMAIN_OUTCOME_REQUIRED');
   execute 'reset role';
 end;
 $$;

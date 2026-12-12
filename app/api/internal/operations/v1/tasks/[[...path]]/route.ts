@@ -9,6 +9,7 @@ const historyCursor = z.string().regex(/^[1-9]\d{0,18}$/)
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
 const expectedVersion = z.number().int().min(1).max(2147483647);
 const assignment = z.object({ expectedVersion, assigneeId: uuid.nullable() }).strict();
+const nomination = z.object({ expectedVersion, supplierId: uuid }).strict();
 const transition = z.object({
   expectedVersion,
   status: z.enum(['ready', 'in_progress', 'blocked', 'completed', 'cancelled']),
@@ -24,7 +25,7 @@ const errors: Record<string, [number, string]> = {
   IDEMPOTENCY_CONFLICT: [409, 'The idempotency key has already been used for a different request.'],
   INVALID_TRANSITION: [409, 'The task cannot move to that status.'],
   MISSING_DEPENDENCY: [409, 'Complete the predecessor tasks first.'],
-  DOMAIN_OUTCOME_REQUIRED: [409, 'Complete the RFQ review in the RFQ workflow first.'],
+  DOMAIN_OUTCOME_REQUIRED: [409, 'The required departmental outcome has not been verified.'],
 };
 
 function invalid() {
@@ -71,7 +72,7 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   const { path = [] } = await params;
   const [taskId, action] = path;
-  if (path.length !== 2 || (action !== 'assign' && action !== 'transition')) return problem(404, 'NOT_FOUND');
+  if (path.length !== 2 || (action !== 'assign' && action !== 'transition' && action !== 'nominate')) return problem(404, 'NOT_FOUND');
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return problem(403, 'FORBIDDEN');
 
@@ -79,12 +80,21 @@ export async function POST(request: Request, { params }: Context) {
   if (!uuid.safeParse(taskId).success || !key.success) return invalid();
   if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return invalid();
   const body: unknown = await request.json().catch(() => null);
-  const parsed = action === 'assign' ? assignment.safeParse(body) : transition.safeParse(body);
+  const parsed = action === 'assign' ? assignment.safeParse(body)
+    : action === 'nominate' ? nomination.safeParse(body) : transition.safeParse(body);
   if (!parsed.success) return invalid();
 
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return problem(401, 'UNAUTHENTICATED');
+  if ('supplierId' in parsed.data) {
+    return workflowResponse(await sb.rpc('ops_v1_nominate_supplier', {
+      p_id: taskId,
+      p_expected_version: parsed.data.expectedVersion,
+      p_key: key.data,
+      p_supplier: parsed.data.supplierId,
+    }));
+  }
   return workflowResponse(await sb.rpc('ops_v1_mutate_task', {
     p_id: taskId,
     p_action: action,
