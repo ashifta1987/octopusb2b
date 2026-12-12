@@ -38,7 +38,7 @@ export function bankLines(a: BankAccount): [string, string][] {
   ).filter((r): r is [string, string] => !!r[1]);
 }
 
-/** Pick the active account for a currency (preferring a matching legalEntityId if that entity has an active account). */
+/** An issuer-specific document must never fall back to another company's account. */
 export function accountFor(
   list: BankAccount[],
   currency: string | null | undefined,
@@ -46,8 +46,7 @@ export function accountFor(
 ): BankAccount | null {
   const c = (currency ?? '').toUpperCase();
   if (legalEntityId) {
-    const byEntity = list.find((a) => a.active && a.currency === c && a.legal_entity_id === legalEntityId);
-    if (byEntity) return byEntity;
+    return list.find((a) => a.active && a.currency === c && a.legal_entity_id === legalEntityId) ?? null;
   }
   return list.find((a) => a.active && a.currency === c) ?? null;
 }
