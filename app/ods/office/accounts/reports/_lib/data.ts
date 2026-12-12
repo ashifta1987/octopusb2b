@@ -10,15 +10,14 @@ export type FactsResult = { kind: 'ok'; facts: LedgerFact[]; truncated: boolean 
 
 /**
  * Every ledger line up to `to`, with its account and the journal's stream. The balance sheet needs the cumulative
- * position, so this is NOT filtered by `from` — the statements narrow it themselves. Seed rows are left out so the
- * figures match what Finance sees elsewhere.
+ * position, so this is NOT filtered by `from` — the statements narrow it themselves. The session has the same visibility as the Ledger page.
  */
 export async function loadLedgerFacts(to: string): Promise<FactsResult> {
   const sb = await createClient();
   const facts: LedgerFact[] = [];
   const before = new Date(endExclusive(to)).toISOString();
 
-  for (let page = 0; page * PAGE < MAX_ROWS; page++) {
+  for (let page = 0; page * PAGE <= MAX_ROWS; page++) {
     const { data, error } = await sb
       .from('ledger_entries')
       // is_seed is NOT selectable by `authenticated` (it is hidden from session reads and only the service role
@@ -27,7 +26,9 @@ export async function loadLedgerFacts(to: string): Promise<FactsResult> {
       .select('account_id, debit_cents, credit_cents, currency, created_at, ledger_accounts!inner(code, name, kind), journals!inner(stream)')
       .lt('created_at', before)
       .order('created_at', { ascending: true })
-      .range(page * PAGE, page * PAGE + PAGE - 1);
+      // A journal can post many entries at the same instant.
+      .order('id', { ascending: true })
+      .range(page * PAGE, Math.min(MAX_ROWS, page * PAGE + PAGE - 1));
 
     if (error) {
       const raw = error.message ?? '';
@@ -38,6 +39,8 @@ export async function loadLedgerFacts(to: string): Promise<FactsResult> {
       return { kind: 'error', error: 'We couldn’t load the ledger for these reports.' };
     }
     const rows = data ?? [];
+    // Probe one extra line so a ledger of exactly MAX_ROWS remains usable.
+    if (facts.length + rows.length > MAX_ROWS) return { kind: 'ok', facts: [], truncated: true };
     for (const r of rows) {
       const a = r.ledger_accounts as unknown as { code: string; name: string; kind: string } | null;
       const j = r.journals as unknown as { stream: string | null } | null;
@@ -55,5 +58,5 @@ export async function loadLedgerFacts(to: string): Promise<FactsResult> {
     }
     if (rows.length < PAGE) return { kind: 'ok', facts, truncated: false };
   }
-  return { kind: 'ok', facts, truncated: true };
+  return { kind: 'ok', facts: [], truncated: true };
 }
