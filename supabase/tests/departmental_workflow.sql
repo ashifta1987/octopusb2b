@@ -374,8 +374,29 @@ begin
   execute 'reset role';
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='procurement.review'),'one procurement');
 
-  update public.orders set status='confirmed' where code=v_response->>'code';
-  update public.orders set status='in_production' where code=v_response->>'code';
+  perform pg_temp.expect_error(format('update public.orders set status=''confirmed'' where code=%L',v_response->>'code'),'PURCHASE_STAGE_REQUIRED');
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''read'')',v_rfq),'FORBIDDEN');
+  insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,can_purchase)
+    values(v_actor,v_entity,v_branch,'procurement',true),(v_other,v_entity,v_branch,'procurement',true);
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''submit'',0,999999999,current_date+2,current_date+3)',v_rfq),'INVALID_PURCHASE');
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''submit'',0,0,current_date+3,current_date+2)',v_rfq),'INVALID_PURCHASE');
+  perform public.ops_v1_purchase(v_rfq,'submit',0,0,current_date+2,current_date+3);
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''approve'',1)',v_rfq),'SECOND_REVIEWER_REQUIRED');
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  perform public.ops_v1_purchase(v_rfq,'reject',1);
+  perform public.ops_v1_purchase(v_rfq,'submit',1,50,current_date+3,current_date+4);
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''approve'',1)',v_rfq),'STALE_PURCHASE');
+  perform public.ops_v1_purchase(v_rfq,'approve',2);
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''start'',2)',v_rfq),'ACK_REQUIRED');
+  perform public.ops_v1_purchase(v_rfq,'start',2,null,null,null,'Fixture acknowledgement');
+  perform pg_temp.expect_error(format('select public.transition_order(id,''balance_pending'') from public.orders where code=%L',v_response->>'code'),'PURCHASE_STAGE_REQUIRED');
+  perform public.ops_v1_purchase(v_rfq,'finish',2);
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''finish'',2)',v_rfq),'STALE_PURCHASE');
+  perform pg_temp.assert_true(public.ops_v1_purchase(v_rfq,'read')->>'state'='qc','QC handoff');
+  execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='qc.inspect' and status='ready'),'one QC task');
   update public.orders set status='balance_pending' where code=v_response->>'code';
   execute 'set local role authenticated';
   v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,(v_response->>'total')::bigint-(v_response->>'required')::bigint,'balance')->>'id')::uuid;
