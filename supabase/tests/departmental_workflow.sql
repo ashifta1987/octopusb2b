@@ -1,6 +1,7 @@
 -- Run as the migration owner on staging. All fixture data and settings roll back.
 begin;
 
+
 create function pg_temp.assert_true(p_ok boolean, p_label text)
 returns void language plpgsql as $$
 begin
@@ -72,7 +73,8 @@ begin
     ('staff_security', '{"enforce_aal2":true,"step_up_minutes":10}'::jsonb, false)
     on conflict (key) do update set value = excluded.value;
 
-  select id into strict v_entity from public.legal_entities where status = 'active' order by id limit 1;
+  select id into strict v_entity from public.legal_entities where code='HK-SANFORD';
+  update public.legal_entities set status='active',active_from=now()-interval '1 day' where id=v_entity; insert into public.site_settings(key,value) values('legal_entity.switch_schedule',jsonb_build_object('entity_id',v_entity,'effective_at',now()-interval '1 minute')) on conflict(key) do update set value=excluded.value;
   select id into strict v_branch from public.branches where active order by id limit 1;
   insert into public.branches (name, city, country) values ('Workflow SQL fixture', 'Staging', 'CN')
     returning id into v_other_branch;
@@ -344,6 +346,45 @@ begin
     and unit_price_cents=1050 and shipping_cents=150 and status='deposit_pending'),'unpaid order for exact revision');
   perform pg_temp.assert_true(exists(select from public.pricing_quote_acceptances where target_id=v_sent and revision_no=3),'accepted revision');
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='finance.clearance' and status='ready'),'one finance task');
+
+  insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,can_review_bank)
+  values(v_actor,v_entity,v_branch,'finance',true),(v_other,v_entity,v_branch,'finance',true);
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  perform pg_temp.expect_error(format('select public.ops_v1_finance(%L,''submit'',%L,1,''abc'')',v_rfq,v_key),'BANK_UNAVAILABLE');
+  perform pg_temp.expect_error(format('update public.orders set status=''confirmed'' where id=%L',v_response->>'order_id'),'FINANCE_CLEARANCE_REQUIRED');
+  perform pg_temp.expect_error(format('select public.record_payment(%L,1,''bank_transfer'',''test'')',v_response->>'order_id'),'FINANCE_REVIEW_REQUIRED');
+  update public.company_bank_accounts set active=false where active and currency='USD';
+  insert into public.company_bank_accounts(id,legal_entity_id,currency,bank_name,account_holder,account_number,active)
+    select v_key,v_entity,currency,'Fixture','Fixture','000000',true from public.orders where id=(v_response->>'order_id')::uuid;
+  execute 'set local role authenticated';
+  v_response:=public.ops_v1_finance(v_rfq,'read');
+  v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,1,'reject-me')->>'id')::uuid;
+  perform pg_temp.expect_error(format('select public.ops_v1_finance(%L,''approve'',%L)',v_rfq,v_sent),'SECOND_REVIEWER_REQUIRED');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_finance(v_rfq,'reject',v_sent);
+  v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,1,'partial')->>'id')::uuid;
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  perform public.ops_v1_finance(v_rfq,'approve',v_sent);
+  perform pg_temp.expect_error(format('select public.ops_v1_finance(%L,''approve'',%L)',v_rfq,v_sent),'STALE_REVIEW');
+  perform pg_temp.assert_true((public.ops_v1_finance(v_rfq,'read')->>'released')='false','partial blocked');
+  v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,(v_response->>'required')::bigint-1,'deposit')->>'id')::uuid;
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_finance(v_rfq,'approve',v_sent);
+  perform pg_temp.assert_true((public.ops_v1_finance(v_rfq,'read')->>'released')='true','approved');
+  execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='procurement.review'),'one procurement');
+
+  update public.orders set status='confirmed' where code=v_response->>'code';
+  update public.orders set status='in_production' where code=v_response->>'code';
+  update public.orders set status='balance_pending' where code=v_response->>'code';
+  execute 'set local role authenticated';
+  v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,(v_response->>'total')::bigint-(v_response->>'required')::bigint,'balance')->>'id')::uuid;
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  perform public.ops_v1_finance(v_rfq,'approve',v_sent);
+  perform pg_temp.assert_true((public.ops_v1_finance(v_rfq,'read')->>'status')='balance_paid','balance confirmed');
+  execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='procurement.review'),'no duplicate');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
   -- Simulate a Hong Kong operations route without changing the billing entity.
   delete from ops_workflow.branch_network;
   insert into ops_workflow.branch_network(branch_id,legal_entity_id,receives_src_from)
