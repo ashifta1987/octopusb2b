@@ -397,6 +397,39 @@ begin
   perform pg_temp.assert_true(public.ops_v1_purchase(v_rfq,'read')->>'state'='qc','QC handoff');
   execute 'reset role';
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='qc.inspect' and status='ready'),'one QC task');
+  perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''read'')',v_rfq),'FORBIDDEN');
+  insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,can_inspect)
+   values(v_actor,v_entity,v_branch,'qc',true),(v_other,v_entity,v_branch,'qc',true);
+  select id into v_sent from public.orders where code=v_response->>'code';
+  perform pg_temp.expect_error(format('select public.save_order_qc_report(%L,''legacy bypass'')',v_sent),'QC_REPORT_REVIEW_REQUIRED');
+  execute 'set local role authenticated';
+  for k in 1..3 loop
+    perform set_config('request.jwt.claims',v_other_claims::text,true);
+    perform public.ops_v1_quality(v_rfq,'schedule',k-1,jsonb_build_object('inspector',v_actor,'due',(now() at time zone 'Asia/Shanghai')::date,'note','Supplier corrected packaging'));
+    perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''submit'',%s)',v_rfq,k),'QC_ASSIGNMENT');
+    perform set_config('request.jwt.claims',v_claims::text,true);
+    perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''submit'',%s,%L)',v_rfq,k,
+      '{"result":"pass","note":"Internal","checks":{"quantity":true,"specification":false,"packaging":true,"function":true}}'),'QC_CHECKLIST');
+    perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''submit'',%s,%L)',v_rfq,k,
+      '{"result":"pass","note":"Internal","checks":{"quantity":true,"specification":true,"packaging":true,"function":true}}'),'QC_EVIDENCE');
+    perform public.ops_v1_quality(v_rfq,'submit',k,jsonb_build_object(
+      'result',case k when 1 then 'fail' when 2 then 'conditional' else 'pass' end,
+      'note','Internal QC fixture','checks',jsonb_build_object('quantity',true,'specification',true,'function',true,'packaging',k=3),
+      'files',jsonb_build_object('image/png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')));
+    perform pg_temp.assert_true(public.ops_v1_quality(v_rfq,'file',k,'{"mime":"image/png"}') is not null,'assigned evidence');
+    perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''release'',%s)',v_rfq,k),'QC_REVIEWER');
+    execute 'reset role';
+    perform pg_temp.expect_error(format('update public.orders set status=''balance_pending'' where id=%L',v_sent),'QC_HOLD');
+    perform pg_temp.expect_error(format('insert into public.shipments(order_id,org_id) values(%L,%L)',v_sent,v_org),'QC_HOLD');
+    perform pg_temp.assert_true(not exists(select from ops_workflow.tasks where reference_id=v_rfq and kind='warehouse.receive'),'no early release');
+    execute 'set local role authenticated';
+  end loop;
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_quality(v_rfq,'release',3,'{"note":"Approved inspection fixture"}');
+  perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''release'',3)',v_rfq),'QC_STAGE');
+  execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='warehouse.receive' and status='ready'),'one warehouse task');
+  perform pg_temp.assert_true((select count(*)=1 from public.documents where order_id=v_sent and doc_type='qc_report' and status='issued' and data->>'summary'='Approved inspection fixture'),'one buyer report');
   update public.orders set status='balance_pending' where code=v_response->>'code';
   execute 'set local role authenticated';
   v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,(v_response->>'total')::bigint-(v_response->>'required')::bigint,'balance')->>'id')::uuid;
