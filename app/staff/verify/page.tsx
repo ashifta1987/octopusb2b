@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { StaffFrame, FrameFallback } from '../_components/frame';
 import { VerifyFlow } from './verify-flow';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
-import { getStaffSecurity, isStaffUser, safeNext, staffSessionValid } from '@/lib/staff/server';
+import { getStaffSecurity, isMotherAdmin, safeNext, staffSessionValid } from '@/lib/staff/server';
 
 export const metadata = { title: 'Two-step verification · Staff' };
 
@@ -11,7 +11,7 @@ type SP = { next?: string; reason?: string; mode?: string };
 
 async function VerifyBody({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const next = safeNext(sp.next, '/staff/workspace');
+  const next = safeNext(sp.next, '/office');
   const stepUp = sp.reason === 'step_up';
   const self = `/staff/verify?next=${encodeURIComponent(next)}${stepUp ? '&reason=step_up' : ''}`;
 
@@ -21,7 +21,7 @@ async function VerifyBody({ searchParams }: { searchParams: Promise<SP> }) {
   if (!c?.sub) redirect(`/staff/login?next=${encodeURIComponent(next)}`);
   const uid = c.sub as string;
   const email = (c.email as string) ?? '';
-  if (!(await isStaffUser(uid))) redirect('/login');
+  if (!(await isMotherAdmin(uid))) redirect('/login');
 
   const sec = await getStaffSecurity();
   const { data: factors } = await sb.auth.mfa.listFactors();

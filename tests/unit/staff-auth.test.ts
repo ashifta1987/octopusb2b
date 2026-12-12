@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WORKSPACES, workspacesFor, workspaceForPath } from '@/lib/staff/workspaces';
+import { WORKSPACES, workspacesFor } from '@/lib/staff/workspaces';
 import { ipAllowed, ipMatches, ipRuleBlocks } from '@/lib/staff/ip';
 import {
   newStaffCookie, sessionState, staffCookieOptions, DEFAULT_LIMITS, signExpiredMarker, signStaffCookie, verifyExpiredMarker, verifyStaffCookie,
@@ -14,27 +14,11 @@ describe('workspacesFor', () => {
   it('returns nothing when signed out', () => {
     expect(workspacesFor(null)).toEqual([]);
   });
-  it('admin sees every workspace', () => {
-    expect(workspacesFor(sess(['admin'])).map((w) => w.key)).toEqual(WORKSPACES.map((w) => w.key));
+  it('routes the sole admin workspace to the unified dashboard', () => {
+    expect(workspacesFor(sess(['admin']))).toEqual([{...WORKSPACES[0],key:'admin',href:'/office'}]);
   });
-  it('filters by permission and role', () => {
-    const ops = sess(['operations'], ['dashboard:view', 'orders:view', 'support:view']);
-    expect(workspacesFor(ops).map((w) => w.key)).toEqual(['office', 'shipping', 'support']);
-    const fin = sess(['finance'], ['finance:view']);
-    expect(workspacesFor(fin).map((w) => w.key)).toEqual(['finance']);
-    const dist = sess(['distributor']);
-    expect(workspacesFor(dist).map((w) => w.key)).toEqual(['distributor']);
-  });
-  it('edit permission alone does not grant a view workspace', () => {
-    expect(workspacesFor(sess(['content_editor'], ['content:edit']))).toEqual([]);
-  });
-  it('maps a path to its workspace (longest prefix)', () => {
-    // W7: the Shipping workspace opens B2B shipments (Shipping department since the department-homes move; the legacy /office/shipping screen is gone)
-    expect(workspaceForPath('/office/shipping/b2b-shipments')?.key).toBe('shipping');
-    expect(workspaceForPath('/office/kyc')?.key).toBe('office');
-    expect(workspaceForPath('/admin/finance')?.key).toBe('finance');
-    expect(workspaceForPath('/admin/staff')?.key).toBe('admin');
-    expect(workspaceForPath('/account')).toBeUndefined();
+  it.each(['operations','finance','support','distributor','content_editor'])('does not grant a mother workspace to %s',role=>{
+    expect(workspacesFor(sess([role],['dashboard:view','finance:view','support:view','orders:view']))).toEqual([]);
   });
 });
 

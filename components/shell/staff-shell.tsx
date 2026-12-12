@@ -1,7 +1,7 @@
 import { AreaLogo } from './area-logo';
 import { SideNav } from '@/components/side-nav';
 import { MaintenanceNotice } from '@/components/maintenance-notice';
-import { WorkspaceSwitcher, StaffUserMenu } from '@/components/portal-shell';
+import { StaffUserMenu } from '@/components/portal-shell';
 import type { NavSection } from '@/lib/nav';
 import type { Session } from '@/lib/auth';
 import { can } from '@/lib/auth';
@@ -76,7 +76,7 @@ export function StaffShell({ area = 'staff', session, nav, counts, moderation, u
   const staging = isStaging();
   const hasDivisions = Boolean(scope && scope.options.length > 0);
   // Design handoff 26 Nov 2026 (App shell §3): white 264 px sidebar (logo, context box with the current division,
-  // Jost group labels, 44 px items, "Switch workspace" at the bottom) + white top bar (staff badge, search, bell,
+  // Jost group labels, 44 px items) + white top bar (staff badge, search, bell,
   // user chip) + the existing admin tabs and division banner. Phones: top bar, tabs, context + menu strip, page.
   const defaultShell = (
     <div className="app-shell min-h-screen bg-pearl">
@@ -124,9 +124,6 @@ export function StaffShell({ area = 'staff', session, nav, counts, moderation, u
             </div>
           </div>
           <SideNav sections={[...work, ...rest]} moderation={moderation} badges={{ '/admin': counts.queue, '/admin/notifications': unread, '/admin/approvals': counts.approvals, '/admin/finance/transfers': counts.transfers }} />
-          <div className="md:mt-auto md:pt-6 empty:hidden">
-            <WorkspaceSwitcher session={session} current="Admin" placement="sidebar" />
-          </div>
         </aside>
         <main id={`staff-main-${area}`} tabIndex={-1} className="app-main md:col-start-2 md:row-start-2"><div className="max-w-[1280px] mx-auto">{children}</div></main>
       </div>

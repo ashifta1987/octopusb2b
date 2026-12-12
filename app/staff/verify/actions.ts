@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { getRequestMeta } from '@/lib/staff/request-meta';
-import { currentClaims, isStaffUser, issueBackupCodes, safeNext, startStaffSession, staffAudit, clearStaffSession } from '@/lib/staff/server';
+import { currentClaims, isMotherAdmin, issueBackupCodes, safeNext, startStaffSession, staffAudit, clearStaffSession } from '@/lib/staff/server';
 import { hashBackupCode, normaliseBackupCode } from '@/lib/staff/backup-codes';
 
 type Failure = { locked: boolean; locked_until: string | null; failed: number; just_locked: boolean; max: number };
@@ -33,11 +33,11 @@ export async function completeVerification(input: { trusted: boolean; next: stri
   const c = await currentClaims();
   if (!c) redirect('/staff/login');
   if (c.aal !== 'aal2') return { error: 'The code was not accepted. Try again.' };
-  if (!(await isStaffUser(c.uid))) redirect('/login');
+  if (!(await isMotherAdmin(c.uid))) redirect('/login');
   if (c.email) await createAdminClient().rpc('auth_record_success', { p_email: c.email });
   await startStaffSession(c.uid, !!input.trusted);
   await staffAudit(c.uid, 'auth.2fa_verified', { step_up: !!input.stepUp, trusted: !!input.trusted });
-  redirect(safeNext(input.next, '/staff/workspace'));
+  redirect(safeNext(input.next, '/office'));
 }
 
 /**
@@ -48,7 +48,7 @@ export async function finishEnrolment(input: { trusted: boolean }): Promise<{ ok
   const c = await currentClaims();
   if (!c) return { ok: false, error: 'Your session ended. Sign in again.' };
   if (c.aal !== 'aal2') return { ok: false, error: 'Verify the code from your authenticator app first.' };
-  if (!(await isStaffUser(c.uid))) return { ok: false, error: 'This is the staff portal — use Customer login.' };
+  if (!(await isMotherAdmin(c.uid))) return { ok: false, error: 'Administrator access is required.' };
   const codes = await issueBackupCodes(c.uid);
   if (c.email) await createAdminClient().rpc('auth_record_success', { p_email: c.email });
   await staffAudit(c.uid, 'auth.2fa_enrolled', { backup_codes: codes.length, trusted: !!input.trusted });

@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { getRequestMeta } from '@/lib/staff/request-meta';
-import { clearStaffSession, getStaffSecurity, isStaffUser, safeNext, staffAudit } from '@/lib/staff/server';
+import { clearStaffSession, getStaffSecurity, isMotherAdmin, safeNext, staffAudit } from '@/lib/staff/server';
 import { ipRuleBlocks } from '@/lib/staff/ip';
 import { EXPIRED_COOKIE, verifyExpiredMarker } from '@/lib/staff/session-cookie';
 
@@ -25,7 +25,7 @@ export async function staffSignIn(_prev: SignInState, formData: FormData): Promi
   const parsed = Creds.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: 'Enter your work email and password.' };
   const { email, password } = parsed.data;
-  const next = safeNext(parsed.data.next, '/staff/workspace');
+  const next = safeNext(parsed.data.next, '/office');
   const admin = createAdminClient();
   const meta = await getRequestMeta();
 
@@ -44,9 +44,9 @@ export async function staffSignIn(_prev: SignInState, formData: FormData): Promi
   }
 
   const uid = data.user.id;
-  if (!(await isStaffUser(uid))) {
+  if (!(await isMotherAdmin(uid))) {
     await sb.auth.signOut();
-    return { error: 'This is the staff portal — use Customer login.', notStaff: true };
+    return { error: 'Administrator access is required.', notStaff: true };
   }
 
   const sec = await getStaffSecurity();

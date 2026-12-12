@@ -26,7 +26,16 @@ export async function staffAudit(userId: string | null, action: string, details:
   }
 }
 
-/** "Is this user staff?" without the aal2 requirement (routing). */
+/** Check active admin membership before starting the two-factor challenge. */
+export async function isMotherAdmin(userId: string): Promise<boolean> {
+  const db = createAdminClient();
+  const [role, profile] = await Promise.all([
+    db.from('user_roles').select('user_id').eq('user_id', userId).eq('role_code', 'admin').maybeSingle(),
+    db.from('profiles').select('active').eq('id', userId).maybeSingle(),
+  ]);
+  return !!role.data && profile.data?.active === true;
+}
+
 export async function isStaffUser(userId: string): Promise<boolean> {
   const { data } = await createAdminClient().rpc('user_is_staff', { p_user: userId });
   return data === true;
@@ -67,7 +76,7 @@ export async function clearStaffSession() {
 }
 
 /** Only same-site relative paths are allowed as redirect targets. */
-export function safeNext(n: string | null | undefined, fallback = '/staff/workspace') {
+export function safeNext(n: string | null | undefined, fallback = '/office') {
   return n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : fallback;
 }
 

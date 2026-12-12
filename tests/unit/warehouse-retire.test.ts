@@ -83,9 +83,9 @@ describe('W7 menus', () => {
 });
 
 describe('W7 carrier names (audit F-05)', () => {
-  it('workspace tiles (seen by Support via orders:view) never name a carrier', () => {
+  it('the admin workspace never names a carrier or exposes a separate shipping tile', () => {
     for (const w of WORKSPACES) expect(`${w.label} ${w.description}`).not.toMatch(/yun ?express|4px/i);
-    expect(WORKSPACES.find((w) => w.key === 'shipping')?.href).toBe(B2B_SHIPMENTS_PATH);
+    expect(WORKSPACES.map((w) => w.key)).toEqual(['admin']);
   });
 });
 

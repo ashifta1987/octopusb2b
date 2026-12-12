@@ -248,6 +248,13 @@ async function route(request: NextRequest) {
       }
       return res;
     }
+    // Recheck active admin access even for sessions issued before a role change.
+    const [role, profile] = await Promise.all([
+      supabase.from('user_roles').select('role_code').eq('user_id', user.sub as string).eq('role_code', 'admin').maybeSingle(),
+      supabase.from('profiles').select('active').eq('id', user.sub as string).maybeSingle(),
+    ]);
+    if (!role.data || profile.data?.active !== true) return redirectTo('/forbidden');
+
     // sliding idle window: bump `last` (at most once a minute to limit cookie writes)
     if (now - staff.last > 60_000) {
       response.cookies.set(STAFF_COOKIE, signStaffCookie({ ...staff, last: now }), staffCookieOptions(DEFAULT_LIMITS, staff.until, now));
