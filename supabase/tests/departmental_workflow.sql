@@ -504,6 +504,44 @@ begin
   perform pg_temp.assert_true(not public.system_record_tracking(grn,grn||'-3','delivered','Duplicate'),'duplicate event');
   perform pg_temp.assert_true(exists(select from public.orders where id=v_sent and status='delivered'),'delivered');
   perform pg_temp.assert_true(exists(select from ops_workflow.tasks where reference_id=v_rfq and kind='logistics.dispatch' and status='completed'),'dispatch closed');
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''read'')',v_rfq),'FORBIDDEN');
+  insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department)
+    values(v_actor,v_entity,v_branch,'support'),(v_other,v_entity,v_branch,'support');
+  perform pg_temp.expect_error(format('update public.orders set status=''closed'' where id=%L',v_sent),'AFTERCARE_REQUIRED');
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  wh:=public.ops_v1_aftercare(v_rfq,'read');
+  ver:=(wh->>'version')::int;
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''close'',%s)',v_rfq,ver),'CLAIM_WINDOW_OPEN');
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''open'',%s,%L)',v_rfq,ver,
+    '{"issue":"missing","liable":"internal","remedy":"refund","note":"Over limit","amount":999999999}'),'CLAIM_AMOUNT');
+  wh:=public.ops_v1_aftercare(v_rfq,'open',ver,'{"issue":"damaged","liable":"carrier","external":"Fixture ref","remedy":"replacement","note":"Damaged box"}');
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''approve'',%s,%L)',v_rfq,ver+1,wh),'SECOND_REVIEWER_REQUIRED');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_aftercare(v_rfq,'approve',ver+1,wh);
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''close'',%s)',v_rfq,ver+2),'OPEN_CASES');
+  perform public.ops_v1_aftercare(v_rfq,'resolve',ver+2,wh||'{"extra":10,"note":"Replacement receipt fixture"}'::jsonb);
+  wh:=public.ops_v1_aftercare(v_rfq,'read');
+  perform pg_temp.assert_true((wh->>'extras')::int=10,'resolution cost included');
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  wh:=public.ops_v1_aftercare(v_rfq,'open',ver+3,'{"issue":"incorrect","liable":"supplier","external":"Claim fixture","remedy":"credit","amount":5,"note":"Credit fixture"}');
+  perform public.ops_v1_aftercare(v_rfq,'dispute',ver+4);
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_aftercare(v_rfq,'approve',ver+5,wh);
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''resolve'',%s,%L)',v_rfq,ver+6,wh||'{"extra":0,"note":"Waiting for credit"}'::jsonb),'CREDIT_REQUIRED');
+  execute 'reset role';
+  select id into v_key from public.documents where order_id=v_sent and doc_type='commercial_invoice';
+  perform public.issue_payment_refund(v_org,v_key,5,'Fixture approved credit','wallet',v_key::text);
+  execute 'set local role authenticated';
+  perform public.ops_v1_aftercare(v_rfq,'resolve',ver+6,wh||'{"extra":0,"note":"Wallet credit confirmed"}'::jsonb);
+  wh:=public.ops_v1_aftercare(v_rfq,'read');
+  perform pg_temp.assert_true((wh->>'credits')::int=5,'credit included');
+  execute 'reset role';
+  update public.orders set claim_window_ends_at=now()-interval '1 day',claim_hidden_until=now()-interval '1 day',claim_visible_until=now()-interval '1 day' where id=v_sent;
+  execute 'set local role authenticated';
+  perform public.ops_v1_aftercare(v_rfq,'close',ver+7,wh);
+  execute 'reset role';
+  perform pg_temp.assert_true(exists(select from public.orders where id=v_sent and status='closed'),'aftercare closed');
 
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='procurement.review'),'no duplicate');
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
