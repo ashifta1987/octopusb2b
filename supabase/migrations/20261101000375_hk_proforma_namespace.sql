@@ -1,10 +1,21 @@
 -- PF numbers are unique across issuers even though counters are per entity.
 -- No issuer or banking setting is changed by this migration.
+-- 12 Dec 2026: this change was applied by hand to live and to staging (outside the migration runner), so on both
+-- databases next_document_number already carries the body below and the original one-hash guard could never pass.
+-- The guard now accepts two known-good states and nothing else:
+--   eed2884f… the migration-206 body this migration expects to replace (a fresh database)
+--   9831374f… the body this migration itself produces (already applied out of band → re-applying is a no-op)
+-- Any other body is still real drift and still stops the release.
 do $guard$
+declare
+  v_md5 text := (select md5(pg_get_functiondef(oid)) from pg_proc
+                 where proname='next_document_number' and pronamespace='public'::regnamespace);
 begin
-  if (select md5(pg_get_functiondef(oid)) from pg_proc where proname='next_document_number'
-      and pronamespace='public'::regnamespace) is distinct from 'eed2884f0bc43d6f94dfd714489341a6'
-  then raise exception 'Check document numbering function for drift'; end if;
+  if v_md5 = '9831374fc15526bb5ac248b22a756ff1' then
+    raise notice 'next_document_number already carries this change; CREATE OR REPLACE below is a no-op.';
+  elsif v_md5 is distinct from 'eed2884f0bc43d6f94dfd714489341a6' then
+    raise exception 'Check document numbering function for drift';
+  end if;
 end;
 $guard$;
 
