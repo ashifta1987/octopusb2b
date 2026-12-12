@@ -546,7 +546,16 @@ begin
   perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''close'',%s)',v_rfq,ver),'CLAIM_WINDOW_OPEN');
   perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''open'',%s,%L)',v_rfq,ver,
     '{"issue":"missing","liable":"internal","remedy":"refund","note":"Over limit","amount":999999999}'),'CLAIM_AMOUNT');
-  wh:=public.ops_v1_aftercare(v_rfq,'open',ver,'{"issue":"damaged","liable":"carrier","external":"Fixture ref","remedy":"replacement","note":"Damaged box"}');
+  wh:=public.ops_v1_aftercare(v_rfq,'open',ver,
+    '{"issue":"damaged","liable":"internal","remedy":"refund","amount":3,"note":"Initial request"}');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_aftercare(v_rfq,'reject',ver+1,wh||'{"note":"Replacement requested instead"}'::jsonb);
+  perform pg_temp.assert_true(exists(select from jsonb_array_elements(public.ops_v1_aftercare(v_rfq,'read')->'tickets') t
+    where t->>'id'=wh->>'ticket' and t->>'status'='open'),'rejected remedy reopens the same ticket');
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  ver:=ver+2;
+  wh:=public.ops_v1_aftercare(v_rfq,'open',ver,jsonb_build_object('ticket',wh->>'ticket')||
+    '{"issue":"damaged","liable":"carrier","external":"Fixture ref","remedy":"replacement","note":"Damaged box"}'::jsonb);
   perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''approve'',%s,%L)',v_rfq,ver+1,wh),'SECOND_REVIEWER_REQUIRED');
   perform set_config('request.jwt.claims',v_other_claims::text,true);
   perform public.ops_v1_aftercare(v_rfq,'approve',ver+1,wh);
@@ -567,10 +576,50 @@ begin
   perform public.ops_v1_aftercare(v_rfq,'resolve',ver+6,wh||'{"extra":0,"note":"Wallet credit confirmed"}'::jsonb);
   wh:=public.ops_v1_aftercare(v_rfq,'read');
   perform pg_temp.assert_true((wh->>'credits')::int=5,'credit included');
+  -- Verify a physical return separately from the financial remedy.
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''open'',%s,%L)',v_rfq,ver+7,
+    '{"issue":"damaged","liable":"carrier","remedy":"return","note":"Missing reference"}'),'EXTERNAL_REFERENCE');
+  wh:=public.ops_v1_aftercare(v_rfq,'open',ver+7,
+    '{"issue":"damaged","liable":"carrier","external":"Return fixture","remedy":"return","note":"Damaged item"}');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_aftercare(v_rfq,'approve',ver+8,wh);
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''resolve'',%s,%L)',v_rfq,ver+9,
+    wh||'{"extra":2,"note":" "}'::jsonb),'CASE_DETAILS');
+  perform public.ops_v1_aftercare(v_rfq,'resolve',ver+9,wh||'{"extra":2,"note":"Return received fixture"}'::jsonb);
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  wh:=public.ops_v1_aftercare(v_rfq,'open',ver+10,
+    '{"issue":"damaged","liable":"internal","remedy":"refund","amount":7,"note":"Refund fixture"}');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  execute 'reset role';
+  update ops_workflow.staff_scope set can_review_bank=false where user_id=v_other and department='finance' and branch_id=v_branch;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''approve'',%s,%L)',v_rfq,ver+11,wh),'FINANCE_REVIEW_REQUIRED');
+  execute 'reset role';
+  update ops_workflow.staff_scope set can_review_bank=true where user_id=v_other and department='finance' and branch_id=v_branch;
+  execute 'set local role authenticated';
+  perform public.ops_v1_aftercare(v_rfq,'approve',ver+11,wh);
+  execute 'reset role';
+  perform pg_temp.expect_error(format('select public.issue_payment_refund(%L,%L,7,''Wrong destination'',''wallet'',%L)',
+    v_org,v_key,gen_random_uuid()::text),'APPROVED_CLAIM_REQUIRED');
+  perform pg_temp.expect_error(format('select public.issue_payment_refund(%L,%L,6,''Wrong amount'',''original_method'',%L)',
+    v_org,v_key,gen_random_uuid()::text),'APPROVED_CLAIM_REQUIRED');
+  perform public.issue_payment_refund(v_org,v_key,7,'Refund fixture','original_method',v_sent::text);
+  perform pg_temp.assert_true((public.issue_payment_refund(v_org,v_key,7,'Refund fixture','original_method',v_sent::text)->>'repeated')::boolean,
+    'refund replay recognized');
+  perform pg_temp.assert_true((select count(*)=2 and sum(amount_cents)=12 from public.documents
+    where order_id=v_sent and doc_type='credit_note' and status='issued'),'exactly one wallet credit and one refund');
+  execute 'set local role authenticated';
+  perform public.ops_v1_aftercare(v_rfq,'resolve',ver+12,wh||'{"extra":0,"note":"Refund recorded fixture"}'::jsonb);
+  wh:=public.ops_v1_aftercare(v_rfq,'read');
+  perform pg_temp.assert_true((wh->>'credits')::int=12 and (wh->>'extras')::int=12,'return costs and refund included once');
   execute 'reset role';
   update public.orders set claim_window_ends_at=now()-interval '1 day',claim_hidden_until=now()-interval '1 day',claim_visible_until=now()-interval '1 day' where id=v_sent;
   execute 'set local role authenticated';
-  perform public.ops_v1_aftercare(v_rfq,'close',ver+7,wh);
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''close'',%s,%L)',v_rfq,ver+13,
+    jsonb_build_object('margin',(wh->>'margin')::bigint+1)),'REVIEW_MARGIN');
+  perform public.ops_v1_aftercare(v_rfq,'close',ver+13,wh);
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''close'',%s,%L)',v_rfq,ver+13,wh),'STALE_CASE');
   execute 'reset role';
   perform pg_temp.assert_true(exists(select from public.orders where id=v_sent and status='closed'),'aftercare closed');
   perform set_config('request.jwt.claims',v_claims::text,true);
