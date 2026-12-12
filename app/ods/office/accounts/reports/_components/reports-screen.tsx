@@ -3,8 +3,8 @@
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download } from 'lucide-react';
+import { MenuButton } from '@octopus/ui/components/menu-button';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
-import { Button } from '@octopus/ui/components/button';
 import { DataTable, type DataTableColumn } from '@octopus/ui/components/data-table';
 import { DateInput } from '@octopus/ui/components/date-input';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -14,6 +14,8 @@ import { Select } from '@octopus/ui/components/input';
 import { Tabs } from '@octopus/ui/components/tabs';
 import { cx } from '@octopus/ui/cx';
 import { currencyPrefix } from '../../_shared/accounts-core';
+import { TabLink } from '../../_shared/accounts-list-screen';
+import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context';
 import {
   REPORT_TABS,
   balanceSheet,
@@ -68,6 +70,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  */
 export function ReportsScreen({ basePath = REPORTS_PATH, query, result, canExport }: ReportsScreenProps) {
   const router = useRouter();
+  const ws = useOfficeWorkspace();
   const [navigating, startNav] = useTransition();
   const [from, setFrom] = useState(query.from);
   const [to, setTo] = useState(query.to);
@@ -116,13 +119,26 @@ export function ReportsScreen({ basePath = REPORTS_PATH, query, result, canExpor
   const cur = query.currency;
   const loading = result.kind === 'loading' || navigating;
 
+  // Drill-down: the account's own lines in the Ledger, over the same dates, where each row opens its posted journal.
+  const ledgerHref = (accountId: string) => `/office/accounts/ledger?account=${accountId}&from=${query.from}&to=${query.to}`;
+
   const trialColumns: DataTableColumn<(typeof data.trial.rows)[number]>[] = [
-    { id: 'code', header: 'Account', primary: true, cell: (r) => <span className="font-mono text-ods-small">{r.code}</span> },
+    {
+      id: 'code',
+      header: 'Account',
+      primary: true,
+      cell: (r) => (
+        <TabLink href={ledgerHref(r.accountId)} title={r.code} onOpen={(href, title) => ws.openTab(href, { title })}>
+          <span className="font-mono text-ods-small">{r.code}</span>
+        </TabLink>
+      ),
+    },
     { id: 'name', header: 'Name', cell: (r) => r.name },
     { id: 'kind', header: 'Kind', cell: (r) => <span className="capitalize">{r.kind}</span>, hideOnPhone: true },
+    { id: 'opening', header: 'Opening', numeric: true, cell: (r) => (r.opening ? <Amount minor={r.opening} currency={cur} /> : <span className="text-ods-slate">—</span>) },
     { id: 'debit', header: 'Debit', numeric: true, cell: (r) => (r.debit ? <Amount minor={r.debit} currency={cur} /> : <span className="text-ods-slate">—</span>) },
     { id: 'credit', header: 'Credit', numeric: true, cell: (r) => (r.credit ? <Amount minor={r.credit} currency={cur} /> : <span className="text-ods-slate">—</span>) },
-    { id: 'balance', header: 'Balance', numeric: true, cell: (r) => <Amount minor={r.balance} currency={cur} /> },
+    { id: 'closing', header: 'Closing', numeric: true, cell: (r) => <Amount minor={r.closing} currency={cur} /> },
   ];
 
   const lineColumns = (header: string): DataTableColumn<{ accountId: string; code: string; name: string; amount: number }>[] => [
@@ -145,8 +161,9 @@ export function ReportsScreen({ basePath = REPORTS_PATH, query, result, canExpor
         />
         {!loading && data.trial.rows.length ? (
           <Section title="Totals">
-            <Total label="Total debits" minor={data.trial.totalDebit} currency={cur} />
-            <Total label="Total credits" minor={data.trial.totalCredit} currency={cur} />
+            <Total label="Period debits" minor={data.trial.totalDebit} currency={cur} />
+            <Total label="Period credits" minor={data.trial.totalCredit} currency={cur} />
+            <Total label={`Closing difference (should be zero at ${query.to})`} minor={data.trial.closingDifference} currency={cur} tone={data.trial.closingBalanced ? 'good' : 'bad'} />
             <div className={cx('mt-2 rounded-ods-control border px-3 py-2 text-ods-small font-medium', data.trial.balanced ? 'border-ods-success/30 bg-ods-success-tint text-ods-success' : 'border-ods-danger/30 bg-ods-danger-tint text-ods-danger')}>
               {data.trial.balanced ? 'Debits equal credits — the ledger balances for this period.' : 'Debits and credits do not match. That should be impossible; send this to whoever maintains the ledger.'}
             </div>
@@ -247,9 +264,25 @@ export function ReportsScreen({ basePath = REPORTS_PATH, query, result, canExpor
           <p className="m-0 text-ods-small text-ods-slate">Read live from the ledger every time — nothing here is stored or cached.</p>
         </div>
         {canExport ? (
-          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={Download} onClick={download} disabled={loading || result.kind !== 'ok'} data-testid="export-report">
-            Export CSV
-          </Button>
+          <MenuButton
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <Download aria-hidden className="size-4" /> Export
+              </span>
+            }
+            triggerAriaLabel="Export this statement"
+            align="end"
+            triggerClassName="inline-flex h-ods-control items-center gap-1 rounded-ods-control border border-ods-line-strong bg-ods-surface px-3 text-ods-body font-semibold text-ods-navy hover:border-ods-navy disabled:opacity-50"
+            items={[
+              {
+                id: 'xlsx',
+                label: 'Excel (.xlsx)',
+                href: `${basePath}/export?tab=${query.tab}&from=${query.from}&to=${query.to}&currency=${query.currency}`,
+                description: 'Formatted, with the period and currency on the sheet',
+              },
+              { id: 'csv', label: 'CSV', onSelect: download, description: 'Plain text, same figures' },
+            ]}
+          />
         ) : null}
       </header>
 

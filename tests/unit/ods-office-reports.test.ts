@@ -193,3 +193,57 @@ describe('ledger query guards', () => {
     expect(src).toContain('permission denied for column');
   });
 });
+
+describe('trial balance · opening, movement, closing', () => {
+  it('splits what happened before the period from what happened inside it', () => {
+    // LEDGER: 1,000 received in March, 300 paid out in April. Ask only about April.
+    const t = trialBalance(LEDGER, q({ from: '2026-04-01', to: '2026-04-30' }));
+    const cash = t.rows.find((r) => r.code === 'cash:bank')!;
+    expect(cash.opening).toBe(100_000); // March receipt
+    expect(cash.debit).toBe(0);
+    expect(cash.credit).toBe(30_000); // April payment
+    expect(cash.closing).toBe(70_000);
+  });
+
+  it('still lists an account that only carries an opening balance', () => {
+    // revenue moved in March only; asking about April must keep it, or closing stops reconciling
+    const t = trialBalance(LEDGER, q({ from: '2026-04-01', to: '2026-04-30' }));
+    const rev = t.rows.find((r) => r.code === 'rev:orders')!;
+    expect(rev.opening).toBe(100_000);
+    expect(rev.debit + rev.credit).toBe(0);
+    expect(rev.closing).toBe(100_000);
+  });
+
+  it('keeps period debits equal to period credits', () => {
+    const t = trialBalance(LEDGER, q());
+    expect(t.totalDebit).toBe(t.totalCredit);
+    expect(t.balanced).toBe(true);
+  });
+
+  it('reports a whole ledger as closing-balanced', () => {
+    const t = trialBalance(LEDGER, q());
+    expect(t.closingDifference).toBe(0);
+    expect(t.closingBalanced).toBe(true);
+  });
+
+  it('closing agrees with the balance sheet for the same date', () => {
+    const t = trialBalance(LEDGER, q({ from: '2026-04-01', to: '2026-12-31' }));
+    const bs = balanceSheet(LEDGER, q({ to: '2026-12-31' }));
+    for (const line of bs.assets) {
+      expect(t.rows.find((r) => r.code === line.code)!.closing, line.code).toBe(line.amount);
+    }
+  });
+
+  it('does not let an opening balance leak into the profit & loss', () => {
+    // April only: the March sale is opening, so April's P&L is the 300 expense alone
+    const pl = profitAndLoss(LEDGER, q({ from: '2026-04-01', to: '2026-04-30' }));
+    expect(pl.totalRevenue).toBe(0);
+    expect(pl.net).toBe(-30_000);
+  });
+
+  it('carries opening and closing into the CSV', () => {
+    const data = { trial: trialBalance(LEDGER, q()), pl: profitAndLoss(LEDGER, q()), bs: balanceSheet(LEDGER, q()), cash: cashFlow(LEDGER, q()) };
+    const csv = reportCsv('trial', data, q());
+    expect(csv.split('\n')[1]).toBe('Account code,Account,Kind,Opening,Debit,Credit,Closing');
+  });
+});
