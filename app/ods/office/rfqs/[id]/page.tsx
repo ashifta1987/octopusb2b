@@ -6,6 +6,7 @@
 // (the suppliers_staff RLS rule today's page relies on). Managed quotes use the scoped administrator review below.
 import { loadSalesReview } from '../_lib/sales-review-data';
 import { AccessReview } from '../../_components/access-review';
+import { WorkflowPanel } from '../_components/workflow-panel';
 import { AftercareReview } from '../_components/aftercare-review';
 import { DispatchReview } from '../_components/dispatch-review';
 import { WarehouseReview } from '../_components/warehouse-review';
@@ -49,8 +50,8 @@ async function Content({ params, searchParams }: Props) {
   const sp = await searchParams;
   const rawTab = first(sp.tab);
   const tab: RecordTab = isRecordTab(rawTab) ? rawTab : 'overview';
-  const { managed, offer } = await loadSalesReview(r.id, s.isAdmin);
-  const gate = managed ? { ok: false as const, reason: 'Use the Sales quotation review panel.' } : quoteFormGate(r.statusRaw, perms);
+  const { managed, offer, stages, unavailable } = await loadSalesReview(r.id, s.isAdmin);
+  const gate = managed ? { ok: false as const, reason: 'Use the current sourcing task above.' } : quoteFormGate(r.statusRaw, perms);
   const [quotes, thread, suppliers, cx] = await Promise.all([
     loadRfqQuotes(id, perms).catch(() => null),
     loadRfqThread(id).catch(() => null),
@@ -63,7 +64,20 @@ async function Content({ params, searchParams }: Props) {
     <RfqRecordView
       tab={tab}
       counts={{ lines: lines.length, quotes: quotes?.length ?? null, messages: thread?.messages.length ?? null, files: thread?.files.length ?? null }}
-      header={<RfqHeader r={r} canOpenCustomer={perms.canOpenCustomer} canAddQuote={gate.ok} quoteHref="?tab=quotes&quote=new" quoteCount={quotes?.length ?? 0} />}
+      header={<><RfqHeader r={r} canOpenCustomer={perms.canOpenCustomer} canAddQuote={gate.ok} quoteHref="?tab=quotes&quote=new" quoteCount={quotes?.length ?? 0} />
+        {unavailable?<p role="alert">Workflow unavailable. Refresh before creating a quotation.</p>:managed&&
+          <WorkflowPanel key={r.id+stages.map(t=>t.id+t.status).join('-')+(first(sp.stage)??'')} stages={stages} requested={first(sp.stage)}
+            panels={{
+              'sales.prepare_quote':offer?<SalesReview key={String(offer.revision)+'-'+offer.status} rfq={r.id} refCode={r.code} title={r.title} offer={offer} />:null,
+              'finance.clearance':<FinanceReview rfq={r.id} />,
+              'procurement.review':<PurchaseReview rfq={r.id} />,
+              'qc.inspect':<QualityReview rfq={r.id} />,
+              'warehouse.receive':<WarehouseReview rfq={r.id} />,
+              'logistics.dispatch':<DispatchReview rfq={r.id} />,
+              'support.aftercare':<AftercareReview rfq={r.id} />,
+            }}/>}
+        {managed&&s.isAdmin&&can(s,'audit','view')&&<AccessReview key={r.id} rfq={r.id} />}
+      </>}
       panels={{
         overview: <OverviewPanel r={r} />,
         lines: <LinesGrid rows={lines} fromLines={!!r.lines?.fromLines} currency={r.currency} />,
@@ -72,10 +86,6 @@ async function Content({ params, searchParams }: Props) {
             <LoadError what="the quotes" />
           ) : (
             <>
-            {managed && s.isAdmin && (offer?.status==='approved' || !offer) && <><FinanceReview rfq={r.id} /><PurchaseReview key={r.id} rfq={r.id} /><QualityReview key={r.id+"-qc"} rfq={r.id} /><WarehouseReview key={r.id+"-wh"} rfq={r.id} /><DispatchReview key={r.id+"-dispatch"} rfq={r.id} /><AftercareReview key={r.id+"-support"} rfq={r.id} /></>}
-            {s.isAdmin && can(s, 'audit', 'view') && <AccessReview key={r.id+'-audit'} rfq={r.id} />}
-            {offer && <SalesReview key={String(offer.revision)+'-'+offer.status} rfq={r.id} refCode={r.code} title={r.title} offer={offer} />}
-            {managed && !offer && <p>This RFQ requires review by a Sales administrator.</p>}
             <QuotesPanel
               quotes={quotes}
               initialOpen={first(sp.quote) === 'new' && gate.ok}
