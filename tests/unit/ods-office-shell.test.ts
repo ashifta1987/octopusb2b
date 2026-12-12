@@ -45,8 +45,8 @@ describe('Back Office nav mapping (Part 7.1 → today\'s routes)', () => {
     }
   });
 
-  it('keeps the Part 7.1 group order and ids unique', () => {
-    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Sales', 'Services', 'Accounts', 'Catalogue', 'Website', 'Admin']);
+  it('keeps department group order and ids unique', () => {
+    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Sales', 'Customer support', 'Services', 'Logistics', 'Accounts', 'Finance', 'Catalogue', 'Website', 'Admin']);
     const ids = [...ALL_NAV, ...EXTRA_GOTO].map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -194,13 +194,14 @@ describe('section menus (today\'s Dropship / Warehouse staff shells + the Shippi
     expect(all.find((i) => i.href === '/office/shipping/rates')?.label).toBe('Shipping rates');
 
     const labels = (s: 'warehouse' | 'shipping', p: OfficePerms) => sectionItems(s, '/office', p).map((i) => i.label);
-    // B2B shipments stays `open`; dispatch / carriers stay for warehouse members; rates / fees keep the Dropshipping-menu rules
-    expect(labels('shipping', perms({}))).toEqual(['B2B shipments']);
-    expect(labels('shipping', perms({ warehouseMember: true }))).toEqual(['B2B shipments', 'Dropshipping queues', 'Dispatch and freight', 'Carriers and rules']); // 306: the queue has the members rule, like Dispatch
-    expect(labels('shipping', perms({ canSeeRates: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments']); // no dropship_v2_ui → no Dropshipping menu
-    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeRates: true }))).toEqual(['B2B shipments', 'Shipping rates']);
-    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['B2B shipments']);
-    expect(labels('shipping', perms({ dropshipV2Ui: true, canOpenDropship: true }))).toEqual(['B2B shipments']);
+    // B2B shipments requires orders:view; dispatch / carriers stay for warehouse members; rates / fees keep the Dropshipping-menu rules
+    expect(labels('shipping', perms({ permissions: ['orders:view'] }))).toEqual(['B2B shipments']);
+    expect(labels('shipping', perms({}))).toEqual([]);
+    expect(labels('shipping', perms({ warehouseMember: true }))).toEqual(['Dropshipping queues', 'Dispatch and freight', 'Carriers and rules']); // 306: the queue has the members rule, like Dispatch
+    expect(labels('shipping', perms({ canSeeRates: true, canSeeFeesDuty: true }))).toEqual([]); // no dropship_v2_ui → no Dropshipping menu
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeRates: true }))).toEqual(['Shipping rates']);
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual([]);
+    expect(labels('shipping', perms({ dropshipV2Ui: true, canOpenDropship: true }))).toEqual([]);
     expect(labels('warehouse', perms({ warehouseMember: true }))).not.toContain('Fees and plans');
     expect(labels('warehouse', perms({ dropshipV2Ui: true, canSeeFeesDuty: true }))).toEqual(['Fees and plans', 'Client invoices']);
     expect(labels('warehouse', perms({ dropshipV2Ui: true, canOpenDropship: true, warehouseMember: true }))).toContain('Fees and plans');
@@ -219,6 +220,33 @@ describe('section menus (today\'s Dropship / Warehouse staff shells + the Shippi
     expect(item('warehouse', perms({ permissions: ['warehouse:view'] }))).toMatchObject({ hidden: false, href: '/office/warehouse' });
     expect(item('warehouse', perms({ dropshipV2Ui: true, canOpenDropship: true }))).toMatchObject({ hidden: false, href: '/office/warehouse/fees' });
     expect(item('warehouse', perms({ canOpenDropship: true })).hidden).toBe(true);
+  });
+});
+
+describe('department navigation and RFQ queues', () => {
+  it('keeps departmental links together and unique', () => {
+    const groups = buildOfficeNav(perms({ isAdmin: true })).groups;
+    const ids = (group: string) => groups.find(g => g.id === group)?.items.map(i => i.id);
+    expect(ids('logistics')).toEqual(['warehouse', 'shipping']);
+    expect(ids('customer-support')).toEqual(['support', 'assistant-queue']);
+    expect(ids('accounts')).toContain('invoices');
+    expect(ids('finance-control')).toContain('bank');
+    expect(new Set(ALL_NAV.map(i => i.id)).size).toBe(ALL_NAV.length);
+  });
+
+  it('distinguishes the to-quote queue from the general RFQ list', () => {
+    const p = perms({ permissions: ['requests:view'] });
+    expect(currentSidebarId('/office/rfqs', p, '?f=to_quote')).toBe('quotes');
+    expect(currentSidebarId('/office/rfqs/', p, new URLSearchParams('q=x&f=to_quote'))).toBe('quotes');
+    expect(currentSidebarId('/office/rfqs', p, 'f=quote_ready')).toBe('rfqs');
+    expect(currentSidebarId('/office/rfqs', p)).toBe('rfqs');
+  });
+
+  it('offers the warehouse to assigned staff and avoids an orders-only shipment link for viewers', () => {
+    const member = perms({ warehouseMember: true });
+    expect(visibleIds(member)).toContain('warehouse');
+    expect(gotoItems(member).find(i => i.id === 'warehouse')?.href).toBe('/office/warehouse');
+    expect(visibleIds(perms({ permissions: ['warehouse:view'] }))).not.toContain('shipping');
   });
 });
 
