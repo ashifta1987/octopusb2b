@@ -34,7 +34,7 @@ declare
   v_division uuid;
   v_rfq uuid;
   v_key uuid:=gen_random_uuid();
-  v_sent uuid;
+  v_sent uuid; wh jsonb; ver integer; grn text;
   v_buyer uuid:=gen_random_uuid();
   v_rfq_dep uuid;
   v_event uuid;
@@ -430,13 +430,47 @@ begin
   execute 'reset role';
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='warehouse.receive' and status='ready'),'one warehouse task');
   perform pg_temp.assert_true((select count(*)=1 from public.documents where order_id=v_sent and doc_type='qc_report' and status='issued' and data->>'summary'='Approved inspection fixture'),'one buyer report');
-  update public.orders set status='balance_pending' where code=v_response->>'code';
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''read'')',v_rfq),'FORBIDDEN');
+  insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,receiving_site)
+    values(v_actor,v_entity,v_branch,'warehouse','FS-01'),(v_other,v_entity,v_branch,'warehouse','FS-01');
+  insert into public.wh_bins(warehouse_code,code) values('FS-01','Z99-98-99'),('FS-01','Z99-99-99');
+  perform pg_temp.expect_error(format('insert into public.shipments(order_id,org_id) values(%L,%L)',v_sent,v_org),'WAREHOUSE_HOLD');
+  execute 'set local role authenticated';
+  wh:=public.ops_v1_receiving(v_rfq,'read');
+  ver:=(wh->>'version')::int;
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''receive'',%s,%L)',v_rfq,ver,'{"bin":"BAD","quantity":1,"damaged":0}'),'BIN_UNAVAILABLE');
+  grn:=public.ops_v1_receiving(v_rfq,'receive',ver,'{"bin":"Z99-98-99","quantity":1,"damaged":1,"note":"Crushed"}')->>'barcode';
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''receive'',%s,%L)',v_rfq,ver,'{}'),'STALE_RECEIPT');
+  ver:=ver+1;
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''release'',%s)',v_rfq,ver),'STOCK_HOLD');
+  perform public.ops_v1_receiving(v_rfq,'return',ver,jsonb_build_object('scan',grn,'note','Return fixture'));
+  ver:=ver+1;
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''receive'',%s,%L)',v_rfq,ver,
+   jsonb_build_object('bin','Z99-98-99','quantity',(wh->>'quantity')::int+1,'damaged',0)),'INVALID_RECEIPT');
+  grn:=public.ops_v1_receiving(v_rfq,'receive',ver,jsonb_build_object('bin','Z99-98-99','quantity',wh->>'quantity','damaged',0))->>'barcode';
+  ver:=ver+1;
+  perform public.ops_v1_receiving(v_rfq,'move',ver,jsonb_build_object('scan',grn,'bin','Z99-99-99'));
+  ver:=ver+1;
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''pack'',%s,%L)',v_rfq,ver,
+   jsonb_build_object('bin','Z99-98-99','scan',grn,'cartons',1,'grams',400)),'BIN_UNAVAILABLE');
+  perform public.ops_v1_receiving(v_rfq,'pack',ver,jsonb_build_object('bin','Z99-99-99','scan',grn,'cartons',1,'grams',400));
+  ver:=ver+1;
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''release'',%s)',v_rfq,ver),'PAYMENT_HOLD');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
+  perform public.accept_order_for_payment(v_sent);
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''release'',%s)',v_rfq,ver),'PAYMENT_HOLD');
+  execute 'reset role';
   execute 'set local role authenticated';
   v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,(v_response->>'total')::bigint-(v_response->>'required')::bigint,'balance')->>'id')::uuid;
   perform set_config('request.jwt.claims',v_claims::text,true);
   perform public.ops_v1_finance(v_rfq,'approve',v_sent);
   perform pg_temp.assert_true((public.ops_v1_finance(v_rfq,'read')->>'status')='balance_paid','balance confirmed');
+  perform public.ops_v1_receiving(v_rfq,'release',ver);
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''release'',%s)',v_rfq,ver),'STALE_RECEIPT');
   execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='logistics.dispatch' and status='ready'),'one dispatch');
+  perform pg_temp.assert_true(exists(select from public.orders where code=v_response->>'code' and status='ready_to_ship'),'dispatch ready');
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='procurement.review'),'no duplicate');
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
   -- Simulate a Hong Kong operations route without changing the billing entity.
