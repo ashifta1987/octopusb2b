@@ -50,7 +50,7 @@ describe('Back Office nav mapping (Part 7.1 → today\'s routes)', () => {
   });
 
   it('keeps department group order and ids unique', () => {
-    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Sales', 'Customer support', 'Services', 'Logistics', 'Accounts', 'Finance', 'HR & Payroll', 'Catalogue', 'Website', 'Admin']);
+    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Sales & support', 'Business services', 'Logistics & inventory', 'Accounting & finance', 'HR & Payroll', 'Catalogue & suppliers', 'Website', 'Admin']);
     const ids = [...ALL_NAV, ...EXTRA_GOTO].map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -245,9 +245,9 @@ describe('department navigation and RFQ queues', () => {
     const groups = buildOfficeNav(perms({ isAdmin: true })).groups;
     const ids = (group: string) => groups.find(g => g.id === group)?.items.map(i => i.id);
     expect(ids('logistics')).toEqual(['warehouse', 'shipping']);
-    expect(ids('customer-support')).toEqual(['support', 'assistant-queue']);
+    expect(ids('sales')).toEqual(expect.arrayContaining(['support', 'assistant-queue']));
     expect(ids('accounts')).toContain('invoices');
-    expect(ids('finance-control')).toContain('bank');
+    expect(ids('accounts')).toContain('bank');
     expect(new Set(ALL_NAV.map(i => i.id)).size).toBe(ALL_NAV.length);
   });
 

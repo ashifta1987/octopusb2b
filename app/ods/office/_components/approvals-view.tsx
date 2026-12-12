@@ -172,10 +172,10 @@ export function ApprovalsView({ items, status, queueState, readiness, focusId, s
         <section className="flex gap-3 rounded-ods-card border border-ods-warning/40 bg-ods-warning-tint p-ods-pad-card" data-testid="second-approver-banner" aria-labelledby="second-approver-h">
           <Icon icon={AlertTriangle} className="mt-0.5 shrink-0 text-ods-warning" />
           <div className="min-w-0">
-            <h2 id="second-approver-h" className="m-0 text-ods-body font-bold text-ods-navy">Second approver needed</h2>
+            <h2 id="second-approver-h" className="m-0 text-ods-body font-bold text-ods-navy">Approval setup · second reviewer required</h2>
             <p className="m-0 mt-0.5 text-ods-small text-ods-text">{secondApproverText(readiness.approvers)}</p>
             {canManageStaff ? (
-              <Button href="/admin/staff" variant="link" size="sm" className="mt-1">Open Users and roles</Button>
+              <Button href="/admin/staff" variant="link" size="sm" className="mt-1">Review access settings</Button>
             ) : null}
           </div>
         </section>

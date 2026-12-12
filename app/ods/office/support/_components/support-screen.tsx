@@ -87,7 +87,7 @@ export function SupportScreen({ basePath = SUPPORT_PATH, extraParams, query, res
 
   const head = (
     <div className="min-w-0 flex-1">
-      <Breadcrumbs items={[{ label: 'Sales', href: '/office' }, { label: 'Support desk' }]} />
+      <Breadcrumbs items={[{ label: 'Sales & support', href: '/office' }, { label: 'Support desk' }]} />
       <h1 className="mt-1 text-ods-h1 font-bold text-ods-navy">Support desk</h1>
       <p className="m-0 text-ods-small text-ods-slate">Complaints, claims, questions and feedback from customers, in one queue.</p>
     </div>

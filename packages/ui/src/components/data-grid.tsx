@@ -42,6 +42,8 @@ import {
 import { Button, IconButton } from './button';
 import type { ContextMenuAnchor, ContextMenuItem } from './context-menu';
 import { EmptyState, ErrorState, Skeleton } from './states';
+import { fitGridColumns } from '../grid-fit';
+import { usePhone } from '../hooks';
 import { GridColumnsMenu, GridFilterChips, type GridFilterChip, type GridFilterCondition, type GridFilterField, type GridFilterJoin } from './grid-toolbar';
 
 const VirtualGridBody = dynamic(() => import('./data-grid-virtual').then((m) => m.VirtualGridBody));
@@ -274,9 +276,24 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
   const scrollToRef = useRef<((index: number) => void) | null>(null);
 
   const selected = useMemo(() => new Set(selectedArr), [selectedArr]);
-  const visibleCols = columns.filter((c, i) => i === 0 || !hiddenCols.has(c.id));
+
   const colById = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns]);
   const hasActions = !!(onOpenRow || onOpenInDrawer || rowNumber || rowActions);
+  const phone = usePhone();
+  const [officeWidth, setOfficeWidth] = useState(0);
+  const [fit, setFit] = useState(true);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root?.closest('.ods-office') || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setOfficeWidth(Math.floor(entry.contentRect.width)));
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
+  const chosenCols = columns.filter((c, i) => !i || !hiddenCols.has(c.id));
+  const available = officeWidth - (selectable ? SELECT_W : 0) - (hasActions ? ACTIONS_W : 0);
+  const overflow = !phone && officeWidth >= 500
+    ? fitGridColumns(chosenCols, widths, available, sort?.id) : new Set<string>();
+  const visibleCols = fit ? chosenCols.filter(c => !overflow.has(c.id)) : chosenCols;
   const rowLabel = (r: T) => rowNumber?.(r) ?? getRowId(r);
   const text = (v: GridCellValue) => (v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? '' : String(v));
 
@@ -467,7 +484,7 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
           </td>
         ))}
         {hasActions ? (
-          <td className={cx(cellBox, bg, 'px-1 text-center')}>
+          <td className={cx(cellBox, bg, 'px-1 text-center', officeWidth >= 500 && !phone && 'sticky end-0 z-[2] border-s border-ods-line')}>
             <button
               type="button"
               data-row-menu
@@ -619,16 +636,23 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
                 </select>
               </label>
             ) : null}
+            {overflow.size > 0 && (
+              <button type="button" className="h-ods-control rounded-ods-control border border-ods-line px-3 text-ods-label font-semibold text-ods-info"
+                onClick={() => setFit(!fit)}>
+                {fit ? `Show ${overflow.size} more columns` : 'Fit columns'}
+              </button>
+            )}
             <GridColumnsMenu
-              columns={columns.map((c, i) => ({ id: c.id, label: c.header, visible: i === 0 || !hiddenCols.has(c.id), hideable: i === 0 ? false : c.hideable !== false }))}
-              onToggle={(id, vis) =>
+              columns={columns.map((c, i) => ({ id: c.id, label: c.header, visible: i === 0 || (!hiddenCols.has(c.id) && (!fit || !overflow.has(c.id))), hideable: i === 0 ? false : c.hideable !== false }))}
+              onToggle={(id, vis) => {
+                setFit(false);
                 setHiddenCols((prev) => {
-                  const n = new Set(prev);
+                  const n = new Set(fit ? [...prev, ...overflow] : prev);
                   if (vis) n.delete(id);
                   else n.add(id);
                   return n;
-                })
-              }
+                });
+              }}
             />
             {densityToggle ? (
               <div role="group" aria-label="Row density" className="flex">
@@ -794,7 +818,7 @@ export function OctopusDataGrid<T>(props: OctopusDataGridProps<T>) {
                   );
                 })}
                 {hasActions ? (
-                  <th scope="col" className={cx(headCell, 'z-(--z-sticky)')}>
+                  <th scope="col" className={cx(headCell, 'z-(--z-sticky)', officeWidth >= 500 && !phone && 'end-0 border-s border-ods-line')}>
                     <span className="sr-only">Actions</span>
                   </th>
                 ) : null}

@@ -109,10 +109,10 @@ export function MyWorkGridPage({
   return (
     <div className="flex min-w-0 flex-col gap-ods-gap" data-testid="my-work-page">
       <div>
-        <p className="m-0 text-ods-small text-ods-slate">Dashboard › My work</p>
-        <h1 className="m-0 text-ods-h1 font-bold text-ods-navy">My Work &amp; Pay</h1>
+        <p className="m-0 text-ods-small text-ods-slate">Dashboard › Operations</p>
+        <h1 className="m-0 text-ods-h1 font-bold text-ods-navy">Operations queue</h1>
         <p className="m-0 mt-0.5 text-ods-small text-ods-slate">
-          Everything your customers need from you, across Sourcing, Dropshipping, 3PL warehouse and Make My Brand. Late and blocked items first.
+          Review blocked and overdue tasks first, then open the next customer request.
         </p>
       </div>
 
@@ -151,7 +151,7 @@ export function MyWorkGridPage({
       </div>
 
       <OctopusDataGrid<QueueItem>
-        label="My work"
+        label="Operations queue"
         data-testid="my-work-grid"
         rows={shown}
         columns={columns}
@@ -176,7 +176,7 @@ export function MyWorkGridPage({
       />
       <p className="m-0 text-ods-small text-ods-slate">
         Items above your amount limit or below the minimum margin go to the owner. The customer sees a price only after it is approved.{' '}
-        <Link href="/admin" className="text-ods-blue underline underline-offset-4">Today’s work queue page</Link>
+        <Link href="/admin" className="text-ods-blue underline underline-offset-4">Open detailed queue</Link>
       </p>
     </div>
   );

@@ -201,3 +201,13 @@
 [data-theme="ods"] .ods-staff-auth header { padding-block: 0; }
 /* the sign-in forms size their fields / Continue with min-h-12 / min-h-[50px] utilities: compact height (44 px on phones) */
 [data-theme="ods"] .ods-staff-auth :is(.input, .btn) { min-height: var(--ods-control-h); }
+
+@media (min-width: 768px) {
+  [data-theme="ods"] .ods-office[data-density="compact"],
+  [data-theme="ods"] .ods-office [data-density="compact"] {
+    --ods-control-h: 36px;
+    --ods-row-h: 40px;
+    --ods-text-label: 13px;
+    --ods-h2: 16px;
+  }
+}

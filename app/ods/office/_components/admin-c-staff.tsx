@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { CirclePlus, Lock, Pencil, Plus, Save, Send, UserPlus } from 'lucide-react';
+import { Lock, Pencil, Plus, Save } from 'lucide-react';
 import { Button } from '@octopus/ui/components/button';
 import { Drawer } from '@octopus/ui/components/drawer';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -91,10 +91,9 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
         <div className="min-w-0">
           <p className="m-0 text-ods-small text-ods-slate">Admin › Users and roles</p>
           <h1 className="m-0 text-ods-h1 font-bold text-ods-navy">Staff &amp; roles</h1>
-          <p className="m-0 mt-0.5 text-ods-small text-ods-slate">Invite your team and decide exactly what each role can see and do.</p>
+          <p className="m-0 mt-0.5 text-ods-small text-ods-slate">Direct access is restricted to active administrators. Satellite permissions are managed separately.</p>
           <p className="m-0 mt-1 inline-flex items-center gap-1 text-ods-small text-ods-slate"><Icon icon={Lock} size="xs" />Sensitive actions ask for your 2FA code again if it is older than {data.security.step_up_minutes} minutes.</p>
         </div>
-        {p.canCreate ? <Button href="#invite" intent="create" appearance="solid" iconStart={UserPlus}>Invite staff member</Button> : null}
       </div>
       {data.secError ? <p role="status" className="m-0 rounded-ods-control bg-ods-warning-tint px-3 py-2 text-ods-small">2FA and session details are unavailable: {data.secError}</p> : null}
 
@@ -112,7 +111,7 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
           getRowId={(t) => t.id}
           rowNumber={(t) => t.email}
           emptyTitle={data.team.length ? 'Nobody with this status' : 'No staff yet'}
-          emptyDescription={data.team.length ? undefined : 'Invite your first team member below.'}
+          emptyDescription={data.team.length ? undefined : 'Check the administrator account configuration.'}
           onClearFilters={filter !== 'all' ? () => setFilter('all') : undefined}
           onOpenRow={(t) => setUserId(t.id)}
           onOpenInDrawer={(t) => setUserId(t.id)}
@@ -197,44 +196,6 @@ export function StaffAdmin({ data, actions, initialUser, securityForm, roleHref 
       </div>
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-ods-gap ods-desktop:grid-cols-2">
-        {p.canCreate ? (
-          <div id="invite" className="scroll-mt-24">
-            <Panel title="Invite staff member" testId="staff-invite">
-              <ActionFormOds action={actions.inviteStaff} submitLabel="Send invitation" submitIntent="create" submitIcon={Send} resetOnSuccess confirm="Send this invitation? The person gets an email with a link to set a password (valid 24 hours)." className="grid gap-3 ods-tablet:grid-cols-2">
-                <F id="inv-name" label="Full name"><input id="inv-name" name="full_name" className={inputCls} required autoComplete="off" /></F>
-                <F id="inv-email" label="Work email"><input id="inv-email" name="email" type="email" className={inputCls} required autoComplete="off" placeholder="name@octopusb2b.com" /></F>
-                <F id="inv-office" label="Office" hint="e.g. Shenzhen office" wide>
-                  <input id="inv-office" name="office" className={inputCls} list="inv-offices" maxLength={120} />
-                  <datalist id="inv-offices">{data.offices.map((o) => <option key={o} value={o} />)}</datalist>
-                </F>
-                <fieldset className="m-0 border-0 p-0 ods-tablet:col-span-2">
-                  <legend className="mb-1 text-ods-label font-semibold text-ods-navy">Roles</legend>
-                  <div className="grid gap-2 ods-tablet:grid-cols-2">
-                    {data.roles.map((r) => <label key={r.code} className={box}><input type="checkbox" name="roles" value={r.code} disabled={r.code === 'admin' && !p.isAdmin} className="mt-0.5 size-4" /> {r.name}</label>)}
-                  </div>
-                </fieldset>
-                <p className="m-0 text-ods-small text-ods-slate ods-tablet:col-span-2">Staff accounts are invitation-only. The invite link expires after 24 hours (use &quot;Resend invite&quot; if it lapses). Two-step verification is set up at first sign-in. Customer emails cannot be invited.</p>
-              </ActionFormOds>
-              {p.isAdmin ? (
-                <details className="mt-3 border-t border-ods-line pt-3">
-                  <summary className="cursor-pointer text-ods-small font-semibold text-ods-slate">Advanced: create without email</summary>
-                  <p className="m-0 mt-2 text-ods-small text-ods-slate">Only for environments where email sending is not set up. You must share the temporary password securely; the person still sets up 2FA at first sign-in.</p>
-                  <ActionFormOds action={actions.createStaffWithoutEmail} submitLabel="Create account" submitVariant="secondary" submitIntent="create" submitAppearance="outline" submitIcon={CirclePlus} resetOnSuccess confirm="Create this staff account with a temporary password (no invitation email)?" className="mt-2 grid gap-3 ods-tablet:grid-cols-2">
-                    <F id="adv-name" label="Full name"><input id="adv-name" name="full_name" className={inputCls} required autoComplete="off" /></F>
-                    <F id="adv-email" label="Work email"><input id="adv-email" name="email" type="email" className={inputCls} required autoComplete="off" /></F>
-                    <F id="adv-office" label="Office"><input id="adv-office" name="office" className={inputCls} list="inv-offices" maxLength={120} /></F>
-                    <F id="adv-pass" label="Temporary password" hint="Optional (12+ chars). Leave empty to generate one."><input id="adv-pass" name="password" type="text" className={cx(inputCls, 'font-ods')} autoComplete="off" minLength={12} maxLength={72} /></F>
-                    <fieldset className="m-0 border-0 p-0 ods-tablet:col-span-2">
-                      <legend className="mb-1 text-ods-label font-semibold text-ods-navy">Roles</legend>
-                      <div className="grid gap-2 ods-tablet:grid-cols-2">{data.roles.map((r) => <label key={r.code} className={box}><input type="checkbox" name="roles" value={r.code} className="mt-0.5 size-4" /> {r.name}</label>)}</div>
-                    </fieldset>
-                  </ActionFormOds>
-                </details>
-              ) : null}
-            </Panel>
-          </div>
-        ) : null}
-
         <Panel title="Distributor ↔ supplier assignments" testId="staff-assignments">
           {!p.canSuppliersView ? <p className="m-0 rounded-ods-control bg-ods-info-tint px-3 py-2 text-ods-small">Needs the Suppliers · view permission.</p> : (
             <>
