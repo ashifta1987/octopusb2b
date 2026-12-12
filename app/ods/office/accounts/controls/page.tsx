@@ -9,7 +9,7 @@ const path = '/office/accounts/controls';
 type Row = Record<string, string | number | boolean | null>;
 type Data = Record<string, Row[] | null>;
 type Params = Promise<{ month?: string; status?: string; section?: string }>;
-const sections = ['Accounts', 'Journals', 'Bank', 'Assets', 'Budget', 'Profit', 'Ageing'];
+const sections = ['Accounts', 'Journals', 'Bank', 'Assets', 'Budget', 'Profit', 'Ageing', 'Group', 'FX'];
 async function guard() {
   const user = await requireStaff('finance', 'approve', path);
   if (!user.isAdmin || !can(user, 'finance', 'approve') || user.aal !== 'aal2') redirect('/forbidden');
@@ -263,7 +263,22 @@ async function Workspace({ params }: { params: Params }) {
               {field('amount', 'Signed amount')}
             </>,
           )}
+          <h2>Month-end balances including prior months</h2>
+          <Table rows={d.reconciliation} />
+          <h2>Cash lines posted in the selected month</h2>
           <Table rows={cash} />
+          {form(
+            'unmatch',
+            'Remove match',
+            <>
+              {choose(
+                'line',
+                'Matched line',
+                cash.filter((r) => r.reference),
+              )}
+              {field('reason', 'Reason · at least five characters')}
+            </>,
+          )}
         </>
       )}
       {section === 'Assets' && (
@@ -323,6 +338,24 @@ async function Workspace({ params }: { params: Params }) {
             unallocated.
           </p>
           <Table rows={d.profit} />
+        </>
+      )}
+      {section === 'Group' && (
+        <>
+          <p>
+            Combined trial balance by currency, followed by entity detail. Debit balances are positive. These figures
+            precede currency translation and intercompany eliminations.
+          </p>
+          <Table rows={d.group_balances} />
+        </>
+      )}
+      {section === 'FX' && (
+        <>
+          <p>
+            Indicative CNY monetary balances translated into USD using administrator-entered rates. Missing rates leave
+            figures blank. Review the exposure before any journal entry.
+          </p>
+          <Table rows={d.fx} />
         </>
       )}
       {section === 'Ageing' && (

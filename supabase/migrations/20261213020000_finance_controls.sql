@@ -62,6 +62,7 @@ begin
  if (public.is_admin() and public.can('finance','approve') and auth.jwt()->>'aal'='aal2'
  and exists(select from auth.sessions where user_id=auth.uid() and id::text=auth.jwt()->>'session_id'
  and (not_after is null or not_after>now()))) is not true then raise exception 'FORBIDDEN'; end if;
+ if ent is null then raise exception 'ENTITY_REQUIRED'; end if;
  if op='read' then
  m:=coalesce((f->>'month')::date,m);
  if extract(day from m)<>1 then raise exception 'INVALID_MONTH'; end if;
@@ -71,6 +72,38 @@ begin
  from public.supplier_invoices where status in ('open','part_paid') order by due_date) r$q$ into ap using today;
  end if;
  select jsonb_build_object(
+ 'group_balances',(select jsonb_agg(r) from (
+ select case when grouping(le.id)=1 then 'Combined' else coalesce(le.code,'Unallocated') end company,
+ e.currency,k.kind,k.code,
+ sum(case when e.created_at<m::timestamp at time zone 'UTC' then e.debit_cents-e.credit_cents else 0 end)/100.0 opening,
+ sum(case when e.created_at>=m::timestamp at time zone 'UTC' then e.debit_cents else 0 end)/100.0 debit,
+ sum(case when e.created_at>=m::timestamp at time zone 'UTC' then e.credit_cents else 0 end)/100.0 credit,
+ sum(e.debit_cents-e.credit_cents)/100.0 closing
+ from public.ledger_entries e join public.journals x on x.id=e.journal_id
+ join public.ledger_accounts k on k.id=e.account_id left join public.legal_entities le on le.id=x.legal_entity_id
+ where e.created_at<(m+interval '1 month') at time zone 'UTC'
+ group by grouping sets ((le.id,le.code,e.currency,k.kind,k.code),(e.currency,k.kind,k.code))
+ order by grouping(le.id) desc,company,e.currency,k.kind,k.code) r),
+ 'reconciliation',(select jsonb_agg(r) from (
+ select k.code,k.currency,
+ sum(e.debit_cents-e.credit_cents)/100.0 book,
+ coalesce(sum(z.cents) filter(where z.cleared<(m+interval '1 month')),0)/100.0 cleared,
+ sum(e.debit_cents-e.credit_cents-coalesce(case when z.cleared<(m+interval '1 month') then z.cents end,0))/100.0 uncleared,
+ count(*) filter(where z.cleared is null or z.cleared>=(m+interval '1 month')) open_lines
+ from public.ledger_entries e join public.journals x on x.id=e.journal_id join public.ledger_accounts k on k.id=e.account_id
+ left join public.finance_matches z on z.entry_id=e.id where x.legal_entity_id=ent and k.code like 'cash:%'
+ and e.created_at<(m+interval '1 month') at time zone 'UTC' group by k.code,k.currency) r),
+ 'fx',(select jsonb_agg(r) from (
+ with rates as (select id,rate,effective_from from public.fx_rates where base='USD' and quote='CNY' and source='manual' and set_by is not null and effective_from<=least(now(),(m+interval '1 month') at time zone 'UTC'-interval '1 microsecond') order by effective_from desc,id limit 1)
+ select k.code,k.kind,sum(e.debit_cents-e.credit_cents)/100.0 cny_balance,
+ (select rate::text from rates) closing_rate,
+ round(sum(e.debit_cents-e.credit_cents)/100.0/(select rate from rates),2) usd_equivalent,
+ case when count(h.rate)=count(*) then round(sum((e.debit_cents-e.credit_cents)/100.0/h.rate),2) end historical_usd,
+ case when count(h.rate)=count(*) then round(sum(e.debit_cents-e.credit_cents)/100.0/(select rate from rates),2)-round(sum((e.debit_cents-e.credit_cents)/100.0/h.rate),2) end indicative_gain_loss
+ from public.ledger_entries e join public.journals x on x.id=e.journal_id join public.ledger_accounts k on k.id=e.account_id
+ left join lateral (select rate from public.fx_rates where base='USD' and quote='CNY' and source='manual' and set_by is not null and effective_from<=e.created_at order by effective_from desc,id limit 1) h on true
+ where x.legal_entity_id=ent and e.currency='CNY' and k.kind in ('asset','liability') and k.code ~ '^(cash|ap|ar|receivable|payroll):'
+ and e.created_at<(m+interval '1 month') at time zone 'UTC' group by k.code,k.kind having sum(e.debit_cents-e.credit_cents)<>0) r),
  'accounts',(select jsonb_agg(r) from (select x.id,x.code,x.name,x.kind,x.currency,p.code parent
  from public.ledger_accounts x left join public.ledger_accounts p on x.parent_id=p.id where x.org_id is null order by x.kind,x.code) r),
  'journals',(select jsonb_agg(r) from (select x.id,x.number,x.memo,x.cash_activity,x.ref_type,
@@ -101,7 +134,13 @@ begin
  ) into result;
  return result;
  end if;
- if op='account' then
+ if op='unmatch' then
+ if coalesce(length(trim(f->>'reason')),0)<5 then raise exception 'REASON_REQUIRED';end if;
+ delete from public.finance_matches z using public.ledger_entries e,public.journals x
+ where z.entry_id=(f->>'line')::bigint and z.entry_id=e.id and x.id=e.journal_id and x.legal_entity_id=ent
+ returning z.reference into strict suffix;
+ f:=f||jsonb_build_object('old_reference',suffix);
+ elsif op='account' then
  parent:=nullif(f->>'parent','')::uuid;
  if (f->>'code' ~ '^[a-z][a-z0-9_]{0,24}$' and length(trim(f->>'name')) between 1 and 100) is not true then raise exception 'INVALID_ACCOUNT'; end if;
  if parent is not null and not exists(select from public.ledger_accounts where id=parent and kind=f->>'kind' and currency=f->>'currency' and org_id is null) then raise exception 'INVALID_PARENT'; end if;
@@ -110,6 +149,8 @@ begin
  select * into strict a from public.ledger_accounts where id=(f->>'account')::uuid and kind in ('expense','revenue') and org_id is null;
  m:=(f->>'month')::date;
  perform public.assert_period_open(ent,m);
+ if exists(select from public.accounting_periods where legal_entity_id=ent and status='closed'
+ and starts_on<m+interval '1 month' and ends_on>=m) then raise exception 'PERIOD_CLOSED'; end if;
  insert into public.finance_budget values(ent,a.id,m,(f->>'cents')::bigint)
  on conflict(entity,account,month) do update set cents=excluded.cents;
  elsif op='reverse' then
@@ -120,7 +161,7 @@ begin
  select id into strict j from public.journals where id=(f->>'journal')::uuid and legal_entity_id=ent for update;
  perform public.assert_period_open(ent,(select (created_at at time zone 'UTC')::date from public.journals where id=j));
  select sum(e.debit_cents-e.credit_cents) into amt from public.ledger_entries e join public.ledger_accounts k on e.account_id=k.id where e.journal_id=j and k.kind='asset' and k.code like 'cash:%';
- if amt is null or (amt=0) is distinct from (f->>'activity'='Transfer') then raise exception 'INVALID_CASH_ACTIVITY'; end if;
+ if f->>'activity' is null or amt is null or (amt=0) is distinct from (f->>'activity'='Transfer') then raise exception 'INVALID_CASH_ACTIVITY'; end if;
  update public.journals set cash_activity=f->>'activity' where id=j;
  elsif op in ('match','asset','depreciate') then
  select e.* into strict l from public.ledger_entries e join public.journals x on e.journal_id=x.id where e.id=(f->>'line')::bigint and x.legal_entity_id=ent for update of x;

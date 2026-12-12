@@ -51,6 +51,9 @@ begin
  perform finance_controls('reverse',jsonb_build_object('journal',j,'reason','Fixture reversal'));
  if not exists(select from journals where reversal_of=j) then raise exception 'missing reversal';end if;
  r:=finance_controls('read');
+ if r->'payables'='null'::jsonb or jsonb_array_length(r->'group_balances') is null then raise exception 'missing group or AP';end if;
+ perform finance_controls('unmatch',jsonb_build_object('line',b,'reason','Fixture correction'));
+ if exists(select from finance_matches where entry_id=b) then raise exception 'unmatch failed';end if;
  if jsonb_array_length(r->'assets') is null then raise exception 'asset missing';end if;
 end $$;
 select 'passed' as finance_staging;
