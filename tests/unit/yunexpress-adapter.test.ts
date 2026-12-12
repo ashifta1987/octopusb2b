@@ -146,4 +146,32 @@ describe('YunExpress OPEN API adapter', () => {
     expect((await new YunExpressAdapter(carrierAccountCredentials('yunexpress', 'YTT'), f).validateCredentials()).ok).toBe(true);
     expect(calls.every((c) => c.url.startsWith('https://openapi-sbx.yunexpress.cn/'))).toBe(true);
   });
+
+  it('refuses the label when the parcel declares restricted goods, before any create call', async () => {
+    const { f, calls } = fake(() => ok({ waybill_number: 'YT-SHOULD-NOT-HAPPEN' }));
+    const a = new YunExpressAdapter('YTT', f);
+
+    const viaPlan = await a.createLabel({ ...req, dangerousGoods: ['battery'] }).catch((e) => e);
+    expect(viaPlan).toBeInstanceOf(CarrierError);
+    expect(viaPlan.code).toBe('CARRIER_REFUSED');
+    expect(viaPlan.message).toMatch(/battery/);
+
+    const viaItem = await a.createLabel({ ...req, customs: { ...req.customs!, items: [{ ...req.customs!.items[0], magnet: true }] } }).catch((e) => e);
+    expect(viaItem).toBeInstanceOf(CarrierError);
+    expect(viaItem.code).toBe('CARRIER_REFUSED');
+    expect(viaItem.message).toMatch(/magnet/);
+
+    expect(calls.filter((c) => c.url.includes('/v1/order/package/create'))).toHaveLength(0);
+  });
+
+  it('an ordinary parcel still goes out as ordinary goods', async () => {
+    const { f, calls } = fake((c) => {
+      if (c.url.includes('/v1/order/package/create')) return ok({ waybill_number: 'YT2' });
+      if (c.url.includes('/v1/order/label/get')) return ok({ label_string: Buffer.from('%PDF').toString('base64') });
+      return new Response('?', { status: 404 });
+    });
+    await new YunExpressAdapter('YTT', f).createLabel(req);
+    const create = calls.find((c) => c.url.endsWith('/v1/order/package/create'))!;
+    expect(JSON.parse(create.body!).sensitive_type).toBe('W');
+  });
 });
