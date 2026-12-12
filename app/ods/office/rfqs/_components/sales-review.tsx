@@ -100,7 +100,7 @@ export function SalesReview({ rfq, refCode, title, offer: v }: {
           <button type="button" onClick={()=>setReview(false)}>Cancel</button>
         </> : <button type="button" className={button} disabled={busy} onClick={()=>setReview(true)}>Approve and send</button>)}
       </div>
-    </> : <p>{v.status==='approved' ? 'Accepted · Awaiting Finance clearance' : v.status ?? v.state}</p>}
+    </> : <p>{v.status==='approved' ? 'Accepted · See payment review' : v.status ?? v.state}</p>}
     {v.code && ['sent','viewed','approved'].includes(v.status ?? '') &&
       <button type="button" className={button} onClick={print}>Print / Save PDF</button>}
     <p role="status">{message}</p>
