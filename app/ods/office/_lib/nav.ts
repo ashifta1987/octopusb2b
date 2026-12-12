@@ -165,6 +165,9 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'cost-centres', label: 'Cost centres', href: '/office/accounts/cost-centres', icon: 'chart', allow: area('finance'), keywords: ['margin', 'cogs', 'carrier cost', 'stock cost'] },
       // Financial statements read live off the ledger (no stored report): trial balance, P&L, balance sheet, cash
       { id: 'accounts-reports', label: 'Reports', href: '/office/accounts/reports', icon: 'report', allow: area('finance'), keywords: ['trial balance', 'profit and loss', 'p&l', 'balance sheet', 'cash flow', 'financial statements'] },
+      { id: 'accounts-chart', label: 'Chart of accounts', href: '/office/accounts/chart', icon: 'layers', allow: area('finance'), keywords: ['chart of accounts', 'coa', 'ledger accounts', 'account codes'] },
+      { id: 'accounts-periods', label: 'Accounting periods', href: '/office/accounts/periods', icon: 'pause', allow: area('finance'), keywords: ['period', 'month end', 'close', 'reopen', 'lock'] },
+      { id: 'finance-controls', label: 'Finance controls', href: '/office/accounts/controls', icon: 'chart', allow: adminOnly, keywords: ['budget', 'bank reconciliation', 'assets', 'depreciation', 'ageing'] },
     ],
   },
   {

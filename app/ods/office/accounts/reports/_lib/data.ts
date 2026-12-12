@@ -10,7 +10,7 @@ export type FactsResult = { kind: 'ok'; facts: LedgerFact[]; truncated: boolean 
 
 /**
  * Every ledger line up to `to`, with its account and the journal's stream. The balance sheet needs the cumulative
- * position, so this is NOT filtered by `from` — the statements narrow it themselves. Seed rows are left out so the
+ * position, so this is NOT filtered by `from` — the statements narrow it themselves. Session visibility follows RLS so the
  * figures match what Finance sees elsewhere.
  */
 export async function loadLedgerFacts(to: string): Promise<FactsResult> {
@@ -24,9 +24,10 @@ export async function loadLedgerFacts(to: string): Promise<FactsResult> {
       // is_seed is NOT selectable by `authenticated` (it is hidden from session reads and only the service role
       // sees it), so asking for it fails the whole query with "permission denied for column". The other Accounts
       // pages do not filter seed rows out of session reads either, so the reports match what the Ledger page shows.
-      .select('account_id, debit_cents, credit_cents, currency, created_at, ledger_accounts!inner(code, name, kind), journals!inner(stream)')
+      .select('account_id, debit_cents, credit_cents, currency, created_at, ledger_accounts!inner(code, name, kind), journals!inner(stream,cash_activity)')
       .lt('created_at', before)
       .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
       .range(page * PAGE, page * PAGE + PAGE - 1);
 
     if (error) {
@@ -40,7 +41,7 @@ export async function loadLedgerFacts(to: string): Promise<FactsResult> {
     const rows = data ?? [];
     for (const r of rows) {
       const a = r.ledger_accounts as unknown as { code: string; name: string; kind: string } | null;
-      const j = r.journals as unknown as { stream: string | null } | null;
+      const j = r.journals as unknown as { cash_activity: string | null; stream: string | null } | null;
       facts.push({
         accountId: r.account_id as string,
         code: (a?.code as string) ?? '—',
@@ -50,10 +51,11 @@ export async function loadLedgerFacts(to: string): Promise<FactsResult> {
         debit: Number(r.debit_cents ?? 0),
         credit: Number(r.credit_cents ?? 0),
         at: r.created_at as string,
+        activity: j?.cash_activity ?? null,
         stream: (j?.stream as string | null) ?? null,
       });
     }
     if (rows.length < PAGE) return { kind: 'ok', facts, truncated: false };
   }
-  return { kind: 'ok', facts, truncated: true };
+  return { kind: 'error', error: 'Ledger exceeds the safe report limit. No partial statement was produced.' };
 }
