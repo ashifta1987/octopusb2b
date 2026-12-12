@@ -4,7 +4,7 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
-export type Stage={id:string;reference:string;kind:string;status:string;version:number;writable:boolean;options:{id:string;label:string}[]};
+export type Stage={id:string;reference:string;kind:string;status:string;version:number;writable:boolean;origin?:string;options:{id:string;label:string;origin?:string;city?:string}[]};
 const names:Record<string,string>={
   'sales.rfq_review':'Review request','catalog.sourcing':'Select supplier','logistics.freight_quote':'Calculate freight',
   'sales.prepare_quote':'Sales quotation','finance.clearance':'Finance','procurement.review':'Procurement',
@@ -29,11 +29,14 @@ function Intake({task}:{task:Stage}){
   const [message,show]=useState('');
   const [done,finish]=useState(false);
   const freight=task.kind==='logistics.freight_quote';
+  const origins=Array.from(new Map(task.options.filter(o=>o.origin).map(o=>[o.origin,o.city])).entries());
+  const [selectedSite,setSite]=useState('');
+  const site=origins.find(([code])=>code===selectedSite)?.[0]??origins[0]?.[0];
   const supplier=task.kind==='catalog.sourcing';
   if(task.status==='completed')return <p>Completed · See workflow history for details.</p>;
   if(!task.writable)return <p>This task is read-only. Check the task status and department assignment.</p>;
   if((freight||supplier)&&!task.options.length)return <p role="status">{freight?
-    'Freight on hold. No approved sourcing parcel rate for this destination and currency. Leave the price unset until Logistics approves a rate.':
+    'Freight on hold. No eligible warehouse and approved sourcing rate for this destination and currency. Leave the price unset until Logistics approves a rate.':
     'No eligible supplier. Verify a supplier in this division and enable RFQ replies.'}</p>;
   async function submit(f:FormData){
     if(busy||done)return;
@@ -55,9 +58,13 @@ function Intake({task}:{task:Stage}){
     finally {lock(false);}
   }
   return <form className="space-y-3" onSubmit={e=>{e.preventDefault();void submit(new FormData(e.currentTarget));}}>
+    {freight&&<label className="block">Shipping warehouse
+      <select className={field} value={site} onChange={e=>setSite(e.target.value)} required>
+        {origins.map(([code,city])=><option key={code} value={code}>{city} · {code}</option>)}
+      </select></label>}
     {supplier||freight?<label className="block">{supplier?'Verified supplier':'Approved sourcing rate'}
-      <select className={field} required name="choice" defaultValue=""><option value="">Select an option</option>
-        {task.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></label>:
+      <select key={site} className={field} required name="choice" defaultValue=""><option value="">Select an option</option>
+        {task.options.filter(o=>!freight||o.origin===site).map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></label>:
       <p>Review the requested product, quantity and destination in Overview and Lines before sending to Catalogue.</p>}
     {freight&&<>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -87,7 +94,7 @@ export function WorkflowPanel({stages,requested,panels}:{stages:Stage[];requeste
         {s.status==='completed'?'✓ ':''}{names[s.kind]??s.kind}
       </button>)}</div>
     {stages.map(s=><div key={s.id} hidden={selected!==s.kind} className="min-w-0 space-y-2 overflow-x-auto">
-      <p>{s.reference} · {s.status.replaceAll('_',' ')}</p>
+      <p>{s.reference} · {s.status.replaceAll('_',' ')}{s.origin&&' · Shipping warehouse '+s.origin}</p>
       {intake.includes(s.kind)?<Intake task={s}/>:panels[s.kind]??<p>Refresh to load this stage.</p>}
     </div>)}
   </section>;
