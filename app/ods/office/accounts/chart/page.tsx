@@ -20,15 +20,17 @@ async function load(): Promise<ChartResult> {
   ]);
   if (error) return { kind: 'error', error: 'We couldn’t load the chart of accounts.' };
   if (facts.kind === 'forbidden') return { kind: 'forbidden' };
+  if (facts.kind === 'error') return facts;
+  if (facts.truncated) {
+    return { kind: 'error', error: 'Account balances are unavailable because the ledger exceeded the report limit.' };
+  }
 
   const movement = new Map<string, { balance: number; lines: number }>();
-  if (facts.kind === 'ok') {
-    for (const f of facts.facts) {
-      const m = movement.get(f.accountId) ?? { balance: 0, lines: 0 };
-      m.balance += debitNormal(f.kind) ? f.debit - f.credit : f.credit - f.debit;
-      m.lines += 1;
-      movement.set(f.accountId, m);
-    }
+  for (const f of facts.facts) {
+    const m = movement.get(f.accountId) ?? { balance: 0, lines: 0 };
+    m.balance += debitNormal(f.kind) ? f.debit - f.credit : f.credit - f.debit;
+    m.lines += 1;
+    movement.set(f.accountId, m);
   }
 
   return {
