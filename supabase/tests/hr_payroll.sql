@@ -102,7 +102,18 @@ begin
  batch_id:=(hr_v3_pay('batch',data)->>'id')::uuid;
  if batch_id is distinct from (hr_v3_pay('batch',data)->>'id')::uuid then raise exception 'batch replay';end if;
  scope:=scope||jsonb_build_object('batch',batch_id);
- data:=scope||jsonb_build_object('code',worker,'fields','{"incentive":1000,"reimbursement":500,"deduction":3000,"advance":200,"recovery":100,"employer_cost":1500,"split":{"shipping":4000,"warehousing":6000}}'::jsonb);
+ perform set_config('request.jwt.claims',claims[3]::text,true);
+ data:=jsonb_build_object('ref','EX-1','day',day1,'currency','USD','amount',500,'reason','Taxi receipt');
+ r:=hr_expense('submit',data);
+ if hr_expense('submit',data)<>r then raise exception 'retry';end if;
+ r:=r||'{"note":"Verified receipt"}'::jsonb;
+ begin perform hr_expense('approve',r);raise exception 'self approval';exception when raise_exception then if sqlerrm<>'FORBIDDEN' then raise;end if;end;
+ perform set_config('request.jwt.claims',claims[2]::text,true);
+ if hr_expense()#>>'{0,ref}' is distinct from 'EX-1' then raise exception 'team';end if;
+ perform hr_expense('approve',r);
+ perform set_config('request.jwt.claims',claims[1]::text,true);
+ data:=scope||jsonb_build_object('code',worker,'fields','{"incentive":1000,"deduction":3000,"advance":200,"recovery":100,"employer_cost":1500,"split":{"shipping":4000,"warehousing":6000}}'::jsonb);
+ begin perform hr_v3_pay('line',jsonb_set(data,'{fields,reimbursement}','999'));raise exception 'manual override';exception when raise_exception then if sqlerrm<>'CLAIM_MISMATCH' then raise;end if;end;
  r:=hr_v3_pay('line',jsonb_set(data,'{fields,split,shipping}','3999'));
  if r->>'blocked' is distinct from 'INVALID_ALLOCATION' then raise exception 'bad split';end if;
  perform hr_v3_pay('line',jsonb_set(data,'{fields}',(data->'fields')||'{"mode":"time","split":{"shipping":255,"warehousing":255}}'::jsonb));
@@ -153,6 +164,7 @@ begin
  perform set_config('request.jwt.claims',claims[3]::text,true);
  r:=hr_v3_pay();
  if r#>>'{slips,0,status}' is distinct from 'paid' or r#>>'{slips,0,paid}' is distinct from '110600' or r#>>'{slips,0,gross}' is distinct from '113000' then raise exception 'slip';end if;
+ if hr_expense()#>>'{0,status}' is distinct from 'paid' then raise exception 'expense payout';end if;
  perform set_config('request.jwt.claims',claims[5]::text,true);
  perform hr_v3_pay('audit',scope);
  begin perform hr_v3_pay('desk',scope||jsonb_build_object('employer',gen_random_uuid()));raise exception 'entity leak';
