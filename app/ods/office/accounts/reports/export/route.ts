@@ -7,8 +7,6 @@ import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { loadLedgerFacts } from '../_lib/data';
 import { balanceSheet, cashFlow, parseReportQuery, profitAndLoss, trialBalance, REPORT_TABS } from '../_lib/reports-core';
 
-export const runtime = 'nodejs';
-
 const MONEY = '#,##0.00;[Red]-#,##0.00';
 
 export async function GET(req: Request) {
