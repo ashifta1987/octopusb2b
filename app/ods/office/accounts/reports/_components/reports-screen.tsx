@@ -93,7 +93,9 @@ export function ReportsScreen({ basePath = REPORTS_PATH, query, result, canExpor
     startNav(() => router.push(`${basePath}?${sp.toString()}`, { scroll: false }));
   };
 
+  const complete = result.kind === 'ok' && !result.truncated;
   const download = () => {
+    if (!complete || loading) return;
     const csv = reportCsv(query.tab, data, query);
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -247,7 +249,7 @@ export function ReportsScreen({ basePath = REPORTS_PATH, query, result, canExpor
           <p className="m-0 text-ods-small text-ods-slate">Read live from the ledger every time — nothing here is stored or cached.</p>
         </div>
         {canExport ? (
-          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={Download} onClick={download} disabled={loading || result.kind !== 'ok'} data-testid="export-report">
+          <Button variant="secondary" intent="secondary" appearance="outline" iconStart={Download} onClick={download} disabled={loading || !complete} data-testid="export-report">
             Export CSV
           </Button>
         ) : null}
@@ -276,17 +278,17 @@ export function ReportsScreen({ basePath = REPORTS_PATH, query, result, canExpor
       ) : null}
       {result.kind === 'ok' && result.truncated ? (
         <div className="rounded-ods-control border border-ods-warning/30 bg-ods-warning-tint px-3 py-2 text-ods-small font-medium text-ods-warning">
-          This ledger has more lines than one report can add up safely, so these figures cover only the earliest 50,000. Narrow the dates, or ask for the totals to be moved into the database.
+          The ledger exceeds 50,000 lines through this end date. Statements and export are unavailable. Select an earlier end date or request a full ledger report.
         </div>
       ) : null}
 
-      <Tabs
+      {complete || result.kind === 'loading' ? <Tabs
         data-testid="reports-tabs"
         label="Statement"
         value={query.tab}
         onChange={(t) => go({ tab: t as ReportTab })}
         items={REPORT_TABS.map(([t, label]) => ({ id: t, label, testId: `reports-tab-${t}`, panel: () => (t === query.tab ? panels[t] : null) }))}
-      />
+      /> : null}
     </div>
   );
 }
