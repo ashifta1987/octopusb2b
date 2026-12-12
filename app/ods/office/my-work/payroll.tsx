@@ -171,11 +171,12 @@ export function Payroll({home}:{home:PayHome}){
           e.preventDefault();
           const {code,project,reason,prior_line,...rest}=Object.fromEntries(new FormData(e.currentTarget));
           const split=Object.fromEntries(centres.filter(k=>Number(rest[k])>0).map(k=>[k,rest[k]]));
-          const fields={...Object.fromEntries(components.map(k=>[k,rest[k]])),mode,project,prior_line,reason,...(Object.keys(split).length?{split}:{})};
+          const fields={...Object.fromEntries(components.filter(k=>k!=='reimbursement').map(k=>[k,rest[k]])),mode,project,prior_line,reason,...(Object.keys(split).length?{split}:{})};
           void run('line',{code,fields});
          }}>
           <label>Employee code<input name="code" className={field} required/></label>
-          {numbers(components)}
+          <p>Reimbursement comes from approved claims through the period end. Review the calculated register before submitting.</p>
+          {numbers(components.filter(k=>k!=='reimbursement'))}
           <label>Adjustment source line<input name="prior_line" className={field}/></label>
           <label>Adjustment reason<input name="reason" className={field}/></label>
           <label>Allocation<select className={field} value={mode} onChange={e=>setMode(e.target.value)}><option value="percent">Basis points</option><option value="time">Approved minutes</option><option value="project">Project basis points</option></select></label>
