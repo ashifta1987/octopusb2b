@@ -7,8 +7,6 @@
  * staff layout computes): an item the person can't open is HIDDEN — not rendered and not offered in the palette.
  * The pages still run their own requireStaff(area, action) guards; hiding is only the menu.
  *
- * ODS items that have no page yet (Invoices, Credit notes, Ledger, Audit log, My work as a grid, /office/quotes …) are
- * not listed: T9 adds them. Today's pages without an ODS menu place keep their own item, in the group the audit names.
  */
 
 export type OfficePerms = {
@@ -85,15 +83,17 @@ const seesCustomers: NavRule = (p) => can(p, 'customers') || isManager(p);
 /** The Dropshipping menu (dropship_v2_ui only) listed Shipping rates / Fees and plans. */
 const dsRates = (p: OfficePerms) => p.dropshipV2Ui && p.canSeeRates;
 const dsFeesDuty = (p: OfficePerms) => p.dropshipV2Ui && (p.canSeeFeesDuty || p.canOpenDropship);
-const seesShipping: NavRule = (p) => can(p, 'orders') || can(p, 'warehouse') || p.warehouseMember || dsRates(p);
+const seesShipping: NavRule = (p) => can(p, 'orders') || p.warehouseMember || dsRates(p);
 export const shippingHref = (p: OfficePerms) =>
   can(p, 'orders') ? '/office/shipping/b2b-shipments'
     : p.isAdmin || p.warehouseMember ? '/office/shipping/dispatch'
       : dsRates(p) ? '/office/shipping/rates'
         : '/office/shipping/b2b-shipments';
 /** Warehouse (3PL) also holds Fees and plans (moved from Dropshipping): people who reached it there keep a way in. */
-const seesWarehouse: NavRule = (p) => can(p, 'warehouse') || dsFeesDuty(p);
-export const warehouseHref = (p: OfficePerms) => (can(p, 'warehouse') || !dsFeesDuty(p) ? '/office/warehouse' : '/office/warehouse/fees');
+// Floor access follows requireWarehouseStaff (wh_my_warehouses). Billing has its own guard.
+const floorAccess: NavRule = (p) => can(p, 'warehouse') || p.warehouseMember;
+const seesWarehouse: NavRule = (p) => floorAccess(p) || dsFeesDuty(p);
+export const warehouseHref = (p: OfficePerms) => (floorAccess(p) || !dsFeesDuty(p) ? '/office/warehouse' : '/office/warehouse/fees');
 
 /** Dashboard = today's /office Queues (dashboard:view); people without it (e.g. account managers) land on /admin. */
 export const dashboardHref = (p: OfficePerms) => (can(p, 'dashboard') ? '/office' : '/admin');
@@ -123,10 +123,13 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'customers', label: 'Customers', href: '/admin/customers', icon: 'users', allow: seesCustomers, g: 'C', keywords: ['companies', 'buyers'] },
       { id: 'kyc', label: 'KYC review', href: '/office/kyc', icon: 'id', allow: area('customers'), keywords: ['verification', 'kyc'] },
       { id: 'rfqs', label: 'Sourcing requests', href: '/office/rfqs', icon: 'file', allow: area('requests'), g: 'R', keywords: ['rfq', 'rfqs'] },
-      // Quotes are made and listed on the sourcing request (no quotes page yet — T9 adds /office/quotes)
-      { id: 'quotes', label: 'Quotes', href: '/office/rfqs?f=to_quote', icon: 'quote', allow: area('requests'), match: [], g: 'Q', keywords: ['quote', 'to quote'] },
+      { id: 'quotes', label: 'RFQs to quote', href: '/office/rfqs?f=to_quote', icon: 'quote', allow: area('requests'), match: [], g: 'Q', keywords: ['quote', 'quotes', 'to quote'] },
       { id: 'orders', label: 'Orders', href: '/office/orders', icon: 'cart', allow: area('orders'), g: 'O', keywords: ['order', 'ord'] },
       { id: 'services', label: 'Service requests', href: '/office/services', icon: 'briefcase', allow: area('requests'), keywords: ['samples', 'qc', 'audit'] },
+    ],
+  },
+  {
+    id: 'customer-support', label: 'Customer support', items: [
       { id: 'support', label: 'Support desk', href: '/office/support', icon: 'help', allow: area('support'), keywords: ['tickets', 'complaints'] },
       { id: 'assistant-queue', label: 'Assistant queue', href: '/office/assistant', icon: 'bot', allow: area('assistant') },
     ],
@@ -138,6 +141,10 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'inspections', label: 'My inspections', href: '/office/turnkey/inspect', icon: 'clipboard', allow: area('turnkey_qc', 'edit'), keywords: ['turnkey qc'] },
       { id: 'brand', label: 'Make My Brand', href: '/admin/brand-projects', icon: 'sparkle', allow: seesCustomers, keywords: ['brand projects'] },
       { id: 'dropship', label: 'Dropshipping', href: '/office/dropship', icon: 'truck', allow: (p) => p.canOpenDropship, g: 'S', keywords: ['dropship catalogue'] },
+    ],
+  },
+  {
+    id: 'logistics', label: 'Logistics', items: [
       { id: 'warehouse', label: 'Warehouse (3PL)', href: '/office/warehouse', hrefFor: warehouseHref, icon: 'package', allow: seesWarehouse, g: 'H', keywords: ['warehouse os', '3pl'] },
       // Shipping department: B2B shipments, dispatch, carriers, shipping rates (see seesShipping)
       {
@@ -156,6 +163,10 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'ledger', label: 'Ledger', href: '/office/accounts/ledger', icon: 'report', allow: area('finance'), keywords: ['journals', 'general ledger'] },
       // 305: revenue, cost and margin per cost centre (Dropshipping, Warehousing, Shipping)
       { id: 'cost-centres', label: 'Cost centres', href: '/office/accounts/cost-centres', icon: 'chart', allow: area('finance'), keywords: ['margin', 'cogs', 'carrier cost', 'stock cost'] },
+    ],
+  },
+  {
+    id: 'finance-control', label: 'Finance', items: [
       { id: 'finance', label: 'Finance overview', href: '/admin/finance', icon: 'chart', allow: area('finance'), exact: true, g: 'F', keywords: ['payments', 'record payment', 'invoices'] },
       { id: 'holds', label: 'Held payments', href: '/admin/finance/holds', icon: 'pause', allow: area('finance'), keywords: ['payment protection'] },
       { id: 'wallets', label: 'Wallets', href: '/admin/wallet', icon: 'wallet', allow: area('wallet'), g: 'L', keywords: ['top-ups'] },
@@ -249,6 +260,7 @@ export function fromDropshipMenu(path: string, search: string | URLSearchParams 
  *  query string; the Dropshipping menu's two Warehouse screens keep Dropshipping current (agrees with sectionFor). */
 export function currentSidebarId(pathname: string, p: OfficePerms, search: string | URLSearchParams | null = null): string | undefined {
   if (p.dropshipV2Ui && fromDropshipMenu(pathname, search)) return 'dropship';
+  if (pathname.replace(/\/+$/, '') === '/office/rfqs' && search && new URLSearchParams(search).get('f') === 'to_quote') return 'quotes';
   const id = currentNavId(pathname);
   return id === 'my-work' && dashboardHref(p) === '/admin' ? 'dashboard' : id;
 }
@@ -291,7 +303,7 @@ export const OFFICE_APPS: OfficeAppDef[] = [
   { id: 'backoffice', label: 'Back Office', href: '/office', allow: anyStaff, prefixes: [] },
   { id: 'accounts', label: 'Accounts', href: '/admin/finance', allow: area('finance'), prefixes: ['/admin/finance', '/admin/wallet', '/admin/currency', '/admin/settings/payment'] },
   // the Warehouse OS shell opens for warehouse staff (warehouse:view) and people who work in a warehouse (W7)
-  { id: 'warehouse', label: 'Warehouse OS', href: '/office/warehouse', allow: (p) => can(p, 'warehouse') || p.warehouseMember, prefixes: ['/office/warehouse'] },
+  { id: 'warehouse', label: 'Warehouse OS', href: '/office/warehouse', allow: floorAccess, prefixes: ['/office/warehouse'] },
   { id: 'website', label: 'Website admin', href: '/admin/content', allow: area('content'), prefixes: ['/admin/content', '/admin/ads'] },
 ];
 
@@ -315,7 +327,7 @@ export const NEW_ITEMS: NewItemDef[] = [
   { id: 'new-supplier', label: 'Supplier', href: '/admin/suppliers?new=1', allow: area('suppliers', 'edit'), description: 'Add a supplier record' },
   { id: 'new-import', label: 'Product import', href: '/admin/import', allow: area('products', 'edit'), description: 'Upload a product sheet' },
   { id: 'new-dropship-product', label: 'Dropship product', href: '/office/dropship/new', allow: (p) => p.dropshipV2Ui && p.canOpenDropship && p.canEditDropship, description: 'Add a product to the Dropship catalogue' },
-  { id: 'new-stock-notice', label: 'Stock notice', href: '/office/warehouse/inbound/new', allow: (p) => can(p, 'warehouse') || p.warehouseMember, description: 'Tell the warehouse a delivery is coming' },
+  { id: 'new-stock-notice', label: 'Stock notice', href: '/office/warehouse/inbound/new', allow: floorAccess, description: 'Tell the warehouse a delivery is coming' },
   { id: 'new-staff', label: 'Staff member', href: '/admin/staff', allow: area('staff', 'edit'), description: 'Invite a team member' },
 ];
 
