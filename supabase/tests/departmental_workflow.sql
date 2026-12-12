@@ -44,6 +44,9 @@ declare
   v_history jsonb;
   v_catalog uuid;
   v_supplier uuid;
+  v_expired uuid := gen_random_uuid();
+  v_rate uuid := gen_random_uuid();
+  v_parcel jsonb := '{"weightG":500,"lengthCm":10,"widthCm":10,"heightCm":10,"postcode":"12345","standardGoods":true}';
   v_logistics uuid;
   v_mutate text;
 begin
@@ -245,6 +248,32 @@ begin
   perform public.ops_v1_mutate_task(v_logistics,'transition',1,'freight-start',p_status=>'in_progress');
   perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L,''transition'',2,''skip'',null,''completed'')',v_logistics),'DOMAIN_OUTCOME_REQUIRED');
   execute 'reset role';
+  update public.rfqs set destination_country='AE',currency='USD' where id=v_rfq;
+  insert into public.division_members(user_id,division_id,role) values(v_actor,public.division_id_of('3PL'),'staff');
+  insert into public.shipping_rate_versions(id,scope_key,version,proposed_by,approved_by,approved_at,published_by,published_at,
+    status,published,effective_from,rate_status,currency,division_code,country,method,freight_mode,carrier_code,
+    amount_minor,per_step_minor,step_g,max_weight_g,volumetric_divisor)
+    values(v_rate,v_rate::text,1,v_other,v_actor,now(),v_actor,now(),'active',true,now()-interval '1 day','FIXED',
+      'USD','SRC','AE','standard','parcel',v_rate::text,100,10,100,1000,5000);
+  insert into public.shipping_rate_versions(id,scope_key,version,proposed_by,approved_by,approved_at,published_by,published_at,
+    status,published,effective_to,effective_from,rate_status,currency,division_code,country,method,freight_mode,carrier_code,
+    amount_minor,per_step_minor,step_g,max_weight_g,volumetric_divisor)
+    values(v_expired,v_expired::text,1,v_other,v_actor,now(),v_actor,now(),'active',true,now()-interval '1 hour',now()-interval '1 day','FIXED',
+      'USD','SRC','AE','standard','parcel',v_expired::text,100,10,100,1000,5000);
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,gen_random_uuid(),v_parcel),'DOMAIN_OUTCOME_REQUIRED');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,1,''rate'',%L,%L)',v_logistics,v_rate,v_parcel),'VERSION_CONFLICT');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"amount":0}'::jsonb),'INVALID_INPUT');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"weightG":1001}'::jsonb),'DOMAIN_OUTCOME_REQUIRED');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"standardGoods":false}'::jsonb),'INVALID_INPUT');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_expired,v_parcel),'DOMAIN_OUTCOME_REQUIRED');
+  v_response:=public.ops_v1_freight(v_logistics,2,'rate',v_rate,v_parcel);
+  perform pg_temp.assert_true(public.ops_v1_freight(v_logistics,2,'rate',v_rate,v_parcel)=v_response,'freight replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"weightG":501}'::jsonb),'IDEMPOTENCY_CONFLICT');
+  execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks t join ops_workflow.dependencies d on d.task_id=t.id
+    where d.predecessor_id=v_logistics and t.kind='sales.prepare_quote' and t.status='ready' and t.reference_id=v_rfq),'one Sales task');
+  perform pg_temp.assert_true(not exists(select from public.quotes where rfq_id=v_rfq),'no premature customer quote');
 end;
 $$;
 
