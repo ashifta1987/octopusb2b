@@ -9,7 +9,7 @@ const path = '/office/accounts/controls';
 type Row = Record<string, string | number | boolean | null>;
 type Data = Record<string, Row[] | null>;
 type Params = Promise<{ month?: string; status?: string; section?: string }>;
-const sections = ['Accounts', 'Journals', 'Bank', 'Assets', 'Budget', 'Profit', 'Ageing', 'Group', 'FX'];
+const sections = ['Accounts', 'Journals', 'Approvals', 'Bank', 'Assets', 'Budget', 'Profit', 'Ageing', 'Group', 'FX'];
 async function guard() {
   const user = await requireStaff('finance', 'approve', path);
   if (!user.isAdmin || !can(user, 'finance', 'approve') || user.aal !== 'aal2') redirect('/forbidden');
@@ -22,6 +22,9 @@ async function save(form: FormData) {
   const params = new URLSearchParams({ section: String(form.get('section')), month: String(form.get('period')) });
   const f: Record<string, string> = {};
   for (const key of [
+    'request',
+    'dr',
+    'cr',
     'code',
     'name',
     'kind',
@@ -49,8 +52,15 @@ async function save(form: FormData) {
       );
     } else f[key] = key === 'month' ? v + '-01' : v;
   }
-  const { error } = await db.rpc('finance_controls', { op, f });
+  const review = ['approve', 'reject', 'eliminate', 'revalue'].includes(op);
+  if (review) f.month = String(form.get('period')) + '-01';
+  const { error } = await db.rpc(review ? 'finance_review' : 'finance_controls', { op, f });
   const known = [
+    'APPROVED_RATE_REQUIRED',
+    'NO_ADJUSTMENT',
+    'CURRENT_USD_PERIOD_REQUIRED',
+    'ALREADY_REVALUED',
+    'REASON_REQUIRED',
     'INVALID_PARENT',
     'INVALID_ACCOUNT',
     'STATEMENT_MISMATCH',
@@ -115,7 +125,13 @@ async function Workspace({ params }: { params: Params }) {
     return (
       <p className="p-6">Finance controls unavailable. Check your administrator session and database migrations.</p>
     );
-  const d = data as Data;
+  const review = ['Approvals', 'Group', 'FX'].includes(section)
+    ? await db.rpc('finance_review', { op: 'review', f: { month: month + '-01' } })
+    : null;
+  if (review?.error) return <p className="p-6">Could not load financial review. Refresh your administrator session.</p>;
+  const d = { ...data, ...review?.data } as Data;
+  const pending = d.pending ?? [];
+  const pairs = d.lines ?? [];
   const input = 'block rounded border border-slate-300 bg-white p-2 text-sm max-w-72';
   const button = 'rounded bg-blue-700 text-white px-4 py-2 text-sm';
   const field = (name: string, label: string, type = 'text', value = '') => (
@@ -134,7 +150,7 @@ async function Workspace({ params }: { params: Params }) {
             <option key={r}>{r}</option>
           ) : (
             <option key={String(r.id ?? r.line)} value={String(r.id ?? r.line)}>
-              {[r.number, r.code, r.line, r.name, r.amount, r.currency].filter((v) => v != null).join(' · ')}
+              {[r.company, r.number, r.code, r.line, r.name, r.amount, r.currency].filter((v) => v != null).join(' · ')}
             </option>
           ),
         )}
@@ -340,6 +356,39 @@ async function Workspace({ params }: { params: Params }) {
           <Table rows={d.profit} />
         </>
       )}
+      {section === 'Approvals' && (
+        <>
+          <h2>Satellite journals awaiting approval</h2>
+          <p>Line amounts are in minor units. Approval posts the submitted lines immediately.</p>
+          <Table rows={pending} />
+          {pending.map((r) => (
+            <div key={String(r.id)} className="space-y-2 rounded border p-3">
+              <strong>
+                {String(r.code)} · {String(r.name)} · {String(r.division)}
+              </strong>
+              <p>{String(r.lines_minor)}</p>
+              {form(
+                'approve',
+                'Approve and post',
+                <>
+                  <input type="hidden" name="request" value={String(r.id)} />
+                  <label>
+                    <input type="checkbox" required /> I reviewed these lines
+                  </label>
+                </>,
+              )}
+              {form(
+                'reject',
+                'Reject',
+                <>
+                  <input type="hidden" name="request" value={String(r.id)} />
+                  {field('reason', 'Reason · five characters minimum')}
+                </>,
+              )}
+            </div>
+          ))}
+        </>
+      )}
       {section === 'Group' && (
         <>
           <p>
@@ -347,6 +396,34 @@ async function Workspace({ params }: { params: Params }) {
             precede currency translation and intercompany eliminations.
           </p>
           <Table rows={d.group_balances} />
+          <h2>Intercompany eliminations</h2>
+          <p>
+            Pair equal amounts in the same month and currency across different entities. This changes the group report
+            only.
+          </p>
+          {form(
+            'eliminate',
+            'Eliminate pair',
+            <>
+              {choose(
+                'dr',
+                'Debit',
+                pairs.filter((r) => !r.reason && Number(r.amount) > 0),
+              )}
+              {choose(
+                'cr',
+                'Credit',
+                pairs.filter((r) => !r.reason && Number(r.amount) < 0),
+              )}
+              {field('reason', 'Supporting reference')}
+              <label>
+                <input type="checkbox" required /> Confirm intercompany match
+              </label>
+            </>,
+          )}
+          <Table rows={pairs} />
+          <h2>Consolidated trial balance by currency · cumulative</h2>
+          <Table rows={d.statement} />
         </>
       )}
       {section === 'FX' && (
@@ -356,6 +433,19 @@ async function Workspace({ params }: { params: Params }) {
             figures blank. Review the exposure before any journal entry.
           </p>
           <Table rows={d.fx} />
+          <h2>USD adjustment after previous postings</h2>
+          <Table rows={d.exposure} />
+          <p>
+            Run once after finalising current-month CNY activity and rates. The system calculates the adjustment and
+            posts it to the valuation and FX gain or loss accounts.
+          </p>
+          {form(
+            'revalue',
+            'Calculate and post FX adjustment',
+            <label>
+              <input type="checkbox" required /> Confirm current month and rates
+            </label>,
+          )}
         </>
       )}
       {section === 'Ageing' && (
