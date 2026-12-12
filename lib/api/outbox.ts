@@ -64,6 +64,17 @@ async function processEvent(
     }
   };
 
+  if (process.env.APP_ENVIRONMENT === 'staging' && ev.event_type === 'rfq.submitted' && ev.aggregate_type === 'rfq') {
+    await run('departmental_workflow', async () => {
+      const { data, error } = await sb.rpc('ops_v1_ingest_rfq', { p_event: ev.id });
+      if (error) throw new Error(error.message);
+      if (data === 'unrouted') {
+        traceLog('warn', 'operations_rfq_unrouted', { event_id: ev.id, rfq_id: ev.aggregate_id });
+      }
+      if (data !== 'created' && data !== 'duplicate') return 'skipped';
+    });
+  }
+
   const orgId = typeof ev.payload?.org_id === 'string' ? (ev.payload.org_id as string) : null;
   const orgGone = orgId ? !(await sb.from('organizations').select('id').eq('id', orgId).maybeSingle()).data : false;
   if (orgId && orgGone) {

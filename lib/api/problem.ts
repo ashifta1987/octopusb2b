@@ -44,6 +44,7 @@ export function problemFromDb(e: { message?: string; code?: string } | null | un
     QUOTE_EXPIRED: 409,
     QUOTE_NOT_APPROVABLE: 409,
     INVALID_TRANSITION: 409,
+    MISSING_DEPENDENCY: 409,
     TERMS_NOT_CURRENT: 422,
     INVALID_QUANTITY: 422,
     INVALID_AMOUNT: 422,

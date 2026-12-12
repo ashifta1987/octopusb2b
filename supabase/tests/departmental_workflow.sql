@@ -1,0 +1,260 @@
+-- Run as the migration owner on staging. All fixture data and settings roll back.
+begin;
+
+create function pg_temp.assert_true(p_ok boolean, p_label text)
+returns void language plpgsql as $$
+begin
+  if p_ok is distinct from true then raise exception 'FAIL: %', p_label; end if;
+end;
+$$;
+
+create function pg_temp.expect_error(p_sql text, p_error text)
+returns void language plpgsql as $$
+begin
+  execute p_sql;
+  raise exception 'Expected %', p_error;
+exception when others then
+  if sqlerrm <> p_error then raise exception 'Expected %, got %', p_error, sqlerrm; end if;
+end;
+$$;
+
+grant execute on function pg_temp.assert_true(boolean,text), pg_temp.expect_error(text,text) to authenticated, service_role;
+
+do $$
+declare
+  v_actor uuid := gen_random_uuid();
+  v_other uuid := gen_random_uuid();
+  v_session uuid := gen_random_uuid();
+  v_other_session uuid := gen_random_uuid();
+  v_org uuid;
+  v_entity uuid;
+  v_branch uuid;
+  v_other_branch uuid;
+  v_division uuid;
+  v_rfq uuid;
+  v_rfq_dep uuid;
+  v_event uuid;
+  v_duplicate uuid;
+  v_task uuid;
+  v_dep uuid;
+  v_claims jsonb;
+  v_other_claims jsonb;
+  v_response jsonb;
+  v_approval uuid;
+  v_history jsonb;
+  v_catalog uuid;
+  v_supplier uuid;
+  v_logistics uuid;
+  v_mutate text;
+begin
+  perform pg_temp.assert_true(
+    (select value #>> '{}' from public.site_settings where key = 'app_environment') = 'staging', 'staging guard');
+  perform pg_temp.assert_true(not has_function_privilege('anon', 'public.ops_v1_read_tasks(text,uuid,uuid,bigint,integer)', 'EXECUTE')
+    and not has_function_privilege('authenticated', 'public.ops_v1_ingest_rfq(uuid)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.ops_v1_review_rfq(uuid)', 'EXECUTE')
+    and not has_function_privilege('authenticated', 'ops_workflow.ingest_rfq(uuid)', 'EXECUTE')
+    and has_function_privilege('service_role', 'public.ops_v1_ingest_rfq(uuid)', 'EXECUTE')
+    and not has_table_privilege('authenticated', 'ops_workflow.tasks', 'SELECT, INSERT, UPDATE, DELETE'),
+    'staff and worker grants, and private tables');
+
+  update public.site_settings set value = 'false'::jsonb where key = 'operations_workflow_enabled';
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(gen_random_uuid()) = 'disabled', 'disabled consumer');
+  perform pg_temp.expect_error('select public.ops_v1_read_tasks(''list'')', 'WORKFLOW_DISABLED');
+
+  update public.site_settings set value = 'true'::jsonb where key = 'operations_workflow_enabled';
+  insert into public.site_settings (key, value, is_public) values
+    ('staff_security', '{"enforce_aal2":true,"step_up_minutes":10}'::jsonb, false)
+    on conflict (key) do update set value = excluded.value;
+
+  select id into strict v_entity from public.legal_entities where status = 'active' order by id limit 1;
+  select id into strict v_branch from public.branches where active order by id limit 1;
+  insert into public.branches (name, city, country) values ('Workflow SQL fixture', 'Staging', 'CN')
+    returning id into v_other_branch;
+  select id into strict v_division from public.divisions where code = 'SRC';
+  insert into public.organizations (name) values ('Workflow SQL fixture') returning id into v_org;
+  insert into auth.users (id, email, aud, role, instance_id)
+    select id, id || '@workflow-fixture.example', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'::uuid
+    from unnest(array[v_actor, v_other]) id;
+  insert into public.profiles (id, full_name) values (v_actor, 'Workflow fixture one'), (v_other, 'Workflow fixture two')
+    on conflict (id) do nothing;
+  insert into public.user_roles (user_id, role_code) values (v_actor, 'operations'), (v_other, 'operations');
+  insert into public.division_members (user_id, division_id, role)
+    values (v_actor, v_division, 'manager'), (v_other, v_division, 'manager');
+  insert into auth.sessions (id, user_id, aal, not_after)
+    values (v_session, v_actor, 'aal2', now() + interval '1 hour'),
+           (v_other_session, v_other, 'aal2', now() + interval '1 hour');
+  insert into ops_workflow.staff_scope (user_id, legal_entity_id, branch_id, department, can_assign, can_transition)
+    values (v_actor, v_entity, v_branch, 'sales', true, true),
+           (v_other, v_entity, v_branch, 'catalog', true, true),
+           (v_other, v_entity, v_other_branch, 'sales', true, true);
+
+  insert into public.rfqs (org_id, division_id, title, quantity)
+    values (v_org, v_division, 'Workflow SQL fixture', 1) returning id into v_rfq;
+  insert into public.outbox_events (event_type, aggregate_type, aggregate_id, payload)
+    values ('rfq.submitted', 'rfq', v_rfq, jsonb_build_object('org_id', v_org)) returning id into v_event;
+  insert into public.outbox_events (event_type, aggregate_type, aggregate_id, payload)
+    values ('rfq.submitted', 'rfq', v_rfq, jsonb_build_object('org_id', v_org)) returning id into v_duplicate;
+
+  execute 'set local role service_role';
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event) = 'unrouted', 'unrouted RFQ');
+  execute 'reset role';
+  insert into ops_workflow.rfq_routes values (v_org, v_division, v_entity, v_branch, true);
+  execute 'set local role service_role';
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event) = 'created', 'valid RFQ creates task');
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event) = 'duplicate', 'same event replay');
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_duplicate) = 'duplicate', 'duplicate event for same RFQ');
+  execute 'reset role';
+  select id into strict v_task from ops_workflow.tasks where reference_id = v_rfq and kind = 'sales.rfq_review';
+
+  insert into public.rfqs (org_id, division_id, title, quantity)
+    values (v_org, v_division, 'Predecessor SQL fixture', 1) returning id into v_rfq_dep;
+  insert into ops_workflow.tasks (
+    reference_id, org_id, division_id, legal_entity_id, branch_id, source_department,
+    destination_department, kind, status, idempotency_key, source_event_id, trace_id
+  ) values (v_rfq_dep, v_org, v_division, v_entity, v_branch, 'core', 'sales', 'sales.rfq_review',
+    'pending', 'fixture:' || v_rfq_dep, v_event, 'workflow-sql-fixture') returning id into v_dep;
+  insert into ops_workflow.dependencies values (v_task, v_dep, v_org, v_division, v_entity, v_branch);
+
+  v_claims := jsonb_build_object('sub', v_actor, 'session_id', v_session, 'role', 'authenticated', 'aal', 'aal2',
+    'amr', jsonb_build_array(jsonb_build_object('method', 'totp', 'timestamp', extract(epoch from now())::bigint)));
+  v_other_claims := v_claims || jsonb_build_object('sub', v_other, 'session_id', v_other_session);
+  perform set_config('request.jwt.claims', v_other_claims::text, true);
+  execute 'set local role authenticated';
+  perform pg_temp.assert_true(public.ops_v1_read_tasks('list')->'data' = '[]'::jsonb, 'department and branch isolation');
+  perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''get'', %L)', v_task), 'NOT_FOUND');
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'NOT_FOUND');
+  perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''history'', %L)', v_task), 'NOT_FOUND');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L, ''assign'', 1, ''outside'')', v_task), 'NOT_FOUND');
+  execute 'reset role';
+
+  insert into ops_workflow.staff_scope (user_id, legal_entity_id, branch_id, department)
+    values (v_other, v_entity, v_branch, 'sales');
+  execute 'set local role authenticated';
+  perform pg_temp.assert_true(public.ops_v1_read_tasks('get', v_task)->'data'->>'id' = v_task::text, 'scoped read-only actor');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L, ''assign'', 1, ''read-only'')', v_task), 'FORBIDDEN');
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'FORBIDDEN');
+  perform set_config('request.jwt.claims', (v_claims || '{"aal":"aal1"}'::jsonb)::text, true);
+  perform pg_temp.expect_error('select public.ops_v1_read_tasks(''list'')', 'FORBIDDEN');
+  perform set_config('request.jwt.claims', (v_claims - 'amr')::text, true);
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L, ''assign'', 1, ''stale-mfa'')', v_task), 'FORBIDDEN');
+  perform set_config('request.jwt.claims', (v_claims || jsonb_build_object('session_id', gen_random_uuid()))::text, true);
+  perform pg_temp.expect_error('select public.ops_v1_read_tasks(''list'')', 'FORBIDDEN');
+
+  perform set_config('request.jwt.claims', v_claims::text, true);
+  v_response := public.ops_v1_read_tasks('list', p_limit => 1);
+  perform pg_temp.assert_true(jsonb_array_length(v_response->'data') = 1 and v_response->>'next_cursor' is not null, 'task list pagination');
+  perform pg_temp.assert_true(jsonb_array_length(public.ops_v1_read_tasks('list',
+    p_after => (v_response->>'next_cursor')::uuid, p_limit => 1)->'data') = 1, 'task list next page');
+
+  v_mutate := format('select public.ops_v1_mutate_task(%L, ''transition'', ', v_task);
+  perform pg_temp.expect_error(v_mutate || '1, ''blocked-by-dep'', p_status => ''in_progress'')', 'MISSING_DEPENDENCY');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L, ''assign'', 1, ''bad-assignee'', %L)', v_task, v_other),
+    'INVALID_ASSIGNEE');
+  v_response := public.ops_v1_mutate_task(v_task, 'assign', 1, 'assign-once', v_actor);
+  perform pg_temp.assert_true(v_response->'data'->>'version' = '2' and v_response->'data'->>'assignee_id' = v_actor::text, 'scoped assignment');
+  perform pg_temp.assert_true(public.ops_v1_mutate_task(v_task, 'assign', 1, 'assign-once', v_actor) = v_response, 'mutation replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L, ''assign'', 1, ''assign-once'')', v_task), 'IDEMPOTENCY_CONFLICT');
+  perform pg_temp.expect_error(v_mutate || '1, ''stale-writer'', p_status => ''blocked'')', 'VERSION_CONFLICT');
+  perform pg_temp.expect_error(v_mutate || '2, ''skip-ahead'', p_status => ''completed'')', 'INVALID_TRANSITION');
+
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'completed' where id = v_dep;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'INVALID_TRANSITION');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'blocked' where id = v_task;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'INVALID_TRANSITION');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'ready' where id = v_task;
+  execute 'set local role authenticated';
+  perform public.ops_v1_mutate_task(v_task, 'transition', 2, 'start-once', p_status => 'in_progress');
+  perform pg_temp.expect_error(v_mutate || '3, ''domain-missing'', p_status => ''completed'')', 'DOMAIN_OUTCOME_REQUIRED');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'blocked' where id = v_dep;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'MISSING_DEPENDENCY');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'completed' where id = v_dep;
+  execute 'set local role authenticated';
+  perform pg_temp.assert_true(public.ops_v1_review_rfq(v_rfq)->'data'->>'status' = 'assigned', 'authorized RFQ review');
+  perform pg_temp.assert_true(public.ops_v1_review_rfq(v_rfq)->'data'->>'status' = 'assigned', 'RFQ review replay');
+  perform pg_temp.assert_true(public.ops_v1_read_tasks('get', v_task)->'data'->>'status' = 'in_progress',
+    'domain review and task completion are independent');
+  execute 'reset role';
+
+  perform pg_temp.assert_true((select count(*) from public.outbox_events where aggregate_id = v_rfq
+    and event_type = 'rfq.reviewed') = 1, 'authoritative RFQ trigger emits review evidence once');
+  insert into public.staff_approvals (kind, status, requested_by, org_id, ref_type, ref_id, amount_minor,
+    amount_usd_minor, limit_usd_minor, currency, reason)
+  values ('payment', 'waiting', v_actor, v_org, 'rfq', v_rfq::text, 100, 100, 100, 'USD', 'Fixture')
+  returning id into v_approval;
+  update ops_workflow.tasks set approval_id = v_approval where id = v_task;
+
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(v_mutate || '3, ''approval-missing'', p_status => ''completed'')', 'DOMAIN_OUTCOME_REQUIRED');
+  execute 'reset role';
+  update ops_workflow.tasks set approval_id = null where id = v_task;
+  execute 'set local role authenticated';
+
+  v_response := public.ops_v1_mutate_task(v_task, 'transition', 3, 'complete-once', p_status => 'completed');
+  perform pg_temp.assert_true(v_response->'data'->>'status' = 'completed', 'verified completion');
+  perform pg_temp.expect_error(v_mutate || '4, ''reopen'', p_status => ''ready'')', 'INVALID_TRANSITION');
+  v_history := public.ops_v1_read_tasks('history', v_task, p_limit => 2);
+  perform pg_temp.assert_true(jsonb_array_length(v_history->'data') = 2
+    and v_history->'data'->0->>'status' = 'completed'
+    and v_history->>'next_cursor' is not null, 'audit history and cursor');
+  perform pg_temp.assert_true(jsonb_array_length(public.ops_v1_read_tasks('history', v_task,
+    p_before => (v_history->>'next_cursor')::bigint, p_limit => 2)->'data') = 2, 'audit history pagination without duplicate mutations');
+  execute 'reset role';
+  select id into strict v_catalog from ops_workflow.tasks where reference_id = v_rfq and kind = 'catalog.sourcing' and status = 'ready';
+  insert into public.suppliers(code,legal_name,country,division_id,verified,identity_status)
+    values ('WF-' || left(v_rfq::text,8),'Workflow SQL fixture','CN',v_division,true,'ok') returning id into v_supplier;
+  execute 'set local role authenticated';
+  perform pg_temp.assert_true(public.ops_v1_mutate_task(v_task,'transition',3,'complete-once',p_status=>'completed') = v_response,'sales replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,v_supplier),'NOT_FOUND');
+  perform set_config('request.jwt.claims', v_other_claims::text, true);
+  perform public.ops_v1_mutate_task(v_catalog,'transition',1,'catalog-start',p_status=>'in_progress');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L,''transition'',2,''skip'',null,''completed'')',v_catalog),'DOMAIN_OUTCOME_REQUIRED');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,gen_random_uuid()),'INVALID_INPUT');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,1,''source'',%L)',v_catalog,v_supplier),'VERSION_CONFLICT');
+  execute 'reset role';
+  update ops_workflow.rfq_routes set handoffs_enabled=false where org_id=v_org;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,v_supplier),'WORKFLOW_DISABLED');
+  execute 'reset role';
+  perform pg_temp.assert_true(not exists(select 1 from ops_workflow.supplier_nominations where task_id=v_catalog),'disabled handoff rolls back nomination');
+  update ops_workflow.rfq_routes set handoffs_enabled=true where org_id=v_org;
+  execute 'set local role authenticated';
+  v_response := public.ops_v1_nominate_supplier(v_catalog,2,'source',v_supplier);
+  perform pg_temp.assert_true(v_response->'data'->>'status' = 'completed' and strpos(v_response::text,v_supplier::text)=0,'private supplier nomination');
+  perform pg_temp.assert_true(public.ops_v1_nominate_supplier(v_catalog,2,'source',v_supplier)=v_response,'nomination replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,gen_random_uuid()),'IDEMPOTENCY_CONFLICT');
+  execute 'reset role';
+  select id into strict v_logistics from ops_workflow.tasks where reference_id=v_rfq and kind='logistics.freight_quote'
+    and status='ready' and branch_id=v_branch and legal_entity_id=v_entity and source_event_id=v_event;
+  perform pg_temp.assert_true((select count(*) from ops_workflow.dependencies where
+    (task_id,predecessor_id) in ((v_catalog,v_task),(v_logistics,v_catalog)))=2,'handoff dependencies');
+  perform pg_temp.assert_true(not exists(select 1 from public.quotes where rfq_id=v_rfq),'no customer quote');
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''get'',%L)',v_logistics),'NOT_FOUND');
+  execute 'reset role';
+  insert into ops_workflow.staff_scope values(v_actor,v_entity,v_branch,'logistics',true,true);
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  execute 'set local role authenticated';
+  perform public.ops_v1_mutate_task(v_logistics,'transition',1,'freight-start',p_status=>'in_progress');
+  perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L,''transition'',2,''skip'',null,''completed'')',v_logistics),'DOMAIN_OUTCOME_REQUIRED');
+  v_response:=public.ops_v1_open_work(v_division,null);
+  perform pg_temp.assert_true(v_response->'data' @> jsonb_build_array(jsonb_build_object('kind','logistics.freight_quote','reference_id',v_rfq))
+    and not (v_response->'data' @> jsonb_build_array(jsonb_build_object('kind','catalog.sourcing','reference_id',v_rfq)))
+    and strpos(v_response::text,v_supplier::text)=0,'only active tasks and no supplier data');
+  perform pg_temp.assert_true(public.ops_v1_open_work(gen_random_uuid(),null)->'data'='[]'::jsonb,'division filter');
+  perform pg_temp.assert_true(public.ops_v1_open_work(null,1)->'data'='[]'::jsonb,'exclusive pagination');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform pg_temp.assert_true(not (public.ops_v1_open_work(v_division,null)->'data' @> jsonb_build_array(jsonb_build_object('kind','logistics.freight_quote','reference_id',v_rfq))),'other department hidden');
+  execute 'reset role';
+end;
+$$;
+
+select 'PASS: departmental workflow database contract' as result;
+rollback;
