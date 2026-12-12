@@ -244,6 +244,14 @@ begin
   execute 'set local role authenticated';
   perform public.ops_v1_mutate_task(v_logistics,'transition',1,'freight-start',p_status=>'in_progress');
   perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L,''transition'',2,''skip'',null,''completed'')',v_logistics),'DOMAIN_OUTCOME_REQUIRED');
+  v_response:=public.ops_v1_open_work(v_division,null);
+  perform pg_temp.assert_true(v_response->'data' @> jsonb_build_array(jsonb_build_object('kind','logistics.freight_quote','reference_id',v_rfq))
+    and not (v_response->'data' @> jsonb_build_array(jsonb_build_object('kind','catalog.sourcing','reference_id',v_rfq)))
+    and strpos(v_response::text,v_supplier::text)=0,'only active tasks and no supplier data');
+  perform pg_temp.assert_true(public.ops_v1_open_work(gen_random_uuid(),null)->'data'='[]'::jsonb,'division filter');
+  perform pg_temp.assert_true(public.ops_v1_open_work(null,1)->'data'='[]'::jsonb,'exclusive pagination');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform pg_temp.assert_true(not (public.ops_v1_open_work(v_division,null)->'data' @> jsonb_build_array(jsonb_build_object('kind','logistics.freight_quote','reference_id',v_rfq))),'other department hidden');
   execute 'reset role';
 end;
 $$;
