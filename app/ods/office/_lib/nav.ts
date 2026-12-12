@@ -105,7 +105,7 @@ export const TOP_ITEMS: OfficeNavDef[] = [
   // ODS T9: My work is the grid page /office/my-work (today's work queue, same guard as /admin); /admin stays today's page
   // and keeps this item current.
   {
-    id: 'my-work', label: 'My work', href: '/office/my-work', icon: 'inbox', allow: anyStaff, count: 'queue', exact: true, match: ['/office/my-work', '/admin'],
+    id: 'my-work', label: 'My Work & Pay', href: '/office/my-work', icon: 'inbox', allow: anyStaff, count: 'queue', exact: true, match: ['/office/my-work', '/admin'],
     g: 'W', keywords: ['work queue', 'tasks'],
   },
   // ODS T9: the ONE approvals home /office/approvals (money approvals for Finance + a link to today's price approvals,
@@ -177,6 +177,20 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'receivables', label: 'Receivables and ageing', href: '/admin/finance/receivables', icon: 'ageing', allow: area('finance') },
       { id: 'reports', label: 'Financial reports', href: '/admin/reports', icon: 'report', allow: area('dashboard'), exact: true, keywords: ['reports'] },
       { id: 'saas', label: 'SaaS billing', href: '/admin/finance/saas', icon: 'card', allow: (p) => p.canSeeSaas },
+    ],
+  },
+  {
+    id: 'hr-payroll', label: 'HR & Payroll', items: [
+      { id: 'hr-overview', label: 'HR overview', href: '/office/hr/overview', icon: 'chart', allow: adminOnly },
+      { id: 'hr-employees', label: 'Employee master', href: '/office/hr/employees', icon: 'users', allow: adminOnly },
+      { id: 'hr-jobs', label: 'Departments & positions', href: '/office/hr/jobs', icon: 'building', allow: adminOnly },
+      { id: 'hr-attendance', label: 'Attendance & shifts', href: '/office/hr/attendance', icon: 'inbox', allow: adminOnly },
+      { id: 'hr-reviews', label: 'Leave & overtime', href: '/office/hr/reviews', icon: 'check', allow: adminOnly },
+      { id: 'hr-expenses', label: 'Expense claims', href: '/office/hr/expenses', icon: 'wallet', allow: adminOnly },
+      { id: 'hr-payroll', label: 'Payroll & payments', href: '/office/hr/payroll', icon: 'bank', allow: adminOnly },
+      { id: 'hr-allocation', label: 'Cost allocation', href: '/office/hr/allocation', icon: 'split', allow: adminOnly },
+      { id: 'hr-audit', label: 'Approvals & audit', href: '/office/hr/audit', icon: 'report', allow: adminOnly },
+      { id: 'hr-access', label: 'HR settings & access', href: '/office/hr/access', icon: 'check', allow: adminOnly },
     ],
   },
   {

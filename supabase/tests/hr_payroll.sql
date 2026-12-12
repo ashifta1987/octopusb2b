@@ -7,7 +7,7 @@ declare
 begin
  select legal_entity_id,branch_id into strict emp,br from ops_workflow.branch_network order by branch_id limit 1;
  select id into strict div_id from public.divisions where code='SRC';
- for n in 1..6 loop
+ for n in 1..7 loop
   uid:=gen_random_uuid();sid:=gen_random_uuid();
   insert into auth.users(id,email,aud,role,instance_id) values(uid,uid||'@hr.example','authenticated','authenticated','00000000-0000-0000-0000-000000000000');
   insert into public.profiles(id,full_name) values(uid,'HR test') on conflict(id) do nothing;
@@ -16,6 +16,7 @@ begin
   insert into auth.sessions(id,user_id,aal,not_after) values(sid,uid,'aal2',now()+interval '1 hour');
   claims:=array_append(claims,jsonb_build_object('sub',uid,'session_id',sid,'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','totp','timestamp',extract(epoch from now())::bigint))));
  end loop;
+ insert into public.user_roles(user_id,role_code) values((claims[7]->>'sub')::uuid,'admin');
  insert into ops_workflow.hr_access values((claims[1]->>'sub')::uuid,emp,br,'Synthetic approval');
  insert into ops_workflow.hr_access values((claims[4]->>'sub')::uuid,emp,br,'Second HR');
  perform set_config('request.jwt.claims',claims[1]::text,true);
@@ -169,6 +170,12 @@ begin
  perform hr_v3_pay('audit',scope);
  begin perform hr_v3_pay('desk',scope||jsonb_build_object('employer',gen_random_uuid()));raise exception 'entity leak';
  exception when raise_exception then if sqlerrm<>'FORBIDDEN' then raise;end if;end;
+ begin perform hr_admin_overview('employees');raise exception 'finance leak';exception when raise_exception then if sqlerrm<>'FORBIDDEN' then raise;end if;end;
+ perform set_config('request.jwt.claims',claims[7]::text,true);
+ foreach k in array array['overview','employees','jobs','attendance','reviews','expenses','payroll','allocation','audit','access'] loop
+  r:=hr_admin_overview(k);
+  if jsonb_array_length(r)=0 or r::text like '%TEST-NO-PAY%' or r::text like '%"login":%' then raise exception 'admin section %',k;end if;
+ end loop;
  reset role;
  begin update ops_workflow.hr_sheets set reopened_by_review=null where employee=(select id from ops_workflow.employees where code=worker);
  raise exception 'sheet changed';exception when raise_exception then if sqlerrm not like 'PAYROLL_SNAPSHOT%' then raise;end if;end;
