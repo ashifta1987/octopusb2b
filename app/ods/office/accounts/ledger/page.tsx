@@ -19,7 +19,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const [result, accounts] = await Promise.all([loadLedger(query, nowMs), loadLedgerAccounts().catch(() => [])]);
   const onPage = result.kind === 'ok' && query.open ? result.rows.some((r) => r.id === query.open) : false;
   const openRow = query.open && !onPage ? await loadLedgerOpen(query.open) : null;
-  return <LedgerScreen query={query} result={result} accounts={accounts} exportMonth={can(s, 'finance', 'export') ? exportMonth(query.f.from, nowMs) : null} openRow={openRow} />;
+  return <LedgerScreen query={query} result={result} accounts={accounts} exportMonth={can(s, 'finance', 'export') ? exportMonth(query.f.from, nowMs) : null} openRow={openRow} canPost={can(s, 'finance', 'approve')} />;
 }
 
 export default function OfficeLedgerPage({ searchParams }: { searchParams: SP }) {

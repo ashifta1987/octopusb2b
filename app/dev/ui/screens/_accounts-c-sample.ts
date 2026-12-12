@@ -36,11 +36,11 @@ const RAW: RawLine[] = [
 ];
 const bankBalances = runningBalances('asset', RAW.filter((r) => r[3] === 'cash:bank').map((r) => ({ id: r[0], debit: r[8], credit: r[9] })));
 export const SAMPLE_ACCOUNTS = [
-  { id: uid(201), label: 'cash:bank · Bank', kind: 'asset' },
-  { id: uid(202), label: 'rev:brand · Make My Brand revenue', kind: 'revenue' },
-  { id: uid(203), label: 'rev:dropship · Dropship revenue', kind: 'revenue' },
-  { id: uid(204), label: 'Wallet · Petsy Store', kind: 'liability' },
-  { id: uid(205), label: 'Receivable · Anna Home Trading', kind: 'asset' },
+  { id: uid(201), label: 'cash:bank · Bank', kind: 'asset', currency: 'USD' },
+  { id: uid(202), label: 'rev:brand · Make My Brand revenue', kind: 'revenue', currency: 'USD' },
+  { id: uid(203), label: 'rev:dropship · Dropship revenue', kind: 'revenue', currency: 'USD' },
+  { id: uid(204), label: 'Wallet · Petsy Store', kind: 'liability', currency: 'USD' },
+  { id: uid(205), label: 'Receivable · Anna Home Trading', kind: 'asset', currency: 'USD' },
 ];
 export function sampleLedger(withBalance: boolean): LedgerRow[] {
   return RAW.map(([n, at, journal, code, name, kind, org, memo, debit, credit]) => ({
