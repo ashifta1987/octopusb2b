@@ -4,7 +4,7 @@ import { StaffLoginForm } from './login-form';
 import { ExpiryRecorder } from './expiry-recorder';
 import { getStaffSecurity } from '@/lib/staff/server';
 
-export const metadata = { title: 'Staff sign-in' };
+export const metadata = { title: 'Admin sign-in' };
 
 type SP = { next?: string; expired?: string; ip?: string; error?: string; locked?: string; reset?: string };
 

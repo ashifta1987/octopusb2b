@@ -20,7 +20,7 @@ export function StaffLoginForm({ next, initialError, notice, emailDomain, attemp
   const until = fmtTime(state?.lockedUntil);
   return (
     <div className="flex flex-col gap-5">
-      <StaffHeading title="Sign in to the back office" hint="Use the work account Admin created for you." />
+      <StaffHeading title="Admin sign-in" hint="Use your administrator account." />
       {notice && <div role="status" className="border border-line bg-tint rounded-[10px] px-3.5 py-3 text-[13px] leading-[1.45] text-coral-text">{notice}</div>}
       <form action={action} className="flex flex-col gap-5" noValidate={false}>
         <input type="hidden" name="next" value={next} />
@@ -41,13 +41,11 @@ export function StaffLoginForm({ next, initialError, notice, emailDomain, attemp
             {typeof state.remaining === 'number' && !until && (
               <p className="m-0 mt-1">{state.remaining} attempt{state.remaining === 1 ? '' : 's'} left before the account is locked.</p>
             )}
-            {state.notStaff && <p className="m-0 mt-1"><Link href="/login" className="text-coral-text font-semibold">Go to Customer login</Link></p>}
           </div>
         )}
         <button className="btn btn-primary w-full min-h-[50px]" disabled={pending}>{pending ? 'Signing in…' : 'Continue'}</button>
       </form>
       <LockNotice>After {attempts} wrong attempts the account is locked for {minutes} minutes and Admin is notified.</LockNotice>
-      <span className="text-[13px] text-muted text-center">Not Octopus staff? <Link href="/login" className="text-coral-text font-semibold">Customer login</Link></span>
     </div>
   );
 }

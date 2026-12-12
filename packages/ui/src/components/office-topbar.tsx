@@ -71,7 +71,9 @@ export function OfficeTopbar({ apps, currentApp, onOpenPalette, bindPaletteHotke
         <Logo variant="mark-white" area="office" height={18} />
       </span>
       <span aria-hidden className="mx-1 hidden h-6 w-px bg-white/25 @min-[560px]:block" />
-      {app ? (
+      {app && apps.length === 1 ? (
+        <span data-testid="office-app-label" className="hidden shrink-0 text-ods-label font-semibold @min-[560px]:inline">{app.label}</span>
+      ) : app ? (
         <span data-testid="app-switcher" className="hidden @min-[560px]:contents">
         <MenuButton
           label={app.label}

@@ -7,7 +7,6 @@ import {
   NAV_GROUPS,
   appsFor,
   buildOfficeNav,
-  currentAppId,
   currentNavId,
   currentSidebarId,
   dashboardHref,
@@ -122,11 +121,13 @@ describe('permission filtering (items the role can\'t open are hidden)', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('app switcher and + New follow permissions', () => {
-    expect(appsFor(perms({})).map((a) => a.id)).toEqual(['backoffice']);
-    expect(appsFor(perms({ permissions: ['finance:view', 'content:view'], warehouseMember: true })).map((a) => a.id)).toEqual(['backoffice', 'accounts', 'warehouse', 'website']);
-    expect(currentAppId('/office/warehouse/pick', perms({ warehouseMember: true }))).toBe('warehouse');
-    expect(currentAppId('/office/warehouse/pick', perms({}))).toBe('backoffice');
+  it('keeps a single Admin header regardless of departmental access', () => {
+    expect(appsFor(perms({}))).toEqual([]);
+    expect(appsFor(perms({ permissions: ['finance:view', 'content:view'], warehouseMember: true }))).toEqual([]);
+    expect(appsFor(perms({ isAdmin: true, warehouseMember: true }))).toEqual([{ id: 'admin', label: 'Admin', href: '/office' }]);
+  });
+
+  it('+ New follows permissions', () => {
     expect(newItemsFor(perms({})).length).toBe(0);
     expect(newItemsFor(perms({ permissions: ['requests:create', 'finance:approve'] })).map((n) => n.id)).toEqual(['new-quote', 'new-payment']);
     expect(newItemsFor(perms({ isAdmin: true, dropshipV2Ui: true, canOpenDropship: true, canEditDropship: true })).map((n) => n.id)).toContain('new-dropship-product');

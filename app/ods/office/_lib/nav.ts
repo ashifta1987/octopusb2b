@@ -313,26 +313,9 @@ export function navLabelFor(pathname: string): string | undefined {
   return [...ALL_NAV, ...EXTRA_GOTO].find((d) => d.id === id)?.label;
 }
 
-/* ───────── app switcher (Part 7.1: Back Office, Accounts, Warehouse OS, Website admin) ───────── */
-
-export type OfficeAppDef = { id: 'backoffice' | 'accounts' | 'warehouse' | 'website'; label: string; href: string; allow: NavRule; prefixes: string[] };
-
-export const OFFICE_APPS: OfficeAppDef[] = [
-  { id: 'backoffice', label: 'Back Office', href: '/office', allow: anyStaff, prefixes: [] },
-  { id: 'accounts', label: 'Accounts', href: '/admin/finance', allow: area('finance'), prefixes: ['/admin/finance', '/admin/wallet', '/admin/currency', '/admin/settings/payment'] },
-  // the Warehouse OS shell opens for warehouse staff (warehouse:view) and people who work in a warehouse (W7)
-  { id: 'warehouse', label: 'Warehouse OS', href: '/office/warehouse', allow: floorAccess, prefixes: ['/office/warehouse'] },
-  { id: 'website', label: 'Website admin', href: '/admin/content', allow: area('content'), prefixes: ['/admin/content', '/admin/ads'] },
-];
-
-export function appsFor(p: OfficePerms): { id: string; label: string; href: string }[] {
-  return OFFICE_APPS.filter((a) => a.allow(p)).map((a) => ({ id: a.id, label: a.label, href: a.id === 'backoffice' ? dashboardHref(p) : a.href }));
-}
-
-export function currentAppId(pathname: string, p: OfficePerms): string {
-  const allowed = OFFICE_APPS.filter((a) => a.allow(p));
-  const hit = allowed.find((a) => a.prefixes.some((pre) => pathname === pre || pathname.startsWith(`${pre}/`)));
-  return hit?.id ?? 'backoffice';
+// Department links belong in the sidebar. The mother application has one admin header.
+export function appsFor(p: OfficePerms) {
+  return p.isAdmin ? [{ id: 'admin', label: 'Admin', href: '/office' }] : [];
 }
 
 /* ───────── + New ▾ (per role; each opens today's create flow) ───────── */

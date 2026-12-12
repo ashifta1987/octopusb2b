@@ -132,16 +132,16 @@ async function Workspace({ params }: { params: Params }) {
   const d = { ...data, ...review?.data } as Data;
   const pending = d.pending ?? [];
   const pairs = d.lines ?? [];
-  const input = 'block rounded border border-slate-300 bg-white p-2 text-sm max-w-72';
+  const input = 'block rounded border border-slate-300 bg-white p-2 text-sm w-full max-w-72';
   const button = 'rounded bg-blue-700 text-white px-4 py-2 text-sm';
   const field = (name: string, label: string, type = 'text', value = '') => (
-    <label>
+    <label className="min-w-0 max-w-full">
       {label}
       <input required className={input} name={name} type={type} defaultValue={value} />
     </label>
   );
   const choose = (name: string, label: string, items: (Row | string)[], optional = false) => (
-    <label>
+    <label className="min-w-0 max-w-full">
       {label}
       <select required={!optional} name={name} className={input}>
         <option value="">{optional ? 'No parent' : 'Select'}</option>
@@ -187,19 +187,20 @@ async function Workspace({ params }: { params: Params }) {
                   : '91+',
     })) ?? null;
   return (
-    <main className="p-5 space-y-4 text-slate-900 bg-white overflow-auto">
+    <section aria-label="Finance controls" className="@container min-w-0 space-y-4 rounded-ods-card border border-ods-line bg-ods-surface p-3 text-ods-navy ods-tablet:p-4">
       <form className="flex gap-4 flex-wrap items-end">
         <h1 className="text-xl font-semibold mr-auto">Finance controls</h1>
         <input type="hidden" name="section" value={section} />
         {field('month', 'Reporting month · UTC', 'month', month)}
         <button className={button}>Apply</button>
       </form>
-      <nav className="flex gap-1 flex-wrap">
+      <nav aria-label="Finance sections" className="grid grid-cols-2 gap-1 rounded-ods-control bg-slate-100 p-1 @min-[510px]:grid-cols-5 @min-[1040px]:grid-cols-10">
         {sections.map((x) => (
           <a
             key={x}
             href={path + '?section=' + x + '&month=' + month}
-            className={section === x ? button : 'rounded px-4 py-2 text-sm bg-slate-100'}
+            aria-current={section === x ? 'page' : undefined}
+            className={`flex min-h-9 min-w-0 items-center justify-center rounded px-1 py-1.5 text-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ${section === x ? 'bg-blue-700 text-white' : 'text-slate-700 hover:bg-white'}`}
           >
             {x}
           </a>
@@ -460,7 +461,7 @@ async function Workspace({ params }: { params: Params }) {
           )}
         </>
       )}
-    </main>
+    </section>
   );
 }
 export default function Page({ searchParams }: { searchParams: Params }) {
