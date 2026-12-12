@@ -34,6 +34,7 @@ declare
   v_division uuid;
   v_rfq uuid;
   v_key uuid:=gen_random_uuid();
+  other_rate uuid:=gen_random_uuid();
   v_sent uuid; wh jsonb; ver integer; grn text;
   v_buyer uuid:=gen_random_uuid();
   v_rfq_dep uuid;
@@ -248,6 +249,7 @@ begin
   execute 'set local role authenticated';
   perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''get'',%L)',v_logistics),'NOT_FOUND');
   execute 'reset role';
+  insert into ops_workflow.site_access values(v_actor,'FS-01');
   insert into ops_workflow.staff_scope values(v_actor,v_entity,v_branch,'logistics',true,true);
   perform set_config('request.jwt.claims',v_claims::text,true);
   execute 'set local role authenticated';
@@ -265,6 +267,7 @@ begin
   perform set_config('request.jwt.claims',v_claims::text,true);
   update public.rfqs set destination_country='AE',currency='USD' where id=v_rfq;
   insert into public.division_members(user_id,division_id,role) values(v_actor,public.division_id_of('3PL'),'staff');
+  insert into public.wh_bins(warehouse_code,code) values('FS-01','Z99-96-99');
   insert into public.carriers(code,name,active,kind) values(v_rate::text,'Fixture',true,'parcel');
   insert into public.shipping_rate_versions(id,scope_key,version,proposed_by,approved_by,approved_at,published_by,published_at,
     status,published,effective_from,rate_status,currency,division_code,country,method,freight_mode,carrier_code,
@@ -436,6 +439,20 @@ begin
   perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''read'')',v_rfq),'FORBIDDEN');
   insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,receiving_site)
     values(v_actor,v_entity,v_branch,'warehouse','FS-01'),(v_other,v_entity,v_branch,'warehouse','FS-01');
+  perform public.ops_v1_sites('create','{"code":"TST-99","name":"Fixture depot","city":"Ningbo","address":"Fixture warehouse address"}');
+  perform pg_temp.assert_true(not ops_workflow.site_allowed(v_actor,'TST-99'),'site isolated');
+  perform public.ops_v1_sites('grant',jsonb_build_object('code','TST-99','user',v_actor));
+  perform public.ops_v1_sites('grant',jsonb_build_object('code','TST-99','user',v_other));
+  perform public.ops_v1_sites('revoke',jsonb_build_object('code','TST-99','user',v_actor));
+  perform pg_temp.assert_true(not ops_workflow.site_allowed(v_actor,'TST-99'),'revoke enforced');
+  perform public.ops_v1_sites('grant',jsonb_build_object('code','TST-99','user',v_actor));
+  perform pg_temp.assert_true(public.ops_v1_sites('read')::text like '%TST-99%','admin sites');
+  insert into public.wh_bins(warehouse_code,code) values('TST-99','Z99-97-99');
+  insert into public.shipping_rate_versions(warehouse_code,id,scope_key,version,proposed_by,approved_by,approved_at,published_by,published_at,
+    status,published,effective_from,rate_status,currency,division_code,country,method,freight_mode,carrier_code,
+    amount_minor,per_step_minor,step_g,max_weight_g,volumetric_divisor)
+    values('TST-99',other_rate,other_rate::text,1,v_other,v_actor,now(),v_actor,now(),'active',true,now()-interval '1 day','FIXED',
+      'USD','SRC','AE','standard','parcel',v_rate::text,100,10,100,1000,5000);
   insert into public.wh_bins(warehouse_code,code) values('FS-01','Z99-98-99'),('FS-01','Z99-99-99');
   perform pg_temp.expect_error(format('insert into public.shipments(order_id,org_id) values(%L,%L)',v_sent,v_org),'WAREHOUSE_HOLD');
   execute 'set local role authenticated';
@@ -456,7 +473,15 @@ begin
   ver:=ver+1;
   perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''pack'',%s,%L)',v_rfq,ver,
    jsonb_build_object('bin','Z99-98-99','scan',grn,'cartons',1,'grams',400)),'BIN_UNAVAILABLE');
-  perform public.ops_v1_receiving(v_rfq,'pack',ver,jsonb_build_object('bin','Z99-99-99','scan',grn,'cartons',1,'grams',400));
+  perform public.ops_v1_receiving(v_rfq,'transfer',ver,'{"destination":"TST-99","note":"Transfer fixture"}');
+  ver:=ver+1;
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''release'',%s)',v_rfq,ver),'TRANSFER_PENDING');
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''accept_transfer'',%s,%L)',v_rfq,ver,
+   jsonb_build_object('bin','Z99-99-99','quantity',wh->>'quantity','note','Transfer fixture')),'BIN_UNAVAILABLE');
+  perform public.ops_v1_receiving(v_rfq,'accept_transfer',ver,jsonb_build_object('bin','Z99-97-99','quantity',wh->>'quantity','note','Transfer fixture'));
+  ver:=ver+1;
+  perform pg_temp.assert_true(public.ops_v1_receiving(v_rfq,'read')->>'site'='TST-99','receiving moved');
+  perform public.ops_v1_receiving(v_rfq,'pack',ver,jsonb_build_object('bin','Z99-97-99','scan',grn,'cartons',1,'grams',400));
   ver:=ver+1;
   perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''release'',%s)',v_rfq,ver),'PAYMENT_HOLD');
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
@@ -486,10 +511,11 @@ begin
   execute 'set local role authenticated';
   grn:='TEST'||upper(replace(v_rate::text,'-',''));
   wh:=jsonb_build_object('goods','standard','tracking',grn,'booking','BK-fixture','documents','Invoice and packing list','label','Fixture label',
-   'rate',v_rate,'cost',140,'parcels','[{"actual_weight_g":400,"length":10,"height":10,"width":10}]'::jsonb);
+   'rate',other_rate,'cost',140,'parcels','[{"actual_weight_g":400,"length":10,"height":10,"width":10}]'::jsonb);
   perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''submit'',%s,%L)',v_rfq,ver,wh||'{"goods":"battery"}'::jsonb),'RESTRICTED_GOODS');
   perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''submit'',%s,%L)',v_rfq,ver,wh||'{"cost":141}'::jsonb),'FREIGHT_MISMATCH: 140');
   perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''submit'',%s,%L)',v_rfq,ver,jsonb_set(wh,'{parcels,0,actual_weight_g}','401')),'PACK_MISMATCH');
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''submit'',%s,%L)',v_rfq,ver,wh||jsonb_build_object('rate',v_rate)),'RATE_UNAVAILABLE');
   perform public.ops_v1_dispatch(v_rfq,'submit',ver,wh);
   perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''approve'',%s)',v_rfq,ver+1),'SECOND_REVIEWER_REQUIRED');
   perform set_config('request.jwt.claims',v_other_claims::text,true);
