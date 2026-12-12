@@ -60,7 +60,6 @@ export function WorkPay({initial}:{initial:Workspace}){
         <span>{me.cadence==='weekly'?'Week of':'Day of'} {me.period} · {me.duty}</span>
         {me.done?<strong>Completed</strong>:<button className={button} disabled={busy} onClick={()=>void run('complete',{period:me.period,effective:me.effective})}>Complete duty</button>}
       </div>}
-      <p className="mt-2 text-ods-slate">Payslips are not enabled yet.</p>
     </div>}
     <Attendance workspace={data}/>
     {data.team.length>0&&<details className={card}><summary>My direct reports ({data.team.length})</summary>

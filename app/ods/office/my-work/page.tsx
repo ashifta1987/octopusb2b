@@ -1,5 +1,6 @@
 // ODS T9
 import { createClient } from '@/lib/supabase/server';
+import { Payroll, type PayHome } from './payroll';
 import { WorkPay, type Workspace } from './work-pay';
 import { BranchDirectory } from './branch-directory';
 import { DepartmentWork } from './department-work';
@@ -37,6 +38,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
       departmentWork={(
         <>
           <Suspense fallback={null}><EmployeeWorkspace /></Suspense>
+          <Suspense fallback={null}><PayrollWorkspace /></Suspense>
           {s.isAdmin && <BranchDirectory />}
           <DepartmentWork session={s} before={one(sp.before)} service={one(sp.s)} owner={one(sp.owner)} />
         </>
@@ -61,4 +63,15 @@ async function EmployeeWorkspace(){
   const data=response.data;
   if(!data.self&&!data.scopes.length)return null;
   return <WorkPay initial={data}/>;
+}
+
+async function PayrollWorkspace(){
+  const response=await settle(async()=>{
+    const sb=await createClient();
+    const {data,error}=await sb.rpc('hr_v3_pay',{action_name:'home'});
+    if(error)throw new Error('Payroll unavailable');
+    return data as PayHome;
+  });
+  if(!response.ok)return <p role="status">Pay information is unavailable.</p>;
+  return <Payroll home={response.data}/>;
 }
