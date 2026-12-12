@@ -5,6 +5,7 @@
 // MessageForm → postMessage (RPC post_request_message) when requests:edit. Supplier names only with suppliers:view
 // (the suppliers_staff RLS rule today's page relies on). Managed quotes use the scoped administrator review below.
 import { loadSalesReview } from '../_lib/sales-review-data';
+import { WarehouseReview } from '../_components/warehouse-review';
 import { QualityReview } from '../_components/quality-review';
 import { PurchaseReview } from '../_components/purchase-review';
 import { FinanceReview } from '../_components/finance-review';
@@ -68,7 +69,7 @@ async function Content({ params, searchParams }: Props) {
             <LoadError what="the quotes" />
           ) : (
             <>
-            {managed && s.isAdmin && (offer?.status==='approved' || !offer) && <><FinanceReview rfq={r.id} /><PurchaseReview key={r.id} rfq={r.id} /><QualityReview key={r.id+"-qc"} rfq={r.id} /></>}
+            {managed && s.isAdmin && (offer?.status==='approved' || !offer) && <><FinanceReview rfq={r.id} /><PurchaseReview key={r.id} rfq={r.id} /><QualityReview key={r.id+"-qc"} rfq={r.id} /><WarehouseReview key={r.id+"-wh"} rfq={r.id} /></>}
             {offer && <SalesReview key={String(offer.revision)+'-'+offer.status} rfq={r.id} refCode={r.code} title={r.title} offer={offer} />}
             {managed && !offer && <p>This RFQ requires review by a Sales administrator.</p>}
             <QuotesPanel

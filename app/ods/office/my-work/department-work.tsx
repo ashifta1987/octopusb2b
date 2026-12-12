@@ -10,6 +10,7 @@ const labels: Record<string, string> = {
   'catalog.sourcing': 'Catalogue · Nominate supplier',
   'logistics.freight_quote': 'Logistics · Calculate freight',
   'sales.prepare_quote': 'Sales · Review quotation',
+  'logistics.dispatch': 'Logistics · Prepare dispatch',
   'warehouse.receive': 'Warehouse · Receive inspected goods',
   'qc.inspect': 'Quality Control · Inspect production',
   'procurement.review': 'Procurement · Review cleared order',
@@ -70,7 +71,7 @@ export async function DepartmentWork({ session, before, service, owner }: {
             <tr key={row.reference} className="border-t border-current/10">
               <th scope="row" className="whitespace-nowrap p-2">
                 {can(session, 'requests', 'view')
-                  ? <Link className="text-ods-blue underline" href={`/office/rfqs/${row.reference_id}${["sales.prepare_quote","finance.clearance","procurement.review","qc.inspect","warehouse.receive"].includes(row.kind) ? "?tab=quotes" : ""}`}>{row.reference}</Link>
+                  ? <Link className="text-ods-blue underline" href={`/office/rfqs/${row.reference_id}${["sales.prepare_quote","finance.clearance","procurement.review","qc.inspect","warehouse.receive","logistics.dispatch"].includes(row.kind) ? "?tab=quotes" : ""}`}>{row.reference}</Link>
                   : row.reference}
               </th>
               <td className="p-2">{labels[row.kind] ?? row.kind}</td>
