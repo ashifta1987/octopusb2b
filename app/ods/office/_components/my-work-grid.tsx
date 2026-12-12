@@ -34,6 +34,7 @@ export type MyWorkStats = { open: number; needOwner: number; waitingCustomer: nu
 
 export function MyWorkGridPage({
   items,
+  departmentWork,
   stats,
   initialService = 'all',
   initialOwner = false,
@@ -41,6 +42,7 @@ export function MyWorkGridPage({
   loading,
 }: {
   items: QueueItem[];
+  departmentWork?: React.ReactNode;
   stats: MyWorkStats | null;
   initialService?: string;
   initialOwner?: boolean;
@@ -114,6 +116,7 @@ export function MyWorkGridPage({
         </p>
       </div>
 
+      {departmentWork}
       {stats ? (
         <KpiStrip
           variant="strip"
