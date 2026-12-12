@@ -229,3 +229,11 @@ export async function loadInvoiceById(id: string, nowMs: number): Promise<Invoic
 }
 
 export const SERVICE_FILTER_OPTIONS = Object.values(SERVICE_BY_DIVISION);
+
+/** Customers for the New invoice drawer. RLS already limits this to what the signed-in staff member may see. */
+export async function loadInvoiceCustomers(): Promise<{ id: string; name: string; country: string | null }[]> {
+  const sb = await createClient();
+  const { data, error } = await sb.from('organizations').select('id, name, country').order('name').limit(1000);
+  if (error) return [];
+  return (data ?? []).map((o) => ({ id: o.id as string, name: (o.name as string) ?? '—', country: (o.country as string | null) ?? null }));
+}

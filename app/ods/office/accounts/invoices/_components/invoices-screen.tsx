@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { CreditCard, Download, ExternalLink, FileText, Save, X } from 'lucide-react';
+import { CreditCard, Download, ExternalLink, FileText, Plus, Save, X } from 'lucide-react';
 import { Breadcrumbs } from '@octopus/ui/components/breadcrumbs';
 import { Button } from '@octopus/ui/components/button';
 import { EmptyState } from '@octopus/ui/components/states';
@@ -19,6 +19,8 @@ import { useOfficeWorkspace } from '@/app/ods/office/_components/office-context'
 import { listViewsAction, saveViewAction } from '@/app/ods/office/_actions/views';
 import type { OfficeResult, SavedView, SaveViewInput } from '@/lib/office/workspace-core';
 import { invoiceActivityAction, recordInvoicePaymentAction, type InvoiceActivityItem } from '../actions';
+import { createInvoiceAction } from '../new-invoice-actions';
+import type { NewInvoiceInput, NewInvoiceOutcome } from '../_lib/new-invoice-core';
 import {
   BUILTIN_VIEWS,
   DEFAULT_SORT,
@@ -41,8 +43,10 @@ import {
   type PaymentOutcome,
 } from '../_lib/invoice-core';
 import type { RecordPaymentInput } from './record-payment-drawer';
+import type { InvoiceCustomer } from './new-invoice-drawer';
 
 const RecordPaymentDrawer = dynamic(() => import('./record-payment-drawer').then((m) => m.RecordPaymentDrawer));
+const NewInvoiceDrawer = dynamic(() => import('./new-invoice-drawer').then((m) => m.NewInvoiceDrawer));
 const SaveViewModal = dynamic(() => import('@/app/ods/office/_components/save-view-modal').then((m) => m.SaveViewModal));
 const currencyPrefix = (c: string) => ({ USD: 'US$', CNY: 'CN¥', HKD: 'HK$' }[c] ?? c);
 
@@ -50,12 +54,13 @@ export const INVOICES_PATH = '/office/accounts/invoices';
 
 export type InvoicesActions = {
   recordPayment: (input: RecordPaymentInput) => Promise<PaymentOutcome>;
+  createInvoice: (input: NewInvoiceInput) => Promise<NewInvoiceOutcome>;
   activity: (id: string) => Promise<{ ok: true; items: InvoiceActivityItem[] } | { ok: false; error: string }>;
   listViews: (page: string) => Promise<OfficeResult<SavedView[]>>;
   saveView: (input: SaveViewInput) => Promise<OfficeResult<SavedView>>;
 };
 
-const LIVE_ACTIONS: InvoicesActions = { recordPayment: recordInvoicePaymentAction, activity: invoiceActivityAction, listViews: listViewsAction, saveView: saveViewAction };
+const LIVE_ACTIONS: InvoicesActions = { recordPayment: recordInvoicePaymentAction, createInvoice: createInvoiceAction, activity: invoiceActivityAction, listViews: listViewsAction, saveView: saveViewAction };
 
 export type InvoicesResult =
   | { kind: 'ok'; data: InvoiceListData }
@@ -70,7 +75,9 @@ export type InvoicesScreenProps = {
   extraParams?: Record<string, string>;
   query: InvoiceQuery;
   result: InvoicesResult;
-  perms: { canRecord: boolean; canExport: boolean };
+  perms: { canRecord: boolean; canExport: boolean; canCreate: boolean };
+  /** customers for the New invoice drawer (finance:create only; empty otherwise) */
+  customers?: InvoiceCustomer[];
   approvalLimitMinor: number | null;
   /** invoice from ?open= when it is not on this page */
   openRow?: InvoiceRow | null;
@@ -78,6 +85,8 @@ export type InvoicesScreenProps = {
   actions?: InvoicesActions;
   initialSelected?: string[];
   initialDrawer?: { amount?: string; reference?: string; outcome?: PaymentOutcome };
+  /** fixtures: open the New invoice drawer */
+  initialNewInvoice?: boolean;
   /** fixtures: show every row (virtualised above 200) */
   noPagination?: boolean;
 };
@@ -119,11 +128,13 @@ export function InvoicesScreen({
   query,
   result,
   perms,
+  customers = [],
   approvalLimitMinor,
   openRow,
   actions = LIVE_ACTIONS,
   initialSelected,
   initialDrawer,
+  initialNewInvoice,
   noPagination,
 }: InvoicesScreenProps) {
   const router = useRouter();
@@ -132,6 +143,7 @@ export function InvoicesScreen({
   const [selected, setSelected] = useState<string[]>(initialSelected ?? []);
   const [search, setSearch] = useState(query.q);
   const [drawerId, setDrawerId] = useState<string | null>(query.open);
+  const [newOpen, setNewOpen] = useState(Boolean(initialNewInvoice));
   const [views, setViews] = useState<SavedView[]>([]);
   const [viewsOff, setViewsOff] = useState<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -377,6 +389,11 @@ export function InvoicesScreen({
           <p className="m-0 text-ods-small text-ods-slate">All services · US$ · {updated}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {perms.canCreate ? (
+            <Button intent="success" appearance="solid" iconStart={Plus} onClick={() => setNewOpen(true)} data-testid="new-invoice">
+              New invoice
+            </Button>
+          ) : null}
           {perms.canExport ? (
             <MenuButton
               label={
@@ -476,6 +493,10 @@ export function InvoicesScreen({
         onSaved={() => router.refresh()}
         initial={initialDrawer}
       />
+      ) : null}
+
+      {newOpen ? (
+        <NewInvoiceDrawer customers={customers} onClose={() => setNewOpen(false)} onSave={actions.createInvoice} onSaved={() => router.refresh()} />
       ) : null}
 
       {saveOpen ? (

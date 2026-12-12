@@ -1,14 +1,18 @@
 'use client';
 
-import { ExternalLink, FileText } from 'lucide-react';
+import { useState } from 'react';
+import { ExternalLink, FileText, Plus } from 'lucide-react';
 import { Drawer } from '@octopus/ui/components/drawer';
-import { IconButton } from '@octopus/ui/components/button';
+import { Button, IconButton } from '@octopus/ui/components/button';
 import { Money } from '@octopus/ui/components/money';
 import { StatusPill } from '@octopus/ui/components/status-pill';
 import { formatDate } from '@octopus/ui/format';
 import type { GridColumn } from '@octopus/ui/components/data-grid';
 import { AccountsListScreen, DetailRow, TabLink, type ListCtx, type ViewActions } from '../../_shared/accounts-list-screen';
 import { CREDIT_SPEC, applyListConditions, commonChips, currencyPrefix, type CreditRow, type ListQuery, type ListResult } from '../../_shared/accounts-core';
+import { requestCreditNoteEntry } from '../../_shared/new-entry-actions';
+import { NewEntryDrawer, type EntryResult, type EntryValues } from '../../_shared/new-entry-drawer';
+import type { PickOption } from '../../_shared/new-entry-data';
 
 export const CREDIT_NOTES_PATH = '/office/accounts/credit-notes';
 const TABS = [
@@ -25,13 +29,31 @@ export type CreditNotesScreenProps = {
   result: ListResult<CreditRow>;
   openRow?: CreditRow | null;
   viewActions?: ViewActions;
+  /** finance:create — the maker half of maker–checker */
+  canCreate?: boolean;
+  customers?: PickOption[];
+  openOrders?: PickOption[];
+  /** fixtures: sample action instead of the server action */
+  onRequest?: (values: EntryValues) => Promise<EntryResult>;
 };
+
+function validateCreditEntry(v: EntryValues): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!/^[0-9a-f-]{36}$/i.test((v.org_id ?? '').trim())) e.org_id = 'Choose the customer to credit.';
+  const amount = Number(String(v.amount ?? '').replace(/,/g, '').trim());
+  if (!String(v.amount ?? '').trim() || !Number.isFinite(amount) || amount <= 0) e.amount = 'Enter the amount to credit.';
+  const reason = (v.reason ?? '').trim();
+  if (reason.length < 5) e.reason = 'Say why this credit is due (5 characters or more).';
+  else if (reason.length > 500) e.reason = 'Use 500 characters or fewer.';
+  return e;
+}
 
 const amount = (r: CreditRow) => <Money amount={r.amountMinor / 100} currency={currencyPrefix(r.currency)} />;
 
 /** ODS T9 · Accounts › Credit notes (read-only). */
-export function CreditNotesScreen({ basePath = CREDIT_NOTES_PATH, extraParams, query, result, openRow, viewActions }: CreditNotesScreenProps) {
+export function CreditNotesScreen({ basePath = CREDIT_NOTES_PATH, extraParams, query, result, openRow, viewActions, canCreate, customers = [], openOrders = [], onRequest = requestCreditNoteEntry }: CreditNotesScreenProps) {
   const issued = query.tab === 'issued';
+  const [addOpen, setAddOpen] = useState(false);
   const columns = (ctx: ListCtx<CreditRow>): GridColumn<CreditRow>[] => [
     {
       id: 'number',
@@ -80,6 +102,7 @@ export function CreditNotesScreen({ basePath = CREDIT_NOTES_PATH, extraParams, q
   ];
 
   return (
+    <>
     <AccountsListScreen<CreditRow>
       testId="credit-notes-page"
       title="Credit notes"
@@ -166,6 +189,34 @@ export function CreditNotesScreen({ basePath = CREDIT_NOTES_PATH, extraParams, q
           </Drawer>
         ) : null
       }
+      primaryAction={
+        canCreate ? (
+          <Button intent="success" appearance="solid" iconStart={Plus} onClick={() => setAddOpen(true)} data-testid="new-credit-note">
+            New credit note
+          </Button>
+        ) : null
+      }
     />
+    {addOpen ? (
+      <NewEntryDrawer
+        data-testid="new-credit-note-drawer"
+        title="New credit note"
+        description="Credit money back to a customer. A different Finance user approves it."
+        fields={[
+          { kind: 'select', id: 'org_id', label: 'Customer', required: true, placeholder: 'Choose a customer…', options: customers },
+          { kind: 'amount', id: 'amount', label: 'Amount', required: true, hint: 'In the order’s currency when an order is chosen, otherwise USD.', placeholder: '0.00' },
+          { kind: 'select', id: 'order_id', label: 'Order', placeholder: 'No particular order', options: openOrders },
+          { kind: 'textarea', id: 'reason', label: 'Reason', required: true, maxLength: 500, rows: 3, hint: 'The approver reads this, and it stays on the record.' },
+        ]}
+        validate={validateCreditEntry}
+        onSave={onRequest}
+        onClose={() => setAddOpen(false)}
+        onSaved={() => window.location.reload()}
+        saveLabel="Send for approval"
+        savingLabel="Sending…"
+        note="Maker–checker: you cannot approve your own request, and a large one needs an Admin. The credit note itself is issued when the request is approved."
+      />
+    ) : null}
+    </>
   );
 }

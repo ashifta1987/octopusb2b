@@ -94,7 +94,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
         extraParams: { state },
         query,
         result,
-        perms: { canRecord: true, canExport: true },
+        perms: { canRecord: true, canExport: true, canCreate: true },
         approvalLimitMinor: SAMPLE_LIMIT,
         initialSelected: state === 'bulk' ? [SAMPLE_ROWS[0].id, SAMPLE_ROWS[1].id] : undefined,
         initialDrawer: state === 'second-approver' ? { amount: '3200.00', reference: 'FT2611270042', outcome: SAMPLE_SECOND_APPROVER } : undefined,

@@ -59,6 +59,8 @@ export type AccountsListScreenProps<T> = {
   /** extra controls above the grid (e.g. account + dates) */
   filterBar?: (ctx: ListCtx<T>) => ReactNode;
   exportItems?: MenuButtonItem[];
+  /** Primary "add" control in the page head, left of Export (the page supplies it; permission decided server-side). */
+  primaryAction?: ReactNode;
   /** drawer for the open record (`openRow` = loaded by the page when not on this page) */
   renderDrawer: (row: T | null, ctx: ListCtx<T> & { close: () => void }) => ReactNode;
   openRow?: T | null;
@@ -196,6 +198,8 @@ export function AccountsListScreen<T>(p: AccountsListScreenProps<T>) {
           {p.subtitle} · {updated}
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+      {p.primaryAction ?? null}
       {p.exportItems?.length ? (
         <MenuButton
           label={
@@ -209,6 +213,7 @@ export function AccountsListScreen<T>(p: AccountsListScreenProps<T>) {
           items={p.exportItems}
         />
       ) : null}
+      </div>
     </header>
   );
 
