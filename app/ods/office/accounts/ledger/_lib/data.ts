@@ -17,7 +17,7 @@ type EntryRow = {
   journals: { number?: string; memo?: string; ref_type?: string | null; ref_id?: string | null } | null;
 };
 
-export type LedgerAccountOption = { id: string; label: string; kind: string };
+export type LedgerAccountOption = { id: string; label: string; kind: string; currency: string };
 
 function toRow(e: EntryRow, names: Map<string, string>, balances: Map<string, number> | null): LedgerRow {
   const acc = e.ledger_accounts ?? {};
@@ -110,13 +110,13 @@ export async function loadLedger(q: ListQuery, nowMs: number): Promise<ListResul
 /** Account filter options (non-customer accounts first, then customer accounts with the customer's name). */
 export async function loadLedgerAccounts(): Promise<LedgerAccountOption[]> {
   const sb = await createClient();
-  const { data } = await sb.from('ledger_accounts').select('id, code, name, kind, org_id').order('code').limit(500);
+  const { data } = await sb.from('ledger_accounts').select('id, code, name, kind, org_id, currency').order('code').limit(500);
   const rows = data ?? [];
   const names = await orgNames(sb, rows.map((r) => r.org_id as string | null));
   return rows
-    .map((r) => ({ id: r.id as string, label: accountLabel(r.code as string, r.name as string, r.org_id ? names.get(r.org_id as string) : null), kind: r.kind as string, org: !!r.org_id }))
+    .map((r) => ({ id: r.id as string, label: accountLabel(r.code as string, r.name as string, r.org_id ? names.get(r.org_id as string) : null), kind: r.kind as string, currency: String(r.currency ?? 'USD').trim() || 'USD', org: !!r.org_id }))
     .sort((a, b) => Number(a.org) - Number(b.org) || a.label.localeCompare(b.label))
-    .map(({ id, label, kind }) => ({ id, label, kind }));
+    .map(({ id, label, kind, currency }) => ({ id, label, kind, currency }));
 }
 
 /** ?open=<entry id> not on this page, or ?open=j-<journal id> (links from Credit notes / Payments). */

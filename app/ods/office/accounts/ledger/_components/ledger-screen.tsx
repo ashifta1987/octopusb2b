@@ -1,14 +1,18 @@
 'use client';
 
-import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import { ExternalLink, Plus } from 'lucide-react';
 import { Drawer } from '@octopus/ui/components/drawer';
-import { IconButton } from '@octopus/ui/components/button';
+import { Button, IconButton } from '@octopus/ui/components/button';
 import { Money } from '@octopus/ui/components/money';
 import { formatDate } from '@octopus/ui/format';
 import type { GridColumn } from '@octopus/ui/components/data-grid';
 import { AccountsListScreen, DetailRow, type ListCtx, type ViewActions } from '../../_shared/accounts-list-screen';
 import { JournalPanel, type JournalLoader } from '../../_shared/journal-panel';
 import { journalViewAction } from '../../_shared/actions';
+import { postManualJournalAction } from '../actions';
+import type { ManualJournalInput, ManualJournalOutcome } from '../_lib/manual-journal-core';
+import { ManualJournalDrawer } from './manual-journal-drawer';
 import { ACCOUNT_KINDS, LEDGER_SPEC, applyListConditions, commonChips, currencyPrefix, debitNormal, refHref, type LedgerRow, type ListQuery, type ListResult } from '../../_shared/accounts-core';
 
 export const LEDGER_PATH = '/office/accounts/ledger';
@@ -18,7 +22,11 @@ export type LedgerScreenProps = {
   extraParams?: Record<string, string>;
   query: ListQuery;
   result: ListResult<LedgerRow>;
-  accounts: { id: string; label: string; kind: string }[];
+  accounts: { id: string; label: string; kind: string; currency: string }[];
+  /** finance:approve — a hand-written journal bypasses every path that carries its own maker-checker */
+  canPost?: boolean;
+  /** fixtures: sample action instead of the server action */
+  onPost?: (input: ManualJournalInput) => Promise<ManualJournalOutcome>;
   /** today's finance:export → /admin/finance/export?type=journals */
   exportMonth: string | null;
   openRow?: LedgerRow | null;
@@ -29,8 +37,9 @@ export type LedgerScreenProps = {
 const fig = (minor: number, cur: string) => (minor ? <Money amount={minor / 100} currency={currencyPrefix(cur)} /> : <span className="text-ods-slate">—</span>);
 
 /** ODS T9 · Accounts › Ledger (read-only): ledger lines, filters by account / customer / date, running balance per account. */
-export function LedgerScreen({ basePath = LEDGER_PATH, extraParams, query, result, accounts, exportMonth, openRow, viewActions, loadJournal = journalViewAction }: LedgerScreenProps) {
+export function LedgerScreen({ basePath = LEDGER_PATH, extraParams, query, result, accounts, exportMonth, openRow, viewActions, loadJournal = journalViewAction, canPost, onPost = postManualJournalAction }: LedgerScreenProps) {
   const account = accounts.find((a) => a.id === query.f.account);
+  const [addOpen, setAddOpen] = useState(false);
   const columns = (ctx: ListCtx<LedgerRow>): GridColumn<LedgerRow>[] => [
     {
       id: 'journal',
@@ -61,6 +70,7 @@ export function LedgerScreen({ basePath = LEDGER_PATH, extraParams, query, resul
     ctx.go({ f, page: 0, view: null });
   };
   return (
+    <>
     <AccountsListScreen<LedgerRow>
       testId="ledger-page"
       title="Ledger"
@@ -141,6 +151,15 @@ export function LedgerScreen({ basePath = LEDGER_PATH, extraParams, query, resul
           </Drawer>
         ) : null
       }
+      primaryAction={
+        canPost ? (
+          <Button intent="success" appearance="solid" iconStart={Plus} onClick={() => setAddOpen(true)} data-testid="new-journal">
+            New journal entry
+          </Button>
+        ) : null
+      }
     />
+    {addOpen ? <ManualJournalDrawer accounts={accounts} onClose={() => setAddOpen(false)} onSave={onPost} onSaved={() => window.location.reload()} /> : null}
+    </>
   );
 }
