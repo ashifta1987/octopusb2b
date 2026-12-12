@@ -163,6 +163,8 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'ledger', label: 'Ledger', href: '/office/accounts/ledger', icon: 'report', allow: area('finance'), keywords: ['journals', 'general ledger'] },
       // 305: revenue, cost and margin per cost centre (Dropshipping, Warehousing, Shipping)
       { id: 'cost-centres', label: 'Cost centres', href: '/office/accounts/cost-centres', icon: 'chart', allow: area('finance'), keywords: ['margin', 'cogs', 'carrier cost', 'stock cost'] },
+      // Financial statements read live off the ledger (no stored report): trial balance, P&L, balance sheet, cash
+      { id: 'accounts-reports', label: 'Reports', href: '/office/accounts/reports', icon: 'report', allow: area('finance'), keywords: ['trial balance', 'profit and loss', 'p&l', 'balance sheet', 'cash flow', 'financial statements'] },
     ],
   },
   {
