@@ -4,8 +4,8 @@
 // the order it led to. Actions = today's: sendQuote (requests:create → RPC send_quote) in the quote drawer, and
 // MessageForm → postMessage (RPC post_request_message) when requests:edit. Supplier names only with suppliers:view
 // (the suppliers_staff RLS rule today's page relies on). Managed quotes use the scoped administrator review below.
-import { createClient } from '@/lib/supabase/server';
-import { SalesReview, type SalesOffer } from '../_components/sales-review';
+import { loadSalesReview } from '../_lib/sales-review-data';
+import { SalesReview } from '../_components/sales-review';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { requireStaff, can } from '@/lib/auth';
@@ -42,10 +42,7 @@ async function Content({ params, searchParams }: Props) {
   const sp = await searchParams;
   const rawTab = first(sp.tab);
   const tab: RecordTab = isRecordTab(rawTab) ? rawTab : 'overview';
-  const sb = await createClient();
-  const { data, error } = await sb.rpc('ops_v1_sales_quote', { p_rfq: r.id, p_action: 'read' });
-  const managed = !error && !!data;
-  const offer = managed && !data.restricted && s.isAdmin ? data as SalesOffer : null;
+  const { managed, offer } = await loadSalesReview(r.id, s.isAdmin);
   const gate = managed ? { ok: false as const, reason: 'Use the Sales quotation review panel.' } : quoteFormGate(r.statusRaw, perms);
   const [quotes, thread, suppliers, cx] = await Promise.all([
     loadRfqQuotes(id, perms).catch(() => null),
