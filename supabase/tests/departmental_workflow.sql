@@ -55,6 +55,9 @@ declare
   v_parcel jsonb := '{"weightG":500,"lengthCm":10,"widthCm":10,"heightCm":10,"postcode":"12345","standardGoods":true}';
   v_logistics uuid;
   v_mutate text;
+  v_dept text;
+  v_expected uuid[];
+  v_actual uuid[];
 begin
   perform pg_temp.assert_true(
     (select value #>> '{}' from public.site_settings where key = 'app_environment') = 'staging', 'staging guard');
@@ -353,7 +356,24 @@ begin
   v_sent:=(public.ops_v1_sales_quote(v_rfq,'send',3,gen_random_uuid())->>'quote')::uuid;
   perform set_config('request.jwt.claims',v_claims::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
+  -- A buyer outside this organization cannot see or accept the quote.
+  begin
+    execute 'reset role';
+    delete from public.org_members where user_id=v_buyer and org_id=v_org;
+    execute 'set local role authenticated';
+    perform pg_temp.assert_true(not exists(select 1 from public.quotes where id=v_sent),'unrelated buyer quote hidden');
+    perform pg_temp.expect_error(format('select public.approve_quote(%L)',v_sent),'FORBIDDEN');
+    raise exception using errcode='Z7001',message='restore buyer membership';
+  exception when sqlstate 'Z7001' then null;
+  end;
+  perform pg_temp.assert_true(exists(select 1 from public.quotes where id=v_sent and rfq_id=v_rfq
+    and unit_price_cents=1050 and shipping_cents=150),'buyer sees revised goods and freight');
+  perform pg_temp.expect_error(format('select public.ops_v1_rfq_workspace(%L)',v_rfq),'FORBIDDEN');
+  perform pg_temp.expect_error(format('select public.ops_v1_access_review(%L)',v_rfq),'FORBIDDEN');
+  perform pg_temp.expect_error('select public.ops_v1_read_tasks(''list'')','FORBIDDEN');
   v_response:=public.approve_quote(v_sent);
+  perform pg_temp.assert_true(exists(select 1 from public.orders where id=(v_response->>'order_id')::uuid
+    and org_id=v_org and quote_id=v_sent and status='deposit_pending'),'buyer sees the accepted order');
   perform pg_temp.expect_error(format('select public.approve_quote(%L)',v_sent),'QUOTE_NOT_APPROVABLE: approved');
   execute 'reset role';
   perform pg_temp.assert_true(exists(select from public.proforma_invoices where order_id=(v_response->>'order_id')::uuid),'proforma linked');
@@ -684,6 +704,29 @@ begin
   perform pg_temp.assert_true(jsonb_array_length(wh->'events')>=10 and wh::text not like '%Fixture approved credit%','redacted audit');
   perform pg_temp.assert_true(jsonb_array_length(public.ops_v1_access_review()->'coverage')=7 and not exists(select from jsonb_array_elements(public.ops_v1_access_review()->'coverage') e where e->>'department'='catalog'),'coverage restricted to seven assigned departments');
   execute 'reset role';
+  -- Rehearse each department in isolation. A subtransaction restores all
+  -- fixture grants and audit rows before the next role is tested.
+  for v_dept in select unnest(array['sales','catalog','logistics','finance','procurement','qc','warehouse','support']) loop
+    begin
+      insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,can_transition)
+        values(v_actor,v_entity,v_branch,'catalog',true) on conflict do nothing;
+      delete from ops_workflow.staff_scope where user_id=v_actor and department<>v_dept;
+      select array_agg(id order by id) into strict v_expected from ops_workflow.tasks
+        where reference_id=v_rfq and destination_department=v_dept;
+      execute 'set local role authenticated';
+      select array_agg((x->>'id')::uuid order by (x->>'id')::uuid) into v_actual
+        from jsonb_array_elements(public.ops_v1_rfq_workspace(v_rfq)->'stages') x;
+      perform pg_temp.assert_true(v_expected is not null and v_actual=v_expected,'isolated workspace '||v_dept);
+      wh:=public.ops_v1_access_review(v_rfq);
+      perform pg_temp.assert_true(jsonb_array_length(wh->'events')>0 and not exists(
+        select from jsonb_array_elements(wh->'events') e where e->>'department' is distinct from v_dept
+      ),'isolated audit '||v_dept);
+      perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''get'',%L)',
+        case when v_dept='sales' then v_catalog else v_task end),'NOT_FOUND');
+      raise exception using errcode='Z7001',message='restore fixture';
+    exception when sqlstate 'Z7001' then null;
+    end;
+  end loop;
   update public.profiles set active=false where id=v_actor;
   perform pg_temp.expect_error('select public.ops_v1_access_review()','FORBIDDEN');
   update public.profiles set active=true where id=v_actor;
