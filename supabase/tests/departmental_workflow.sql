@@ -157,8 +157,23 @@ begin
   execute 'reset role';
   update ops_workflow.tasks set status = 'completed' where id = v_dep;
   execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'INVALID_TRANSITION');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'blocked' where id = v_task;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'INVALID_TRANSITION');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'ready' where id = v_task;
+  execute 'set local role authenticated';
   perform public.ops_v1_mutate_task(v_task, 'transition', 2, 'start-once', p_status => 'in_progress');
   perform pg_temp.expect_error(v_mutate || '3, ''domain-missing'', p_status => ''completed'')', 'DOMAIN_OUTCOME_REQUIRED');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'blocked' where id = v_dep;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'MISSING_DEPENDENCY');
+  execute 'reset role';
+  update ops_workflow.tasks set status = 'completed' where id = v_dep;
+  execute 'set local role authenticated';
   perform pg_temp.assert_true(public.ops_v1_review_rfq(v_rfq)->'data'->>'status' = 'assigned', 'authorized RFQ review');
   perform pg_temp.assert_true(public.ops_v1_review_rfq(v_rfq)->'data'->>'status' = 'assigned', 'RFQ review replay');
   perform pg_temp.assert_true(public.ops_v1_read_tasks('get', v_task)->'data'->>'status' = 'in_progress',
