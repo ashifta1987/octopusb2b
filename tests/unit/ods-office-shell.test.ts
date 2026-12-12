@@ -41,14 +41,30 @@ describe('Back Office nav mapping (Part 7.1 → today\'s routes)', () => {
     for (const d of [...ALL_NAV, ...EXTRA_GOTO]) {
       const path = d.href.split(/[?#]/)[0];
       // T9: new ODS-only pages (My work, Approvals, Accounts › Invoices) exist only in the ODS tree (switch off → 404, as today)
+      if (path.startsWith('/office/hr/')) {
+        expect(path).toBe('/office/hr/' + d.id.slice(3));
+        expect(existsSync(join(app, 'ods/office/hr/[section]/page.tsx'))).toBe(true);
+        continue;
+      }
       expect(existsSync(join(app, path, 'page.tsx')) || existsSync(join(app, 'ods', path, 'page.tsx')), `${d.id} → ${path}`).toBe(true);
     }
   });
 
   it('keeps department group order and ids unique', () => {
-    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Sales', 'Customer support', 'Services', 'Logistics', 'Accounts', 'Finance', 'Catalogue', 'Website', 'Admin']);
+    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Sales', 'Customer support', 'Services', 'Logistics', 'Accounts', 'Finance', 'HR & Payroll', 'Catalogue', 'Website', 'Admin']);
     const ids = [...ALL_NAV, ...EXTRA_GOTO].map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('shows every HR report to Owner without requiring payroll grants and hides them for ordinary staff', () => {
+    const owner = perms({ isAdmin: true });
+    const reports = NAV_GROUPS.find(g => g.id === 'hr-payroll')!.items;
+    expect(reports).toHaveLength(10);
+    for (const report of reports) {
+      expect(visibleIds(owner)).toContain(report.id);
+      expect(visibleIds(base)).not.toContain(report.id);
+      expect(currentNavId(report.href)).toBe(report.id);
+    }
   });
 
   it('longest prefix wins for the current item; exact items only match themselves', () => {
