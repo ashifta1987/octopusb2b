@@ -7,6 +7,9 @@ import { nowMs as getNowMs } from '@/components/account/order-utils';
 import { loadLedgerFacts } from '../_lib/data';
 import { balanceSheet, cashFlow, parseReportQuery, profitAndLoss, trialBalance, REPORT_TABS } from '../_lib/reports-core';
 
+// No `export const runtime` here: this repo runs with nextConfig.cacheComponents, which rejects a route-segment
+// runtime export and fails the build. Route handlers already run on Node, which is all exceljs needs.
+
 const MONEY = '#,##0.00;[Red]-#,##0.00';
 
 export async function GET(req: Request) {
