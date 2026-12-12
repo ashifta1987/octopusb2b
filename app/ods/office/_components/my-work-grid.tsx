@@ -110,7 +110,7 @@ export function MyWorkGridPage({
     <div className="flex min-w-0 flex-col gap-ods-gap" data-testid="my-work-page">
       <div>
         <p className="m-0 text-ods-small text-ods-slate">Dashboard › My work</p>
-        <h1 className="m-0 text-ods-h1 font-bold text-ods-navy">My work</h1>
+        <h1 className="m-0 text-ods-h1 font-bold text-ods-navy">My Work &amp; Pay</h1>
         <p className="m-0 mt-0.5 text-ods-small text-ods-slate">
           Everything your customers need from you, across Sourcing, Dropshipping, 3PL warehouse and Make My Brand. Late and blocked items first.
         </p>
