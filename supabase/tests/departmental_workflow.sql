@@ -273,6 +273,19 @@ begin
   execute 'reset role';
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks t join ops_workflow.dependencies d on d.task_id=t.id
     where d.predecessor_id=v_logistics and t.kind='sales.prepare_quote' and t.status='ready' and t.reference_id=v_rfq),'one Sales task');
+  execute 'set local role authenticated';
+  v_response:=public.ops_v1_open_work(v_division,null);
+  perform pg_temp.assert_true(v_response->'data' @> jsonb_build_array(jsonb_build_object('kind','sales.prepare_quote','reference_id',v_rfq))
+    and not (v_response->'data' @> jsonb_build_array(jsonb_build_object('kind','logistics.freight_quote','reference_id',v_rfq)))
+    and strpos(v_response::text,v_supplier::text)=0,'active work only');
+  perform pg_temp.assert_true(public.ops_v1_open_work(gen_random_uuid(),null)->'data'='[]'::jsonb,'division filter');
+  perform pg_temp.assert_true(public.ops_v1_open_work(null,1)->'data'='[]'::jsonb,'exclusive pagination');
+  execute 'reset role';
+  delete from ops_workflow.staff_scope where user_id=v_other and branch_id=v_branch and department='sales';
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform pg_temp.assert_true(not (public.ops_v1_open_work(v_division,null)->'data' @> jsonb_build_array(jsonb_build_object('kind','sales.prepare_quote','reference_id',v_rfq))),'other branch hidden');
+  execute 'reset role';
   perform pg_temp.assert_true(not exists(select from public.quotes where rfq_id=v_rfq),'no premature customer quote');
 end;
 $$;
