@@ -5,7 +5,7 @@ import { useId, type ReactElement, type ReactNode } from 'react';
 import { ChevronDown, ChevronsLeft, ChevronsRight, type LucideIcon } from 'lucide-react';
 import { cx } from '../cx';
 import { Icon } from '../icon';
-import { useHotkey, useStoredState } from '../hooks';
+import { useHotkey, useMediaQuery, useStoredState } from '../hooks';
 import { useOverflowing } from './use-overflowing';
 import { CountBadge, Kbd } from './button';
 import { Tooltip } from './tooltip';
@@ -50,10 +50,13 @@ export function OfficeSidebar({ items, groups, current, collapsed: collapsedProp
   const id = useId();
   const [storedCollapsed, setStoredCollapsed] = useStoredState<boolean>(`${storageKey}:collapsed`, false);
   const [openGroups, setOpenGroups] = useStoredState<Record<string, boolean>>(`${storageKey}:groups`, {});
-  const collapsed = collapsedProp ?? storedCollapsed;
+  const narrow = useMediaQuery('(min-width: 768px) and (max-width: 1100px)');
+  const [expanded, setExpanded] = useStoredState<boolean>(`${storageKey}:narrow-expanded`, false);
+  const collapsed = collapsedProp ?? (narrow ? !expanded : storedCollapsed);
   const [listRef, listOver] = useOverflowing<HTMLDivElement>();
   const toggle = () => {
-    setStoredCollapsed(!collapsed);
+    if (narrow && collapsedProp == null) setExpanded(collapsed);
+    else setStoredCollapsed(!collapsed);
     onCollapsedChange?.(!collapsed);
   };
   useHotkey('Ctrl+B', toggle, { enabled: hotkey });

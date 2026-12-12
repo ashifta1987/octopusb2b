@@ -31,7 +31,7 @@ export type WidgetId = 'kpis' | 'my-work' | 'money' | 'ageing' | 'pools' | 'acti
 
 export const WIDGET_LABELS: Record<WidgetId, string> = {
   kpis: 'Key figures',
-  'my-work': 'My work',
+  'my-work': 'Operations queue',
   money: 'Money in and out',
   ageing: 'Receivables ageing',
   pools: 'MOQ pools closing soon',
@@ -286,10 +286,10 @@ export function rejectReasonError(note: string | null | undefined): string | nul
   return (note ?? '').trim().length < 3 ? 'Say why it is rejected (at least 3 characters).' : null;
 }
 
-/** Readiness banner text (Part 7.7: the owner must add a second Finance user before go-live). */
+/** Readiness banner text (Part 7.7: independent review for above-limit payments). */
 export function secondApproverText(approvers: number): string {
   const who = approvers === 1 ? 'Only 1 person' : approvers === 0 ? 'Nobody' : `Only ${approvers} people`;
-  return `${who} can approve money actions. Money above the limit needs a second Finance user to decide — the owner must add a second Finance user in Users and roles before go-live.`;
+  return `${who} can approve money actions. Payments above the limit stay blocked until a separate eligible reviewer is available.`;
 }
 
 /** URL for one approval (staff notifications deep-link here). */

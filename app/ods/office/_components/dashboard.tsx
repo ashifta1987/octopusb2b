@@ -265,7 +265,7 @@ export function MyWorkPanel({ items, total, seeAllHref = '/office/my-work' }: { 
   const chosen = rows.filter((r) => sel.includes(r.key));
   return (
     <Panel
-      title={`My work · ${total}`}
+      title={`Operations queue · ${total}`}
       testId="my-work-grid"
       actions={
         <Button href={seeAllHref} variant="link" size="sm">
@@ -273,6 +273,11 @@ export function MyWorkPanel({ items, total, seeAllHref = '/office/my-work' }: { 
         </Button>
       }
     >
+      {items.some(item => item.owner) && (
+        <a href={`${seeAllHref}?owner=1`} className="mb-2 inline-block text-ods-label font-semibold text-ods-info underline">
+          Review requests needing owner approval ({items.filter(item => item.owner).length})
+        </a>
+      )}
       {rows.length === 0 ? (
         <EmptyState title="Nothing waiting" description="New requests, approvals and transfers to confirm appear here." />
       ) : (

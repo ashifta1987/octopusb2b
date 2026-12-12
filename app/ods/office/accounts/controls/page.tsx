@@ -1,3 +1,4 @@
+import { ControlForm } from './control-form';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -19,7 +20,7 @@ async function save(form: FormData) {
   'use server';
   const db = await guard();
   const op = String(form.get('op'));
-  const params = new URLSearchParams({ section: String(form.get('section')), month: String(form.get('period')) });
+
   const f: Record<string, string> = {};
   for (const key of [
     'request',
@@ -45,7 +46,7 @@ async function save(form: FormData) {
     const v = String(form.get(key) ?? '').trim();
     if (!v) continue;
     if (key === 'amount' || key === 'residual') {
-      if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(v)) redirect(path + '?' + params + '&status=amount');
+      if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(v)) return 'Enter an amount with up to two decimal places.';
       const [units, fraction = ''] = v.replace('-', '').split('.');
       f[key === 'amount' ? 'cents' : key] = String(
         (v.startsWith('-') ? -1 : 1) * (Number(units) * 100 + Number(fraction.padEnd(2, '0'))),
@@ -71,9 +72,12 @@ async function save(form: FormData) {
     'INVALID_CASH_ACTIVITY',
     'ALREADY_REVERSED',
   ];
-  params.set('status', error ? (known.find((k) => error.message.includes(k)) ?? 'failed') : 'saved');
-  if (!error) revalidatePath('/office/accounts', 'layout');
-  redirect(path + '?' + params);
+  if (error) {
+    const code = known.find(k => error.message.includes(k));
+    return code ? 'Could not save. ' + code.replaceAll('_', ' ').toLowerCase() + '.' : 'Could not save. Check the selection, amount and period.';
+  }
+  revalidatePath('/office/accounts', 'layout');
+  return null;
 }
 
 function Table({ rows }: { rows: Row[] | null }) {
@@ -158,13 +162,13 @@ async function Workspace({ params }: { params: Params }) {
     </label>
   );
   const form = (op: string, label: string, fields: React.ReactNode) => (
-    <form action={save} className="flex flex-wrap gap-3 items-end border border-slate-200 rounded p-4 text-sm">
+    <ControlForm key={op + month + section} saveAction={save} button={button} label={label}
+      review={['approve','reject','reverse','depreciate','eliminate','revalue','unmatch'].includes(op)}>
       <input type="hidden" name="op" value={op} />
       <input type="hidden" name="period" value={month} />
       <input type="hidden" name="section" value={section} />
       {fields}
-      <button className={button}>{label}</button>
-    </form>
+    </ControlForm>
   );
   const accounts = d.accounts ?? [],
     journals = d.journals ?? [],
@@ -206,15 +210,7 @@ async function Workspace({ params }: { params: Params }) {
           </a>
         ))}
       </nav>
-      {p.status && (
-        <p role="status" className="bg-slate-100 p-3">
-          {p.status === 'saved'
-            ? 'Saved.'
-            : p.status === 'amount'
-              ? 'Use a decimal amount with up to two places.'
-              : 'Could not save. Check the selection, amount and period. ' + String(p.status).replaceAll('_', ' ')}
-        </p>
-      )}
+
       {section === 'Accounts' && (
         <>
           {form(

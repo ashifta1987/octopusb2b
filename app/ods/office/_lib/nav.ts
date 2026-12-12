@@ -105,8 +105,8 @@ export const TOP_ITEMS: OfficeNavDef[] = [
   // ODS T9: My work is the grid page /office/my-work (today's work queue, same guard as /admin); /admin stays today's page
   // and keeps this item current.
   {
-    id: 'my-work', label: 'My Work & Pay', href: '/office/my-work', icon: 'inbox', allow: anyStaff, count: 'queue', exact: true, match: ['/office/my-work', '/admin'],
-    g: 'W', keywords: ['work queue', 'tasks'],
+    id: 'my-work', label: 'Operations queue', href: '/office/my-work', icon: 'inbox', allow: anyStaff, count: 'queue', exact: true, match: ['/office/my-work', '/admin'],
+    g: 'W', keywords: ['work queue', 'tasks', 'my work'],
   },
   // ODS T9: the ONE approvals home /office/approvals (money approvals for Finance + a link to today's price approvals,
   // /admin/approvals, which stays reachable and keeps this item current). Who sees it: today's /admin/approvals rule
@@ -119,23 +119,19 @@ export const TOP_ITEMS: OfficeNavDef[] = [
 
 export const NAV_GROUPS: OfficeGroupDef[] = [
   {
-    id: 'sales', label: 'Sales', items: [
+    id: 'sales', label: 'Sales & support', items: [
       { id: 'customers', label: 'Customers', href: '/admin/customers', icon: 'users', allow: seesCustomers, g: 'C', keywords: ['companies', 'buyers'] },
       { id: 'kyc', label: 'KYC review', href: '/office/kyc', icon: 'id', allow: area('customers'), keywords: ['verification', 'kyc'] },
       { id: 'rfqs', label: 'Sourcing requests', href: '/office/rfqs', icon: 'file', allow: area('requests'), g: 'R', keywords: ['rfq', 'rfqs'] },
       { id: 'quotes', label: 'RFQs to quote', href: '/office/rfqs?f=to_quote', icon: 'quote', allow: area('requests'), match: [], g: 'Q', keywords: ['quote', 'quotes', 'to quote'] },
       { id: 'orders', label: 'Orders', href: '/office/orders', icon: 'cart', allow: area('orders'), g: 'O', keywords: ['order', 'ord'] },
       { id: 'services', label: 'Service requests', href: '/office/services', icon: 'briefcase', allow: area('requests'), keywords: ['samples', 'qc', 'audit'] },
-    ],
-  },
-  {
-    id: 'customer-support', label: 'Customer support', items: [
       { id: 'support', label: 'Support desk', href: '/office/support', icon: 'help', allow: area('support'), keywords: ['tickets', 'complaints'] },
       { id: 'assistant-queue', label: 'Assistant queue', href: '/office/assistant', icon: 'bot', allow: area('assistant') },
     ],
   },
   {
-    id: 'services', label: 'Services', items: [
+    id: 'services', label: 'Business services', items: [
       { id: 'pools', label: 'MOQ pools', href: '/admin/pools', icon: 'pools', allow: area('orders'), g: 'P', keywords: ['group buying', 'pools'] },
       { id: 'turnkey', label: 'Turnkey projects', href: '/admin/turnkey', icon: 'layers', allow: area('turnkey'), g: 'T' },
       { id: 'inspections', label: 'My inspections', href: '/office/turnkey/inspect', icon: 'clipboard', allow: area('turnkey_qc', 'edit'), keywords: ['turnkey qc'] },
@@ -144,7 +140,7 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
     ],
   },
   {
-    id: 'logistics', label: 'Logistics', items: [
+    id: 'logistics', label: 'Logistics & inventory', items: [
       { id: 'warehouse', label: 'Warehouse (3PL)', href: '/office/warehouse', hrefFor: warehouseHref, icon: 'package', allow: seesWarehouse, g: 'H', keywords: ['warehouse os', '3pl'] },
       // Shipping department: B2B shipments, dispatch, carriers, shipping rates (see seesShipping)
       {
@@ -154,7 +150,7 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
     ],
   },
   {
-    id: 'accounts', label: 'Accounts', items: [
+    id: 'accounts', label: 'Accounting & finance', items: [
       // ODS T9: Accounts › Invoices (Part 7.4, new ODS page; Finance viewers, like today's receivables)
       { id: 'invoices', label: 'Invoices', href: '/office/accounts/invoices', icon: 'file', allow: area('finance'), g: 'I', keywords: ['invoice', 'record payment', 'receivables'] },
       // ODS T9 batch 3: new Accounts pages (Finance viewers, like Invoices)
@@ -164,21 +160,17 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       // 305: revenue, cost and margin per cost centre (Dropshipping, Warehousing, Shipping)
       { id: 'cost-centres', label: 'Cost centres', href: '/office/accounts/cost-centres', icon: 'chart', allow: area('finance'), keywords: ['margin', 'cogs', 'carrier cost', 'stock cost'] },
       // Financial statements read live off the ledger (no stored report): trial balance, P&L, balance sheet, cash
-      { id: 'accounts-reports', label: 'Reports', href: '/office/accounts/reports', icon: 'report', allow: area('finance'), keywords: ['trial balance', 'profit and loss', 'p&l', 'balance sheet', 'cash flow', 'financial statements'] },
+      { id: 'accounts-reports', label: 'Financial statements', href: '/office/accounts/reports', icon: 'report', allow: area('finance'), keywords: ['trial balance', 'profit and loss', 'p&l', 'balance sheet', 'cash flow', 'financial statements'] },
       { id: 'accounts-chart', label: 'Chart of accounts', href: '/office/accounts/chart', icon: 'layers', allow: area('finance'), keywords: ['chart of accounts', 'coa', 'ledger accounts', 'account codes'] },
       { id: 'accounts-periods', label: 'Accounting periods', href: '/office/accounts/periods', icon: 'pause', allow: area('finance'), keywords: ['period', 'month end', 'close', 'reopen', 'lock'] },
       { id: 'finance-controls', label: 'Finance controls', href: '/office/accounts/controls', icon: 'chart', allow: adminOnly, keywords: ['budget', 'bank reconciliation', 'assets', 'depreciation', 'ageing'] },
-    ],
-  },
-  {
-    id: 'finance-control', label: 'Finance', items: [
       { id: 'finance', label: 'Finance overview', href: '/admin/finance', icon: 'chart', allow: area('finance'), exact: true, g: 'F', keywords: ['payments', 'record payment', 'invoices'] },
       { id: 'holds', label: 'Held payments', href: '/admin/finance/holds', icon: 'pause', allow: area('finance'), keywords: ['payment protection'] },
       { id: 'wallets', label: 'Wallets', href: '/admin/wallet', icon: 'wallet', allow: area('wallet'), g: 'L', keywords: ['top-ups'] },
       { id: 'credit', label: 'Credit terms', href: '/admin/finance/credit', icon: 'credit', allow: area('finance') },
-      { id: 'bank', label: 'Bank reconciliation', href: '/admin/finance/transfers', icon: 'bank', count: 'transfers', allow: area('wallet', 'approve'), keywords: ['bank transfers'] },
+      { id: 'bank', label: 'Bank transfer review', href: '/admin/finance/transfers', icon: 'bank', count: 'transfers', allow: area('wallet', 'approve'), keywords: ['bank transfers'] },
       { id: 'receivables', label: 'Receivables and ageing', href: '/admin/finance/receivables', icon: 'ageing', allow: area('finance') },
-      { id: 'reports', label: 'Financial reports', href: '/admin/reports', icon: 'report', allow: area('dashboard'), exact: true, keywords: ['reports'] },
+      { id: 'reports', label: 'Business performance', href: '/admin/reports', icon: 'report', allow: area('dashboard'), exact: true, keywords: ['reports'] },
       { id: 'saas', label: 'SaaS billing', href: '/admin/finance/saas', icon: 'card', allow: (p) => p.canSeeSaas },
     ],
   },
@@ -197,7 +189,7 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
     ],
   },
   {
-    id: 'catalogue', label: 'Catalogue', items: [
+    id: 'catalogue', label: 'Catalogue & suppliers', items: [
       { id: 'products', label: 'Products', href: '/office/products', icon: 'box', count: 'moderation', allow: area('products', 'approve'), g: 'M', keywords: ['moderation'] },
       { id: 'import', label: 'Bulk import', href: '/admin/import', icon: 'upload', allow: area('products', 'edit') },
       { id: 'catalog', label: 'Categories and tags', href: '/admin/catalog', icon: 'tags', allow: area('catalog') },
@@ -221,7 +213,7 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
       { id: 'service-charges', label: 'Services and charges', href: '/admin/services', icon: 'settings', allow: area('services') },
       { id: 'company', label: 'Company', href: '/admin/company', icon: 'building', allow: adminOnly },
       { id: 'divisions', label: 'Divisions', href: '/admin/divisions', icon: 'split', allow: adminOnly },
-      { id: 'division-reports', label: 'Reports by division', href: '/admin/reports/divisions', icon: 'report', allow: adminOnly },
+      { id: 'division-reports', label: 'Division results', href: '/admin/reports/divisions', icon: 'report', allow: adminOnly },
       { id: 'assistant-settings', label: 'Assistant settings', href: '/admin/assistant', icon: 'bot', allow: area('assistant', 'configure') },
       { id: 'integrations', label: 'Integrations', href: '/admin/integrations', icon: 'plug', allow: area('integrations') },
       { id: 'backups', label: 'Backup and restore', href: '/admin/backups', icon: 'database', allow: area('backups') },
@@ -278,6 +270,7 @@ export function fromDropshipMenu(path: string, search: string | URLSearchParams 
  *  query string; the Dropshipping menu's two Warehouse screens keep Dropshipping current (agrees with sectionFor). */
 export function currentSidebarId(pathname: string, p: OfficePerms, search: string | URLSearchParams | null = null): string | undefined {
   if (p.dropshipV2Ui && fromDropshipMenu(pathname, search)) return 'dropship';
+  if (p.isAdmin && pathname === '/office/my-work' && search && new URLSearchParams(search).get('view') === 'people') return 'hr-overview';
   if (pathname.replace(/\/+$/, '') === '/office/rfqs' && search && new URLSearchParams(search).get('f') === 'to_quote') return 'quotes';
   const id = currentNavId(pathname);
   return id === 'my-work' && dashboardHref(p) === '/admin' ? 'dashboard' : id;
@@ -329,7 +322,6 @@ export const NEW_ITEMS: NewItemDef[] = [
   { id: 'new-import', label: 'Product import', href: '/admin/import', allow: area('products', 'edit'), description: 'Upload a product sheet' },
   { id: 'new-dropship-product', label: 'Dropship product', href: '/office/dropship/new', allow: (p) => p.dropshipV2Ui && p.canOpenDropship && p.canEditDropship, description: 'Add a product to the Dropship catalogue' },
   { id: 'new-stock-notice', label: 'Stock notice', href: '/office/warehouse/inbound/new', allow: floorAccess, description: 'Tell the warehouse a delivery is coming' },
-  { id: 'new-staff', label: 'Staff member', href: '/admin/staff', allow: area('staff', 'edit'), description: 'Invite a team member' },
 ];
 
 export function newItemsFor(p: OfficePerms) {

@@ -156,7 +156,7 @@ describe('ODS T9 approvals · card state (Part 7.7 two-person)', () => {
     expect(approvalKindLabel({ source: 'finance_approvals', kind: 'write_off_bad_debt' })).toBe('Write off bad debt');
   });
   it('second-approver banner text + deep link', () => {
-    expect(secondApproverText(1)).toMatch(/Only 1 person .* owner must add a second Finance user/);
+    expect(secondApproverText(1)).toMatch(/Only 1 person .* Payments above the limit stay blocked/);
     expect(secondApproverText(0)).toMatch(/^Nobody/);
     expect(approvalHref('a b')).toBe('/office/approvals?item=a%20b');
   });

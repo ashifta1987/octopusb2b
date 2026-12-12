@@ -26,17 +26,21 @@ async function Report({ params, searchParams }: Props) {
   const rows = (data ?? []) as Row[];
   const keys = Object.keys(rows[0] ?? {});
   const cards = section === 'overview' || section === 'access';
-  return <main className="grid min-w-0 gap-4 p-4 text-ods-navy">
+  return <section className="grid min-w-0 gap-ods-gap text-ods-navy">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-sm">HR &amp; Payroll · All divisions</p>
-        <h1 className="text-xl font-semibold">{item.label}</h1></div>
-      <Link className="rounded bg-ods-navy px-3 py-2 text-white" href="/office/my-work">My Work &amp; Pay</Link>
+        <h1 className="text-ods-h1 font-bold">{item.label}</h1></div>
+      <Link className="rounded bg-ods-navy px-3 py-2 text-white" href="/office/my-work?view=people">My Work &amp; Pay</Link>
     </header>
     {error ? <p role="alert">Report unavailable. Verify your staff sign-in and try again.</p> :
-      !rows.length ? <p className="rounded border p-5">No records to display for {item.label.toLowerCase()}.</p> :
+      !rows.length ? <div role="status" className="rounded-ods-card border border-ods-line bg-ods-surface p-5">
+        <h2 className="text-ods-h2 font-semibold">No {item.label.toLowerCase()} records on this page</h2>
+        <p className="text-ods-body">Check your access and the required setup before entering records.</p>
+        <Link href="/office/hr/access" className="text-ods-info underline">Check access</Link>
+      </div> :
       cards ? <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {keys.map(key => <div key={key} className="rounded-md border bg-white p-4">
-          <dt className="capitalize">{key}</dt><dd className="text-2xl font-semibold">{String(rows[0][key])}</dd>
+          <dt className="capitalize">{key.replaceAll('_',' ')}</dt><dd className="text-2xl font-semibold">{String(rows[0][key])}</dd>
         </div>)}
       </dl> : <div className="max-h-[65vh] overflow-auto rounded-md border bg-white">
         <table className="w-full whitespace-nowrap text-left text-sm">
@@ -53,9 +57,18 @@ async function Report({ params, searchParams }: Props) {
       Page {page}
       {rows.length > 50 && <Link href={item.href + '?page=' + (page + 1)}>Next</Link>}
     </nav>}
+    {section === 'overview' && <section className="rounded-ods-card border border-ods-line bg-ods-surface p-4">
+      <h2 className="text-ods-h2 font-semibold">HR setup sequence</h2>
+      <ol className="grid list-decimal gap-2 ps-5 text-ods-body">
+        <li><Link className="text-ods-info underline" href="/office/hr/access">Review HR and payroll assignments</Link></li>
+        <li><Link className="text-ods-info underline" href="/office/hr/jobs">Check departments and positions</Link></li>
+        <li><Link className="text-ods-info underline" href="/office/hr/employees">Verify employee records and login links</Link></li>
+        <li><Link className="text-ods-info underline" href="/office/my-work?view=people">Open authorised HR and payroll actions</Link></li>
+      </ol>
+    </section>}
     {section === 'overview' && <nav className="grid gap-2 sm:grid-cols-3" aria-label="HR reports">
       {items.slice(1).map(i => <Link key={i.id} href={i.href} className="rounded border p-3 font-semibold">{i.label}</Link>)}
     </nav>}
     <p className="text-sm">Administrator reports are read-only. Open My Work &amp; Pay for assigned actions. Individual pay, bank details and documents require separate permissions.</p>
-  </main>;
+  </section>;
 }
