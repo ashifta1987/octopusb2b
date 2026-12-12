@@ -10,7 +10,7 @@
  * two shells (components/shell/dropship-staff-shell.tsx STAFF_ITEMS / isStaffItemActive, warehouse-staff-shell.tsx
  * ITEMS / active) — keep them in step until T9 retires the old shells.
  */
-import { fromDropshipMenu, type OfficePerms } from './nav';
+import { can, fromDropshipMenu, type OfficePerms } from './nav';
 
 export type SectionId = 'dropship' | 'warehouse' | 'shipping';
 export type SectionItem = { href: string; label: string; current: boolean };
@@ -98,11 +98,11 @@ const whActive = (href: string, path: string) => (href === '/office/warehouse' ?
 /**
  * Shipping department. Each item keeps the rule it had in the menu it came from: Shipping rates (Dropshipping, `rates`),
  * Carriers and rules + Dispatch and freight (Warehouse OS, members),
- * B2B shipments (Warehouse OS, `open`). The pages keep their own guards.
+ * B2B shipments (orders:view). The pages keep their own guards.
  */
-type ShipRule = 'rates' | 'member' | 'open';
+type ShipRule = 'rates' | 'member' | 'orders';
 const SHIP_ITEMS: { href: string; label: string; rule: ShipRule }[] = [
-  { href: '/office/shipping/b2b-shipments', label: 'B2B shipments', rule: 'open' },
+  { href: '/office/shipping/b2b-shipments', label: 'B2B shipments', rule: 'orders' },
   // 306: read-only queue over Collections (self ship) and Dispatch (Octopus shipping) — same audience as those screens
   { href: '/office/shipping/dropship', label: 'Dropshipping queues', rule: 'member' },
   { href: '/office/shipping/dispatch', label: 'Dispatch and freight', rule: 'member' },
@@ -115,7 +115,7 @@ function shipVisible(rule: ShipRule, p: OfficePerms) {
     // only listed in the Dropshipping menu, which needs dropship_v2_ui (its guard redirects without it)
     case 'rates': return p.dropshipV2Ui && dsVisible('rates', p);
     case 'member': return p.isAdmin || p.warehouseMember;
-    default: return true;
+    case 'orders': return can(p, 'orders');
   }
 }
 
