@@ -23,6 +23,10 @@ export function FinanceReview({rfq}:{rfq:string}) {
           p_amount:form?Math.round(Number(form.get('amount'))*100):null,p_ref:form?String(form.get('ref')).trim():null});
         if(error){
           show(error.code==='23505'?'Duplicate reference or pending review. Refresh to check.':
+            error.message==='SECOND_REVIEWER_REQUIRED'?'A different Finance administrator must review this match.':
+            error.message==='STALE_REVIEW'?'This match is no longer pending. Refresh Finance to see its status.':
+            error.message==='BANK_UNAVAILABLE'?'The receiving bank is unavailable for this order. Refresh Finance and check the account.':
+            error.message==='PAYMENT_STAGE_CLOSED'?'This payment stage is closed. Refresh Finance before continuing.':
             error.message.includes('SECOND_APPROVER_REQUIRED')?'Complete the existing Finance approval for this amount first.':
             'Change blocked. Refresh and check your login, payment stage, bank and amount.');
           return;

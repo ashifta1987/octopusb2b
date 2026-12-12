@@ -49,6 +49,7 @@ declare
   v_history jsonb;
   v_catalog uuid;
   v_supplier uuid;
+  v_valid_until timestamptz;
   v_expired uuid := gen_random_uuid();
   v_rate uuid := gen_random_uuid();
   v_parcel jsonb := '{"weightG":500,"lengthCm":10,"widthCm":10,"heightCm":10,"postcode":"12345","standardGoods":true}';
@@ -325,6 +326,16 @@ begin
   perform public.ops_v1_sales_quote(v_rfq,'draft',1,gen_random_uuid(),700,1100,'FOB',5);
   perform set_config('request.jwt.claims',v_other_claims::text,true);
   perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''send'',1,%L)',v_rfq,v_key),'VERSION_CONFLICT');
+  -- A valid draft must be checked again when the second administrator sends it.
+  execute 'reset role';
+  select valid_until into strict v_valid_until from ops_workflow.freight_results where task_id=v_logistics;
+  update ops_workflow.freight_results set valid_until=now()-interval '1 minute' where task_id=v_logistics;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''send'',2,%L)',v_rfq,v_key),'FREIGHT_EXPIRED');
+  execute 'reset role';
+  perform pg_temp.assert_true(not exists(select from public.quotes where rfq_id=v_rfq),'expired freight cannot send');
+  update ops_workflow.freight_results set valid_until=v_valid_until where task_id=v_logistics;
+  execute 'set local role authenticated';
   v_response:=public.ops_v1_sales_quote(v_rfq,'send',2,v_key);
   v_sent:=(v_response->>'quote')::uuid;
   perform pg_temp.assert_true(public.ops_v1_sales_quote(v_rfq,'read')->>'status'='sent','staff quote status');
@@ -370,9 +381,26 @@ begin
   perform public.ops_v1_finance(v_rfq,'reject',v_sent);
   v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,1,'partial')->>'id')::uuid;
   perform set_config('request.jwt.claims',v_claims::text,true);
+  -- A receiving account may be disabled while a receipt is pending.
+  execute 'reset role';
+  update public.company_bank_accounts set active=false where id=v_key;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_finance(%L,''approve'',%L)',v_rfq,v_sent),'BANK_UNAVAILABLE');
+  execute 'reset role';
+  perform pg_temp.assert_true(exists(select from ops_workflow.bank_reviews where id=v_sent
+    and state='pending' and payment_id is null and checker is null),'inactive account leaves match pending');
+  update public.company_bank_accounts set active=true where id=v_key;
+  execute 'set local role authenticated';
   perform public.ops_v1_finance(v_rfq,'approve',v_sent);
   perform pg_temp.expect_error(format('select public.ops_v1_finance(%L,''approve'',%L)',v_rfq,v_sent),'STALE_REVIEW');
   perform pg_temp.assert_true((public.ops_v1_finance(v_rfq,'read')->>'released')='false','partial blocked');
+  begin
+    perform public.ops_v1_finance(v_rfq,'submit',v_key,1,' PARTIAL ');
+    raise exception 'duplicate reference accepted';
+  exception when unique_violation then
+    if position('bank_review_reference' in sqlerrm)=0 then raise; end if;
+  end;
+  perform pg_temp.assert_true((public.ops_v1_finance(v_rfq,'read')->>'paid')::bigint=1,'retries preserve paid amount');
   v_sent:=(public.ops_v1_finance(v_rfq,'submit',v_key,(v_response->>'required')::bigint-1,'deposit')->>'id')::uuid;
   perform set_config('request.jwt.claims',v_other_claims::text,true);
   perform public.ops_v1_finance(v_rfq,'approve',v_sent);
