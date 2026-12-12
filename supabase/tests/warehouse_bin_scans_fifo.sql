@@ -49,6 +49,12 @@ begin
 exception when raise_exception then if sqlerrm not like 'NOT_ENOUGH_UNPLACED%' then raise;end if;end;
 insert into wh_orders(warehouse_code,source,org_id,ship_name,ship_address,ship_country,status) values('QA-94','client_portal',a,'Test','{}','CN','allocated') returning id into o;
 insert into wh_order_lines(order_id,item_id,sku,name,qty,barcode) values(o,i,'SKU1','First',5,'scan1'),(o,j,'SCAN1','Second',1,'test2');
+update wh_lots set original_received_at=now()-interval '4 days' where id=m;
+if wh_order_detail(o::text)#>>'{lines,1,suggest,0,lot}' is distinct from (select lot_code from wh_lots where id=m) then raise exception 'Transferred lot priority';end if;
+update wh_lots set original_received_at=null where id=m;
+update wh_bins set status='blocked',block_reason='Fixture' where id=x;
+if wh_order_detail(o::text)#>'{lines,1,suggest}' is distinct from '[]'::jsonb then raise exception 'Blocked bin suggested';end if;
+update wh_bins set status='active',block_reason=null where id=x;
 begin
  perform wh_pick_scan(o,'QA-94-A-01-01','scan1',1);raise exception 'ambiguous pick';
 exception when raise_exception then if sqlerrm not like 'AMBIGUOUS_SCAN%' then raise;end if;end;
