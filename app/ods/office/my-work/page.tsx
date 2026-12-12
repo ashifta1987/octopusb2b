@@ -1,4 +1,7 @@
 // ODS T9
+import { createClient } from '@/lib/supabase/server';
+import { Payroll, type PayHome } from './payroll';
+import { WorkPay, type Workspace } from './work-pay';
 import { BranchDirectory } from './branch-directory';
 import { DepartmentWork } from './department-work';
 import { Suspense } from 'react';
@@ -13,7 +16,7 @@ import { MyWorkGridPage } from '../_components/my-work-grid';
  * getWorkQueue(s, division scope) — RLS scopes it (owner: everything; account manager: own customers; finance: the
  * transfers to confirm). /admin keeps today's page.
  */
-export const metadata: Metadata = { title: 'My work' };
+export const metadata: Metadata = { title: 'My Work & Pay' };
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
@@ -34,6 +37,8 @@ async function Content({ searchParams }: { searchParams: SP }) {
     <MyWorkGridPage
       departmentWork={(
         <>
+          <Suspense fallback={null}><EmployeeWorkspace /></Suspense>
+          <Suspense fallback={null}><PayrollWorkspace /></Suspense>
           {s.isAdmin && <BranchDirectory />}
           <DepartmentWork session={s} before={one(sp.before)} service={one(sp.s)} owner={one(sp.owner)} />
         </>
@@ -45,4 +50,28 @@ async function Content({ searchParams }: { searchParams: SP }) {
       error={!r.ok}
     />
   );
+}
+
+async function EmployeeWorkspace(){
+  const response=await settle(async()=>{
+    const sb=await createClient();
+    const {data,error}=await sb.rpc('hr_v1_work',{p_action:'read'});
+    if(error)throw new Error('Employee workspace unavailable');
+    return data as Workspace;
+  });
+  if(!response.ok)return <p role="status">Employee details unavailable. Your work queue is still available.</p>;
+  const data=response.data;
+  if(!data.self&&!data.scopes.length)return null;
+  return <WorkPay initial={data}/>;
+}
+
+async function PayrollWorkspace(){
+  const response=await settle(async()=>{
+    const sb=await createClient();
+    const {data,error}=await sb.rpc('hr_v3_pay',{action_name:'home'});
+    if(error)throw new Error('Payroll unavailable');
+    return data as PayHome;
+  });
+  if(!response.ok)return <p role="status">Pay information is unavailable.</p>;
+  return <Payroll home={response.data}/>;
 }
