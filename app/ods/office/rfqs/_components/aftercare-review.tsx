@@ -17,6 +17,8 @@ const field='mt-1 block max-w-full rounded border border-current/25 p-2';
 const button='rounded bg-ods-navy px-3 py-2 font-semibold text-white disabled:opacity-50';
 const errors:Record<string,string>={
   FORBIDDEN:'Check Support permissions and verify your login.',
+  TICKET_UNAVAILABLE:'Refresh and choose an open ticket for this order.',
+  OPEN_CLAIM_REQUIRED:'Open a claim on a delivered order before escalating a dispute.',
   STALE_CASE:'Refresh the case history before continuing.',
   EXTERNAL_REFERENCE:'Enter the supplier or carrier claim reference.',
   CLAIM_AMOUNT:'Enter a positive amount only for a refund or wallet credit, within the remaining paid amount.',
@@ -91,7 +93,9 @@ export function AftercareReview({rfq}:{rfq:string}){
       {v.claims.map(c=><article key={c.id} className="space-y-2 break-words border-t border-current/20 py-2">
         <strong>{c.ticket} · {c.issue} · {c.remedy} · {c.state}</strong>
         <p>{c.liable} {c.external} · {c.reason}</p>
-        {c.amount>0&&<p>{money(c.amount)} · {c.credit??'Finance must issue a matching credit note after approval. No funds are moved here.'}</p>}
+        {c.amount>0&&<p>{money(c.amount)} · {c.credit??(c.state==='rejected'?'Rejected. The ticket was reopened for review.':
+          c.state==='review'?'Awaiting independent Finance review.':
+          c.remedy==='credit'?'Awaiting a matching wallet credit note.':'Awaiting a matching cash or original-method refund credit note.')}</p>}
         {c.resolution&&<p>{c.resolution} {c.extra!==null&&money(c.extra)}</p>}
         {c.state==='review'&&(c.own?<p>Awaiting a second administrator.</p>:<>
           <button type="button" className={button} disabled={busy} onClick={()=>{
