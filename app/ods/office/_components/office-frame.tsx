@@ -22,7 +22,6 @@ import { setDivisionScope } from '@/app/admin/division-scope-actions';
 import {
   appsFor,
   buildOfficeNav,
-  currentAppId,
   currentSidebarId,
   dashboardHref,
   gotoItems,
@@ -113,7 +112,7 @@ export type OfficeFrameProps = {
  * `children`, unchanged; packages/ui/src/bridge-office.css restyles their legacy classes inside `.ods-office`.
  *
  * Workspace tabs (each tab = a real route):
- *  - sidebar, app switcher, + New, bottom nav and palette Ctrl Enter open a tab (or activate the one already showing
+ *  - sidebar, + New, bottom nav and palette Ctrl Enter open a tab (or activate the one already showing
  *    that page); a plain in-page link / palette Enter shows the page in the current tab (Part 7.1: "Enter opens in the
  *    current tab"), except on the pinned Dashboard or a tab with unsaved changes, which get a new tab;
  *  - Ctrl / ⌘ click and middle click on any Back Office link open it in a background workspace tab;
@@ -460,10 +459,10 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
             Skip to content
           </a>
           {notice}
-          <div className="sticky top-0 z-(--z-sticky)" data-office-nav>
+          <div className="sticky top-0 z-(--z-dropdown)" data-office-nav>
             <OfficeTopbar
               apps={apps}
-              currentApp={currentAppId(pathname, perms)}
+              currentApp="admin"
               onOpenPalette={() => setPaletteOpen(true)}
               bindPaletteHotkey={!paletteOpen}
               newItems={newItems.length ? newItems.map((n) => ({ id: n.id, label: n.label, href: n.href, description: n.description })) : [{ id: 'none', label: 'Nothing to create', disabled: true, disabledReason: 'Your role has no create actions' }]}
