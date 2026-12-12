@@ -167,12 +167,12 @@ export function LabelsScreen({ board, initialKind, initialRef, current, warehous
           render: () => (
             <LabelBox size="small">
               <div className="flex justify-between text-[11px] uppercase tracking-[.08em]">
-                <span>Bin location</span>
+                <span>Bin · {b.warehouse_code}</span>
                 <span>{whName(b.warehouse_code)}</span>
               </div>
               <div className="font-mono text-[34px] leading-none font-bold tracking-[.04em]">{b.code}</div>
               {b.zone ? <div className="text-[12px]">Zone {b.zone}</div> : null}
-              <Barcode128 value={b.code} height={48} showText={false} testId={`wh-barcode-${b.code}`} />
+              <Barcode128 value={`${b.warehouse_code}-${b.code}`} height={48} showText={false} testId={`wh-barcode-${b.code}`} />
             </LabelBox>
           ),
         }));
