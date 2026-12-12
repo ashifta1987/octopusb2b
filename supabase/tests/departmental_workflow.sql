@@ -44,6 +44,9 @@ declare
   v_history jsonb;
   v_catalog uuid;
   v_supplier uuid;
+  v_expired uuid := gen_random_uuid();
+  v_rate uuid := gen_random_uuid();
+  v_parcel jsonb := '{"weightG":500,"lengthCm":10,"widthCm":10,"heightCm":10,"postcode":"12345","standardGoods":true}';
   v_logistics uuid;
   v_mutate text;
 begin
@@ -253,6 +256,38 @@ begin
   perform set_config('request.jwt.claims',v_other_claims::text,true);
   perform pg_temp.assert_true(not (public.ops_v1_open_work(v_division,null)->'data' @> jsonb_build_array(jsonb_build_object('kind','logistics.freight_quote','reference_id',v_rfq))),'other department hidden');
   execute 'reset role';
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  update public.rfqs set destination_country='AE',currency='USD' where id=v_rfq;
+  insert into public.division_members(user_id,division_id,role) values(v_actor,public.division_id_of('3PL'),'staff');
+  insert into public.shipping_rate_versions(id,scope_key,version,proposed_by,approved_by,approved_at,published_by,published_at,
+    status,published,effective_from,rate_status,currency,division_code,country,method,freight_mode,carrier_code,
+    amount_minor,per_step_minor,step_g,max_weight_g,volumetric_divisor)
+    values(v_rate,v_rate::text,1,v_other,v_actor,now(),v_actor,now(),'active',true,now()-interval '1 day','FIXED',
+      'USD','SRC','AE','standard','parcel',v_rate::text,100,10,100,1000,5000);
+  insert into public.shipping_rate_versions(id,scope_key,version,proposed_by,approved_by,approved_at,published_by,published_at,
+    status,published,effective_to,effective_from,rate_status,currency,division_code,country,method,freight_mode,carrier_code,
+    amount_minor,per_step_minor,step_g,max_weight_g,volumetric_divisor)
+    values(v_expired,v_expired::text,1,v_other,v_actor,now(),v_actor,now(),'active',true,now()-interval '1 hour',now()-interval '1 day','FIXED',
+      'USD','SRC','AE','standard','parcel',v_expired::text,100,10,100,1000,5000);
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,gen_random_uuid(),v_parcel),'DOMAIN_OUTCOME_REQUIRED');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,1,''rate'',%L,%L)',v_logistics,v_rate,v_parcel),'VERSION_CONFLICT');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"amount":0}'::jsonb),'INVALID_INPUT');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"weightG":1001}'::jsonb),'DOMAIN_OUTCOME_REQUIRED');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"standardGoods":false}'::jsonb),'INVALID_INPUT');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_expired,v_parcel),'DOMAIN_OUTCOME_REQUIRED');
+  v_response:=public.ops_v1_freight(v_logistics,2,'rate',v_rate,v_parcel);
+  perform pg_temp.assert_true(public.ops_v1_freight(v_logistics,2,'rate',v_rate,v_parcel)=v_response,'freight replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"weightG":501}'::jsonb),'IDEMPOTENCY_CONFLICT');
+  execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks t join ops_workflow.dependencies d on d.task_id=t.id
+    where d.predecessor_id=v_logistics and t.kind='sales.prepare_quote' and t.status='ready' and t.reference_id=v_rfq),'one Sales task');
+  perform pg_temp.assert_true(not exists(select from public.quotes where rfq_id=v_rfq),'no premature customer quote');
+  perform pg_temp.assert_true(exists(select from ops_workflow.freight_results fr join public.pricing_calculations c
+    on c.id=fr.calculation_id where fr.task_id=v_logistics and c.total_minor=150 and c.currency='USD'
+      and fr.rate_id=v_rate and fr.valid_until>now()),'locked pricing evidence');
+  perform pg_temp.assert_true(not has_function_privilege('authenticated','ops_workflow.record_parcel(jsonb,uuid)','EXECUTE')
+    and not has_function_privilege('anon','public.ops_v1_freight(uuid,integer,text,uuid,jsonb)','EXECUTE'),'freight grants');
   -- Simulate a Hong Kong operations route without changing the billing entity.
   delete from ops_workflow.branch_network;
   insert into ops_workflow.branch_network(branch_id,legal_entity_id,receives_src_from)
