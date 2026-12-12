@@ -109,8 +109,8 @@ describe('static guards', () => {
     expect(src).not.toMatch(/\.(insert|update|upsert|delete)\(/);
   });
 
-  it('migration 397 grants the wrapper and leaves post_journal private', () => {
-    const sql = read('supabase/migrations/20261101000397_manual_journal.sql');
+  it('migration 398 grants the wrapper and leaves post_journal private', () => {
+    const sql = read('supabase/migrations/20261101000398_manual_journal.sql');
     expect(sql).toContain('grant execute on function public.office_post_manual_journal(text, jsonb, text) to authenticated');
     expect(sql).toContain("can('finance', 'approve')");
     expect(sql).not.toMatch(/grant execute on function public\.post_journal/);
