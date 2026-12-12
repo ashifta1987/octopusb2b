@@ -21,14 +21,20 @@ export async function loadLedgerFacts(to: string): Promise<FactsResult> {
   for (let page = 0; page * PAGE < MAX_ROWS; page++) {
     const { data, error } = await sb
       .from('ledger_entries')
-      .select('account_id, debit_cents, credit_cents, currency, created_at, is_seed, ledger_accounts!inner(code, name, kind), journals!inner(stream)')
-      .eq('is_seed', false)
+      // is_seed is NOT selectable by `authenticated` (it is hidden from session reads and only the service role
+      // sees it), so asking for it fails the whole query with "permission denied for column". The other Accounts
+      // pages do not filter seed rows out of session reads either, so the reports match what the Ledger page shows.
+      .select('account_id, debit_cents, credit_cents, currency, created_at, ledger_accounts!inner(code, name, kind), journals!inner(stream)')
       .lt('created_at', before)
       .order('created_at', { ascending: true })
       .range(page * PAGE, page * PAGE + PAGE - 1);
 
     if (error) {
-      if (/row-level security|permission denied/i.test(error.message ?? '')) return { kind: 'forbidden' };
+      const raw = error.message ?? '';
+      // Row-level security filters rows silently on SELECT, so an error here is a fault, not "you may not look".
+      // Only a table-level denial means the reader genuinely lacks access.
+      if (/permission denied for table/i.test(raw)) return { kind: 'forbidden' };
+      if (/permission denied for column/i.test(raw)) return { kind: 'error', error: 'These reports asked the ledger for a column they are not allowed to read. This is a bug, not a permission you are missing.' };
       return { kind: 'error', error: 'We couldn’t load the ledger for these reports.' };
     }
     const rows = data ?? [];
