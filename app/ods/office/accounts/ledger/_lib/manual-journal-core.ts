@@ -4,7 +4,7 @@
 // raises LEDGER_UNBALANCED unless debits equal credits within each currency.
 
 export type JournalLine = { accountId: string; debit: string; credit: string };
-export type ManualJournalInput = { memo: string; reference: string; lines: JournalLine[] };
+export type ManualJournalInput = { division?: string; memo: string; reference: string; lines: JournalLine[] };
 export type ManualJournalErrors = { memo?: string; reference?: string; form?: string; lines: Record<number, string> };
 
 export type ManualJournalOutcome =

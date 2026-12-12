@@ -135,6 +135,14 @@ export function ManualJournalDrawer({ accounts, onClose, onSave, onSaved, initia
           <Input value={form.memo} onChange={(e) => set({ memo: e.target.value })} maxLength={200} placeholder="e.g. Opening balance · bank account" disabled={saved} />
         </Field>
 
+        <Field label="Division" required>
+          <select className="w-full rounded border p-2" required disabled={saved} value={form.division ?? ''} onChange={e=>set({division:e.target.value})}>
+            <option value="">Choose division</option>
+            <option value="DS">Dropshipping</option><option value="MMB">Make My Brand</option>
+            <option value="SRC">Product Sourcing</option><option value="POOL">MOQ Pools</option>
+            <option value="TK">Turnkey Projects</option><option value="3PL">3PL &amp; Shipping</option>
+          </select>
+        </Field>
         <Field label="Your reference" optional error={show.reference}>
           <Input value={form.reference} onChange={(e) => set({ reference: e.target.value })} maxLength={80} placeholder="e.g. JV-2026-12" disabled={saved} />
         </Field>

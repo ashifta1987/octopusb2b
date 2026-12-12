@@ -18,6 +18,8 @@ export async function postManualJournalAction(input: ManualJournalInput): Promis
   if (!s.isStaff || s.aal !== 'aal2') return { kind: 'error', message: 'Only Octopus staff signed in with their 2-step code can do this.' };
   if (!can(s, 'finance', 'approve')) return { kind: 'error', message: 'Posting a journal by hand needs the Finance approve permission.' };
 
+  if (!s.isAdmin) return { kind: 'error', message: 'Only an administrator can post directly.' };
+  if (!input?.division) return { kind: 'error', message: 'Choose a division before posting.' };
   const clean: ManualJournalInput = {
     memo: String(input?.memo ?? '').trim(),
     reference: String(input?.reference ?? '').trim(),
@@ -38,7 +40,7 @@ export async function postManualJournalAction(input: ManualJournalInput): Promis
   const first = errs.memo ?? errs.reference ?? errs.form ?? Object.values(errs.lines)[0];
   if (first) return { kind: 'error', message: first };
 
-  const { data: journalId, error } = await sb.rpc('office_post_manual_journal', { p_memo: clean.memo, p_entries: journalPayload(clean.lines), p_ref: clean.reference || null });
+  const { data: journalId, error } = await sb.rpc('office_post_manual_journal', { p_memo: clean.memo, p_entries: journalPayload(clean.lines).map(l => ({ ...l, division: input.division })), p_ref: clean.reference || null });
   if (error || !journalId) {
     const raw = String(error?.message ?? '');
     if (raw.includes('FORBIDDEN')) return { kind: 'error', message: 'Posting a journal by hand needs the Finance approve permission.' };
