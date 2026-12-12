@@ -1,6 +1,7 @@
 'use client';
 
 import { LoginLinks } from './login-links';
+import { Expenses } from './expenses';
 import { Attendance } from './attendance';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -62,6 +63,7 @@ export function WorkPay({initial}:{initial:Workspace}){
         {me.done?<strong>Completed</strong>:<button className={button} disabled={busy} onClick={()=>void run('complete',{period:me.period,effective:me.effective})}>Complete duty</button>}
       </div>}
     </div>}
+    {me && <Expenses/>}
     <Attendance workspace={data}/>
     {data.team.length>0&&<details className={card}><summary>My direct reports ({data.team.length})</summary>
       {data.team.map(x=><div key={x.code} className="border-t py-2"><strong>{x.name} · {x.position}</strong><p>{x.location} · {x.responsibilities}</p></div>)}
