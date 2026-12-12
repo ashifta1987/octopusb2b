@@ -1,3 +1,4 @@
+import { AccessReview } from '../_components/access-review';
 import Link from 'next/link';
 import { z } from 'zod';
 import { can, type Session } from '@/lib/auth';
@@ -52,7 +53,9 @@ export async function DepartmentWork({ session, before, service, owner }: {
       <strong>Department tasks are off.</strong> Set up branch routing and staff assignments before enabling automatic RFQ handoffs. Your existing work queue is unchanged.
     </aside>
   );
-  if (!list || (!list.data.length && !parsed.success)) return null;
+  const coverage = session.isAdmin && can(session, 'audit', 'view') ? <AccessReview /> : null;
+  if (!list) return null;
+  if (!list.data.length && !parsed.success) return coverage;
   const href = (key?: string) => {
     const query = new URLSearchParams();
     if (service) query.set('s', service);
@@ -61,7 +64,7 @@ export async function DepartmentWork({ session, before, service, owner }: {
     return '/office/my-work' + (query.size ? '?' + query.toString() : '');
   };
   return (
-    <details className="rounded-md border border-current/15 p-3 text-ods-small text-ods-navy" open>
+    <>{coverage}<details className="rounded-md border border-current/15 p-3 text-ods-small text-ods-navy" open>
       <summary className="cursor-pointer font-bold">Active department tasks · newest first</summary>
       <div className="mt-2 max-h-72 overflow-auto">
         <table className="w-full text-left">
@@ -87,6 +90,6 @@ export async function DepartmentWork({ session, before, service, owner }: {
         {parsed.success && <Link href={href()} className="text-ods-blue underline">Newest tasks</Link>}
         {list.next_cursor && <Link href={href(list.next_cursor)} className="text-ods-blue underline">Older tasks</Link>}
       </div>
-    </details>
+    </details></>
   );
 }
