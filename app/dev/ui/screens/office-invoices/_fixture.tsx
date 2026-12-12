@@ -25,6 +25,7 @@ const SAMPLE_ACTIONS: InvoicesActions = {
       markExecuted: async () => ({ ok: true, data: null }),
     });
   },
+  createInvoice: async (input) => ({ kind: 'saved', id: 'sample-doc', number: 'PF-SAMPLE', message: `Invoice PF-SAMPLE issued for ${input.title} (sample — nothing was saved)` }),
   activity: async (id) => ({
     ok: true,
     items: [
