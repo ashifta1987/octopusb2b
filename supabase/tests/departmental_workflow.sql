@@ -48,6 +48,7 @@ begin
     (select value #>> '{}' from public.site_settings where key = 'app_environment') = 'staging', 'staging guard');
   perform pg_temp.assert_true(not has_function_privilege('anon', 'public.ops_v1_read_tasks(text,uuid,uuid,bigint,integer)', 'EXECUTE')
     and not has_function_privilege('authenticated', 'public.ops_v1_ingest_rfq(uuid)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.ops_v1_review_rfq(uuid)', 'EXECUTE')
     and not has_function_privilege('authenticated', 'ops_workflow.ingest_rfq(uuid)', 'EXECUTE')
     and has_function_privilege('service_role', 'public.ops_v1_ingest_rfq(uuid)', 'EXECUTE')
     and not has_table_privilege('authenticated', 'ops_workflow.tasks', 'SELECT, INSERT, UPDATE, DELETE'),
@@ -118,6 +119,7 @@ begin
   execute 'set local role authenticated';
   perform pg_temp.assert_true(public.ops_v1_read_tasks('list')->'data' = '[]'::jsonb, 'department and branch isolation');
   perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''get'', %L)', v_task), 'NOT_FOUND');
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'NOT_FOUND');
   perform pg_temp.expect_error(format('select public.ops_v1_read_tasks(''history'', %L)', v_task), 'NOT_FOUND');
   perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L, ''assign'', 1, ''outside'')', v_task), 'NOT_FOUND');
   execute 'reset role';
@@ -127,6 +129,7 @@ begin
   execute 'set local role authenticated';
   perform pg_temp.assert_true(public.ops_v1_read_tasks('get', v_task)->'data'->>'id' = v_task::text, 'scoped read-only actor');
   perform pg_temp.expect_error(format('select public.ops_v1_mutate_task(%L, ''assign'', 1, ''read-only'')', v_task), 'FORBIDDEN');
+  perform pg_temp.expect_error(format('select public.ops_v1_review_rfq(%L)', v_rfq), 'FORBIDDEN');
   perform set_config('request.jwt.claims', (v_claims || '{"aal":"aal1"}'::jsonb)::text, true);
   perform pg_temp.expect_error('select public.ops_v1_read_tasks(''list'')', 'FORBIDDEN');
   perform set_config('request.jwt.claims', (v_claims - 'amr')::text, true);
@@ -156,11 +159,14 @@ begin
   execute 'set local role authenticated';
   perform public.ops_v1_mutate_task(v_task, 'transition', 2, 'start-once', p_status => 'in_progress');
   perform pg_temp.expect_error(v_mutate || '3, ''domain-missing'', p_status => ''completed'')', 'DOMAIN_OUTCOME_REQUIRED');
+  perform pg_temp.assert_true(public.ops_v1_review_rfq(v_rfq)->'data'->>'status' = 'assigned', 'authorized RFQ review');
+  perform pg_temp.assert_true(public.ops_v1_review_rfq(v_rfq)->'data'->>'status' = 'assigned', 'RFQ review replay');
+  perform pg_temp.assert_true(public.ops_v1_read_tasks('get', v_task)->'data'->>'status' = 'in_progress',
+    'domain review and task completion are independent');
   execute 'reset role';
 
-  update public.rfqs set status = 'assigned' where id = v_rfq;
-  perform pg_temp.assert_true(exists (select 1 from public.outbox_events where aggregate_id = v_rfq
-    and event_type = 'rfq.reviewed'), 'authoritative RFQ trigger emits review evidence');
+  perform pg_temp.assert_true((select count(*) from public.outbox_events where aggregate_id = v_rfq
+    and event_type = 'rfq.reviewed') = 1, 'authoritative RFQ trigger emits review evidence once');
   insert into public.staff_approvals (kind, status, requested_by, org_id, ref_type, ref_id, amount_minor,
     amount_usd_minor, limit_usd_minor, currency, reason)
   values ('payment', 'waiting', v_actor, v_org, 'rfq', v_rfq::text, 100, 100, 100, 'USD', 'Fixture')
