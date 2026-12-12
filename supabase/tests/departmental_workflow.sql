@@ -394,6 +394,14 @@ begin
   perform public.ops_v1_purchase(v_rfq,'submit',1,50,current_date+3,current_date+4);
   perform set_config('request.jwt.claims',v_other_claims::text,true);
   perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''approve'',1)',v_rfq),'STALE_PURCHASE');
+  -- Recheck the supplier at approval, even if it was eligible at submission.
+  execute 'reset role';
+  update public.suppliers set verified=false where id=v_supplier;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''approve'',2)',v_rfq),'SUPPLIER_UNAVAILABLE');
+  execute 'reset role';
+  update public.suppliers set verified=true where id=v_supplier;
+  execute 'set local role authenticated';
   perform public.ops_v1_purchase(v_rfq,'approve',2);
   perform pg_temp.expect_error(format('select public.ops_v1_purchase(%L,''start'',2)',v_rfq),'ACK_REQUIRED');
   perform public.ops_v1_purchase(v_rfq,'start',2,null,null,null,'Fixture acknowledgement');
@@ -411,6 +419,10 @@ begin
   execute 'set local role authenticated';
   for k in 1..3 loop
     perform set_config('request.jwt.claims',v_other_claims::text,true);
+    if k>1 then
+      perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''schedule'',%s,%L)',v_rfq,k-1,
+        jsonb_build_object('inspector',v_actor,'due',(now() at time zone 'Asia/Shanghai')::date)),'REWORK_REQUIRED');
+    end if;
     perform public.ops_v1_quality(v_rfq,'schedule',k-1,jsonb_build_object('inspector',v_actor,'due',(now() at time zone 'Asia/Shanghai')::date,'note','Supplier corrected packaging'));
     perform pg_temp.expect_error(format('select public.ops_v1_quality(%L,''submit'',%s)',v_rfq,k),'QC_ASSIGNMENT');
     perform set_config('request.jwt.claims',v_claims::text,true);
@@ -469,6 +481,8 @@ begin
    jsonb_build_object('bin','Z99-98-99','quantity',(wh->>'quantity')::int+1,'damaged',0)),'INVALID_RECEIPT');
   grn:=public.ops_v1_receiving(v_rfq,'receive',ver,jsonb_build_object('bin','Z99-98-99','quantity',wh->>'quantity','damaged',0))->>'barcode';
   ver:=ver+1;
+  perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''move'',%s,%L)',v_rfq,ver,
+    jsonb_build_object('scan',grn||'-wrong','bin','Z99-99-99')),'SCAN_MISMATCH');
   perform public.ops_v1_receiving(v_rfq,'move',ver,jsonb_build_object('scan',grn,'bin','Z99-99-99'));
   ver:=ver+1;
   perform pg_temp.expect_error(format('select public.ops_v1_receiving(%L,''pack'',%s,%L)',v_rfq,ver,
@@ -519,8 +533,21 @@ begin
   perform public.ops_v1_dispatch(v_rfq,'submit',ver,wh);
   perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''approve'',%s)',v_rfq,ver+1),'SECOND_REVIEWER_REQUIRED');
   perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''handover'',%s,%L)',v_rfq,ver+1,
+    '{"note":"Premature handover"}'),'HANDOVER_REQUIRED');
   perform public.ops_v1_dispatch(v_rfq,'approve',ver+1);
   perform pg_temp.assert_true(public.ops_v1_dispatch(v_rfq,'read')->>'stage'='approved','booking not shipped');
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''handover'',%s,%L)',v_rfq,ver+2,
+    '{"note":"  "}'),'HANDOVER_REQUIRED');
+  execute 'reset role';
+  update public.carriers set active=false where code=v_rate::text;
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''handover'',%s,%L)',v_rfq,ver+2,
+    '{"note":"Receipt fixture"}'),'RATE_UNAVAILABLE');
+  execute 'reset role';
+  perform pg_temp.assert_true(not exists(select from public.shipments where order_id=v_sent),'no shipment during blocked handover');
+  update public.carriers set active=true where code=v_rate::text;
+  execute 'set local role authenticated';
   perform public.ops_v1_dispatch(v_rfq,'handover',ver+2,'{"note":"Receipt fixture"}');
   perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''handover'',%s)',v_rfq,ver+2),'STALE_DISPATCH');
   execute 'reset role';
