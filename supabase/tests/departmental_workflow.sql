@@ -78,6 +78,8 @@ begin
     ('staff_security', '{"enforce_aal2":true,"step_up_minutes":10}'::jsonb, false)
     on conflict (key) do update set value = excluded.value;
 
+  -- Isolate the unrouted case even when staging has a default branch. Rollback restores it.
+  delete from ops_workflow.branch_network;
   select id into strict v_entity from public.legal_entities where code='HK-SANFORD';
   update public.legal_entities set status='active',active_from=now()-interval '1 day' where id=v_entity; insert into public.site_settings(key,value) values('legal_entity.switch_schedule',jsonb_build_object('entity_id',v_entity,'effective_at',now()-interval '1 minute')) on conflict(key) do update set value=excluded.value;
   select id into strict v_branch from public.branches where active order by id limit 1;
