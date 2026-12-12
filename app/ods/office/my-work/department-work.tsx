@@ -10,7 +10,7 @@ const labels: Record<string, string> = {
   'catalog.sourcing': 'Catalogue · Nominate supplier',
   'logistics.freight_quote': 'Logistics · Calculate freight',
   'sales.prepare_quote': 'Sales · Review quotation',
-  'logistics.dispatch': 'Logistics · Prepare dispatch',
+  'logistics.dispatch': 'Logistics · Dispatch and tracking',
   'warehouse.receive': 'Warehouse · Receive inspected goods',
   'qc.inspect': 'Quality Control · Inspect production',
   'procurement.review': 'Procurement · Review cleared order',
