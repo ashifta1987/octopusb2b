@@ -1,5 +1,6 @@
 'use client';
 
+import { LoginLinks } from './login-links';
 import { Attendance } from './attendance';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -98,6 +99,7 @@ export function WorkPay({initial}:{initial:Workspace}){
         <p className="my-2">Job changes do not change system permissions. Review access separately.</p>
         <button className={button} disabled={busy}>{j?'Record new assignment':'Create employee'}</button>
       </form>}
+      <LoginLinks/>
       <details className="mt-3"><summary>Open HR checks ({data.checks.length})</summary>
         {data.checks.map(c=><div key={c.code+c.effective+c.label} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
           {c.code} · {c.effective} · {c.label}
