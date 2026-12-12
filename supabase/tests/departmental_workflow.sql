@@ -303,6 +303,13 @@ begin
   perform set_config('request.jwt.claims',v_claims::text,true);
   execute 'set local role authenticated';
   perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''draft'',0,%L,900,800,''FOB'',5)',v_rfq,v_key),'INVALID_INPUT');
+  execute 'reset role';
+  insert into public.rfq_lines(rfq_id,line_no,title,quantity) values(v_rfq,41,'Fixture line A',1),(v_rfq,42,'Fixture line B',1);
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''draft'',0,%L,700,1000,''FOB'',5)',v_rfq,v_key),'SINGLE_LINE_REQUIRED');
+  execute 'reset role';
+  delete from public.rfq_lines where rfq_id=v_rfq and line_no in (41,42);
+  execute 'set local role authenticated';
   v_response:=public.ops_v1_sales_quote(v_rfq,'draft',0,v_key,700,1000,'FOB',5);
   perform pg_temp.assert_true(public.ops_v1_sales_quote(v_rfq,'draft',0,v_key,700,1000,'FOB',5)=v_response,'draft replay');
   perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''send'',1,%L)',v_rfq,v_key),'INDEPENDENT_REVIEW_REQUIRED');
