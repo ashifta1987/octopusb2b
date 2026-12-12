@@ -21,7 +21,11 @@ const norm = (s: string) => s.trim().toUpperCase();
 
 /** Resolves a scanned/typed bin code at a warehouse (RLS: only warehouses the person sees). */
 async function binId(sb: Awaited<ReturnType<typeof createClient>>, warehouse: string, code: string) {
-  const { data } = await sb.from('wh_bins').select('id, status').eq('warehouse_code', warehouse).eq('code', norm(code)).maybeSingle();
+  const scan = norm(code);
+  // A legacy rack named FS can itself have a bin called FS-01-01.
+  const local = scan.startsWith(warehouse + '-') && scan.split('-').length === 5
+    ? scan.slice(warehouse.length + 1) : scan;
+  const { data } = await sb.from('wh_bins').select('id, status').eq('warehouse_code', warehouse).eq('code', local).maybeSingle();
   return data as { id: string; status: string } | null;
 }
 
