@@ -421,7 +421,6 @@ export function OfficeFrame({ data, search, persistence: persistenceProp, notice
     { id: 'profile', label: 'Profile', href: '/staff/account#profile' },
     { id: 'password', label: 'Change password', href: '/staff/account#password' },
     { id: '2fa', label: '2FA devices', href: '/staff/account#2fa' },
-    { id: 'workspaces', label: 'All workspaces', href: '/staff/workspace' },
     {
       id: 'sign-out',
       label: 'Sign out',

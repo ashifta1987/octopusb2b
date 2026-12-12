@@ -233,7 +233,6 @@ export const NAV_GROUPS: OfficeGroupDef[] = [
 export const EXTRA_GOTO: OfficeNavDef[] = [
   { id: 'notifications', label: 'Notifications', href: '/admin/notifications', icon: 'bell', allow: anyStaff, count: 'unread', g: 'N', keywords: ['inbox', 'alerts'] },
   { id: 'my-account', label: 'My staff account', href: '/staff/account', icon: 'user', allow: anyStaff, keywords: ['profile', 'password', '2fa'] },
-  { id: 'workspaces', label: 'All workspaces', href: '/staff/workspace', icon: 'dashboard', allow: anyStaff },
 ];
 
 export const ALL_NAV: OfficeNavDef[] = [...TOP_ITEMS, ...NAV_GROUPS.flatMap((g) => g.items)];
