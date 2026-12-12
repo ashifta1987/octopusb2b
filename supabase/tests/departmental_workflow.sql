@@ -474,6 +474,7 @@ begin
   insert into public.carriers(code,name,active,kind) values(v_rate::text,'Fixture',true,'parcel');
   insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,can_transition)
    values(v_other,v_entity,v_branch,'logistics',true);
+  update ops_workflow.staff_scope set can_dispatch=true where user_id in(v_actor,v_other) and department='logistics';
   perform set_config('request.jwt.claims',v_claims::text,true);
   wh:=public.ops_v1_dispatch(v_rfq,'read');
   ver:=(wh->>'version')::int;
@@ -507,6 +508,7 @@ begin
   perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''read'')',v_rfq),'FORBIDDEN');
   insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department)
     values(v_actor,v_entity,v_branch,'support'),(v_other,v_entity,v_branch,'support');
+  update ops_workflow.staff_scope set can_resolve=true where user_id in(v_actor,v_other) and department='support';
   perform pg_temp.expect_error(format('update public.orders set status=''closed'' where id=%L',v_sent),'AFTERCARE_REQUIRED');
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims',v_claims::text,true);
@@ -542,6 +544,28 @@ begin
   perform public.ops_v1_aftercare(v_rfq,'close',ver+7,wh);
   execute 'reset role';
   perform pg_temp.assert_true(exists(select from public.orders where id=v_sent and status='closed'),'aftercare closed');
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  execute 'set local role authenticated';
+  wh:=public.ops_v1_access_review(v_rfq);
+  perform pg_temp.assert_true(jsonb_array_length(wh->'events')>=10 and wh::text not like '%Fixture approved credit%','redacted audit');
+  perform pg_temp.assert_true(jsonb_array_length(public.ops_v1_access_review()->'coverage')=7 and not exists(select from jsonb_array_elements(public.ops_v1_access_review()->'coverage') e where e->>'department'='catalog'),'coverage restricted to seven assigned departments');
+  execute 'reset role';
+  update public.profiles set active=false where id=v_actor;
+  perform pg_temp.expect_error('select public.ops_v1_access_review()','FORBIDDEN');
+  update public.profiles set active=true where id=v_actor;
+  update auth.users set banned_until=now()+interval '1 day' where id=v_actor;
+  perform pg_temp.expect_error('select public.ops_v1_access_review()','FORBIDDEN');
+  update auth.users set banned_until=null where id=v_actor;
+  update ops_workflow.staff_scope set can_resolve=false where user_id=v_actor and department='support';
+  perform pg_temp.expect_error(format('select public.ops_v1_aftercare(%L,''read'')',v_rfq),'FORBIDDEN');
+  perform pg_temp.assert_true(exists(select from public.audit_log where entity='operations_assignment'
+    and entity_id=v_actor::text and action='operations_access.update' and after->>'can_resolve'='false'),'scope change recorded');
+  update ops_workflow.staff_scope set can_dispatch=false where user_id=v_actor and department='logistics';
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''read'')',v_rfq),'FORBIDDEN');
+  delete from ops_workflow.staff_scope where user_id=v_actor and department='finance';
+  perform pg_temp.assert_true(not exists(select from jsonb_array_elements(public.ops_v1_access_review(v_rfq)->'events') e
+    where e->>'department'='finance'),'history scoped');
+
 
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='procurement.review'),'no duplicate');
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
