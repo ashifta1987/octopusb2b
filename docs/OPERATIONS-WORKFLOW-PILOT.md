@@ -37,3 +37,13 @@ Tasks start ready because the pilot has no predecessor. Pending may move to read
 The staging worker runs only when `APP_ENVIRONMENT=staging`. The private `operations_workflow_enabled` setting defaults to false. Turn it on only after configuring pilot routes and user access in staging. A submission with no route is logged as unrouted and recorded as skipped by the consumer. Core can replay a specific existing event through `ops_v1_ingest_rfq(uuid)` after configuring a route. There is no automatic backfill. Turning the setting off pauses workflow reads and writes and leaves task history intact.
 
 Run `supabase/tests/departmental_workflow.sql` against the isolated staging project. The script checks the staging marker and rolls back its test fixtures. Verify distinct concurrent submissions and assignments against a staging preview before rollout. Catalog, freight, sales quotation, acceptance, Finance, procurement, fulfilment and closure need their own authoritative event and permission mapping before linking them to this pilot.
+
+## Optional Catalog and Logistics handoffs
+
+Migration 371 adds a per-route opt-in, `ops_workflow.rfq_routes.handoffs_enabled`, default false. Keep it off until the branch has staff scopes for all three departments. Existing tasks are not backfilled. Only an assigned or quoting RFQ on a matching route advances from completed Sales review to Catalog sourcing. Each successor inherits the scope, priority, source event and trace, with a dependency and creation audit entry in the same transaction.
+
+Catalog staff start the task with the normal transition endpoint. To finish sourcing, POST to `/api/internal/operations/v1/tasks/{id}/nominate` with an Idempotency-Key and JSON containing `expectedVersion` and `supplierId`. The supplier must be verified, active, in the RFQ division, identity OK and eligible for RFQ replies. The nomination stays private. Reuse the original key and body for retry. Changing the supplier on replay conflicts.
+
+A successful nomination creates a ready Logistics freight task. It never calls public.send_quote, which sends a customer quote immediately. Logistics may start or block work. Completion remains disabled pending a verified RFQ freight result. A default shipping amount of zero is insufficient evidence. No changes to stock, payments or customer quotes are part of this handoff.
+
+Disable the route flag to stop new handoffs. Existing work remains visible and Catalog nominations pause. The global workflow switch pauses all workflow requests. Run supabase/tests/departmental_workflow.sql on staging. Test fixtures roll back.
