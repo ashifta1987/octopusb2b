@@ -114,7 +114,10 @@ begin
     then raise exception 'IDEMPOTENCY_CONFLICT'; end if;
   if rev<>p_revision then raise exception 'VERSION_CONFLICT'; end if;
   if p_action='send' and v.quote_id is not null and v.reviewer=auth.uid() then return jsonb_build_object('quote',v.quote_id); end if;
-  if r.quantity is null or r.quantity<1 or coalesce((to_jsonb(r)->>'line_count')::integer,1)>1 then raise exception 'SINGLE_LINE_REQUIRED'; end if;
+  if r.quantity is null or r.quantity<1 or coalesce((to_jsonb(r)->>'line_count')::integer,1)>1
+     or (select count(*) from public.rfq_lines where rfq_id=r.id)>1
+     or exists(select from public.rfq_lines where rfq_id=r.id and quantity is distinct from r.quantity)
+    then raise exception 'SINGLE_LINE_REQUIRED'; end if;
   if t.status not in ('ready','in_progress') or t.approval_id is not null
      or r.status not in ('assigned','quoting','quoted') then raise exception 'INVALID_TRANSITION'; end if;
   perform 1 from ops_workflow.rfq_routes where org_id=t.org_id and division_id=t.division_id and branch_id=t.branch_id
