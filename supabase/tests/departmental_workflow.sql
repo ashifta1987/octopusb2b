@@ -205,7 +205,7 @@ begin
   update ops_workflow.tasks set approval_id = null where id = v_task;
   execute 'set local role authenticated';
 
-  v_response := public.ops_v1_mutate_task(v_task, 'transition', 3, 'complete-once', p_status => 'completed');
+  v_response := public.ops_v1_submit_intake(v_task,3,'complete-once');
   perform pg_temp.assert_true(v_response->'data'->>'status' = 'completed', 'verified completion');
   perform pg_temp.expect_error(v_mutate || '4, ''reopen'', p_status => ''ready'')', 'INVALID_TRANSITION');
   v_history := public.ops_v1_read_tasks('history', v_task, p_limit => 2);
@@ -234,7 +234,8 @@ begin
   perform pg_temp.assert_true(not exists(select 1 from ops_workflow.supplier_nominations where task_id=v_catalog),'disabled handoff rolls back nomination');
   update ops_workflow.rfq_routes set handoffs_enabled=true where org_id=v_org;
   execute 'set local role authenticated';
-  v_response := public.ops_v1_nominate_supplier(v_catalog,2,'source',v_supplier);
+  perform pg_temp.assert_true(public.ops_v1_rfq_workspace(v_rfq)::text like '%'||v_supplier::text||'%','verified supplier visible');
+  v_response := public.ops_v1_submit_intake(v_catalog,2,'source',v_supplier);
   perform pg_temp.assert_true(v_response->'data'->>'status' = 'completed' and strpos(v_response::text,v_supplier::text)=0,'private supplier nomination');
   perform pg_temp.assert_true(public.ops_v1_nominate_supplier(v_catalog,2,'source',v_supplier)=v_response,'nomination replay');
   perform pg_temp.expect_error(format('select public.ops_v1_nominate_supplier(%L,2,''source'',%L)',v_catalog,gen_random_uuid()),'IDEMPOTENCY_CONFLICT');
@@ -264,6 +265,7 @@ begin
   perform set_config('request.jwt.claims',v_claims::text,true);
   update public.rfqs set destination_country='AE',currency='USD' where id=v_rfq;
   insert into public.division_members(user_id,division_id,role) values(v_actor,public.division_id_of('3PL'),'staff');
+  insert into public.carriers(code,name,active,kind) values(v_rate::text,'Fixture',true,'parcel');
   insert into public.shipping_rate_versions(id,scope_key,version,proposed_by,approved_by,approved_at,published_by,published_at,
     status,published,effective_from,rate_status,currency,division_code,country,method,freight_mode,carrier_code,
     amount_minor,per_step_minor,step_g,max_weight_g,volumetric_divisor)
@@ -281,7 +283,8 @@ begin
   perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"weightG":1001}'::jsonb),'DOMAIN_OUTCOME_REQUIRED');
   perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"standardGoods":false}'::jsonb),'INVALID_INPUT');
   perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_expired,v_parcel),'DOMAIN_OUTCOME_REQUIRED');
-  v_response:=public.ops_v1_freight(v_logistics,2,'rate',v_rate,v_parcel);
+  perform pg_temp.assert_true(public.ops_v1_rfq_workspace(v_rfq)::text like '%'||v_rate::text||'%','active sourcing rate visible');
+  v_response:=public.ops_v1_submit_intake(v_logistics,2,'rate',v_rate,v_parcel);
   perform pg_temp.assert_true(public.ops_v1_freight(v_logistics,2,'rate',v_rate,v_parcel)=v_response,'freight replay');
   perform pg_temp.expect_error(format('select public.ops_v1_freight(%L,2,''rate'',%L,%L)',v_logistics,v_rate,v_parcel||'{"weightG":501}'::jsonb),'IDEMPOTENCY_CONFLICT');
   execute 'reset role';
@@ -471,7 +474,7 @@ begin
   execute 'reset role';
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='logistics.dispatch' and status='ready'),'one dispatch');
   perform pg_temp.assert_true(exists(select from public.orders where code=v_response->>'code' and status='ready_to_ship'),'dispatch ready');
-  insert into public.carriers(code,name,active,kind) values(v_rate::text,'Fixture',true,'parcel');
+
   insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,can_transition)
    values(v_other,v_entity,v_branch,'logistics',true);
   update ops_workflow.staff_scope set can_dispatch=true where user_id in(v_actor,v_other) and department='logistics';
@@ -546,6 +549,7 @@ begin
   perform pg_temp.assert_true(exists(select from public.orders where id=v_sent and status='closed'),'aftercare closed');
   perform set_config('request.jwt.claims',v_claims::text,true);
   execute 'set local role authenticated';
+  perform pg_temp.assert_true(jsonb_array_length(public.ops_v1_rfq_workspace(v_rfq)->'stages')=9,'scoped workspace history');
   wh:=public.ops_v1_access_review(v_rfq);
   perform pg_temp.assert_true(jsonb_array_length(wh->'events')>=10 and wh::text not like '%Fixture approved credit%','redacted audit');
   perform pg_temp.assert_true(jsonb_array_length(public.ops_v1_access_review()->'coverage')=7 and not exists(select from jsonb_array_elements(public.ops_v1_access_review()->'coverage') e where e->>'department'='catalog'),'coverage restricted to seven assigned departments');

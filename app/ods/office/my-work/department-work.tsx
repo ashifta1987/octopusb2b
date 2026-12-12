@@ -69,13 +69,13 @@ export async function DepartmentWork({ session, before, service, owner }: {
       <div className="mt-2 max-h-72 overflow-auto">
         <table className="w-full text-left">
           <caption className="sr-only">Department tasks in your selected division scope</caption>
-          <thead><tr>{['Task', 'Next step', 'Status', 'Assigned to', 'Due (UTC)'].map(h =>
+          <thead className="sticky top-0 bg-white"><tr>{['Task', 'Next step', 'Status', 'Assigned to', 'Due (UTC)'].map(h =>
             <th key={h} scope="col" className="whitespace-nowrap px-2 py-1">{h}</th>)}</tr></thead>
           <tbody>{list.data.map(row => (
             <tr key={row.reference} className="border-t border-current/10">
               <th scope="row" className="whitespace-nowrap p-2">
                 {can(session, 'requests', 'view')
-                  ? <Link className="text-ods-blue underline" href={`/office/rfqs/${row.reference_id}${["sales.prepare_quote","finance.clearance","procurement.review","qc.inspect","warehouse.receive","logistics.dispatch","support.aftercare"].includes(row.kind) ? "?tab=quotes" : ""}`}>{row.reference}</Link>
+                  ? <Link className="text-ods-blue underline" href={`/office/rfqs/${row.reference_id}?stage=${encodeURIComponent(row.kind)}#workflow`} aria-label={row.reference+' · '+(labels[row.kind]??row.kind)}>{row.reference}</Link>
                   : row.reference}
               </th>
               <td className="p-2">{labels[row.kind] ?? row.kind}</td>
