@@ -64,7 +64,8 @@ async function processEvent(
     }
   };
 
-  if (process.env.APP_ENVIRONMENT === 'staging' && ev.event_type === 'rfq.submitted' && ev.aggregate_type === 'rfq') {
+  // The RPC gates intake by the database workflow flag, division, route and start time.
+  if (ev.event_type === 'rfq.submitted' && ev.aggregate_type === 'rfq') {
     await run('departmental_workflow', async () => {
       const { data, error } = await sb.rpc('ops_v1_ingest_rfq', { p_event: ev.id });
       if (error) throw new Error(error.message);

@@ -253,6 +253,27 @@ begin
   perform set_config('request.jwt.claims',v_other_claims::text,true);
   perform pg_temp.assert_true(not (public.ops_v1_open_work(v_division,null)->'data' @> jsonb_build_array(jsonb_build_object('kind','logistics.freight_quote','reference_id',v_rfq))),'other department hidden');
   execute 'reset role';
+  -- Simulate a Hong Kong operations route without changing the billing entity.
+  delete from ops_workflow.branch_network;
+  insert into ops_workflow.branch_network(branch_id,legal_entity_id,receives_src_from)
+    select b.id,le.id,now() from public.branches b cross join public.legal_entities le
+    where b.city='Foshan' and b.active and le.code='HK-SANFORD';
+  insert into public.organizations(name) values ('Sourcing routing fixture') returning id into v_org;
+  insert into public.rfqs(org_id,division_id,title,quantity,created_at)
+    values(v_org,v_division,'Historical request fixture',1,now()-interval '1 day') returning id into v_rfq;
+  insert into public.outbox_events(event_type,aggregate_type,aggregate_id,payload)
+    values('rfq.submitted','rfq',v_rfq,jsonb_build_object('org_id',v_org)) returning id into v_event;
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event)='unrouted','no historical backfill');
+  insert into public.rfqs(org_id,division_id,title,quantity)
+    values(v_org,v_division,'New request fixture',1) returning id into v_rfq;
+  insert into public.outbox_events(event_type,aggregate_type,aggregate_id,payload)
+    values('rfq.submitted','rfq',v_rfq,jsonb_build_object('org_id',v_org)) returning id into v_event;
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event)='created','new sourcing request');
+  perform pg_temp.assert_true(public.ops_v1_ingest_rfq(v_event)='duplicate','no duplicate');
+  perform pg_temp.assert_true(exists(select from ops_workflow.tasks t
+    join public.legal_entities l on l.id=t.legal_entity_id join public.branches b on b.id=t.branch_id
+    where t.reference_id=v_rfq and t.kind='sales.rfq_review' and l.code='HK-SANFORD' and b.city='Foshan'),'mapped to Hong Kong and Foshan');
+  perform pg_temp.expect_error('select public.ops_v1_branch_directory()','FORBIDDEN');
 end;
 $$;
 

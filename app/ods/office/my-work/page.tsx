@@ -1,4 +1,5 @@
 // ODS T9
+import { BranchDirectory } from './branch-directory';
 import { DepartmentWork } from './department-work';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
@@ -31,7 +32,12 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const r = await settle(() => loadMyWork(s));
   return (
     <MyWorkGridPage
-      departmentWork={<DepartmentWork session={s} before={one(sp.before)} service={one(sp.s)} owner={one(sp.owner)} />}
+      departmentWork={(
+        <>
+          {s.isAdmin && <BranchDirectory />}
+          <DepartmentWork session={s} before={one(sp.before)} service={one(sp.s)} owner={one(sp.owner)} />
+        </>
+      )}
       items={r.ok ? r.data.items : []}
       stats={r.ok ? r.data.stats : null}
       initialService={one(sp.s) ?? 'all'}
