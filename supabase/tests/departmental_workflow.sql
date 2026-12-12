@@ -471,6 +471,40 @@ begin
   execute 'reset role';
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='logistics.dispatch' and status='ready'),'one dispatch');
   perform pg_temp.assert_true(exists(select from public.orders where code=v_response->>'code' and status='ready_to_ship'),'dispatch ready');
+  insert into public.carriers(code,name,active,kind) values(v_rate::text,'Fixture',true,'parcel');
+  insert into ops_workflow.staff_scope(user_id,legal_entity_id,branch_id,department,can_transition)
+   values(v_other,v_entity,v_branch,'logistics',true);
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  wh:=public.ops_v1_dispatch(v_rfq,'read');
+  ver:=(wh->>'version')::int;
+  select id into v_sent from public.orders where code=wh->>'order';
+  perform pg_temp.expect_error(format('select public.create_b2b_shipment(%L,%L,''standard'',''TEST000'',null,0.4,1,140)',v_sent,v_rate),'HANDOVER_REQUIRED');
+  execute 'set local role authenticated';
+  grn:='TEST'||upper(replace(v_rate::text,'-',''));
+  wh:=jsonb_build_object('goods','standard','tracking',grn,'booking','BK-fixture','documents','Invoice and packing list','label','Fixture label',
+   'rate',v_rate,'cost',140,'parcels','[{"actual_weight_g":400,"length":10,"height":10,"width":10}]'::jsonb);
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''submit'',%s,%L)',v_rfq,ver,wh||'{"goods":"battery"}'::jsonb),'RESTRICTED_GOODS');
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''submit'',%s,%L)',v_rfq,ver,wh||'{"cost":141}'::jsonb),'FREIGHT_MISMATCH: 140');
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''submit'',%s,%L)',v_rfq,ver,jsonb_set(wh,'{parcels,0,actual_weight_g}','401')),'PACK_MISMATCH');
+  perform public.ops_v1_dispatch(v_rfq,'submit',ver,wh);
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''approve'',%s)',v_rfq,ver+1),'SECOND_REVIEWER_REQUIRED');
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform public.ops_v1_dispatch(v_rfq,'approve',ver+1);
+  perform pg_temp.assert_true(public.ops_v1_dispatch(v_rfq,'read')->>'stage'='approved','booking not shipped');
+  perform public.ops_v1_dispatch(v_rfq,'handover',ver+2,'{"note":"Receipt fixture"}');
+  perform pg_temp.expect_error(format('select public.ops_v1_dispatch(%L,''handover'',%s)',v_rfq,ver+2),'STALE_DISPATCH');
+  execute 'reset role';
+  perform pg_temp.assert_true((select count(*)=1 from public.shipments where order_id=v_sent),'single shipment');
+  perform pg_temp.expect_error(format('update public.shipments set status=''delivered'' where order_id=%L',v_sent),'DELIVERY_EVENT_REQUIRED');
+  perform public.system_record_tracking(grn,grn||'-1','exception','Fixture exception');
+  perform pg_temp.assert_true(public.ops_v1_dispatch(v_rfq,'read')->>'stage'='exception','exception flagged');
+  perform public.ops_v1_dispatch(v_rfq,'note',ver+4,'{"note":"Confirmed new attempt"}');
+  perform public.system_record_tracking(grn,grn||'-2','in_transit','Fixture transit');
+  perform public.system_record_tracking(grn,grn||'-3','delivered','Fixture delivery');
+  perform pg_temp.assert_true(not public.system_record_tracking(grn,grn||'-3','delivered','Duplicate'),'duplicate event');
+  perform pg_temp.assert_true(exists(select from public.orders where id=v_sent and status='delivered'),'delivered');
+  perform pg_temp.assert_true(exists(select from ops_workflow.tasks where reference_id=v_rfq and kind='logistics.dispatch' and status='completed'),'dispatch closed');
+
   perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='procurement.review'),'no duplicate');
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
   -- Simulate a Hong Kong operations route without changing the billing entity.
