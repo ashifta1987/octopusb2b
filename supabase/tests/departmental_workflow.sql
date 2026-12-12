@@ -32,6 +32,9 @@ declare
   v_other_branch uuid;
   v_division uuid;
   v_rfq uuid;
+  v_key uuid:=gen_random_uuid();
+  v_sent uuid;
+  v_buyer uuid:=gen_random_uuid();
   v_rfq_dep uuid;
   v_event uuid;
   v_duplicate uuid;
@@ -288,6 +291,52 @@ begin
       and fr.rate_id=v_rate and fr.valid_until>now()),'locked pricing evidence');
   perform pg_temp.assert_true(not has_function_privilege('authenticated','ops_workflow.record_parcel(jsonb,uuid)','EXECUTE')
     and not has_function_privilege('anon','public.ops_v1_freight(uuid,integer,text,uuid,jsonb)','EXECUTE'),'freight grants');
+  -- Two different administrators and a customer use the regular quote and order commands.
+  execute 'set local role authenticated';
+  perform pg_temp.assert_true(public.ops_v1_sales_quote(v_rfq,'read')='{"restricted":true}'::jsonb,'non-admin cannot read costs');
+  execute 'reset role';
+  insert into public.user_roles(user_id,role_code) values(v_actor,'admin'),(v_other,'admin');
+  update ops_workflow.staff_scope set can_transition=true where user_id=v_other and department='sales' and branch_id=v_branch;
+  insert into auth.users(id,email,aud,role,instance_id) values(v_buyer,v_buyer||'@buyer-fixture.example','authenticated','authenticated','00000000-0000-0000-0000-000000000000');
+  insert into public.profiles(id,full_name) values(v_buyer,'Buyer fixture') on conflict do nothing;
+  insert into public.org_members(user_id,org_id) values(v_buyer,v_org);
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  execute 'set local role authenticated';
+  perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''draft'',0,%L,900,800,''FOB'',5)',v_rfq,v_key),'INVALID_INPUT');
+  v_response:=public.ops_v1_sales_quote(v_rfq,'draft',0,v_key,700,1000,'FOB',5);
+  perform pg_temp.assert_true(public.ops_v1_sales_quote(v_rfq,'draft',0,v_key,700,1000,'FOB',5)=v_response,'draft replay');
+  perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''send'',1,%L)',v_rfq,v_key),'INDEPENDENT_REVIEW_REQUIRED');
+  perform pg_temp.expect_error(format('select public.send_quote(%L,%L,1000,1,''FOB'',5,0)',v_rfq,v_supplier),'QUOTE_REVIEW_REQUIRED');
+  perform public.ops_v1_sales_quote(v_rfq,'draft',1,gen_random_uuid(),700,1100,'FOB',5);
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  perform pg_temp.expect_error(format('select public.ops_v1_sales_quote(%L,''send'',1,%L)',v_rfq,v_key),'VERSION_CONFLICT');
+  v_response:=public.ops_v1_sales_quote(v_rfq,'send',2,v_key);
+  v_sent:=(v_response->>'quote')::uuid;
+  perform pg_temp.assert_true(public.ops_v1_sales_quote(v_rfq,'read')->>'status'='sent','staff quote status');
+  perform pg_temp.assert_true(public.ops_v1_sales_quote(v_rfq,'send',2,v_key)=v_response,'send replay');
+  execute 'reset role';
+  perform pg_temp.expect_error(format('update public.quotes set shipping_cents=0 where id=%L',v_sent),'QUOTE_FROZEN');
+  perform pg_temp.assert_true(not exists(select from ops_workflow.tasks where reference_id=v_rfq and kind='finance.clearance'),'no early finance');
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
+  perform public.reject_quote(v_sent,'Revision requested');
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  perform public.ops_v1_sales_quote(v_rfq,'draft',2,gen_random_uuid(),700,1050,'FOB',5);
+  perform set_config('request.jwt.claims',v_other_claims::text,true);
+  v_sent:=(public.ops_v1_sales_quote(v_rfq,'send',3,gen_random_uuid())->>'quote')::uuid;
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_buyer,'role','authenticated')::text,true);
+  v_response:=public.approve_quote(v_sent);
+  perform pg_temp.expect_error(format('select public.approve_quote(%L)',v_sent),'QUOTE_NOT_APPROVABLE: approved');
+  execute 'reset role';
+  perform pg_temp.assert_true(exists(select from public.proforma_invoices where order_id=(v_response->>'order_id')::uuid),'proforma linked');
+  perform pg_temp.assert_true(not exists(select from public.pricing_quote_freezes where target_id=v_sent
+    and (frozen_payload ? 'unit_cost' or inputs_snapshot ? 'unit_cost')),'private cost excluded');
+  perform pg_temp.assert_true(exists(select from public.orders where id=(v_response->>'order_id')::uuid and quote_id=v_sent
+    and unit_price_cents=1050 and shipping_cents=150 and status='deposit_pending'),'unpaid order for exact revision');
+  perform pg_temp.assert_true(exists(select from public.pricing_quote_acceptances where target_id=v_sent and revision_no=3),'accepted revision');
+  perform pg_temp.assert_true((select count(*)=1 from ops_workflow.tasks where reference_id=v_rfq and kind='finance.clearance' and status='ready'),'one finance task');
   -- Simulate a Hong Kong operations route without changing the billing entity.
   delete from ops_workflow.branch_network;
   insert into ops_workflow.branch_network(branch_id,legal_entity_id,receives_src_from)
