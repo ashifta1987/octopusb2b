@@ -1,5 +1,6 @@
 'use client';
 
+import { Attendance } from './attendance';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -59,8 +60,9 @@ export function WorkPay({initial}:{initial:Workspace}){
         <span>{me.cadence==='weekly'?'Week of':'Day of'} {me.period} · {me.duty}</span>
         {me.done?<strong>Completed</strong>:<button className={button} disabled={busy} onClick={()=>void run('complete',{period:me.period,effective:me.effective})}>Complete duty</button>}
       </div>}
-      <p className="mt-2 text-ods-slate">Attendance and payslips are not enabled yet.</p>
+      <p className="mt-2 text-ods-slate">Payslips are not enabled yet.</p>
     </div>}
+    <Attendance workspace={data}/>
     {data.team.length>0&&<details className={card}><summary>My direct reports ({data.team.length})</summary>
       {data.team.map(x=><div key={x.code} className="border-t py-2"><strong>{x.name} · {x.position}</strong><p>{x.location} · {x.responsibilities}</p></div>)}
     </details>}
